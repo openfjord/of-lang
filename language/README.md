@@ -47,6 +47,7 @@ the facts of many products.
 |---|---|
 | find exactly how something works | [the reference](#reference), one page for each part of the language |
 | see all of the language on one page | [the cheat sheet](cheatsheet.md) |
+| see the syntax as a formal grammar | [the grammar](grammar.md) |
 | run it | [the `of-lang` tool](../cli/README.md) |
 
 Every example uses one small, fictional software product. Teams own
