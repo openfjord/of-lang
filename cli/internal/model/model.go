@@ -6,6 +6,7 @@
 package model
 
 import (
+	"fmt"
 	"math/big"
 
 	"github.com/openfjord/of-lang/cli/internal/diag"
@@ -118,6 +119,56 @@ type Kind struct {
 	Tags        []Tag
 	// Docs are the docs of the package that tell more about the kind.
 	Docs []QName
+	// Links are the counts the kind states: how many of a link each of its
+	// things has.
+	Links []LinkCount
+}
+
+// CountWord says how a count limits the number of links.
+type CountWord string
+
+// The words of a count.
+const (
+	CountExactly CountWord = "exactly"
+	CountAtLeast CountWord = "at least"
+	CountAtMost  CountWord = "at most"
+	CountNone    CountWord = "none"
+)
+
+// LinkCount is one entry under links in a kind: how many of a link each
+// thing of the kind has. Link is always the declared link; Inverted is set
+// when the entry names it by its inverse, so the count is on the things at
+// the end of the link.
+type LinkCount struct {
+	Pos      diag.Pos
+	Name     string
+	Link     QName
+	Inverted bool
+	Word     CountWord
+	N        int
+}
+
+// Range returns the fewest and the most links a count allows; most is -1
+// when there is no upper limit.
+func (c LinkCount) Range() (fewest, most int) {
+	switch c.Word {
+	case CountExactly:
+		return c.N, c.N
+	case CountAtLeast:
+		return c.N, -1
+	case CountAtMost:
+		return 0, c.N
+	default:
+		return 0, 0
+	}
+}
+
+// Text renders a count as it is written.
+func (c LinkCount) Text() string {
+	if c.Word == CountNone {
+		return string(CountNone)
+	}
+	return fmt.Sprintf("%s %d", c.Word, c.N)
 }
 
 // Doc names a Markdown file in the docs/ folder of its package.

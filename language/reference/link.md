@@ -9,7 +9,8 @@ title: Links — The OpenFjord modeling language
 A link is a named relationship from a kind to a kind, in one direction. A link
 is declared one time, as its own statement. Usually, it is in the same file as
 the kind where it starts. A thing can have each link that starts at its kind,
-at a kind that its kind extends, or at a union
+at a kind that its kind extends, or at a union. A kind can tell how many of
+a link each of its things has
 ([links of a thing](kind.md#links-of-a-thing)).
 
 ```yaml

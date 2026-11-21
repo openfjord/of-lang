@@ -163,7 +163,12 @@ service/search:
 |---|---|
 | `derived` | facts and terms that must hold after the derivatives run |
 | `notDerived` | facts and terms that must not hold |
-| `rejected` | all constraints that the facts must break |
+| `rejected` | all constraints and link counts that the facts must break |
+
+An item under `rejected` is the name of a constraint. For a
+[count that a kind states](kind.md#links-of-a-thing), the item has `kind`
+and `link`, because a count has no name of its own:
+`{ kind: Backup, link: storedIn }`.
 
 A fact under `derived` or `notDerived` has the same form as an item under `derive`,
 with ids in place of variables:
@@ -179,13 +184,16 @@ with ids in place of variables:
 - **TS2.** The test passes only if all of these are true:
   - every fact and term under `derived` holds
   - no fact or term under `notDerived` holds
-  - the facts break exactly the constraints under `rejected`
+  - the facts break exactly the constraints and the counts under `rejected`
   - every fact obeys its kind ([FC3](fact.md#rules)).
 
   A test with no `rejected` is the same as a test that expects no broken
-  constraints.
+  constraints and no broken counts.
 - **TS3.** The file MUST import each link, kind and constraint that the test
   names.
+- **TS18.** A count under `rejected` MUST have `kind` and `link`, and no
+  other key. The kind MUST state a count for that link, and `link` MUST name
+  the link in the direction that the kind names it.
 - **TS15.** A term under `derived` or `notDerived` MUST have one of the
   forms in [derived terms](#derived-terms). A test MAY list only terms. A
   test in a file with no facts MUST list only terms under `expect`, and no

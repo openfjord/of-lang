@@ -1,0 +1,25 @@
+Service:
+  is: Kind
+  definition: A program that runs in production and answers requests.
+  fields:
+    name:
+      type: string
+  links:
+    ownedBy: exactly 1
+
+Team:
+  is: Kind
+  definition: A group of people who build and run services.
+  fields:
+    name:
+      type: string
+  links:
+    ownsService: at least 1
+
+ownedBy:
+  is: Link
+  from: Service
+  to: Team
+  reads: "{from} is owned by {to}"
+  definition: The team builds and runs the service.
+  inverse: ownsService

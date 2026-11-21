@@ -115,6 +115,7 @@ tag `privacy`, so must `Service`, `DataClass`, `dependsOn` and
   - the `from` and `to` kinds of a link
   - the kind that a kind extends, and the kinds that a union lists
   - the value type of each field
+  - each link that a kind gives a count
   - the link that a link is `under`
   - in a constraint or a derivative, each kind and each link that it names:
     in `match`, in conditions, in nested blocks and in `derive`.

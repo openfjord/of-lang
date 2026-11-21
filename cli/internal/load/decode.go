@@ -94,7 +94,7 @@ func allow(m source.Map, allowed []string, rule string, ds *[]diag.Diagnostic) {
 }
 
 func decodeKind(q model.QName, path string, m source.Map, scope map[string]model.Ref, ds *[]diag.Diagnostic) model.Kind {
-	allow(m, []string{"is", "definition", "extends", "oneOf", "examples", "notExamples", "fields", "tags", "docs"}, "FL2", ds)
+	allow(m, []string{"is", "definition", "extends", "oneOf", "examples", "notExamples", "fields", "links", "tags", "docs"}, "FL2", ds)
 	k := model.Kind{Q: q, Pos: m.Pos}
 	k.Definition = requiredText(path, m, "definition", q.Name, "KD1", ds)
 	if n, ok := source.Get(m, "extends"); ok {
@@ -116,6 +116,9 @@ func decodeKind(q model.QName, path string, m source.Map, scope map[string]model
 	k.NotExamples = optionalStrings(path, m, "notExamples", ds)
 	if n, ok := source.Get(m, "fields"); ok {
 		k.Fields = decodeFields(path, n, scope, ds)
+	}
+	if n, ok := source.Get(m, "links"); ok {
+		k.Links = decodeLinkCounts(path, n, scope, ds)
 	}
 	k.Tags = decodeTags(path, m, ds)
 	if n, ok := source.Get(m, "docs"); ok {
@@ -192,6 +195,40 @@ func decodeValueType(q model.QName, path string, m source.Map, scope map[string]
 
 // decodeTags reads a definition's tags. Whether the manifest declares them is
 // a check of its own.
+var countPattern = regexp.MustCompile(`^(?:(exactly|at least|at most) ([1-9][0-9]*)|none)$`)
+
+// decodeLinkCounts reads the links of a kind: for each link or inverse name,
+// how many of it each thing of the kind has.
+func decodeLinkCounts(path string, n *yaml.Node, scope map[string]model.Ref, ds *[]diag.Diagnostic) []model.LinkCount {
+	m, ok := source.AsMap(path, n, ds)
+	if !ok {
+		return nil
+	}
+	var out []model.LinkCount
+	for _, p := range m.Pairs {
+		ref, ok := resolve(scope, p.Key, model.SortLink, p.Pos, "KD15", ds)
+		if !ok {
+			continue
+		}
+		text, ok := source.Scalar(path, p.Value, ds)
+		if !ok {
+			continue
+		}
+		sub := countPattern.FindStringSubmatch(text)
+		if sub == nil {
+			*ds = append(*ds, diag.New(source.PosOf(path, p.Value), "the count of %s is %q; a count is exactly N, at least N, at most N or none, where N is 1 or more (KD16)", p.Key, text))
+			continue
+		}
+		c := model.LinkCount{Pos: p.Pos, Name: p.Key, Link: ref.Q, Inverted: ref.Inverted, Word: model.CountNone}
+		if sub[1] != "" {
+			c.Word = model.CountWord(sub[1])
+			c.N, _ = strconv.Atoi(sub[2])
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
 func decodeTags(path string, m source.Map, ds *[]diag.Diagnostic) []model.Tag {
 	n, ok := source.Get(m, "tags")
 	if !ok {

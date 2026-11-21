@@ -125,12 +125,7 @@ func runTest(w model.World, f facts.File, e source.Entry, res engine.Result, ds 
 		if noFacts {
 			*ds = append(*ds, diag.New(p.Pos, "a test with no facts lists only terms, and no rejected (TS15)"))
 		}
-		names, _ := source.Strings(f.Path, p.Value, ds)
-		for _, name := range names {
-			if ref, ok := load.Resolve(f.Scope, name, model.SortConstraint, p.Pos, "TS3", ds); ok {
-				want = append(want, ref.Q.Name)
-			}
-		}
+		want = rejections(w, f, p, ds)
 	}
 	var got []string
 	for _, v := range res.Violations {
@@ -147,6 +142,47 @@ func runTest(w model.World, f facts.File, e source.Entry, res engine.Result, ds 
 		}
 	}
 	return o
+}
+
+// rejections reads the items under rejected: the name of a constraint, or a
+// kind and a link for a count that the kind states.
+func rejections(w model.World, f facts.File, p source.Pair, ds *[]diag.Diagnostic) []string {
+	if p.Value.Kind != yaml.SequenceNode {
+		*ds = append(*ds, diag.New(p.Pos, "rejected is a list of constraints and counts (TS18)"))
+		return nil
+	}
+	var want []string
+	for _, item := range p.Value.Content {
+		pos := source.PosOf(f.Path, item)
+		if item.Kind == yaml.ScalarNode {
+			if ref, ok := load.Resolve(f.Scope, item.Value, model.SortConstraint, pos, "TS3", ds); ok {
+				want = append(want, ref.Q.Name)
+			}
+			continue
+		}
+		m, ok := source.AsMap(f.Path, item, ds)
+		if !ok {
+			continue
+		}
+		kn, ok1 := source.GetScalar(m, "kind", ds)
+		ln, ok2 := source.GetScalar(m, "link", ds)
+		if !ok1 || !ok2 || len(m.Pairs) != 2 {
+			*ds = append(*ds, diag.New(pos, "a count under rejected has kind and link (TS18)"))
+			continue
+		}
+		k, ok1 := load.Resolve(f.Scope, kn, model.SortKind, pos, "TS3", ds)
+		l, ok2 := load.Resolve(f.Scope, ln, model.SortLink, pos, "TS3", ds)
+		if !ok1 || !ok2 {
+			continue
+		}
+		i := slices.IndexFunc(w.Kinds[k.Q].Links, func(c model.LinkCount) bool { return c.Link == l.Q && c.Inverted == l.Inverted })
+		if i < 0 {
+			*ds = append(*ds, diag.New(pos, "%s states no count for %s (TS18)", kn, ln))
+			continue
+		}
+		want = append(want, k.Q.Name+"."+w.Kinds[k.Q].Links[i].Name)
+	}
+	return want
 }
 
 // expectation is one fact or term under derived or notDerived.

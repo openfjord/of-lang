@@ -50,7 +50,7 @@ of-lang version
 | Command | Does |
 |---|---|
 | `check` | checks definitions and docs of one or more packages |
-| `run` | derives what follows from a facts file, then checks constraints |
+| `run` | derives what follows from a facts file, then checks constraints and link counts |
 | `explain` | shows why one fact holds: a link (`subject link object`) or a kind (`subject Kind`) |
 | `diff` | shows what changes between two facts files: stated, derived and rejected |
 | `test` | runs every test and question in the package's `tests/`, including tests of derived terms |
@@ -64,7 +64,7 @@ of-lang version
 | Exit code | Means |
 |---|---|
 | 0 | everything passes |
-| 1 | problems found: a check failed, a constraint rejected something, or a test failed |
+| 1 | problems found: a check failed, a constraint or a link count rejected something, or a test failed |
 | 2 | the tool could not run: a bad command line, or a file it cannot read |
 
 ## Output
@@ -221,6 +221,9 @@ stood for:
   ]
 }
 ```
+
+For a link count that a kind states, `constraint` is the kind and the link,
+such as `Backup.storedIn`, and the one variable is `$thing`.
 
 ### Derived facts
 

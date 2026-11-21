@@ -57,6 +57,7 @@ PublicService:
 | `examples` | no | a list of things of this kind, in words |
 | `notExamples` | no | a list of things that look like things of this kind, but are not |
 | `fields` | no | the [fields](#fields) of the kind, by name |
+| `links` | no | for a link that has a count, how many of the link each thing of the kind has ([links of a thing](#links-of-a-thing)) |
 | `tags` | no | the [tags](tag.md) that the kind belongs to |
 | `docs` | no | the [docs](package.md#docs) that tell more about the kind |
 
@@ -66,8 +67,8 @@ PublicService:
 - **KD2.** `extends` MUST name a kind. A kind MUST NOT extend itself,
   directly or through other kinds.
 - **KD3.** When kind B extends kind A:
-  - B has every field of A.
-  - B MAY add fields of its own.
+  - B has every field and every link count of A.
+  - B MAY add fields and link counts of its own.
   - Each thing of kind B is also a thing of kind A.
 
   For example, `PublicService` extends `Service`. A public service has the
@@ -86,29 +87,85 @@ Each [link](link.md) names the kind where it starts and the kind where it
 ends. A thing can have each link that starts at its kind, at a kind that its
 kind extends, or at a union that lists its kind or a kind that it extends.
 
-A [constraint](constraint.md) with `count` sets how many links a thing has:
+A kind does not list its links. It names a link only to tell how many of the
+link each thing of the kind has. `links` gives each such link a count:
 
 ```yaml
-# defs/service.of.yaml
-serviceHasOneOwner:
-  is: Constraint
-  says: Exactly one team owns each service.
-  match:
-    - kind: { name: Service, as: $service }
-  filter:
-    - count:
-        match:
-          - link: ownedBy
-            from: $service
-            to:   Team
-      does not equal:
-        value: 1
-  message: "{$service} must have exactly one team that owns it."
+# defs/backups.of.yaml
+Backup:
+  is: Kind
+  tags: [backups]
+  definition: A copy of one table that the platform made on one day.
+  examples:
+    - the copy of the customers table that the platform made on Monday
+  notExamples:
+    - the customers table itself, which services use
+  fields:
+    madeOn:
+      type: Day
+    deleteOn:
+      type: Day
+    sensitivity:
+      type: Sensitivity
+  links:
+    backupOf: exactly 1
+    storedIn: exactly 1
+  docs: [Backups]
 ```
 
-A service without a team is an error, and so is a service with two
-teams. A link with no such constraint can occur any number of times,
+A backup of no table is an error, and so is a backup that is stored in two
+regions. A link that the kind does not name can occur any number of times,
 or not at all.
+
+| Count | Each thing of the kind has |
+|---|---|
+| `exactly N` | N of the link |
+| `at least N` | N or more of the link |
+| `at most N` | N or fewer of the link |
+| `none` | no such link |
+
+A name under `links` is a link that starts at the kind, or an inverse name
+of a link that ends at the kind. With an inverse name, the count is for the
+things at the end of the link. For example, `ownsService: at least 1` in the
+kind `Team` tells that each team owns one or more services.
+
+The tool counts when the constraints run, after the derivatives. It counts
+the different things at the other end of the link, stated and derived
+together. Thus a link that a derivative adds counts, and so does a link that
+`under` or `chains` implies.
+
+A count has no message of its own. The tool writes the message from the
+`reads` sentence of the link, and names the count by its kind and its link:
+
+```
+rejected:
+  Backup.storedIn: backup/customers_monday is stored in a Region: a Backup needs exactly 1, and backup/customers_monday has 0
+```
+
+A [test](test.md#examples) expects a broken count with `kind` and `link`
+under `rejected`.
+
+A count tells how many of one link a thing has, and no more. A
+[constraint](constraint.md) with `count` tells the rest: a count that holds
+only on a condition, a count of matches with more than one link, and a rule
+that needs a message of its own.
+
+- **KD15.** Each name under `links` MUST be a link or an inverse name that
+  the file defines or imports. A link MUST start at the kind, at a kind that
+  it extends, or at a union that lists one of them. A link with an inverse
+  name MUST end there. A kind MUST NOT name the same link two times.
+- **KD16.** A count MUST be `exactly N`, `at least N`, `at most N` or
+  `none`, where N is a whole number of 1 or more.
+- **KD17.** After the derivatives run, each thing of the kind MUST have a
+  number of the link that the count allows. The tool counts the different
+  things at the other end of the link, stated and derived together.
+- **KD18.** When kind B extends kind A, and A has a count for a link, B MAY
+  give a count for the same link. Then each number that the count of B
+  allows MUST be a number that the count of A allows. The same applies to a
+  kind and a union that lists it.
+- **KD19.** A kind with `oneOf` MAY have `links`. Each count applies to
+  each thing of a listed kind, and each listed kind MUST be able to have the
+  link.
 
 Every field is required, unless it has `optional: true` or a `default`
 ([FD3](#field-rules)).
@@ -177,7 +234,7 @@ sentToTarget:
 
 An alert can go to a pager or to a chat channel. A target is
 never both, because each target is exactly one listed kind. An alert
-cannot go to a service, because a service is not a target. A [constraint](constraint.md) with `count` can make sure that each
+cannot go to a service, because a service is not a target. The kind where the link starts can state that each
 alert goes to exactly one target
 ([links of a thing](#links-of-a-thing)).
 
@@ -189,7 +246,7 @@ union, and a union extends no kind.
   different listed kind, directly or through other kinds, because then each
   thing of the narrower kind is two listed kinds at once.
 - **KD8.** A kind with `oneOf` MUST NOT have `fields`. Its listed kinds
-  keep their own fields.
+  keep their own fields. It MAY have `links` ([KD19](#links-of-a-thing)).
 - **KD9.** A kind MUST NOT extend a kind with `oneOf`.
 - **KD10.** A fact MUST NOT name a kind with `oneOf` as its `kind`, and a
   derivative MUST NOT name it in `becomes`. They name one of the listed

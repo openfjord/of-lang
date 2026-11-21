@@ -53,6 +53,9 @@ Backup:
       type: Day
     sensitivity:
       type: Sensitivity
+  links:
+    backupOf: exactly 1
+    storedIn: exactly 1
   docs: [Backups]
 
 backupOf:

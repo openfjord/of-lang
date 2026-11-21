@@ -1,0 +1,4 @@
+package: "@by-example/link-counts"
+version: 0.1.0
+owner: platform
+rdfNamespace: link-counts

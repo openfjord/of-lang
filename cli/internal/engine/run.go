@@ -3,6 +3,7 @@
 package engine
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -18,11 +19,21 @@ var MessageVar = regexp.MustCompile(`\{(\$[a-z][A-Za-z0-9]*)(?:\s*:\s*([^}\s]+)\
 
 // Violation is one row that breaks a constraint.
 type Violation struct {
+	// Constraint names the constraint. For a count that a kind states, it is
+	// the kind's package with the name Kind.link, and Count is set.
 	Constraint model.QName
+	Count      *CountRef
 	Pos        diag.Pos
 	Bindings   []Binding
 	Message    string
 	Premises   []Fact
+}
+
+// CountRef names a count that a kind states for a link.
+type CountRef struct {
+	Kind     model.QName
+	Link     model.QName
+	Inverted bool
 }
 
 // Result is what running a package over facts produces.
@@ -64,6 +75,7 @@ func Run(w model.World, strata [][]model.QName, g Graph) Result {
 			res.Violations = append(res.Violations, violations(w, g, st)...)
 		}
 	}
+	res.Violations = append(res.Violations, countViolations(w, g)...)
 	problems = append(problems, linkProblems(w, g)...)
 	problems = append(problems, fieldProblems(w, g)...)
 	problems = append(problems, unionProblems(w, g)...)
@@ -197,6 +209,65 @@ func violations(w model.World, g Graph, st model.Statement) []Violation {
 		})
 	}
 	return out
+}
+
+// countViolations reports each thing that has more or fewer of a link than a
+// count of one of its kinds allows (KD17). It counts the different things at
+// the other end of the link, stated and derived together.
+func countViolations(w model.World, g Graph) []Violation {
+	var out []Violation
+	for _, id := range g.Nodes {
+		var seen []model.QName
+		for _, k := range g.Kinds[id] {
+			for _, s := range world.Supers(w, k) {
+				if slices.Contains(seen, s) {
+					continue
+				}
+				seen = append(seen, s)
+				kind := w.Kinds[s]
+				for _, c := range kind.Links {
+					others := g.out[id][c.Link]
+					if c.Inverted {
+						others = g.in[id][c.Link]
+					}
+					n := len(others)
+					fewest, most := c.Range()
+					if n >= fewest && (most < 0 || n <= most) {
+						continue
+					}
+					_, far := world.LinkEnds(w, c.Link, c.Inverted)
+					from, to := id, article(far.Name)
+					if c.Inverted {
+						from, to = to, from
+					}
+					v := Violation{
+						Constraint: model.QName{Pkg: s.Pkg, Name: s.Name + "." + c.Name},
+						Count:      &CountRef{Kind: s, Link: c.Link, Inverted: c.Inverted},
+						Pos:        c.Pos,
+						Bindings:   []Binding{{Var: "$thing", ID: id}},
+						Message:    fmt.Sprintf("%s: %s needs %s, and %s has %d", world.Reads(w, c.Link, from, to), article(s.Name), c.Text(), id, n),
+					}
+					for _, o := range others {
+						f := LinkFact(id, c.Link, o)
+						if c.Inverted {
+							f = LinkFact(o, c.Link, id)
+						}
+						v.Premises = append(v.Premises, f)
+					}
+					out = append(out, v)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// article puts a or an before a kind's name.
+func article(name string) string {
+	if name != "" && strings.ContainsRune("AEIOU", rune(name[0])) {
+		return "an " + name
+	}
+	return "a " + name
 }
 
 // Render fills a message's {$var} and {$var: field} with what the row gives:

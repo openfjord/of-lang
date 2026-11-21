@@ -74,6 +74,8 @@ Service:                                 # UpperCamelCase
     name:           { type: Name }                       # required by default
     repository:     { type: URL }                        # where the code is
     timeoutSeconds: { type: Seconds, optional: true }
+  links:                                 # optional: how many of a link each service has
+    ownedBy: exactly 1                   # exactly N | at least N | at most N | none; a link or an inverse name
   docs: [PlatformGuide]                  # optional; Docs of this package
 
 PlatformGuide:                           # UpperCamelCase
@@ -91,7 +93,7 @@ PublicService:
 Resource:
   is: Kind
   definition: Something that a service needs to do its work.
-  oneOf: [Service, Table]                # a union: each resource is exactly one; closed; no fields or links
+  oneOf: [Service, Table]                # a union: each resource is exactly one; closed; no fields
 
 dependsOn:                            # lowerCamelCase, two words or more
   is: Link
@@ -240,7 +242,7 @@ someExample:
   expect:
     derived:    [ { link: handlesData, from: service/checkout, to: data/personal } ]
     notDerived: [ { node: service/accounts, becomes: SharedService } ]
-    rejected:   [publicServiceDeclaresItsData]
+    rejected:   [publicServiceDeclaresItsData]      # a constraint; a count of a kind is { kind: Service, link: ownedBy }
 
 # tests/terms/write.of.yaml — no facts: what the definitions derive about kinds and links
 writeIsARead:
@@ -317,6 +319,6 @@ change.
 ## How it runs
 
 The derivatives run repeatedly until no new fact follows. `under` and `chains`
-also add their facts. Then the constraints check everything. Anything that is
+also add their facts. Then the constraints and the link counts of the kinds check everything. Anything that is
 not stated or derived is false. Every derived fact and every rejection has
 its explanation.

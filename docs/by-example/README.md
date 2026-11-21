@@ -34,6 +34,7 @@ $ of-lang test docs/by-example/defaults
 
 - [Links](links.md)
 - [Inverse names](inverse-names.md)
+- [Link counts](link-counts.md)
 - [Links under links](under.md)
 - [Links that chain](chains.md)
 

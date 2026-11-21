@@ -189,6 +189,49 @@ func checkKind(w model.World, k model.Kind) []diag.Diagnostic {
 		}
 		ds = append(ds, checkSchema(w, f.Schema, k.Q.Name+"."+f.Name)...)
 	}
+	ds = append(ds, checkLinkCounts(w, k)...)
+	return ds
+}
+
+// checkLinkCounts reports a count on a link that does not start at the kind
+// (KD15), a link that the kind counts twice (KD15), and a count that allows a
+// number that a count of a broader kind does not allow (KD18).
+func checkLinkCounts(w model.World, k model.Kind) []diag.Diagnostic {
+	var ds []diag.Diagnostic
+	for i, c := range k.Links {
+		start, _ := world.LinkEnds(w, c.Link, c.Inverted)
+		starts := []model.QName{k.Q}
+		if len(k.OneOf) > 0 {
+			starts = k.OneOf
+		}
+		for _, s := range starts {
+			if s != start && !world.IsA(w, s, start) {
+				end := "starts"
+				if c.Inverted {
+					end = "ends"
+				}
+				ds = append(ds, diag.New(c.Pos, "%s counts %s, which %s at %s, and %s is not a %s (KD15)", k.Q.Name, c.Name, end, start.Name, s.Name, start.Name))
+			}
+		}
+		if slices.ContainsFunc(k.Links[:i], func(o model.LinkCount) bool { return o.Link == c.Link && o.Inverted == c.Inverted }) {
+			ds = append(ds, diag.New(c.Pos, "%s counts %s twice (KD15)", k.Q.Name, c.Name))
+		}
+		for _, s := range world.Supers(w, k.Q) {
+			if s == k.Q {
+				continue
+			}
+			for _, o := range w.Kinds[s].Links {
+				if o.Link != c.Link || o.Inverted != c.Inverted {
+					continue
+				}
+				fewest, most := c.Range()
+				oFewest, oMost := o.Range()
+				if fewest < oFewest || (oMost >= 0 && (most < 0 || most > oMost)) {
+					ds = append(ds, diag.New(c.Pos, "%s has %s of %s, but %s has %s; a narrower kind only makes a count stricter (KD18)", k.Q.Name, c.Text(), c.Name, s.Name, o.Text()))
+				}
+			}
+		}
+	}
 	return ds
 }
 

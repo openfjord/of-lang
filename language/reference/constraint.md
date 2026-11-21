@@ -231,6 +231,10 @@ one time for each match of the constraint:
 | `count` | the number of its matches satisfies the comparison word next to it |
 | `any of` | one or more of the listed conditions hold |
 
+When a rule only tells how many of one link each thing of a kind has, the
+kind can state it with a count, and no constraint is necessary
+([links of a thing](kind.md#links-of-a-thing)).
+
 There is no general `not`. `does not equal`, `is not set` and `none` cover the
 negative cases, and each condition stays easy to read alone.
 

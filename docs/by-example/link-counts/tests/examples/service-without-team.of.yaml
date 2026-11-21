@@ -1,0 +1,37 @@
+import:
+  - from: file:../../defs/service.of.yaml
+    use: [Service, Team, ownedBy, ownsService]
+
+team/web:
+  is: Fact
+  kind: Team
+  fields:
+    name: web
+
+team/data:
+  is: Fact
+  kind: Team
+  fields:
+    name: data
+
+service/checkout:
+  is: Fact
+  kind: Service
+  fields:
+    name: checkout
+  links:
+    ownedBy: team/web
+
+service/search:
+  is: Fact
+  kind: Service
+  fields:
+    name: search
+
+serviceWithoutTeam:
+  is: Test
+  says: A service with no team and a team with no service are rejected.
+  expect:
+    rejected:
+      - { kind: Service, link: ownedBy }
+      - { kind: Team, link: ownsService }

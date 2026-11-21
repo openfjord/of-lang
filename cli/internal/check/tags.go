@@ -34,6 +34,9 @@ func checkTags(w model.World) []diag.Diagnostic {
 		for _, f := range k.Fields {
 			refs = append(refs, schemaRefs(f.Schema)...)
 		}
+		for _, c := range k.Links {
+			refs = append(refs, c.Link)
+		}
 		defs = append(defs, tagged{name: k.Q.Name, pos: k.Pos, tags: k.Tags, refs: refs})
 	}
 	for _, l := range sorted(w.Links, func(l model.Link) diag.Pos { return l.Pos }) {
