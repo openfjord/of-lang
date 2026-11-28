@@ -13,8 +13,8 @@ one or more tests and questions:
 - A **test** holds its own facts, and tells what they must derive and
   which constraints they must break. A test with no facts tells what the
   definitions derive about kinds and links ([derived terms](#derived-terms)).
-- A **question** asks something about a file of facts in `examples/`, and
-  tells what the answer must be.
+- A **question** asks something about a file of facts in `examples/`, or
+  about facts of its own, and tells what the answer must be.
 
 ## Examples
 
@@ -243,7 +243,7 @@ A term names kinds and links only, never ids of facts.
 ## Questions
 
 A question asks something about the facts of a file of facts in
-`examples/`, and tells what the answer must be. It finds things and the links between them, and it uses
+`examples/`, or about facts of its own, and tells what the answer must be. It finds things and the links between them, and it uses
 conditions to narrow the matches. Then it compares the things that a variable
 represented with the expected list.
 
@@ -279,18 +279,59 @@ whichPublicServicesHandlePersonalData:
 |---|---|---|
 | `is` | yes | `Question` |
 | `asks` | yes | the question, in plain words |
-| `given` | yes | `file:` and the path of a file of facts in `examples/`, relative to this file |
+| `given` | yes | `file:` and the path of a file of facts in `examples/`, relative to this file, or a list of facts of the question's own |
 | `match` | yes | the things and the links to find |
 | `filter` | no | conditions that narrow the matches |
 | `expect` | yes | for each listed variable, the ids that it must represent |
+
+`given` can also hold the facts themselves, as a list in the same form as
+the `facts` of a [test](#examples): each fact has a `name`, `kind`,
+`fields` and `links`, and no `is`. These facts belong to that question
+alone, as the facts of a test belong to that test:
+
+```yaml
+# tests/questions/which-services-does-checkout-need.of.yaml
+import:
+  - from: file:../../defs/service.of.yaml
+    use: [Service, dependsOn]
+
+whichServicesDoesCheckoutNeed:
+  is: Question
+  asks: Which services does the checkout service need, directly or through other services?
+  given:
+    - name: service/checkout
+      kind: Service
+      fields: { name: checkout, repository: https://code.example.com/checkout }
+      links:
+        dependsOn: service/orders
+    - name: service/orders
+      kind: Service
+      fields: { name: orders, repository: https://code.example.com/orders }
+      links:
+        dependsOn: service/database
+    - name: service/database
+      kind: Service
+      fields: { name: database, repository: https://code.example.com/database }
+  match:
+    - kind: { name: Service, as: $needed }
+    - link: dependsOn
+      from: service/checkout
+      to:   $needed
+  expect:
+    $needed: [service/database, service/orders]
+```
+
+Use a file in `examples/` for facts that describe a case worth keeping, and
+that other questions can ask about too. Use facts of the question's own for
+a case that only this question needs.
 
 Each item in `match` is a kind item or a link item. A kind item, such as
 `kind: { name: PublicService, as: $service }`, gives a variable to the things of a kind:
 the variable represents each thing of that kind in turn. Each variable has
 exactly one kind item. A link item is one link that must exist, with
 `link`, `from` and `to`. `from` and `to` are each a variable, a kind
-alone for a thing that nothing else refers to, or the id of one fact of
-the given file, such as `to: service/checkout`. `repeated: true` on a link
+alone for a thing that nothing else refers to, or the id of one of the
+given facts, such as `to: service/checkout`. `repeated: true` on a link
 item follows the link for one or more steps. `match` finds each combination
 of things for which all its items hold. Each combination is one match, which
 gives one thing to each variable. An end with a kind alone only has to
@@ -321,9 +362,9 @@ A condition can also name a `part` of an `object` field, as in
   `from` and `to`, and MAY have `repeated: true`. `link` MUST be a link, or
   an inverse name, that the file imports.
 - **TS6.** Each `from` and each `to` MUST be a variable, a kind, or the id
-  of a fact of the `given` file. A name that the file defines or imports
+  of one of the `given` facts. A name that the file defines or imports
   is a kind, and any other text that is not a variable is an id. An id
-  MUST be the id of a fact of the given file. A
+  MUST be the id of one of the given facts. A
   variable there MUST have a kind item, in the same `match` or in a
   `match` that encloses its nested block. The kind at each end MUST be the kind of
   the link at that end, or a kind that extends it. For a variable, this is
@@ -358,7 +399,9 @@ A condition can also name a `part` of an `object` field, as in
 - **TS16.** A condition MUST be one of the forms above. `is set` and `is
   not set` MUST name a field. `is a` MUST name a kind.
 - **TS20.** A question MUST have `given`: `file:` and the path of a file
-  in the `examples/` folder of the package.
+  in the `examples/` folder of the package, or a list of facts. The rules
+  of [TS19](#examples) apply to that list, and a link names one of the
+  facts of the list ([FC5](fact.md#rules)).
 - **TS17.** `count` MUST have one comparison word: `equals`, `does not
   equal`, `is above`, `is below`, `is at least` or `is at most`. Its value
   MUST be `value:` with a whole number, 0 or more.

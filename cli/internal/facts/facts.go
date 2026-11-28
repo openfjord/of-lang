@@ -121,10 +121,24 @@ func readTest(w model.World, pkg model.Package, scope map[string]model.Ref, path
 	if !ok {
 		return t
 	}
+	t.Graph, t.Facts = readList(w, pkg, scope, path, e.Name, "facts", n, ds)
+	return t
+}
+
+// ReadList reads a list of facts that belong to one statement of a test
+// file alone: the facts of a test, or the facts that a question is given in
+// place of a file. key is the key that holds the list.
+func ReadList(l load.Loaded, f File, owner, key string, n *yaml.Node, ds *[]diag.Diagnostic) (engine.Graph, int) {
+	return readList(l.World, l.World.Packages[l.World.Root], f.Scope, f.Path, owner, key, n, ds)
+}
+
+func readList(w model.World, pkg model.Package, scope map[string]model.Ref, path, owner, key string, n *yaml.Node, ds *[]diag.Diagnostic) (engine.Graph, int) {
+	g := engine.NewGraph()
+	count := 0
 	pos := source.PosOf(path, n)
 	if n.Kind != yaml.SequenceNode {
-		*ds = append(*ds, diag.New(pos, "facts of %s is a list of facts, each with name, kind, fields and links (TS19)", e.Name))
-		return t
+		*ds = append(*ds, diag.New(pos, "%s of %s is a list of facts, each with name, kind, fields and links (TS19)", key, owner))
+		return g, 0
 	}
 	var links []factLink
 	seen := map[string]bool{}
@@ -134,16 +148,16 @@ func readTest(w model.World, pkg model.Package, scope map[string]model.Ref, path
 			continue
 		}
 		if p, ok := pair(fm, "is"); ok {
-			*ds = append(*ds, diag.New(p.Pos, "a fact under facts needs no is:; everything under facts is a fact (TS19)"))
+			*ds = append(*ds, diag.New(p.Pos, "a fact under %s needs no is:; everything under %s is a fact (TS19)", key, key))
 		}
-		allow(fm, []string{"is", "name", "kind", "fields", "links"}, "a fact of a test has name, kind, fields and links", "TS19", ds)
+		allow(fm, []string{"is", "name", "kind", "fields", "links"}, "a fact of "+owner+" has name, kind, fields and links", "TS19", ds)
 		name, ok := source.GetScalar(fm, "name", ds)
 		if !ok || name == "" {
-			*ds = append(*ds, diag.New(fm.Pos, "a fact under facts needs name: (TS19)"))
+			*ds = append(*ds, diag.New(fm.Pos, "a fact under %s needs name: (TS19)", key))
 			continue
 		}
 		if seen[name] {
-			*ds = append(*ds, diag.New(fm.Pos, "%s is already a fact of %s (TS19)", name, e.Name))
+			*ds = append(*ds, diag.New(fm.Pos, "%s is already a fact of %s (TS19)", name, owner))
 			continue
 		}
 		seen[name] = true
@@ -151,11 +165,11 @@ func readTest(w model.World, pkg model.Package, scope map[string]model.Ref, path
 			*ds = append(*ds, diag.New(fm.Pos, "%s is the name of the definition %s in package %s, also when case is ignored; facts need their own names (FL8)", name, other, pkg.Name))
 			continue
 		}
-		t.Facts++
-		links = append(links, readFact(w, scope, path, &t.Graph, name, fm.Pos, fm, ds)...)
+		count++
+		links = append(links, readFact(w, scope, path, &g, name, fm.Pos, fm, ds)...)
 	}
-	addLinks(&t.Graph, links, "a fact of "+e.Name, ds)
-	return t
+	addLinks(&g, links, "a fact of "+owner, ds)
+	return g, count
 }
 
 func allow(m source.Map, allowed []string, what, rule string, ds *[]diag.Diagnostic) {

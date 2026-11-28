@@ -260,11 +260,35 @@ func TestTestsAndExamples(t *testing.T) {
 		},
 		{
 			name: "question without given", change: [3]string{tests, "  given: file:../examples/busy-week.of.yaml\n", ""},
-			command: "test", want: "question whoHasBorrowedDune needs given: file: and a file of facts in examples/ (TS20)",
+			command: "test", want: "question whoHasBorrowedDune needs given: file: and a file of facts in examples/, or a list of facts (TS20)",
 		},
 		{
 			name: "question given a test file", change: [3]string{tests, "file:../examples/busy-week.of.yaml", "file:loans.of.yaml"},
-			command: "test", want: `given: is file: and the path of a file of facts in the examples/ folder of the package, not "file:loans.of.yaml" (TS20)`,
+			command: "test", want: `given: is file: and the path of a file of facts in the examples/ folder of the package, or a list of facts, not "file:loans.of.yaml" (TS20)`,
+		},
+		{
+			name: "question given its own facts", change: [3]string{tests, "  given: file:../examples/busy-week.of.yaml\n", "  given:\n    - name: book/dune\n      kind: Book\n      fields: { title: Dune }\n    - name: member/ana\n      kind: Member\n    - name: loan/1\n      kind: Loan\n      links:\n        lentBook: book/dune\n        borrowedBy: member/ana\n"},
+			command: "test", want: "3 passed, 0 failed",
+		},
+		{
+			name: "question given its own facts, with another answer", change: [3]string{tests, "  given: file:../examples/busy-week.of.yaml\n", "  given:\n    - name: book/dune\n      kind: Book\n      fields: { title: Dune }\n    - name: member/ana\n      kind: Member\n    - name: loan/1\n      kind: Loan\n      links:\n        lentBook: book/dune\n        borrowedBy: member/ana\n    - name: member/ben\n      kind: Member\n    - name: loan/2\n      kind: Loan\n      links:\n        lentBook: book/dune\n        borrowedBy: member/ben\n"},
+			command: "test", want: "$member: expected [member/ana], got [member/ana, member/ben]",
+		},
+		{
+			name: "question given a fact that says is", change: [3]string{tests, "  given: file:../examples/busy-week.of.yaml\n", "  given:\n    - name: member/ana\n      is: Fact\n      kind: Member\n"},
+			command: "test", want: "a fact under given needs no is:; everything under given is a fact (TS19)",
+		},
+		{
+			name: "question given a link to a fact it does not have", change: [3]string{tests, "  given: file:../examples/busy-week.of.yaml\n", "  given:\n    - name: loan/1\n      kind: Loan\n      links:\n        lentBook: book/dune\n"},
+			command: "test", want: "book/dune is not a fact of whoHasBorrowedDune (FC5)",
+		},
+		{
+			name: "question given its own facts, with an id that is not one", change: [3]string{tests, "  given: file:../examples/busy-week.of.yaml\n", "  given:\n    - name: member/ana\n      kind: Member\n"},
+			command: "test", want: "book/dune is not a kind, and not a fact given to whoHasBorrowedDune (TS6)",
+		},
+		{
+			name: "question given a map", change: [3]string{tests, "  given: file:../examples/busy-week.of.yaml\n", "  given: { file: x }\n"},
+			command: "test", want: "of the package, or a list of facts (TS20)",
 		},
 		{
 			name: "question with an id that is not a fact", change: [3]string{tests, "to:   book/dune", "to:   book/emma"},

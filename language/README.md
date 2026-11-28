@@ -128,7 +128,7 @@ Thus, an error from the tool can identify the rule that it enforces.
 | **fact** | a stated thing with its fields and links; a file of facts in `examples/` holds facts, and so does each test, under `facts` |
 | **derived fact** | a fact that nobody stated: a derivative adds it, or the `under` or `chains` key of a link implies it; tests can expect one, but no file declares one |
 | **test** | its own facts with what they must derive and reject, or what the definitions must derive about kinds and links |
-| **question** | a match over a file of facts in `examples/`, with the answer it expects |
+| **question** | a match over a file of facts in `examples/`, or over facts of its own, with the answer it expects |
 | **derived term** | what the definitions derive about kinds and links, with no facts: a public service is a service, and a write link implies a use link; tests can expect one |
 | **pending change** | the statements that a change adds, removes or updates, marked in the files until somebody accepts or rejects the change; one for each package at most |
 

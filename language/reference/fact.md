@@ -13,7 +13,9 @@ files contain are stated facts. A package states facts in two places:
   in it is a statement with `is: Fact`. A [question](test.md#questions)
   asks about a file of facts, and `of-lang run` runs the rules over one.
 - A **test** in `tests/` holds its own facts under `facts`
-  ([tests](test.md#examples)). Those facts belong to that test alone.
+  ([tests](test.md#examples)). Those facts belong to that test alone. A
+  [question](test.md#questions) can hold its own facts in the same form,
+  under `given`.
 
 Facts that derivatives add are [derived](#derived-facts). Facts that running
 systems write are deferred

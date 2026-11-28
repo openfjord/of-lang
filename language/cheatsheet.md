@@ -278,6 +278,17 @@ whichPublicServicesHandlePersonalData:
   filter: [ ... ]
   expect:
     $service: [service/checkout]
+
+# tests/questions/which-services-does-checkout-need.of.yaml — facts of the question's own
+whichServicesDoesCheckoutNeed:
+  is: Question
+  asks: Which services does the checkout service need, directly or through other services?
+  given:                                 # or a list of facts, as under facts of a test
+    - { name: service/checkout, kind: Service, fields: { ... }, links: { dependsOn: service/orders } }
+    - { name: service/orders, kind: Service, fields: { ... } }
+  match: [ ... ]
+  expect:
+    $needed: [service/orders]
 ```
 
 ## Pending changes

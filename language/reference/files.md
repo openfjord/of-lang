@@ -106,7 +106,7 @@ includes keys that a later version of the language adds.
   `Constraint`, `Derivative` or `Doc`. Statements in `examples/` MUST be
   `Fact`. Statements in `tests/` MUST be `Test` or `Question`. A fact that a
   test uses goes under the `facts` of that test ([tests](test.md#examples)),
-  and is not a statement.
+  or under the `given` of a question, and is not a statement.
 - **FL5.** A statement MUST NOT be named `import`.
 
 ## Names

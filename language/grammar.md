@@ -342,14 +342,14 @@ Rejected     ::= ConstraintRef
 
 Question     ::= { is: "Question" } & QuestionBody & Pending(QuestionBody)
 QuestionBody ::= { asks: Text,                           (* no "$" word *)
-                   given: FileSource,                    (* a file in examples/ *)
+                   given: FileSource | list(TestFact),   (* a file in examples/, or facts of its own *)
                    match: QuestionMatch,
                    filter?: Conditions,
                    expect: map(Var, list(FactId)) }
 ```
 
-`QuestionMatch` is `Match`, but an `End` can also be the id of a fact
-of the given file, as in `to: book/dune`:
+`QuestionMatch` is `Match`, but an `End` can also be the id of one of
+the given facts, as in `to: book/dune`:
 
 ```ebnf
 QuestionMatch ::= (* Match, with End ::= Var | KindRef | FactId *)

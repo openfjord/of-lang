@@ -382,28 +382,16 @@ func runQuestion(l load.Loaded, strata [][]model.QName, f facts.File, e source.E
 		vars = append(vars, p.Key)
 	}
 	*ds = append(*ds, check.Statement(l.World, st, vars)...)
-	gn, ok := source.GetScalar(m, "given", ds)
-	if !ok {
-		*ds = append(*ds, diag.New(m.Pos, "question %s needs given: file: and a file of facts in examples/ (TS20)", e.Name))
-		return o, nil
-	}
-	rel, found := strings.CutPrefix(gn, "file:")
-	path := filepath.Join(filepath.Dir(f.Path), rel)
-	if !found || !facts.InExamples(l.World.Packages[l.World.Root], path) {
-		*ds = append(*ds, diag.New(m.Pos, "given: is file: and the path of a file of facts in the examples/ folder of the package, not %q (TS20)", gn))
-		return o, nil
-	}
-	given, gds, err := facts.Read(l, path)
-	if err != nil {
+	given, where, ok, err := givenFacts(l, f, e.Name, m, ds)
+	if err != nil || !ok {
 		return o, err
 	}
-	*ds = append(*ds, gds...)
 	for _, id := range endIDs(st.Match) {
-		if !engine.HasNode(given.Graph, id.ID) {
-			*ds = append(*ds, diag.New(id.Pos, "%s is not a kind, and not a fact in %s (TS6)", id.ID, gn))
+		if !engine.HasNode(given, id.ID) {
+			*ds = append(*ds, diag.New(id.Pos, "%s is not a kind, and not a fact %s (TS6)", id.ID, where))
 		}
 	}
-	res := engine.Run(l.World, strata, given.Graph)
+	res := engine.Run(l.World, strata, given)
 	answers := Answers(l.World, res.Graph, st, vars)
 	for _, p := range em.Pairs {
 		if !slices.Contains(vars, p.Key) {
@@ -417,6 +405,38 @@ func runQuestion(l load.Loaded, strata [][]model.QName, f facts.File, e source.E
 		}
 	}
 	return o, nil
+}
+
+// givenFacts reads what a question is given: file: and a file of facts in
+// examples/, or a list of facts that belong to the question alone. where
+// tells where the facts are, for messages.
+func givenFacts(l load.Loaded, f facts.File, name string, m source.Map, ds *[]diag.Diagnostic) (g engine.Graph, where string, ok bool, err error) {
+	n, ok := source.Get(m, "given")
+	if !ok {
+		*ds = append(*ds, diag.New(m.Pos, "question %s needs given: file: and a file of facts in examples/, or a list of facts (TS20)", name))
+		return g, "", false, nil
+	}
+	if n.Kind == yaml.SequenceNode {
+		g, _ = facts.ReadList(l, f, name, "given", n, ds)
+		return g, "given to " + name, true, nil
+	}
+	const want = "given: is file: and the path of a file of facts in the examples/ folder of the package, or a list of facts"
+	if n.Kind != yaml.ScalarNode {
+		*ds = append(*ds, diag.New(source.PosOf(f.Path, n), "%s (TS20)", want))
+		return g, "", false, nil
+	}
+	rel, found := strings.CutPrefix(n.Value, "file:")
+	path := filepath.Join(filepath.Dir(f.Path), rel)
+	if !found || !facts.InExamples(l.World.Packages[l.World.Root], path) {
+		*ds = append(*ds, diag.New(source.PosOf(f.Path, n), "%s, not %q (TS20)", want, n.Value))
+		return g, "", false, nil
+	}
+	file, gds, err := facts.Read(l, path)
+	if err != nil {
+		return g, "", false, err
+	}
+	*ds = append(*ds, gds...)
+	return file.Graph, "in " + n.Value, true, nil
 }
 
 // endIDs returns the link ends of a block, and of its nested blocks, that
