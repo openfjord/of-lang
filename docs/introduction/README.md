@@ -34,9 +34,8 @@ idea.
 11. [Share the package](11-share-the-package.md)
 
 Each step ends with what you can ask the tool about the package at that
-point. Most of these commands are planned, and the tool does not have them
-yet. [The planned commands](../../cli/README.md#planned-commands) tells what
-the tool has today for each one.
+point: the commands, and what they print. [The tool's
+page](../../cli/README.md#commands) tells more about each command.
 
 ## The package after each step
 

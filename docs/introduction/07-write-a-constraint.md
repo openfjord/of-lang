@@ -132,7 +132,6 @@ directly. With it, the pattern also finds A → B → C → A.
 
 **Which rules does the model enforce?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
 ```console
 $ of-lang rules
 referenceBookIsNotLent        A reference book must not be lent, because it stays in the building.
@@ -144,7 +143,6 @@ Loan: borrowedBy              exactly 1
 
 **What's wrong with a file that lends the atlas?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
 ```console
 $ of-lang check examples/atlas-lent.of.yaml
 ✗ referenceBookIsNotLent

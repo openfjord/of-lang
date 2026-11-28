@@ -59,7 +59,6 @@ What `expect` can say:
 
 **Do the rules behave as intended?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
 ```console
 $ of-lang test
 ✓ lendingAReferenceBook   rejected by referenceBookIsNotLent, as expected
@@ -68,11 +67,11 @@ $ of-lang test
 
 **Which rules aren't tested yet?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
 ```console
 $ of-lang test --coverage
 referenceBookIsNotLent        broken by 1 test, passed by none
 memberHoldsAtMostThreeLoans   no tests
+sequelsDoNotLoop              no tests
 memberHasBorrowedBook         no tests
 ```
 

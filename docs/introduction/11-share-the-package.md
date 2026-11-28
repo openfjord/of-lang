@@ -40,7 +40,6 @@ import:
 
 **What does this package offer other packages?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
 ```console
 $ of-lang exports
 kinds:       Book, ReferenceBook, Member, PremiumMember, Loan, Borrower
@@ -50,7 +49,7 @@ valueTypes:  Genre, Isbn
 
 **What does another package use from it?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
+<!-- snippet: skip, the output in the other package, which the tutorial does not have -->
 ```console
 $ of-lang deps
 @acme/library ^0.1   uses Book, Member

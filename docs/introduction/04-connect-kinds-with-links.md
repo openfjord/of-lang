@@ -55,7 +55,6 @@ Ana was referred by Cy.
 
 **What must a loan be connected to?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
 ```console
 $ of-lang explain Loan
 Loan (Kind)
@@ -63,13 +62,12 @@ Loan (Kind)
   fields:
     due          string    required
   links:
-    lentBook     exactly 1   a Loan is for a Book
+    lentBook     exactly 1   a Loan is for the book a Book
     borrowedBy   exactly 1   a Loan is borrowed by a Member
 ```
 
 **How is a member connected to a book?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
 ```console
 $ of-lang path Member Book
 Member  —hasLoan→  Loan  —lentBook→  Book

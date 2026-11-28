@@ -43,7 +43,6 @@ Member:
 
 **What kinds of thing does the model know about?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
 ```console
 $ of-lang kinds
 Book     A title the library holds. Copies of it may be lent.
@@ -52,7 +51,6 @@ Member   A person with a library card.
 
 **What is a Book?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
 ```console
 $ of-lang explain Book
 Book (Kind)

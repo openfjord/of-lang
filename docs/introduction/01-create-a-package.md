@@ -74,7 +74,6 @@ name and an `is:` line saying what sort of entry it is.
 
 **What is this package?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
 ```console
 $ of-lang info
 @acme/library 0.1.0

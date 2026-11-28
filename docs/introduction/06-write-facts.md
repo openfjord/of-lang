@@ -48,7 +48,6 @@ link counts.
 
 **Are these facts valid?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
 ```console
 $ of-lang check examples/busy-week.of.yaml
 3 facts, 0 problems
@@ -56,7 +55,6 @@ $ of-lang check examples/busy-week.of.yaml
 
 **What does this fact say?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
 ```console
 $ of-lang show loan/1
 loan/1 is a Loan
@@ -67,7 +65,7 @@ loan/1 is a Loan
 
 **What if a loan names no book?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
+<!-- snippet: skip, the output for a copy of the file where loan/1 has no lentBook, and the file does not import it -->
 ```console
 $ of-lang check examples/busy-week.of.yaml
 ✗ loan/1 must have exactly 1 lentBook, and has 0

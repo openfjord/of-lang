@@ -36,7 +36,6 @@ Define `hasBorrowed` as a Link like any other. Nobody writes it by hand.
 
 **What do we know about Ana now?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
 ```console
 $ of-lang show member/ana
 member/ana is a Member
@@ -47,7 +46,6 @@ member/ana is a Member
 
 **Why does the model think Ana borrowed Dune?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
 ```console
 $ of-lang why member/ana hasBorrowed book/dune
 member/ana has borrowed book/dune

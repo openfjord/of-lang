@@ -76,7 +76,6 @@ can ask about too.
 
 **Who has borrowed Dune?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
 ```console
 $ of-lang ask whoHasBorrowedDune
 Which members have borrowed Dune?
@@ -85,7 +84,6 @@ Which members have borrowed Dune?
 
 **Is the answer still the one we pinned?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
 ```console
 $ of-lang test
 ✓ lendingAReferenceBook   rejected by referenceBookIsNotLent, as expected

@@ -37,7 +37,6 @@ Use them as field types on `Book`:
 
 **Which genres can a book have?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
 ```console
 $ of-lang explain Genre
 Genre (ValueType)
@@ -47,7 +46,6 @@ Genre (ValueType)
 
 **Is this a valid ISBN?**
 
-<!-- snippet: skip, a planned command that the tool does not have yet -->
 ```console
 $ of-lang validate Isbn 978044101359
 ✗ "978044101359" is not an Isbn: it must match ^[0-9]{13}$
