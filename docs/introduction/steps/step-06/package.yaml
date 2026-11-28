@@ -1,4 +1,5 @@
-package: "@bistro/kitchen"
+package: "@acme/library"
 version: 0.1.0
-owner: kitchen
-rdfNamespace: kitchen
+authors:
+  - Ana Lima <ana@acme.example>
+rdfNamespace: library

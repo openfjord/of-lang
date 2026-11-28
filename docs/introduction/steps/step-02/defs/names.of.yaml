@@ -1,6 +1,0 @@
-Name:
-  is: ValueType
-  definition: A lowercase identifier for stations, recipes, ingredients and allergens.
-  type: string
-  pattern: "^[a-z][a-z0-9_]*$"
-  maxLength: 63

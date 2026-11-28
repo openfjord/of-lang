@@ -1,0 +1,147 @@
+Book:
+  is: Kind
+  definition: A title the library holds. Copies of it may be lent.
+  examples: [Dune, The Hobbit]
+  notExamples:
+    - a magazine issue, which the library never lends
+  fields:
+    title:  { type: string }
+    pages:  { type: integer }
+    series: { type: string, optional: true }
+    isbn:  { type: Isbn }
+    genre: { type: Genre, default: fiction }
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+  fields:
+    name: { type: string }
+
+Genre:
+  is: ValueType
+  definition: The shelf section a book is filed under.
+  type: string
+  enum: [fiction, history, science, reference]
+
+Isbn:
+  is: ValueType
+  definition: The 13-digit number printed on a book.
+  type: string
+  pattern: "^[0-9]{13}$"
+
+Loan:
+  is: Kind
+  definition: One book lent to one member until a due date.
+  fields:
+    due: { type: string }
+  links:
+    lentBook:   exactly 1
+    borrowedBy: exactly 1
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for the book {to}"
+  definition: The book that the loan lends out.
+
+borrowedBy:
+  is: Link
+  from: Loan
+  to: Borrower
+  reads: "{from} is borrowed by {to}"
+  definition: The member who took the book home.
+  inverse: hasLoan
+
+ReferenceBook:
+  is: Kind
+  extends: Book
+  definition: A book that must stay in the building.
+
+PremiumMember:
+  is: Kind
+  extends: Member
+  definition: A member who pays for a higher loan limit.
+
+Borrower:
+  is: Kind
+  definition: Anyone who can take a loan.
+  oneOf: [Member, PartnerLibrary]
+
+PartnerLibrary:
+  is: Kind
+  definition: Another library that borrows books on behalf of its own readers.
+  fields:
+    name: { type: string }
+
+referenceBookIsNotLent:
+  is: Constraint
+  says: A reference book must not be lent, because it stays in the building.
+  match:
+    - kind: { name: ReferenceBook, as: $book }
+    - kind: { name: Loan, as: $loan }
+    - link: lentBook
+      from: $loan
+      to:   $book
+  message: "{$book} is a reference book, so {$loan} must not lend it."
+
+memberHoldsAtMostThreeLoans:
+  is: Constraint
+  says: A member must not hold more than three loans at once, unless they are a premium member.
+  match:
+    - kind: { name: Member, as: $member }
+  filter:
+    - count:
+        match:
+          - link: borrowedBy
+            from: Loan
+            to:   $member
+      is above:
+        value: 3
+  unless:
+    - node: $member
+      is a: PremiumMember
+  message: "{$member} holds more than three loans and is not a premium member."
+
+sequelOf:
+  is: Link
+  from: Book
+  to: Book
+  reads: "{from} is a sequel of {to}"
+  definition: The book in the same series that this book follows.
+
+sequelsDoNotLoop:
+  is: Constraint
+  says: A book must not be a sequel of itself, directly or through other books.
+  match:
+    - kind: { name: Book, as: $book }
+    - link: sequelOf
+      from: $book
+      to:   $book
+      repeated: true
+  message: "{$book} is, through its sequels, a sequel of itself."
+
+memberHasBorrowedBook:
+  is: Derivative
+  says: A member has borrowed each book that one of their loans lends.
+  match:
+    - kind: { name: Member, as: $member }
+    - kind: { name: Book, as: $book }
+    - kind: { name: Loan, as: $loan }
+    - link: borrowedBy
+      from: $loan
+      to:   $member
+    - link: lentBook
+      from: $loan
+      to:   $book
+  derive:
+    - link: hasBorrowed
+      from: $member
+      to:   $book
+
+hasBorrowed:
+  is: Link
+  from: Member
+  to: Book
+  reads: "{from} has borrowed {to}"
+  definition: The member took the book home on one of their loans.

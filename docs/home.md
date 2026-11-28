@@ -78,7 +78,7 @@ dependsOn:
 come from.
 
 ```yaml
-# depends-on/tests/facts.of.yaml
+# depends-on/examples/facts.of.yaml
 import:
   - from: file:../defs/services.of.yaml
     use: [Service, dependsOn]
@@ -103,7 +103,7 @@ service/checkout:
 **3. The answer.** No fact says that checkout depends on the database.
 
 ```console
-$ of-lang run depends-on depends-on/tests/facts.of.yaml
+$ of-lang run depends-on depends-on/examples/facts.of.yaml
 derived:
   service/checkout depends on service/database  (chains)
 rejected:
@@ -113,10 +113,10 @@ rejected:
 **4. The reason.**
 
 ```console
-$ of-lang explain depends-on depends-on/tests/facts.of.yaml service/checkout dependsOn service/database
+$ of-lang explain depends-on depends-on/examples/facts.of.yaml service/checkout dependsOn service/database
 service/checkout depends on service/database  (chains)
-    service/checkout depends on service/orders  (written at depends-on/tests/facts.of.yaml:19:5)
-    service/orders depends on service/database  (written at depends-on/tests/facts.of.yaml:13:5)
+    service/checkout depends on service/orders  (written at depends-on/examples/facts.of.yaml:19:5)
+    service/orders depends on service/database  (written at depends-on/examples/facts.of.yaml:13:5)
 ```
 
 The package is in [`examples/quickstart/depends-on`](../examples/quickstart/depends-on/).
@@ -140,8 +140,9 @@ brew install openfjord/tap/of-lang
 Or download a binary for macOS or Linux from the
 [releases](https://github.com/openfjord/of-lang/releases).
 
-- [The introduction](introduction/README.md) builds one model in eight
-  chapters. Each chapter is a question, and ends with the answer of the tool.
+- [The tutorial](introduction/README.md) builds a model of a lending library
+  in eleven steps. Each step adds one idea, and ends with what you can ask
+  the tool.
 - [The language by example](by-example/README.md) has one short page for each
   thing in the language, with the text next to the code.
 - [The language specification](../language/README.md) tells what the language

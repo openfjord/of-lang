@@ -26,7 +26,9 @@ version starts a new file, and gets a line in
 ## Snippets in the reference
 
 Every YAML snippet in `language/reference/` is a file of the platform
-example, `examples/platform`, or a part of one. It starts with a comment that
+example, `examples/platform`, or a part of one. A snippet that is not, such
+as the forms of a key, carries the mark `<!-- snippet: skip, why -->` on the
+line before it. It starts with a comment that
 names the file, such as `# defs/service.of.yaml`. A statement that the
 platform example has must be the same in the snippet, and a new statement must keep the package valid. Check
 them with:
@@ -82,38 +84,45 @@ Add each new page to the list in `docs/by-example/README.md`, under the
 heading of its group. The list also sets the place of the page in the
 navigation of the site, and each heading is a group there.
 
-## The introduction
+## The tutorial
 
-The eight chapters in `docs/introduction/` grow the restaurant package one
-result at a time. Each chapter is one question that the kitchen wants an
-answer to, such as "Which dishes contain nuts?". Its title gives the result
-in general words, such as "Ask a question": it names neither the
-restaurant nor a part of the language. The chapter opens with the question
-of the kitchen. The chapter adds to the package
-only what the answer needs, explains each part of the language where the
-answer first needs it, and shows the answer of the tool.
+The eleven steps in `docs/introduction/` grow the library package one idea at
+a time. Each step is one page, and ends with a "What you can ask now"
+section: the questions that the package can answer at that point, with the
+command and its output.
 
-`steps/step-NN` holds the package as it is after chapter `NN`, and the last
-one has exactly the files of `examples/restaurant`. An earlier package is
-that package with less in it: a chapter adds files, statements, and keys to
-statements, and a reader never meets a statement before the chapter that
-explains it. A file of facts must hold a test, so the first test starts
-small and gets its full form in chapter 4.
+`steps/step-NN` holds the package as it is after step `NN`, and the last one
+has exactly the files of `examples/library`. An earlier package is that
+package with less in it: a step adds files, statements, and keys to
+statements.
 
-A chapter is prose with snippets between the paragraphs. Each YAML snippet
-starts with a comment that names its file, such as `# defs/recipe.of.yaml`,
-and shows whole statements. Each statement, import block and manifest key
-that a snippet shows must be the same as in the package of its chapter. A
-statement with a pending change follows the rule for the reference: the
-version without the change must be the same. Tool output goes in a `console`
-block, with the command and what it prints.
+Each YAML snippet starts with a comment that names its file, such as
+`# defs/library.of.yaml`, and shows whole statements. Each statement, import
+block and manifest key that a snippet shows must be the same as in the
+package of its step. A statement with a pending change follows the rule for
+the reference: the version without the change must be the same. Tool output
+goes in a `console` block, with one `of-lang` command and what it prints, and
+the command must print that output when it runs in the package of the step.
 
-The snippets check compares each chapter with its package, compares the last
-package with `examples/restaurant`, and runs `of-lang check` and `of-lang
-test` on each package. The packages find `@bistro/suppliers` in `examples/`.
+A snippet that the check cannot compare carries a mark on the line before
+it:
 
-Add each new chapter to the list in `docs/introduction/README.md`, which
-also sets its place in the navigation of the site.
+- `<!-- snippet: skip, why -->`: the check skips the block. Use it for the
+  output of a command that the tool does not have yet (see
+  [the planned commands](cli/README.md#planned-commands)), for an earlier
+  version of a statement that a later snippet replaces, and for a file of a
+  different package. Do not remove such a snippet: when the tool gets the
+  command, remove the mark.
+- `<!-- snippet: part, why -->`: the block shows some lines of one file,
+  after the comment that names it. The lines must be in the file in the same
+  order, with no line between them.
+
+The snippets check compares each step with its package, compares the last
+package with `examples/library`, and runs `of-lang check` and `of-lang test`
+on each package.
+
+Add each new step to the list in `docs/introduction/README.md`, which also
+sets its place in the navigation of the site.
 
 ## The site
 

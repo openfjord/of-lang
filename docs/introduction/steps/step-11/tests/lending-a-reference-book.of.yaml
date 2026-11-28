@@ -1,0 +1,23 @@
+import:
+  - from: file:../defs/library.of.yaml
+    use: [ReferenceBook, Member, Loan, lentBook, borrowedBy, referenceBookIsNotLent]
+
+lendingAReferenceBook:
+  is: Test
+  says: Ana borrows an atlas, which is a reference book. The loan breaks the rule.
+  facts:
+    - name: book/atlas
+      kind: ReferenceBook
+      fields: { title: World Atlas, isbn: "9780000000001", pages: 300 }
+    - name: member/ana
+      kind: Member
+      fields: { name: Ana }
+    - name: loan/2
+      kind: Loan
+      fields: { due: 2026-12-20 }
+      links:
+        lentBook: book/atlas
+        borrowedBy: member/ana
+  expect:
+    rejected:
+      - referenceBookIsNotLent

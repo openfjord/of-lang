@@ -1,58 +1,49 @@
 ---
-title: Introduction — The OpenFjord modeling language
+title: Tutorial — The OpenFjord modeling language
 ---
 
-# Introduction to the OpenFjord modeling language
+# The of-lang tutorial
 
 > Part of [the OpenFjord modeling language](../../language/README.md).
 
-The introduction teaches the language with one package: the kitchen of a
-small restaurant. Each chapter is one question that the kitchen wants an
-answer to. The chapter adds to the package only what the answer needs, and
-then shows the answer that the tool gives. After the last chapter, the
-package is the same as [the example package](../../examples/restaurant/).
+Modelling a lending library, one building block at a time.
 
-Read the chapters in order. Each chapter uses only what the chapters before
-it explain.
+of-lang is a language for describing a domain precisely: which things exist
+in it, how they connect, and which rules they must follow. You write it in
+YAML, a plain-text format of indented `key: value` lines. A program called a
+checker compares a description against its rules and reports every break.
 
-1. [Get an answer](01-get-an-answer.md). Does
-   the margherita contain nuts? The tool gives the answer, and each step
-   that leads to it.
-2. [Ask a question](02-ask-a-question.md). Which dishes contain
-   nuts? The answer follows each change to a recipe.
-3. [Enforce a rule](03-enforce-a-rule.md). A menu
-   hides an allergen. The tool rejects it, with a message that tells which
-   warning is missing.
-4. [Trace dependencies](04-trace-dependencies.md). What stops when
-   the sauce station closes? The tool finds each station that depends on
-   it.
-5. [Find shared parts](05-find-shared-parts.md). Which
-   recipes need extra care? The tool finds the recipes that many dishes
-   share.
-6. [Compare values](06-compare-values.md). Is the food kept
-   cold enough? The tool rejects a batch in a storage zone that is too
-   warm.
-7. [Share a model](07-share-a-model.md). The kitchen
-   and purchasing have two packages, and the tool checks them together.
-8. [Change a rule](08-change-a-rule.md). The owner sees the kitchen
-   with the change and without it, and then accepts or rejects the change.
+Everything belongs to one of two layers:
 
-## The package after each chapter
+- **The model** says what *can* exist and what's allowed.
+- **Facts** say what *does* exist in a particular case.
 
-The folder [`steps/`](steps/) holds the package as it is after each chapter:
-`steps/step-01` after chapter 1, `steps/step-02` after chapter 2, and so on. Each one
-is a full package that the tool accepts. `steps/step-08` holds the same files as
-the example package.
+In this tutorial you'll build a small model of a library. Each step adds one
+idea.
 
-The chapters show the tool, `of-lang`, at work. To run the same commands,
-[install the tool](../../cli/README.md#install), get a clone of the
-repository, and go to the `steps` folder:
+1. [Create a package](01-create-a-package.md)
+2. [Define a Kind](02-define-a-kind.md)
+3. [Shape values with a ValueType](03-shape-values-with-a-value-type.md)
+4. [Connect Kinds with Links](04-connect-kinds-with-links.md)
+5. [Special cases and alternatives](05-special-cases-and-alternatives.md)
+6. [Write Facts](06-write-facts.md)
+7. [Write a Constraint](07-write-a-constraint.md)
+8. [Infer with a Derivative](08-infer-with-a-derivative.md)
+9. [Prove the rules with Tests](09-prove-the-rules-with-tests.md)
+10. [Ask a Question](10-ask-a-question.md)
+11. [Share the package](11-share-the-package.md)
 
-```console
-$ cd docs/introduction/steps
-$ of-lang check step-01
-ok
-```
+Each step ends with what you can ask the tool about the package at that
+point. Most of these commands are planned, and the tool does not have them
+yet. [The planned commands](../../cli/README.md#planned-commands) tells what
+the tool has today for each one.
+
+## The package after each step
+
+The folder [`steps/`](steps/) holds the package as it is after each step:
+`steps/step-01` after step 1, `steps/step-02` after step 2, and so on. Each
+one is a full package that the tool accepts. `steps/step-11` holds the same
+files as [the example package](../../examples/library/).
 
 ## Other ways to learn
 

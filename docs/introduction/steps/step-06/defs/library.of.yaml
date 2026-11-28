@@ -1,0 +1,75 @@
+Book:
+  is: Kind
+  definition: A title the library holds. Copies of it may be lent.
+  examples: [Dune, The Hobbit]
+  notExamples:
+    - a magazine issue, which the library never lends
+  fields:
+    title:  { type: string }
+    pages:  { type: integer }
+    series: { type: string, optional: true }
+    isbn:  { type: Isbn }
+    genre: { type: Genre, default: fiction }
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+  fields:
+    name: { type: string }
+
+Genre:
+  is: ValueType
+  definition: The shelf section a book is filed under.
+  type: string
+  enum: [fiction, history, science, reference]
+
+Isbn:
+  is: ValueType
+  definition: The 13-digit number printed on a book.
+  type: string
+  pattern: "^[0-9]{13}$"
+
+Loan:
+  is: Kind
+  definition: One book lent to one member until a due date.
+  fields:
+    due: { type: string }
+  links:
+    lentBook:   exactly 1
+    borrowedBy: exactly 1
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for the book {to}"
+  definition: The book that the loan lends out.
+
+borrowedBy:
+  is: Link
+  from: Loan
+  to: Borrower
+  reads: "{from} is borrowed by {to}"
+  definition: The member who took the book home.
+  inverse: hasLoan
+
+ReferenceBook:
+  is: Kind
+  extends: Book
+  definition: A book that must stay in the building.
+
+PremiumMember:
+  is: Kind
+  extends: Member
+  definition: A member who pays for a higher loan limit.
+
+Borrower:
+  is: Kind
+  definition: Anyone who can take a loan.
+  oneOf: [Member, PartnerLibrary]
+
+PartnerLibrary:
+  is: Kind
+  definition: Another library that borrows books on behalf of its own readers.
+  fields:
+    name: { type: string }

@@ -1,0 +1,26 @@
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book, Member, Loan, lentBook, borrowedBy]
+
+book/dune:
+  is: Fact
+  kind: Book
+  fields:
+    title: Dune
+    isbn: "9780441013593"
+    pages: 412
+
+member/ana:
+  is: Fact
+  kind: Member
+  fields:
+    name: Ana
+
+loan/1:
+  is: Fact
+  kind: Loan
+  fields:
+    due: 2026-12-15
+  links:
+    lentBook: book/dune
+    borrowedBy: member/ana

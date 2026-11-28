@@ -129,7 +129,7 @@ class Section:
 SECTIONS = (
     Section("", pages=(HOME, "language/README.md")),
     Section(
-        "Introduction",
+        "Tutorial",
         pages=("docs/introduction/README.md",),
         index="docs/introduction/README.md",
         folder="docs/introduction/",

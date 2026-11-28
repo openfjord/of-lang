@@ -46,7 +46,7 @@ dependsOn:
 The facts give three services:
 
 ```yaml
-# depends-on/tests/facts.of.yaml
+# depends-on/examples/facts.of.yaml
 import:
   - from: file:../defs/services.of.yaml
     use: [Service, dependsOn]
@@ -71,7 +71,7 @@ service/checkout:
 No fact says that checkout depends on the database. The tool concludes it:
 
 ```console
-$ of-lang run depends-on depends-on/tests/facts.of.yaml
+$ of-lang run depends-on depends-on/examples/facts.of.yaml
 derived:
   service/checkout depends on service/database  (chains)
 rejected:
@@ -83,7 +83,7 @@ The package is in [`examples/quickstart/depends-on`](examples/quickstart/depends
 ## Read more
 
 - [What it is and what it is good for](https://lang.openfjord.io/)
-- [The introduction](https://lang.openfjord.io/docs/introduction/), in eight chapters
+- [The tutorial](https://lang.openfjord.io/docs/introduction/), in eleven steps
 - [The language by example](https://lang.openfjord.io/docs/by-example/)
 - [The reference](https://lang.openfjord.io/language/)
 - [The `of-lang` tool](cli/README.md)

@@ -1,0 +1,16 @@
+Book:
+  is: Kind
+  definition: A title the library holds. Copies of it may be lent.
+  examples: [Dune, The Hobbit]
+  notExamples:
+    - a magazine issue, which the library never lends
+  fields:
+    title:  { type: string }
+    pages:  { type: integer }
+    series: { type: string, optional: true }
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+  fields:
+    name: { type: string }
