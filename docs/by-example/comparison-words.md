@@ -213,9 +213,9 @@ whichServicesHaveNoTeamToCall:
 
 ```console
 $ of-lang test comparison-words
-pass  question whichServicesAreLiveOrInBeta  (comparison-words/tests/questions/which-services-are-live-or-in-beta.of.yaml)
-pass  question whichServicesArePublic  (comparison-words/tests/questions/which-services-are-public.of.yaml)
-pass  question whichServicesHaveNoTeamToCall  (comparison-words/tests/questions/which-services-have-no-team-to-call.of.yaml)
+✓ whichServicesAreLiveOrInBeta    answer matches
+✓ whichServicesArePublic          answer matches
+✓ whichServicesHaveNoTeamToCall   answer matches
 3 passed, 0 failed
 ```
 

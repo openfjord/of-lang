@@ -153,7 +153,7 @@ whichServicesHaveFixedReplicas:
 
 ```console
 $ of-lang test variants
-pass  question whichServicesHaveFixedReplicas  (variants/tests/questions/which-services-have-fixed-replicas.of.yaml)
+✓ whichServicesHaveFixedReplicas   answer matches
 1 passed, 0 failed
 ```
 

@@ -113,10 +113,11 @@ rejected:
 **4. The reason.**
 
 ```console
-$ of-lang explain depends-on depends-on/examples/facts.of.yaml service/checkout dependsOn service/database
-service/checkout depends on service/database  (chains)
-    service/checkout depends on service/orders  (written at depends-on/examples/facts.of.yaml:19:5)
-    service/orders depends on service/database  (written at depends-on/examples/facts.of.yaml:13:5)
+$ of-lang -C depends-on why service/checkout dependsOn service/database
+service/checkout depends on service/database
+  by chains, because:
+    service/checkout depends on service/orders
+    service/orders depends on service/database
 ```
 
 The package is in [`examples/quickstart/depends-on`](../examples/quickstart/depends-on/).

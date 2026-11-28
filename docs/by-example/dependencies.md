@@ -118,7 +118,7 @@ folder `open-for` is next to the folder `dependencies`, so `test` finds it:
 
 ```console
 $ of-lang test dependencies
-pass  test publicServiceIsAService  (dependencies/tests/terms/public-service-is-a-service.of.yaml)
+✓ publicServiceIsAService   derived as expected
 1 passed, 0 failed
 ```
 

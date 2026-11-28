@@ -131,7 +131,7 @@ service and ends at a team.
 
 ```console
 $ of-lang test links
-pass  test checkoutHasAnOwner  (links/tests/examples/checkout-has-an-owner.of.yaml)
+✓ checkoutHasAnOwner   nothing rejected, as expected
 1 passed, 0 failed
 ```
 

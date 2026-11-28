@@ -145,7 +145,7 @@ with the change:
 
 ```console
 $ of-lang test pending-changes
-pass  test programsWithTheChange  (pending-changes/tests/examples/programs-with-the-change.of.yaml)
+✓ programsWithTheChange   nothing rejected, as expected
 1 passed, 0 failed
 ```
 

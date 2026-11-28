@@ -153,7 +153,7 @@ fields allow all five values.
 
 ```console
 $ of-lang test narrowing
-pass  test oneService  (narrowing/tests/examples/one-service.of.yaml)
+✓ oneService   nothing rejected, as expected
 1 passed, 0 failed
 ```
 

@@ -164,8 +164,8 @@ whichServicesAreThere:
 
 ```console
 $ of-lang test extends
-pass  test aServiceAndAPublicService  (extends/tests/examples/a-service-and-a-public-service.of.yaml)
-pass  question whichServicesAreThere  (extends/tests/questions/which-services-are-there.of.yaml)
+✓ aServiceAndAPublicService   derived as expected
+✓ whichServicesAreThere       answer matches
 2 passed, 0 failed
 ```
 

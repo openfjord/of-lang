@@ -189,7 +189,7 @@ The answer is the checkout service. The count for the orders service is 2.
 
 ```console
 $ of-lang test count
-pass  question whichServicesDependOnMoreThanTwoServices  (count/tests/questions/which-services-depend-on-more-than-two-services.of.yaml)
+✓ whichServicesDependOnMoreThanTwoServices   answer matches
 1 passed, 0 failed
 ```
 

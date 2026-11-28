@@ -158,7 +158,7 @@ it.
 
 ```console
 $ of-lang test filter
-pass  question whichServicesHave2OrMoreReplicasButFewerThan12  (filter/tests/questions/which-services-have-2-or-more-replicas-but-fewer-than-12.of.yaml)
+✓ whichServicesHave2OrMoreReplicasButFewerThan12   answer matches
 1 passed, 0 failed
 ```
 

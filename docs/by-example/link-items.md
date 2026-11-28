@@ -178,7 +178,7 @@ answer.
 
 ```console
 $ of-lang test link-items
-pass  question whichTeamsOwnWhichServices  (link-items/tests/questions/which-teams-own-which-services.of.yaml)
+✓ whichTeamsOwnWhichServices   answer matches
 1 passed, 0 failed
 ```
 

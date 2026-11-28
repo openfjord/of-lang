@@ -127,7 +127,7 @@ uses the customers table.
 
 ```console
 $ of-lang test under
-pass  test checkoutWritesCustomers  (under/tests/examples/checkout-writes-customers.of.yaml)
+✓ checkoutWritesCustomers   derived as expected
 1 passed, 0 failed
 ```
 

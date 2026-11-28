@@ -158,7 +158,7 @@ whichServicesHavePaymentsOnCall:
 
 ```console
 $ of-lang test object-fields
-pass  question whichServicesHavePaymentsOnCall  (object-fields/tests/questions/which-services-have-payments-on-call.of.yaml)
+✓ whichServicesHavePaymentsOnCall   answer matches
 1 passed, 0 failed
 ```
 

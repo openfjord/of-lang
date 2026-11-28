@@ -142,7 +142,7 @@ field.
 
 ```console
 $ of-lang test fields
-pass  test twoServices  (fields/tests/examples/two-services.of.yaml)
+✓ twoServices   nothing rejected, as expected
 1 passed, 0 failed
 ```
 

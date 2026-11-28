@@ -209,8 +209,8 @@ uses.
 
 ```console
 $ of-lang test inverse-names
-pass  test twoTeams  (inverse-names/tests/examples/two-teams.of.yaml)
-pass  question whichTeamsOwnAService  (inverse-names/tests/questions/which-teams-own-a-service.of.yaml)
+✓ twoTeams                derived as expected
+✓ whichTeamsOwnAService   answer matches
 2 passed, 0 failed
 ```
 

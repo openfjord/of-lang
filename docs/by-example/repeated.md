@@ -193,7 +193,7 @@ service.
 
 ```console
 $ of-lang test repeated
-pass  question whichServicesDependOnTheDatabase  (repeated/tests/questions/which-services-depend-on-the-database.of.yaml)
+✓ whichServicesDependOnTheDatabase   answer matches
 1 passed, 0 failed
 ```
 

@@ -163,7 +163,7 @@ whichJobsCanRunIntoTheirNextStart:
 
 ```console
 $ of-lang test value-types
-pass  question whichJobsCanRunIntoTheirNextStart  (value-types/tests/questions/which-jobs-can-run-into-their-next-start.of.yaml)
+✓ whichJobsCanRunIntoTheirNextStart   answer matches
 1 passed, 0 failed
 ```
 

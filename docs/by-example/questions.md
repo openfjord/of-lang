@@ -161,7 +161,7 @@ checkout service only.
 
 ```console
 $ of-lang test questions
-pass  question whichServicesHaveAnOwner  (questions/tests/questions/which-services-have-an-owner.of.yaml)
+✓ whichServicesHaveAnOwner   answer matches
 1 passed, 0 failed
 ```
 

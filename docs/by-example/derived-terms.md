@@ -177,7 +177,7 @@ depends on.
 
 ```console
 $ of-lang test derived-terms
-pass  test publicServiceIsAService  (derived-terms/tests/terms/public-service.of.yaml)
+✓ publicServiceIsAService   derived as expected
 1 passed, 0 failed
 ```
 

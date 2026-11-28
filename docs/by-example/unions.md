@@ -196,8 +196,8 @@ whichResourcesDoesCheckoutUse:
 
 ```console
 $ of-lang test unions
-pass  test aCheckout  (unions/tests/examples/a-checkout.of.yaml)
-pass  question whichResourcesDoesCheckoutUse  (unions/tests/questions/which-resources-does-checkout-use.of.yaml)
+✓ aCheckout                       derived as expected
+✓ whichResourcesDoesCheckoutUse   answer matches
 2 passed, 0 failed
 ```
 

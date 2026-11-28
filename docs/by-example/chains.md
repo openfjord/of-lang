@@ -128,7 +128,7 @@ checkout service.
 
 ```console
 $ of-lang test chains
-pass  test checkoutNeedsTheDatabase  (chains/tests/examples/checkout-needs-the-database.of.yaml)
+✓ checkoutNeedsTheDatabase   derived as expected
 1 passed, 0 failed
 ```
 

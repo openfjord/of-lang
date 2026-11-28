@@ -155,7 +155,7 @@ The answer is the two services that are written in Go.
 
 ```console
 $ of-lang test parts
-pass  question whichServicesAreWrittenInGo  (parts/tests/questions/which-services-are-written-in-go.of.yaml)
+✓ whichServicesAreWrittenInGo   answer matches
 1 passed, 0 failed
 ```
 

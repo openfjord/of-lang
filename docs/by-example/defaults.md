@@ -139,7 +139,7 @@ The answer is the search service, although its fact does not state a tier.
 
 ```console
 $ of-lang test defaults
-pass  question whichServicesAreStandard  (defaults/tests/questions/which-services-are-standard.of.yaml)
+✓ whichServicesAreStandard   answer matches
 1 passed, 0 failed
 ```
 

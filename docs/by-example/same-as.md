@@ -156,7 +156,7 @@ service has the port of the search service.
 
 ```console
 $ of-lang test same-as
-pass  question whichServicesShareAPort  (same-as/tests/questions/which-services-share-a-port.of.yaml)
+✓ whichServicesShareAPort   answer matches
 1 passed, 0 failed
 ```
 

@@ -128,7 +128,7 @@ The answer is the customers table.
 
 ```console
 $ of-lang test enums
-pass  question whichTablesAreConfidential  (enums/tests/questions/which-tables-are-confidential.of.yaml)
+✓ whichTablesAreConfidential   answer matches
 1 passed, 0 failed
 ```
 

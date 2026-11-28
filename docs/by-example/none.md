@@ -161,7 +161,7 @@ so the nested block has no matches for it.
 
 ```console
 $ of-lang test none
-pass  question whichServicesHaveNoOwner  (none/tests/questions/which-services-have-no-owner.of.yaml)
+✓ whichServicesHaveNoOwner   answer matches
 1 passed, 0 failed
 ```
 

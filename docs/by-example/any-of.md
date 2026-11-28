@@ -170,7 +170,7 @@ service. No condition holds for the reports service.
 
 ```console
 $ of-lang test any-of
-pass  question whichServicesAreCriticalOrPublic  (any-of/tests/questions/which-services-are-critical-or-public.of.yaml)
+✓ whichServicesAreCriticalOrPublic   answer matches
 1 passed, 0 failed
 ```
 

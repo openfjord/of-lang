@@ -206,7 +206,7 @@ service, it has no matches.
 
 ```console
 $ of-lang test at-least-one
-pass  question whichServicesReadPersonalData  (at-least-one/tests/questions/which-services-read-personal-data.of.yaml)
+✓ whichServicesReadPersonalData   answer matches
 1 passed, 0 failed
 ```
 

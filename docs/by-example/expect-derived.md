@@ -134,7 +134,7 @@ them holds.
 
 ```console
 $ of-lang test expect-derived
-pass  test whatCheckoutDependsOn  (expect-derived/tests/examples/what-checkout-depends-on.of.yaml)
+✓ whatCheckoutDependsOn   derived as expected
 1 passed, 0 failed
 ```
 

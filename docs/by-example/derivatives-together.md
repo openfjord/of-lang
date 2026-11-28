@@ -179,25 +179,19 @@ service/checkout:
 </tr>
 </table>
 
-`explain` shows why a fact holds, down to the facts that the file states:
+`why` shows why a fact holds, down to the facts that the file states:
 
 ```console
-$ of-lang explain derivatives-together derivatives-together/examples/data-in-the-database.of.yaml service/checkout handlesData data/personal
-service/checkout handles data/personal  (derivative dataFromDependency)
-  A service handles each data class that one of the services it depends on handles.
-  with $data = data/personal, $other = service/orders, $service = service/checkout
-  because:
-    service/checkout depends on service/orders  (written at derivatives-together/examples/data-in-the-database.of.yaml:25:5)
-    service/orders handles data/personal  (derivative dataFromDependency)
-      A service handles each data class that one of the services it depends on handles.
-      with $data = data/personal, $other = service/database, $service = service/orders
-      because:
-        service/orders depends on service/database  (written at derivatives-together/examples/data-in-the-database.of.yaml:19:5)
-        service/database handles data/personal  (derivative dataFromStore)
-          A service handles each data class that it stores.
-          with $data = data/personal, $service = service/database
-          because:
-            service/database stores data/personal  (written at derivatives-together/examples/data-in-the-database.of.yaml:13:5)
+$ of-lang -C derivatives-together why service/checkout handlesData data/personal
+service/checkout handles data/personal
+  by dataFromDependency, because:
+    service/checkout depends on service/orders
+    service/orders handles data/personal
+      by dataFromDependency, because:
+        service/orders depends on service/database
+        service/database handles data/personal
+          by dataFromStore, because:
+            service/database stores data/personal
 ```
 
 More about this: [how derivatives run](../../language/reference/derivative.md#how-derivatives-run)

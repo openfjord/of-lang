@@ -147,7 +147,7 @@ The test expects that the package rejects nothing.
 
 ```console
 $ of-lang test imports
-pass  test checkoutHasAnOwner  (imports/tests/examples/checkout-has-an-owner.of.yaml)
+✓ checkoutHasAnOwner   nothing rejected, as expected
 1 passed, 0 failed
 ```
 

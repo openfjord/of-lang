@@ -110,7 +110,7 @@ with `rejected: []` expects that the facts break none.
 
 ```console
 $ of-lang test expect-rejected
-pass  test searchDoesNotRun  (expect-rejected/tests/examples/search-does-not-run.of.yaml)
+✓ searchDoesNotRun   rejected by serviceRuns, as expected
 1 passed, 0 failed
 ```
 

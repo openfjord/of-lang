@@ -159,7 +159,7 @@ team.
 
 ```console
 $ of-lang test kind-alone
-pass  question whichTeamsOwnAService  (kind-alone/tests/questions/which-teams-own-a-service.of.yaml)
+✓ whichTeamsOwnAService   answer matches
 1 passed, 0 failed
 ```
 

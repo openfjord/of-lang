@@ -144,7 +144,7 @@ never represents it.
 
 ```console
 $ of-lang test kind-items
-pass  question whichServicesAreThere  (kind-items/tests/questions/which-services-are-there.of.yaml)
+✓ whichServicesAreThere   answer matches
 1 passed, 0 failed
 ```
 
