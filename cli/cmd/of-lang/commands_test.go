@@ -49,6 +49,8 @@ Member   A person with a library card.
 `},
 		{"03", []string{"validate", "Isbn", "9780441013593"}, exitOK, `✓ "9780441013593" is an Isbn
 `},
+		{"03", []string{"validate", "--", "Genre", "-poetry"}, exitProblems, `✗ "-poetry" is not a Genre: it must be one of fiction, history, science, reference
+`},
 		{"03", []string{"validate", "Genre", "poetry"}, exitProblems, `✗ "poetry" is not a Genre: it must be one of fiction, history, science, reference
 `},
 		{"04", []string{"explain", "Loan"}, exitOK, `Loan (Kind)

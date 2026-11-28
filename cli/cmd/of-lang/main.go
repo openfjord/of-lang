@@ -56,6 +56,7 @@ flags:
   --facts <facts.yaml>  for show and why: the file of facts (default: the files in examples/ that the rules accept)
   --packages <dir>      where to look for dependencies (repeatable; default: the package's parent folder)
   --format text|json    output format (default: text)
+  --                    the arguments after it are not flags, as in: validate Percent -- -5
 
 exit codes: 0 everything passes, 1 problems found, 2 the tool could not run
 `
@@ -131,6 +132,11 @@ func parseArgs(args []string) (options, error) {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch a {
+		case "--":
+			// What follows is arguments, even when it starts with -.
+			o.args = append(o.args, args[i+1:]...)
+			i = len(args)
+			continue
 		case "--format", "--packages", "-C", "--facts":
 			if i+1 >= len(args) {
 				return o, fmt.Errorf("%s needs a value: %w", a, errUsage)
@@ -159,6 +165,7 @@ func parseArgs(args []string) (options, error) {
 			o.args = append(o.args, "version")
 		default:
 			o.args = append(o.args, a)
+			continue
 		}
 		if strings.HasPrefix(a, "-") {
 			o.set = append(o.set, a)
