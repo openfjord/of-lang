@@ -1,5 +1,5 @@
-package: "@by-example/questions"
+package: "@by-example/matches"
 version: 0.1.0
 authors:
   - Platform team <platform@acme.example>
-rdfNamespace: questions
+rdfNamespace: matches

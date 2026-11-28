@@ -53,40 +53,38 @@ dependsOn:
 <tr>
 <td>
 
-A file of facts states three services in a sequence. The checkout service
-depends on the orders service, and the orders service depends on the
-database.
+A test holds three services in a sequence. The checkout service depends on
+the orders service, and the orders service depends on the database.
 
 </td>
 <td>
 
 ```yaml
-# examples/four-services.of.yaml
+# tests/matches/checkout-and-orders-need-the-database.of.yaml
 import:
-  - from: file:../defs/service.of.yaml
+  - from: file:../../defs/service.of.yaml
     use: [Service, dependsOn]
 
-service/checkout:
-  is: Fact
-  kind: Service
-  fields:
-    name: checkout
-  links:
-    dependsOn: service/orders
-
-service/orders:
-  is: Fact
-  kind: Service
-  fields:
-    name: orders
-  links:
-    dependsOn: service/database
-
-service/database:
-  is: Fact
-  kind: Service
-  fields:
-    name: database
+checkoutAndOrdersNeedTheDatabase:
+  is: Test
+  says: The checkout service and the orders service depend on the database, directly or through other services.
+  facts:
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+      links:
+        dependsOn: service/orders
+    - name: service/orders
+      kind: Service
+      fields:
+        name: orders
+      links:
+        dependsOn: service/database
+    - name: service/database
+      kind: Service
+      fields:
+        name: database
 ```
 
 </td>
@@ -100,11 +98,10 @@ The search service depends on nothing.
 <td>
 
 ```yaml
-service/search:
-  is: Fact
-  kind: Service
-  fields:
-    name: search
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
 ```
 
 </td>
@@ -112,25 +109,19 @@ service/search:
 <tr>
 <td>
 
-A question asks which services depend on the database, directly or through
-other services.
+The pattern under `matches` finds the services that depend on the
+database, directly or through other services. It has two variables for
+services.
 
 </td>
 <td>
 
 ```yaml
-# tests/questions/which-services-depend-on-the-database.of.yaml
-import:
-  - from: file:../../defs/service.of.yaml
-    use: [Service, dependsOn]
-
-whichServicesDependOnTheDatabase:
-  is: Question
-  asks: Which services depend on the database, directly or through other services?
-  given: file:../../examples/four-services.of.yaml
-  match:
-    - kind: { name: Service, as: $service }
-    - kind: { name: Service, as: $other }
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+          - kind: { name: Service, as: $other }
 ```
 
 </td>
@@ -145,10 +136,10 @@ sequence. The services between the two ends have no names.
 <td>
 
 ```yaml
-    - link: dependsOn
-      from: $service
-      to:   $other
-      repeated: true
+          - link: dependsOn
+            from: $service
+            to:   $other
+            repeated: true
 ```
 
 </td>
@@ -162,10 +153,10 @@ A condition keeps the matches that end at the database.
 <td>
 
 ```yaml
-  filter:
-    - node: $other
-      equals:
-        value: service/database
+        filter:
+          - node: $other
+            equals:
+              value: service/database
 ```
 
 </td>
@@ -173,30 +164,31 @@ A condition keeps the matches that end at the database.
 <tr>
 <td>
 
-The answer has the orders service, and also the checkout service, which is
-two steps away. Without `repeated: true`, the answer has only the orders
-service.
+`are` lists the rows that the pattern must find. They have the orders
+service, and also the checkout service, which is two steps away. Without
+`repeated: true`, the pattern finds only the orders service.
 
 </td>
 <td>
 
 ```yaml
-  expect:
-    $service: [service/checkout, service/orders]
+        are:
+          - { $service: service/checkout, $other: service/database }
+          - { $service: service/orders, $other: service/database }
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+`test` runs the test:
 
 ```console
 $ of-lang test repeated
-✓ whichServicesDependOnTheDatabase   answer matches
+✓ checkoutAndOrdersNeedTheDatabase   matched as expected
 1 passed, 0 failed
 ```
 
-More about this: [questions](../../language/reference/test.md#questions),
+More about this: [expect matches](../../language/reference/test.md#matches),
 [match](../../language/reference/constraint.md#match), [what links
 imply](../../language/reference/link.md#what-links-imply).

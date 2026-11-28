@@ -44,7 +44,8 @@ each table that keeps a row for more than 90 days.
 
 ```yaml
 tableDeletesOldRows:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: >
     A table keeps a row for 90 days or less, unless the law requires the
     company to keep its rows.

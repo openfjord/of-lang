@@ -73,27 +73,30 @@ a whole number.
 <tr>
 <td>
 
-A file of facts states two services. The first one gives the two parts of
-`onCall`, and a list of two ports.
+A test holds two services. The first one gives the two parts of `onCall`,
+and a list of two ports.
 
 </td>
 <td>
 
 ```yaml
-# examples/two-services.of.yaml
+# tests/matches/only-checkout-has-payments-on-call.of.yaml
 import:
-  - from: file:../defs/service.of.yaml
+  - from: file:../../defs/service.of.yaml
     use: [Service]
 
-service/checkout:
-  is: Fact
-  kind: Service
-  fields:
-    name: checkout
-    onCall:
-      team: payments
-      phone: "+31 20 555 0100"
-    ports: [8443, 9090]
+onlyCheckoutHasPaymentsOnCall:
+  is: Test
+  says: Only the checkout service has the payments team on call.
+  facts:
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+        onCall:
+          team: payments
+          phone: "+31 20 555 0100"
+        ports: [8443, 9090]
 ```
 
 </td>
@@ -107,14 +110,13 @@ The second one omits the optional part, and its list has one port.
 <td>
 
 ```yaml
-service/search:
-  is: Fact
-  kind: Service
-  fields:
-    name: search
-    onCall:
-      team: discovery
-    ports: [8080]
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+        onCall:
+          team: discovery
+        ports: [8080]
 ```
 
 </td>
@@ -122,43 +124,37 @@ service/search:
 <tr>
 <td>
 
-A condition names one part of an `object` field with `part`. This question
-asks which services have the payments team on call.
+A condition names one part of an `object` field with `part`. The pattern
+under `matches` finds the services that have the payments team on call.
+`are` lists the rows that the pattern must find: the checkout service only.
 
 </td>
 <td>
 
 ```yaml
-# tests/questions/which-services-have-payments-on-call.of.yaml
-import:
-  - from: file:../../defs/service.of.yaml
-    use: [Service]
-
-whichServicesHavePaymentsOnCall:
-  is: Question
-  asks: Which services have the payments team on call?
-  given: file:../../examples/two-services.of.yaml
-  match:
-    - kind: { name: Service, as: $service }
-  filter:
-    - node: $service
-      field: onCall
-      part: team
-      equals:
-        value: payments
   expect:
-    $service: [service/checkout]
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+        filter:
+          - node: $service
+            field: onCall
+            part: team
+            equals:
+              value: payments
+        are:
+          - $service: service/checkout
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+`test` runs the test:
 
 ```console
 $ of-lang test object-fields
-✓ whichServicesHavePaymentsOnCall   answer matches
+✓ onlyCheckoutHasPaymentsOnCall   matched as expected
 1 passed, 0 failed
 ```
 

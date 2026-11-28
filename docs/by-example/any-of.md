@@ -52,38 +52,37 @@ PublicService:
 <tr>
 <td>
 
-A file of facts states three services. The database is critical, and the search
+A test states three services. The database is critical, and the search
 service is public.
 
 </td>
 <td>
 
 ```yaml
-# examples/three-services.of.yaml
+# tests/matches/database-and-search-are-critical-or-public.of.yaml
 import:
-  - from: file:../defs/service.of.yaml
+  - from: file:../../defs/service.of.yaml
     use: [Service, PublicService]
 
-service/database:
-  is: Fact
-  kind: Service
-  fields:
-    name: database
-    tier: critical
-
-service/search:
-  is: Fact
-  kind: PublicService
-  fields:
-    name: search
-    tier: standard
-
-service/reports:
-  is: Fact
-  kind: Service
-  fields:
-    name: reports
-    tier: standard
+databaseAndSearchAreCriticalOrPublic:
+  is: Test
+  says: The database service is critical, and the search service is a public service.
+  facts:
+    - name: service/database
+      kind: Service
+      fields:
+        name: database
+        tier: critical
+    - name: service/search
+      kind: PublicService
+      fields:
+        name: search
+        tier: standard
+    - name: service/reports
+      kind: Service
+      fields:
+        name: reports
+        tier: standard
 ```
 
 </td>
@@ -91,24 +90,16 @@ service/reports:
 <tr>
 <td>
 
-A question asks which services are critical or public. Its `match` finds
-each service.
+The pattern under `matches` finds each service.
 
 </td>
 <td>
 
 ```yaml
-# tests/questions/which-services-are-critical-or-public.of.yaml
-import:
-  - from: file:../../defs/service.of.yaml
-    use: [Service, PublicService]
-
-whichServicesAreCriticalOrPublic:
-  is: Question
-  asks: Which services are critical or public?
-  given: file:../../examples/three-services.of.yaml
-  match:
-    - kind: { name: Service, as: $service }
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
 ```
 
 </td>
@@ -123,12 +114,12 @@ critical service.
 <td>
 
 ```yaml
-  filter:
-    - any of:
-        - node: $service
-          field: tier
-          equals:
-            value: critical
+        filter:
+          - any of:
+              - node: $service
+                field: tier
+                equals:
+                  value: critical
 ```
 
 </td>
@@ -142,8 +133,8 @@ Its second condition holds for a public service.
 <td>
 
 ```yaml
-        - node: $service
-          is a: PublicService
+              - node: $service
+                is a: PublicService
 ```
 
 </td>
@@ -151,29 +142,31 @@ Its second condition holds for a public service.
 <tr>
 <td>
 
-One condition holds for the database, and the other holds for the search
-service. No condition holds for the reports service.
+`are` lists the rows that the pattern must find. One condition holds for the
+database, and the other holds for the search service. No condition holds for
+the reports service.
 
 </td>
 <td>
 
 ```yaml
-  expect:
-    $service: [service/database, service/search]
+        are:
+          - $service: service/database
+          - $service: service/search
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+`test` runs the test:
 
 ```console
 $ of-lang test any-of
-✓ whichServicesAreCriticalOrPublic   answer matches
+✓ databaseAndSearchAreCriticalOrPublic   matched as expected
 1 passed, 0 failed
 ```
 
-More about this: [questions](../../language/reference/test.md#questions),
+More about this: [matches](../../language/reference/test.md#matches),
 [filter and
 unless](../../language/reference/constraint.md#filter-and-unless).

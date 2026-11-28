@@ -49,23 +49,26 @@ Service:
 <tr>
 <td>
 
-To see the default at work, a file of facts states two services. The first one
-gives no tier.
+To see the default at work, a test states two services. The first one gives
+no tier.
 
 </td>
 <td>
 
 ```yaml
-# examples/two-services.of.yaml
+# tests/matches/only-search-is-standard.of.yaml
 import:
-  - from: file:../defs/service.of.yaml
+  - from: file:../../defs/service.of.yaml
     use: [Service]
 
-service/search:
-  is: Fact
-  kind: Service
-  fields:
-    name: search
+onlySearchIsStandard:
+  is: Test
+  says: Only the search service is standard.
+  facts:
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
 ```
 
 </td>
@@ -79,12 +82,11 @@ The second one gives a tier of its own.
 <td>
 
 ```yaml
-service/checkout:
-  is: Fact
-  kind: Service
-  fields:
-    name: checkout
-    tier: critical
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+        tier: critical
 ```
 
 </td>
@@ -92,54 +94,48 @@ service/checkout:
 <tr>
 <td>
 
-A question asks which services are standard, given those facts.
-
-</td>
-<td>
-
-```yaml
-# tests/questions/which-services-are-standard.of.yaml
-import:
-  - from: file:../../defs/service.of.yaml
-    use: [Service]
-
-whichServicesAreStandard:
-  is: Question
-  asks: Which services are standard?
-  given: file:../../examples/two-services.of.yaml
-  match:
-    - kind: { name: Service, as: $service }
-  filter:
-    - node: $service
-      field: tier
-      equals:
-        value: standard
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
-The answer is the search service, although its fact does not state a tier.
+The pattern under `matches` finds the services that are standard.
 
 </td>
 <td>
 
 ```yaml
   expect:
-    $service: [service/search]
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+        filter:
+          - node: $service
+            field: tier
+            equals:
+              value: standard
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
+`are` lists the rows that the pattern must find. The pattern finds the search
+service, although its fact does not state a tier.
+
+</td>
+<td>
+
+```yaml
+        are:
+          - $service: service/search
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+`test` runs the test:
 
 ```console
 $ of-lang test defaults
-✓ whichServicesAreStandard   answer matches
+✓ onlySearchIsStandard   matched as expected
 1 passed, 0 failed
 ```
 

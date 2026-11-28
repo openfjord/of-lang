@@ -91,33 +91,34 @@ Job:
 <tr>
 <td>
 
-A file of facts states two jobs. Each value is a valid number of minutes, so
-the test passes.
+A test holds two jobs. Each value is a valid number of minutes, so the
+facts are valid.
 
 </td>
 <td>
 
 ```yaml
-# examples/two-jobs.of.yaml
+# tests/matches/only-the-report-can-run-into-its-next-start.of.yaml
 import:
-  - from: file:../defs/job.of.yaml
+  - from: file:../../defs/job.of.yaml
     use: [Job]
 
-job/backup:
-  is: Fact
-  kind: Job
-  fields:
-    name: backup
-    everyMinutes: 1440
-    timeoutMinutes: 120
-
-job/report:
-  is: Fact
-  kind: Job
-  fields:
-    name: report
-    everyMinutes: 15
-    timeoutMinutes: 30
+onlyTheReportCanRunIntoItsNextStart:
+  is: Test
+  says: Only the report job can run for longer than the time between two starts.
+  facts:
+    - name: job/backup
+      kind: Job
+      fields:
+        name: backup
+        everyMinutes: 1440
+        timeoutMinutes: 120
+    - name: job/report
+      kind: Job
+      fields:
+        name: report
+        everyMinutes: 15
+        timeoutMinutes: 30
 ```
 
 </td>
@@ -126,44 +127,38 @@ job/report:
 <td>
 
 A value type is a type of its own. A comparison needs two values of the
-same type, and the two fields both name `Minutes`. Thus, a question can
-compare them.
+same type, and the two fields both name `Minutes`. Thus, the pattern under
+`matches` can compare them. `are` lists the rows that the pattern must
+find: the report job only.
 
 </td>
 <td>
 
 ```yaml
-# tests/questions/which-jobs-can-run-into-their-next-start.of.yaml
-import:
-  - from: file:../../defs/job.of.yaml
-    use: [Job]
-
-whichJobsCanRunIntoTheirNextStart:
-  is: Question
-  asks: Which jobs can run for longer than the time between two starts?
-  given: file:../../examples/two-jobs.of.yaml
-  match:
-    - kind: { name: Job, as: $job }
-  filter:
-    - node: $job
-      field: timeoutMinutes
-      is above:
-        same as:
-          node: $job
-          field: everyMinutes
   expect:
-    $job: [job/report]
+    matches:
+      - match:
+          - kind: { name: Job, as: $job }
+        filter:
+          - node: $job
+            field: timeoutMinutes
+            is above:
+              same as:
+                node: $job
+                field: everyMinutes
+        are:
+          - $job: job/report
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+`test` runs the test:
 
 ```console
 $ of-lang test value-types
-✓ whichJobsCanRunIntoTheirNextStart   answer matches
+✓ onlyTheReportCanRunIntoItsNextStart   matched as expected
 1 passed, 0 failed
 ```
 

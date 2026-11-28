@@ -80,36 +80,37 @@ can see which shape a value has.
 <tr>
 <td>
 
-A file of facts states two services. The database always runs three replicas,
-and the checkout service runs from two to ten.
+A test holds two services. The database always runs three replicas, and
+the checkout service runs from two to ten.
 
 </td>
 <td>
 
 ```yaml
-# examples/two-services.of.yaml
+# tests/matches/only-the-database-has-fixed-replicas.of.yaml
 import:
-  - from: file:../defs/service.of.yaml
+  - from: file:../../defs/service.of.yaml
     use: [Service]
 
-service/database:
-  is: Fact
-  kind: Service
-  fields:
-    name: database
-    scaling:
-      variant: fixed
-      replicas: 3
-
-service/checkout:
-  is: Fact
-  kind: Service
-  fields:
-    name: checkout
-    scaling:
-      variant: automatic
-      minReplicas: 2
-      maxReplicas: 10
+onlyTheDatabaseHasFixedReplicas:
+  is: Test
+  says: Only the database service has a fixed number of replicas.
+  facts:
+    - name: service/database
+      kind: Service
+      fields:
+        name: database
+        scaling:
+          variant: fixed
+          replicas: 3
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+        scaling:
+          variant: automatic
+          minReplicas: 2
+          maxReplicas: 10
 ```
 
 </td>
@@ -117,43 +118,38 @@ service/checkout:
 <tr>
 <td>
 
-A condition reads a part of the value with `part`. This question uses the
-`variant` part to find the services with a fixed number of replicas.
+A condition reads a part of the value with `part`. The pattern under
+`matches` uses the `variant` part to find the services with a fixed number
+of replicas. `are` lists the rows that the pattern must find: the database
+only.
 
 </td>
 <td>
 
 ```yaml
-# tests/questions/which-services-have-fixed-replicas.of.yaml
-import:
-  - from: file:../../defs/service.of.yaml
-    use: [Service]
-
-whichServicesHaveFixedReplicas:
-  is: Question
-  asks: Which services have a fixed number of replicas?
-  given: file:../../examples/two-services.of.yaml
-  match:
-    - kind: { name: Service, as: $service }
-  filter:
-    - node: $service
-      field: scaling
-      part: variant
-      equals:
-        value: fixed
   expect:
-    $service: [service/database]
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+        filter:
+          - node: $service
+            field: scaling
+            part: variant
+            equals:
+              value: fixed
+        are:
+          - $service: service/database
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+`test` runs the test:
 
 ```console
 $ of-lang test variants
-✓ whichServicesHaveFixedReplicas   answer matches
+✓ onlyTheDatabaseHasFixedReplicas   matched as expected
 1 passed, 0 failed
 ```
 

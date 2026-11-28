@@ -44,7 +44,7 @@ $ of-lang test docs/by-example/defaults
 - [Expect derived facts](expect-derived.md)
 - [Expect rejected facts](expect-rejected.md)
 - [Derived terms](derived-terms.md)
-- [Questions](questions.md)
+- [Expect matches](matches.md)
 
 ## Matching
 
@@ -73,6 +73,7 @@ $ of-lang test docs/by-example/defaults
 - [Constraints](constraints.md)
 - [Unless](unless.md)
 - [Messages](messages.md)
+- [Constraints with no match](no-match.md)
 
 ## Files and packages
 

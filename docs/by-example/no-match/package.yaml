@@ -1,0 +1,5 @@
+package: "@by-example/no-match"
+version: 0.1.0
+authors:
+  - Platform team <platform@acme.example>
+rdfNamespace: no-match

@@ -1,13 +1,13 @@
 ---
-title: Questions — The OpenFjord modeling language by example
+title: Expect matches — The OpenFjord modeling language by example
 ---
 
-# Questions
+# Expect matches
 
 > Part of [the language by example](README.md).
 
-A question asks something about the facts of an example, and tells what the
-answer must be.
+A test can give a pattern and tell what the pattern must find in the facts
+of the test.
 
 <table>
 <tr>
@@ -41,31 +41,44 @@ ownedBy:
 <tr>
 <td>
 
-An example gives the facts: one team and two services. The search service
+A test that pins what a pattern finds goes in a file in `tests/matches/`.
+`says` tells the result in plain words.
+
+</td>
+<td>
+
+```yaml
+# tests/matches/only-checkout-has-an-owner.of.yaml
+import:
+  - from: file:../../defs/service.of.yaml
+    use: [Service, Team, ownedBy]
+
+onlyCheckoutHasAnOwner:
+  is: Test
+  says: Only the checkout service has an owner.
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
+The test holds its facts: one team and two services. The search service
 has no owner.
 
 </td>
 <td>
 
 ```yaml
-# examples/two-services.of.yaml
-import:
-  - from: file:../defs/service.of.yaml
-    use: [Service, Team, ownedBy]
-
-team/payments:
-  is: Fact
-  kind: Team
-
-service/checkout:
-  is: Fact
-  kind: Service
-  links:
-    ownedBy: team/payments
-
-service/search:
-  is: Fact
-  kind: Service
+  facts:
+    - name: team/payments
+      kind: Team
+    - name: service/checkout
+      kind: Service
+      links:
+        ownedBy: team/payments
+    - name: service/search
+      kind: Service
 ```
 
 </td>
@@ -73,51 +86,18 @@ service/search:
 <tr>
 <td>
 
-A question goes in a file in `tests/questions/`. `asks` is the question in
-plain words.
+`expect: matches:` is a list of patterns. The `match` of a pattern tells
+what to find. A kind item gives a variable to the things of a kind:
+`$service` represents each service in turn.
 
 </td>
 <td>
 
 ```yaml
-# tests/questions/which-services-have-an-owner.of.yaml
-import:
-  - from: file:../../defs/service.of.yaml
-    use: [Service, Team, ownedBy]
-
-whichServicesHaveAnOwner:
-  is: Question
-  asks: Which services have an owner?
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
-`given` names the example file with the facts to ask about.
-
-</td>
-<td>
-
-```yaml
-  given: file:../../examples/two-services.of.yaml
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
-`match` tells what to find. A kind item gives a variable to the things of a
-kind: `$service` represents each service in turn.
-
-</td>
-<td>
-
-```yaml
-  match:
-    - kind: { name: Service, as: $service }
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
 ```
 
 </td>
@@ -132,9 +112,9 @@ any team satisfies it.
 <td>
 
 ```yaml
-    - link: ownedBy
-      from: $service
-      to:   Team
+          - link: ownedBy
+            from: $service
+            to:   Team
 ```
 
 </td>
@@ -142,27 +122,32 @@ any team satisfies it.
 <tr>
 <td>
 
-`expect` lists the ids that the variable must represent. The answer is the
-checkout service only.
+`are` lists the rows that the pattern must find. Each row gives a value to
+each variable of the pattern. The pattern finds the checkout service only.
+The rows found must be exactly the rows listed, in any order. `are: []`
+tells that the pattern must find nothing.
 
 </td>
 <td>
 
 ```yaml
-  expect:
-    $service: [service/checkout]
+        are:
+          - $service: service/checkout
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+The pattern runs on the facts of the test, after the derivative rules add
+their facts. Thus a pattern can find derived facts too.
+
+`test` runs the test:
 
 ```console
-$ of-lang test questions
-✓ whichServicesHaveAnOwner   answer matches
+$ of-lang test matches
+✓ onlyCheckoutHasAnOwner   matched as expected
 1 passed, 0 failed
 ```
 
-More about this: [questions](../../language/reference/test.md#questions).
+More about this: [expect matches](../../language/reference/test.md#matches).

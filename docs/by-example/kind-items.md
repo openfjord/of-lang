@@ -51,56 +51,33 @@ Team:
 <tr>
 <td>
 
-A file of facts states two services and one team.
+A test states two services and one team.
 
 </td>
 <td>
 
 ```yaml
-# examples/two-services-and-a-team.of.yaml
-import:
-  - from: file:../defs/product.of.yaml
-    use: [Service, Team]
-
-service/checkout:
-  is: Fact
-  kind: Service
-  fields:
-    name: checkout
-
-service/search:
-  is: Fact
-  kind: Service
-  fields:
-    name: search
-
-team/payments:
-  is: Fact
-  kind: Team
-  fields:
-    name: payments
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
-A question asks which services there are, given those facts.
-
-</td>
-<td>
-
-```yaml
-# tests/questions/which-services-are-there.of.yaml
+# tests/matches/checkout-and-search-are-services.of.yaml
 import:
   - from: file:../../defs/product.of.yaml
-    use: [Service]
+    use: [Service, Team]
 
-whichServicesAreThere:
-  is: Question
-  asks: Which services are there?
-  given: file:../../examples/two-services-and-a-team.of.yaml
+checkoutAndSearchAreServices:
+  is: Test
+  says: The facts hold two services and a team. The services are checkout and search.
+  facts:
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+    - name: team/payments
+      kind: Team
+      fields:
+        name: payments
 ```
 
 </td>
@@ -108,45 +85,48 @@ whichServicesAreThere:
 <tr>
 <td>
 
-The kind item names the kind `Service` and gives it the variable `$service`.
-The variable represents each service in turn. Each variable has exactly one
-kind item.
-
-</td>
-<td>
-
-```yaml
-  match:
-    - kind: { name: Service, as: $service }
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
-The answer is the two services. The team is not a service, so `$service`
-never represents it.
+The pattern under `matches` has a kind item. The kind item names the kind
+`Service` and gives it the variable `$service`. The variable represents each
+service in turn. Each variable has exactly one kind item.
 
 </td>
 <td>
 
 ```yaml
   expect:
-    $service: [service/checkout, service/search]
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
+`are` lists the rows that the pattern must find: the two services. The team
+is not a service, so `$service` never represents it.
+
+</td>
+<td>
+
+```yaml
+        are:
+          - $service: service/checkout
+          - $service: service/search
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+`test` runs the test:
 
 ```console
 $ of-lang test kind-items
-✓ whichServicesAreThere   answer matches
+✓ checkoutAndSearchAreServices   matched as expected
 1 passed, 0 failed
 ```
 
-More about this: [questions](../../language/reference/test.md#questions),
+More about this: [matches](../../language/reference/test.md#matches),
 [match](../../language/reference/constraint.md#match).

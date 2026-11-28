@@ -58,37 +58,36 @@ ownedBy:
 <tr>
 <td>
 
-A file of facts states one team and two services. The payments team owns the
+A test holds one team and two services. The payments team owns the
 checkout service. The search service states no owner.
 
 </td>
 <td>
 
 ```yaml
-# examples/two-services.of.yaml
+# tests/matches/only-search-has-no-owner.of.yaml
 import:
-  - from: file:../defs/product.of.yaml
+  - from: file:../../defs/product.of.yaml
     use: [Service, Team, ownedBy]
 
-team/payments:
-  is: Fact
-  kind: Team
-  fields:
-    name: payments
-
-service/checkout:
-  is: Fact
-  kind: Service
-  fields:
-    name: checkout
-  links:
-    ownedBy: team/payments
-
-service/search:
-  is: Fact
-  kind: Service
-  fields:
-    name: search
+onlySearchHasNoOwner:
+  is: Test
+  says: Only the search service has no owner.
+  facts:
+    - name: team/payments
+      kind: Team
+      fields:
+        name: payments
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+      links:
+        ownedBy: team/payments
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
 ```
 
 </td>
@@ -96,24 +95,16 @@ service/search:
 <tr>
 <td>
 
-A question asks which services have no owner. Its `match` finds each
-service.
+The pattern under `matches` finds each service.
 
 </td>
 <td>
 
 ```yaml
-# tests/questions/which-services-have-no-owner.of.yaml
-import:
-  - from: file:../../defs/product.of.yaml
-    use: [Service, Team, ownedBy]
-
-whichServicesHaveNoOwner:
-  is: Question
-  asks: Which services have no owner?
-  given: file:../../examples/two-services.of.yaml
-  match:
-    - kind: { name: Service, as: $service }
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
 ```
 
 </td>
@@ -129,12 +120,12 @@ also have a `filter`.
 <td>
 
 ```yaml
-  filter:
-    - none:
-        match:
-          - link: ownedBy
-            from: $service
-            to:   Team
+        filter:
+          - none:
+              match:
+                - link: ownedBy
+                  from: $service
+                  to:   Team
 ```
 
 </td>
@@ -142,29 +133,30 @@ also have a `filter`.
 <tr>
 <td>
 
-The answer is the search service. A link that is not stated does not exist,
-so the nested block has no matches for it.
+`are` lists the rows that the pattern must find: the search service only. A
+link that is not stated does not exist, so the nested block has no matches
+for it.
 
 </td>
 <td>
 
 ```yaml
-  expect:
-    $service: [service/search]
+        are:
+          - $service: service/search
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+`test` runs the test:
 
 ```console
 $ of-lang test none
-✓ whichServicesHaveNoOwner   answer matches
+✓ onlySearchHasNoOwner   matched as expected
 1 passed, 0 failed
 ```
 
-More about this: [questions](../../language/reference/test.md#questions),
+More about this: [expect matches](../../language/reference/test.md#matches),
 [filter and
 unless](../../language/reference/constraint.md#filter-and-unless).

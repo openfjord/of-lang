@@ -57,32 +57,35 @@ PublicService:
 <tr>
 <td>
 
-A file of facts states two services that are not public. The reports service
-gives no `onCall`.
+A test states two services that are not public. The reports service gives no
+`onCall`.
 
 </td>
 <td>
 
 ```yaml
-# examples/four-services.of.yaml
+# tests/matches/four-services.of.yaml
 import:
-  - from: file:../defs/service.of.yaml
+  - from: file:../../defs/service.of.yaml
     use: [Service, PublicService]
 
-service/orders:
-  is: Fact
-  kind: Service
-  fields:
-    name: orders
-    stage: live
-    onCall: payments
-
-service/reports:
-  is: Fact
-  kind: Service
-  fields:
-    name: reports
-    stage: retired
+fourServices:
+  is: Test
+  says: >-
+    Three of four services are live or in beta. Two are public services. Two
+    give no team to call.
+  facts:
+    - name: service/orders
+      kind: Service
+      fields:
+        name: orders
+        stage: live
+        onCall: payments
+    - name: service/reports
+      kind: Service
+      fields:
+        name: reports
+        stage: retired
 ```
 
 </td>
@@ -96,26 +99,27 @@ It also states two public services. The search service gives no `onCall`.
 <td>
 
 ```yaml
-service/checkout:
-  is: Fact
-  kind: PublicService
-  fields:
-    name: checkout
-    stage: beta
-    onCall: payments
-
-service/search:
-  is: Fact
-  kind: PublicService
-  fields:
-    name: search
-    stage: live
+    - name: service/checkout
+      kind: PublicService
+      fields:
+        name: checkout
+        stage: beta
+        onCall: payments
+    - name: service/search
+      kind: PublicService
+      fields:
+        name: search
+        stage: live
 ```
 
 </td>
 </tr>
 <tr>
 <td>
+
+`matches` holds three patterns. Each pattern finds each service, and its
+`filter` uses one comparison word. `are` lists the rows that the pattern must
+find.
 
 `is one of` takes `values:` with a list. It holds when the field equals one
 of the values. Only the reports service has a different stage.
@@ -124,24 +128,19 @@ of the values. Only the reports service has a different stage.
 <td>
 
 ```yaml
-# tests/questions/which-services-are-live-or-in-beta.of.yaml
-import:
-  - from: file:../../defs/service.of.yaml
-    use: [Service]
-
-whichServicesAreLiveOrInBeta:
-  is: Question
-  asks: Which services are live or in beta?
-  given: file:../../examples/four-services.of.yaml
-  match:
-    - kind: { name: Service, as: $service }
-  filter:
-    - node: $service
-      field: stage
-      is one of:
-        values: [live, beta]
   expect:
-    $service: [service/orders, service/checkout, service/search]
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+        filter:
+          - node: $service
+            field: stage
+            is one of:
+              values: [live, beta]
+        are:
+          - $service: service/orders
+          - $service: service/checkout
+          - $service: service/search
 ```
 
 </td>
@@ -156,22 +155,14 @@ whichServicesAreLiveOrInBeta:
 <td>
 
 ```yaml
-# tests/questions/which-services-are-public.of.yaml
-import:
-  - from: file:../../defs/service.of.yaml
-    use: [Service, PublicService]
-
-whichServicesArePublic:
-  is: Question
-  asks: Which services are public services?
-  given: file:../../examples/four-services.of.yaml
-  match:
-    - kind: { name: Service, as: $service }
-  filter:
-    - node: $service
-      is a: PublicService
-  expect:
-    $service: [service/checkout, service/search]
+      - match:
+          - kind: { name: Service, as: $service }
+        filter:
+          - node: $service
+            is a: PublicService
+        are:
+          - $service: service/checkout
+          - $service: service/search
 ```
 
 </td>
@@ -186,39 +177,29 @@ field has a value. The two words compare with nothing.
 <td>
 
 ```yaml
-# tests/questions/which-services-have-no-team-to-call.of.yaml
-import:
-  - from: file:../../defs/service.of.yaml
-    use: [Service]
-
-whichServicesHaveNoTeamToCall:
-  is: Question
-  asks: Which services do not give a team to call?
-  given: file:../../examples/four-services.of.yaml
-  match:
-    - kind: { name: Service, as: $service }
-  filter:
-    - node: $service
-      field: onCall
-      is not set: true
-  expect:
-    $service: [service/reports, service/search]
+      - match:
+          - kind: { name: Service, as: $service }
+        filter:
+          - node: $service
+            field: onCall
+            is not set: true
+        are:
+          - $service: service/reports
+          - $service: service/search
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the three questions:
+`test` runs the test and its three patterns:
 
 ```console
 $ of-lang test comparison-words
-✓ whichServicesAreLiveOrInBeta    answer matches
-✓ whichServicesArePublic          answer matches
-✓ whichServicesHaveNoTeamToCall   answer matches
-3 passed, 0 failed
+✓ fourServices   matched as expected
+1 passed, 0 failed
 ```
 
-More about this: [questions](../../language/reference/test.md#questions),
+More about this: [matches](../../language/reference/test.md#matches),
 [filter and
 unless](../../language/reference/constraint.md#filter-and-unless).

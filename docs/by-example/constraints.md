@@ -7,7 +7,8 @@ title: Constraints — The OpenFjord modeling language by example
 > Part of [the language by example](README.md).
 
 A constraint rejects facts. It finds things, and it reports each match as a
-violation.
+violation. A constraint is a rule: it has `is: Rule` and `type:
+constraint`.
 
 <table>
 <tr>
@@ -42,7 +43,8 @@ A constraint has a `says` sentence that gives the rule, in plain words.
 
 ```yaml
 serviceStaysInBudget:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: A service does not cost more than its budget.
 ```
 

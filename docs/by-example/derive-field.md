@@ -59,7 +59,8 @@ replicas.
 
 ```yaml
 notAvailableFromReplicas:
-  is: Derivative
+  is: Rule
+  type: derivative
   says: A service with no replicas is not available.
   match:
     - kind: { name: Service, as: $service }

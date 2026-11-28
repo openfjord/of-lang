@@ -36,37 +36,36 @@ Service:
 <tr>
 <td>
 
-A file of facts states three services with different numbers of replicas.
+A test states three services with different numbers of replicas.
 
 </td>
 <td>
 
 ```yaml
-# examples/three-services.of.yaml
+# tests/matches/orders-and-checkout-have-from-2-to-11-replicas.of.yaml
 import:
-  - from: file:../defs/service.of.yaml
+  - from: file:../../defs/service.of.yaml
     use: [Service]
 
-service/orders:
-  is: Fact
-  kind: Service
-  fields:
-    name: orders
-    replicas: 2
-
-service/checkout:
-  is: Fact
-  kind: Service
-  fields:
-    name: checkout
-    replicas: 4
-
-service/search:
-  is: Fact
-  kind: Service
-  fields:
-    name: search
-    replicas: 12
+ordersAndCheckoutHaveFrom2To11Replicas:
+  is: Test
+  says: The orders service and the checkout service have 2 or more replicas, but fewer than 12.
+  facts:
+    - name: service/orders
+      kind: Service
+      fields:
+        name: orders
+        replicas: 2
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+        replicas: 4
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+        replicas: 12
 ```
 
 </td>
@@ -74,24 +73,16 @@ service/search:
 <tr>
 <td>
 
-A question asks about the numbers of replicas. Its `match` finds each
-service.
+The pattern under `matches` finds each service.
 
 </td>
 <td>
 
 ```yaml
-# tests/questions/which-services-have-2-or-more-replicas-but-fewer-than-12.of.yaml
-import:
-  - from: file:../../defs/service.of.yaml
-    use: [Service]
-
-whichServicesHave2OrMoreReplicasButFewerThan12:
-  is: Question
-  asks: Which services have 2 or more replicas, but fewer than 12?
-  given: file:../../examples/three-services.of.yaml
-  match:
-    - kind: { name: Service, as: $service }
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
 ```
 
 </td>
@@ -107,11 +98,11 @@ service has 2 or more replicas.
 <td>
 
 ```yaml
-  filter:
-    - node: $service
-      field: replicas
-      is at least:
-        value: 2
+        filter:
+          - node: $service
+            field: replicas
+            is at least:
+              value: 2
 ```
 
 </td>
@@ -127,10 +118,10 @@ above` and `is at most`.
 <td>
 
 ```yaml
-    - node: $service
-      field: replicas
-      is below:
-        value: 12
+          - node: $service
+            field: replicas
+            is below:
+              value: 12
 ```
 
 </td>
@@ -138,30 +129,31 @@ above` and `is at most`.
 <tr>
 <td>
 
-The two conditions hold for the orders service and the checkout service. The
-search service has 12 replicas, so the second condition does not hold for
-it.
+`are` lists the rows that the pattern must find. The two conditions hold for
+the orders service and the checkout service. The search service has 12
+replicas, so the second condition does not hold for it.
 
 </td>
 <td>
 
 ```yaml
-  expect:
-    $service: [service/orders, service/checkout]
+        are:
+          - $service: service/orders
+          - $service: service/checkout
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+`test` runs the test:
 
 ```console
 $ of-lang test filter
-✓ whichServicesHave2OrMoreReplicasButFewerThan12   answer matches
+✓ ordersAndCheckoutHaveFrom2To11Replicas   matched as expected
 1 passed, 0 failed
 ```
 
-More about this: [questions](../../language/reference/test.md#questions),
+More about this: [matches](../../language/reference/test.md#matches),
 [filter and
 unless](../../language/reference/constraint.md#filter-and-unless).

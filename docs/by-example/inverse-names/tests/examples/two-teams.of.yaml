@@ -23,3 +23,12 @@ twoTeams:
       - link: ownedBy
         from: service/search
         to:   team/catalog
+    matches:
+      - match:
+          - kind: { name: Team, as: $team }
+          - link: ownsService
+            from: $team
+            to:   Service
+        are:
+          - $team: team/payments
+          - $team: team/catalog

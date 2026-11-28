@@ -79,56 +79,6 @@ usesResource:
 <tr>
 <td>
 
-A file of facts in `examples/` states one table and two services. A fact
-names a listed kind as its `kind`, and never the union.
-
-</td>
-<td>
-
-```yaml
-# examples/a-checkout.of.yaml
-import:
-  - from: file:../defs/resource.of.yaml
-    use: [Service, Table, usesResource]
-
-table/customers:
-  is: Fact
-  kind: Table
-  fields:
-    name: customers
-
-service/orders:
-  is: Fact
-  kind: Service
-  fields:
-    name: orders
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
-The checkout service uses a service and a table through the same link.
-
-</td>
-<td>
-
-```yaml
-service/checkout:
-  is: Fact
-  kind: Service
-  fields:
-    name: checkout
-  links:
-    usesResource: [service/orders, table/customers]
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
 A test with no facts can check terms. This test expects what the
 definitions derive about the kinds: a service is a resource, and a
 service is never a table.
@@ -158,48 +108,94 @@ aCheckout:
 <tr>
 <td>
 
-A question can match the union. It asks for each resource that the
-checkout service uses, and the answer has a service and a table.
+A second test holds one table and two services. A fact names a listed kind
+as its `kind`, and never the union.
 
 </td>
 <td>
 
 ```yaml
-# tests/questions/which-resources-does-checkout-use.of.yaml
+# tests/matches/checkout-uses-two-resources.of.yaml
 import:
   - from: file:../../defs/resource.of.yaml
-    use: [Service, Resource, usesResource]
+    use: [Service, Resource, usesResource, Table]
 
-whichResourcesDoesCheckoutUse:
-  is: Question
-  asks: Which resources does the checkout service use?
-  given: file:../../examples/a-checkout.of.yaml
-  match:
-    - kind: { name: Service, as: $service }
-    - kind: { name: Resource, as: $resource }
-    - link: usesResource
-      from: $service
-      to:   $resource
-  filter:
-    - node: $service
-      equals:
-        value: service/checkout
+checkoutUsesTwoResources:
+  is: Test
+  says: The checkout service uses the orders service and the customers table. Each is a resource.
+  facts:
+    - name: table/customers
+      kind: Table
+      fields:
+        name: customers
+    - name: service/orders
+      kind: Service
+      fields:
+        name: orders
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
+The checkout service uses a service and a table through the same link.
+
+</td>
+<td>
+
+```yaml
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+      links:
+        usesResource: [service/orders, table/customers]
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
+The pattern under `matches` can match the union. It finds each resource
+that the checkout service uses. `are` lists the rows that the pattern must
+find: one with a service and one with a table.
+
+</td>
+<td>
+
+```yaml
   expect:
-    $resource: [service/orders, table/customers]
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+          - kind: { name: Resource, as: $resource }
+          - link: usesResource
+            from: $service
+            to:   $resource
+        filter:
+          - node: $service
+            equals:
+              value: service/checkout
+        are:
+          - { $service: service/checkout, $resource: service/orders }
+          - { $service: service/checkout, $resource: table/customers }
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+`test` runs the two tests:
 
 ```console
 $ of-lang test unions
-✓ aCheckout                       derived as expected
-✓ whichResourcesDoesCheckoutUse   answer matches
+✓ aCheckout                  derived as expected
+✓ checkoutUsesTwoResources   matched as expected
 2 passed, 0 failed
 ```
 
-More about this: [unions](../../language/reference/kind.md#unions) and
-[derived terms](../../language/reference/test.md#derived-terms).
+More about this: [unions](../../language/reference/kind.md#unions),
+[derived terms](../../language/reference/test.md#derived-terms),
+[expect matches](../../language/reference/test.md#matches).

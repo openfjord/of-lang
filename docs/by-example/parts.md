@@ -38,25 +38,28 @@ Service:
 <tr>
 <td>
 
-A file of facts states a service that is written in Go.
+A test holds a service that is written in Go.
 
 </td>
 <td>
 
 ```yaml
-# examples/three-runtimes.of.yaml
+# tests/matches/checkout-and-orders-are-written-in-go.of.yaml
 import:
-  - from: file:../defs/service.of.yaml
+  - from: file:../../defs/service.of.yaml
     use: [Service]
 
-service/checkout:
-  is: Fact
-  kind: Service
-  fields:
-    name: checkout
-    runtime:
-      language: go
-      version: "1.24"
+checkoutAndOrdersAreWrittenInGo:
+  is: Test
+  says: The checkout service and the orders service are written in Go.
+  facts:
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+        runtime:
+          language: go
+          version: "1.24"
 ```
 
 </td>
@@ -70,21 +73,18 @@ The orders service is written in Go too, and the search service in Python.
 <td>
 
 ```yaml
-service/orders:
-  is: Fact
-  kind: Service
-  fields:
-    name: orders
-    runtime:
-      language: go
-
-service/search:
-  is: Fact
-  kind: Service
-  fields:
-    name: search
-    runtime:
-      language: python
+    - name: service/orders
+      kind: Service
+      fields:
+        name: orders
+        runtime:
+          language: go
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+        runtime:
+          language: python
 ```
 
 </td>
@@ -92,23 +92,16 @@ service/search:
 <tr>
 <td>
 
-A question asks which services are written in Go.
+The pattern under `matches` finds each service.
 
 </td>
 <td>
 
 ```yaml
-# tests/questions/which-services-are-written-in-go.of.yaml
-import:
-  - from: file:../../defs/service.of.yaml
-    use: [Service]
-
-whichServicesAreWrittenInGo:
-  is: Question
-  asks: Which services are written in Go?
-  given: file:../../examples/three-runtimes.of.yaml
-  match:
-    - kind: { name: Service, as: $service }
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
 ```
 
 </td>
@@ -124,12 +117,12 @@ the names.
 <td>
 
 ```yaml
-  filter:
-    - node: $service
-      field: runtime
-      part: language
-      equals:
-        value: go
+        filter:
+          - node: $service
+            field: runtime
+            part: language
+            equals:
+              value: go
 ```
 
 </td>
@@ -137,25 +130,27 @@ the names.
 <tr>
 <td>
 
-The answer is the two services that are written in Go.
+`are` lists the rows that the pattern must find: the two services that are
+written in Go.
 
 </td>
 <td>
 
 ```yaml
-  expect:
-    $service: [service/checkout, service/orders]
+        are:
+          - $service: service/checkout
+          - $service: service/orders
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+`test` runs the test:
 
 ```console
 $ of-lang test parts
-✓ whichServicesAreWrittenInGo   answer matches
+✓ checkoutAndOrdersAreWrittenInGo   matched as expected
 1 passed, 0 failed
 ```
 

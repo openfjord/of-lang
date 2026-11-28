@@ -125,37 +125,19 @@ catalog team, although no fact states it in that direction.
 <tr>
 <td>
 
-A file of facts in `examples/` states the same four facts, for the
-question.
+A pattern can also use the inverse name. The pattern under `matches` starts
+at the team.
 
 </td>
 <td>
 
 ```yaml
-# examples/two-teams.of.yaml
-import:
-  - from: file:../defs/service.of.yaml
-    use: [Service, Team, ownedBy, ownsService]
-
-team/payments:
-  is: Fact
-  kind: Team
-
-service/checkout:
-  is: Fact
-  kind: Service
-  links:
-    ownedBy: team/payments
-
-service/search:
-  is: Fact
-  kind: Service
-
-team/catalog:
-  is: Fact
-  kind: Team
-  links:
-    ownsService: service/search
+    matches:
+      - match:
+          - kind: { name: Team, as: $team }
+          - link: ownsService
+            from: $team
+            to:   Service
 ```
 
 </td>
@@ -163,55 +145,29 @@ team/catalog:
 <tr>
 <td>
 
-A question can also use the inverse name. This one starts at the team.
+`are` lists the rows that the pattern must find: the two teams. It does not
+matter which name the fact uses.
 
 </td>
 <td>
 
 ```yaml
-# tests/questions/which-teams-own-a-service.of.yaml
-import:
-  - from: file:../../defs/service.of.yaml
-    use: [Service, Team, ownsService]
-
-whichTeamsOwnAService:
-  is: Question
-  asks: Which teams own a service?
-  given: file:../../examples/two-teams.of.yaml
-  match:
-    - kind: { name: Team, as: $team }
-    - link: ownsService
-      from: $team
-      to:   Service
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
-The answer has the two teams. It does not matter which name the fact
-uses.
-
-</td>
-<td>
-
-```yaml
-  expect:
-    $team: [team/payments, team/catalog]
+        are:
+          - $team: team/payments
+          - $team: team/catalog
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+`test` runs the test:
 
 ```console
 $ of-lang test inverse-names
-✓ twoTeams                derived as expected
-✓ whichTeamsOwnAService   answer matches
-2 passed, 0 failed
+✓ twoTeams   derived and matched as expected
+1 passed, 0 failed
 ```
 
-More about this: [what links imply](../../language/reference/link.md#what-links-imply) and [the rules for facts](../../language/reference/fact.md#rules).
+More about this: [what links imply](../../language/reference/link.md#what-links-imply), [the rules for facts](../../language/reference/fact.md#rules)
+and [matches](../../language/reference/test.md#matches).

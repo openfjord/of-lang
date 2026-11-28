@@ -47,7 +47,8 @@ The constraint matches each service that has too few replicas.
 
 ```yaml
 serviceHasEnoughReplicas:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: Each service has the number of replicas that it needs, or more.
   match:
     - kind: { name: Service, as: $service }

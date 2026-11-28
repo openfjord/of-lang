@@ -1,0 +1,31 @@
+import:
+  - from: file:../../defs/library.of.yaml
+    use: [Library, oneLibrary]
+
+oneLibraryIsDefined:
+  is: Test
+  says: The facts define one library, with its default language.
+  facts:
+    - name: library/main
+      kind: Library
+      fields:
+        name: Main library
+        defaultLanguage: en
+  expect: {}
+
+twoLibrariesAreDefined:
+  is: Test
+  says: The facts define two libraries, so they break the rule one time.
+  facts:
+    - name: library/main
+      kind: Library
+      fields:
+        name: Main library
+        defaultLanguage: en
+    - name: library/branch
+      kind: Library
+      fields:
+        name: Branch library
+        defaultLanguage: fr
+  expect:
+    rejected: [oneLibrary]

@@ -2,9 +2,11 @@ import:
   - from: file:../../defs/service.of.yaml
     use: [Service, PublicService]
 
-reportsAndSearchHaveNoTeamToCall:
+fourServices:
   is: Test
-  says: The reports service and the search service give no team to call.
+  says: >-
+    Three of four services are live or in beta. Two are public services. Two
+    give no team to call.
   facts:
     - name: service/orders
       kind: Service
@@ -30,6 +32,25 @@ reportsAndSearchHaveNoTeamToCall:
         stage: live
   expect:
     matches:
+      - match:
+          - kind: { name: Service, as: $service }
+        filter:
+          - node: $service
+            field: stage
+            is one of:
+              values: [live, beta]
+        are:
+          - $service: service/orders
+          - $service: service/checkout
+          - $service: service/search
+      - match:
+          - kind: { name: Service, as: $service }
+        filter:
+          - node: $service
+            is a: PublicService
+        are:
+          - $service: service/checkout
+          - $service: service/search
       - match:
           - kind: { name: Service, as: $service }
         filter:

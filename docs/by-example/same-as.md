@@ -35,37 +35,36 @@ Service:
 <tr>
 <td>
 
-A file of facts states three services. Two of them have the same port.
+A test holds three services. Two of them have the same port.
 
 </td>
 <td>
 
 ```yaml
-# examples/two-equal-ports.of.yaml
+# tests/matches/checkout-and-orders-share-a-port.of.yaml
 import:
-  - from: file:../defs/service.of.yaml
+  - from: file:../../defs/service.of.yaml
     use: [Service]
 
-service/checkout:
-  is: Fact
-  kind: Service
-  fields:
-    name: checkout
-    port: 8080
-
-service/orders:
-  is: Fact
-  kind: Service
-  fields:
-    name: orders
-    port: 8080
-
-service/search:
-  is: Fact
-  kind: Service
-  fields:
-    name: search
-    port: 9090
+checkoutAndOrdersShareAPort:
+  is: Test
+  says: The checkout service and the orders service have the same port.
+  facts:
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+        port: 8080
+    - name: service/orders
+      kind: Service
+      fields:
+        name: orders
+        port: 8080
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+        port: 9090
 ```
 
 </td>
@@ -73,25 +72,19 @@ service/search:
 <tr>
 <td>
 
-A question asks which services have the same port as another service. It has
-two variables for services. `match` finds each combination of two services.
+The pattern under `matches` finds the services that have the same port as
+another service. It has two variables for services. `match` finds each
+combination of two services.
 
 </td>
 <td>
 
 ```yaml
-# tests/questions/which-services-share-a-port.of.yaml
-import:
-  - from: file:../../defs/service.of.yaml
-    use: [Service]
-
-whichServicesShareAPort:
-  is: Question
-  asks: Which services have the same port as another service?
-  given: file:../../examples/two-equal-ports.of.yaml
-  match:
-    - kind: { name: Service, as: $service }
-    - kind: { name: Service, as: $other }
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+          - kind: { name: Service, as: $other }
 ```
 
 </td>
@@ -106,10 +99,10 @@ Two variables can represent the same thing. This condition prevents it:
 <td>
 
 ```yaml
-  filter:
-    - node: $service
-      does not equal:
-        same as: $other
+        filter:
+          - node: $service
+            does not equal:
+              same as: $other
 ```
 
 </td>
@@ -124,12 +117,12 @@ field. The condition holds when the two ports are equal.
 <td>
 
 ```yaml
-    - node: $service
-      field: port
-      equals:
-        same as:
-          node: $other
-          field: port
+          - node: $service
+            field: port
+            equals:
+              same as:
+                node: $other
+                field: port
 ```
 
 </td>
@@ -137,29 +130,31 @@ field. The condition holds when the two ports are equal.
 <tr>
 <td>
 
-The checkout service and the orders service have the same port. No other
-service has the port of the search service.
+`are` lists the rows that the pattern must find. The checkout service and
+the orders service have the same port, so there is a row for each order of
+the two. No other service has the port of the search service.
 
 </td>
 <td>
 
 ```yaml
-  expect:
-    $service: [service/checkout, service/orders]
+        are:
+          - { $service: service/checkout, $other: service/orders }
+          - { $service: service/orders, $other: service/checkout }
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+`test` runs the test:
 
 ```console
 $ of-lang test same-as
-✓ whichServicesShareAPort   answer matches
+✓ checkoutAndOrdersShareAPort   matched as expected
 1 passed, 0 failed
 ```
 
-More about this: [questions](../../language/reference/test.md#questions),
+More about this: [expect matches](../../language/reference/test.md#matches),
 [filter and
 unless](../../language/reference/constraint.md#filter-and-unless).

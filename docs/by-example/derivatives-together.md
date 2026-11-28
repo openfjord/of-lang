@@ -75,7 +75,8 @@ The first derivative matches only stated facts.
 
 ```yaml
 dataFromStore:
-  is: Derivative
+  is: Rule
+  type: derivative
   says: A service handles each data class that it stores.
   match:
     - kind: { name: Service, as: $service }
@@ -102,7 +103,8 @@ derivative adds.
 
 ```yaml
 dataFromDependency:
-  is: Derivative
+  is: Rule
+  type: derivative
   says: A service handles each data class that one of the services it depends on handles.
   match:
     - kind: { name: Service, as: $service }

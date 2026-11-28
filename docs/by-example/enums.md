@@ -49,60 +49,31 @@ is public, internal or confidential, and nothing else.
 <tr>
 <td>
 
-A file of facts states two tables. Each one gives a sensitivity from the list.
+A test states two tables. Each one gives a sensitivity from the list.
 
 </td>
 <td>
 
 ```yaml
-# examples/two-tables.of.yaml
-import:
-  - from: file:../defs/table.of.yaml
-    use: [Table]
-
-table/products:
-  is: Fact
-  kind: Table
-  fields:
-    name: products
-    sensitivity: public
-
-table/customers:
-  is: Fact
-  kind: Table
-  fields:
-    name: customers
-    sensitivity: confidential
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
-A question asks which tables are confidential, given those facts. A
-condition compares the field with a value from the list.
-
-</td>
-<td>
-
-```yaml
-# tests/questions/which-tables-are-confidential.of.yaml
+# tests/matches/only-customers-is-confidential.of.yaml
 import:
   - from: file:../../defs/table.of.yaml
     use: [Table]
 
-whichTablesAreConfidential:
-  is: Question
-  asks: Which tables are confidential?
-  given: file:../../examples/two-tables.of.yaml
-  match:
-    - kind: { name: Table, as: $table }
-  filter:
-    - node: $table
-      field: sensitivity
-      equals:
-        value: confidential
+onlyCustomersIsConfidential:
+  is: Test
+  says: Only the customers table is confidential.
+  facts:
+    - name: table/products
+      kind: Table
+      fields:
+        name: products
+        sensitivity: public
+    - name: table/customers
+      kind: Table
+      fields:
+        name: customers
+        sensitivity: confidential
 ```
 
 </td>
@@ -110,25 +81,48 @@ whichTablesAreConfidential:
 <tr>
 <td>
 
-The answer is the customers table.
+The pattern under `matches` finds the confidential tables. A condition
+compares the field with a value from the list.
 
 </td>
 <td>
 
 ```yaml
   expect:
-    $table: [table/customers]
+    matches:
+      - match:
+          - kind: { name: Table, as: $table }
+        filter:
+          - node: $table
+            field: sensitivity
+            equals:
+              value: confidential
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
+`are` lists the rows that the pattern must find: the customers table.
+
+</td>
+<td>
+
+```yaml
+        are:
+          - $table: table/customers
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+`test` runs the test:
 
 ```console
 $ of-lang test enums
-✓ whichTablesAreConfidential   answer matches
+✓ onlyCustomersIsConfidential   matched as expected
 1 passed, 0 failed
 ```
 

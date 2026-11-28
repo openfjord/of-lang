@@ -1,0 +1,20 @@
+Library:
+  is: Kind
+  definition: The library that lends the books. The package describes one library.
+  fields:
+    name:
+      type: string
+    defaultLanguage:
+      type: string
+
+oneLibrary:
+  is: Rule
+  type: constraint
+  says: Exactly one library must be defined.
+  filter:
+    - count:
+        match:
+          - kind: { name: Library, as: $library }
+      does not equal:
+        value: 1
+  message: Exactly one library must be defined.

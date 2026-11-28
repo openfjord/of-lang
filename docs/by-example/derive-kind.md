@@ -64,7 +64,8 @@ service at that end.
 
 ```yaml
 sharedServiceFromUse:
-  is: Derivative
+  is: Rule
+  type: derivative
   says: A service that another service depends on is a shared service.
   match:
     - kind: { name: Service, as: $service }

@@ -52,33 +52,34 @@ dependsOn:
 <tr>
 <td>
 
-A file of facts states four services. The checkout service depends on three
+A test states four services. The checkout service depends on three
 services, and the orders service depends on two.
 
 </td>
 <td>
 
 ```yaml
-# examples/three-and-two-dependencies.of.yaml
+# tests/matches/only-checkout-depends-on-more-than-two-services.of.yaml
 import:
-  - from: file:../defs/service.of.yaml
+  - from: file:../../defs/service.of.yaml
     use: [Service, dependsOn]
 
-service/checkout:
-  is: Fact
-  kind: Service
-  fields:
-    name: checkout
-  links:
-    dependsOn: [service/orders, service/search, service/database]
-
-service/orders:
-  is: Fact
-  kind: Service
-  fields:
-    name: orders
-  links:
-    dependsOn: [service/search, service/database]
+onlyCheckoutDependsOnMoreThanTwoServices:
+  is: Test
+  says: Only the checkout service depends on more than two services.
+  facts:
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+      links:
+        dependsOn: [service/orders, service/search, service/database]
+    - name: service/orders
+      kind: Service
+      fields:
+        name: orders
+      links:
+        dependsOn: [service/search, service/database]
 ```
 
 </td>
@@ -92,17 +93,14 @@ The search service and the database depend on nothing.
 <td>
 
 ```yaml
-service/search:
-  is: Fact
-  kind: Service
-  fields:
-    name: search
-
-service/database:
-  is: Fact
-  kind: Service
-  fields:
-    name: database
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+    - name: service/database
+      kind: Service
+      fields:
+        name: database
 ```
 
 </td>
@@ -110,24 +108,16 @@ service/database:
 <tr>
 <td>
 
-A question asks which services depend on more than two services. Its `match`
-finds each service.
+The pattern under `matches` finds each service.
 
 </td>
 <td>
 
 ```yaml
-# tests/questions/which-services-depend-on-more-than-two-services.of.yaml
-import:
-  - from: file:../../defs/service.of.yaml
-    use: [Service, dependsOn]
-
-whichServicesDependOnMoreThanTwoServices:
-  is: Question
-  asks: Which services depend on more than two services?
-  given: file:../../examples/three-and-two-dependencies.of.yaml
-  match:
-    - kind: { name: Service, as: $service }
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
 ```
 
 </td>
@@ -142,12 +132,12 @@ service that `$service` depends on.
 <td>
 
 ```yaml
-  filter:
-    - count:
-        match:
-          - link: dependsOn
-            from: $service
-            to:   Service
+        filter:
+          - count:
+              match:
+                - link: dependsOn
+                  from: $service
+                  to:   Service
 ```
 
 </td>
@@ -162,8 +152,8 @@ number. The condition holds when the number of matches is above 2.
 <td>
 
 ```yaml
-      is above:
-        value: 2
+            is above:
+              value: 2
 ```
 
 </td>
@@ -171,28 +161,29 @@ number. The condition holds when the number of matches is above 2.
 <tr>
 <td>
 
-The answer is the checkout service. The count for the orders service is 2.
+`are` lists the rows that the pattern must find: only the checkout service.
+The count for the orders service is 2.
 
 </td>
 <td>
 
 ```yaml
-  expect:
-    $service: [service/checkout]
+        are:
+          - $service: service/checkout
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+`test` runs the test:
 
 ```console
 $ of-lang test count
-✓ whichServicesDependOnMoreThanTwoServices   answer matches
+✓ onlyCheckoutDependsOnMoreThanTwoServices   matched as expected
 1 passed, 0 failed
 ```
 
-More about this: [questions](../../language/reference/test.md#questions),
+More about this: [matches](../../language/reference/test.md#matches),
 [filter and
 unless](../../language/reference/constraint.md#filter-and-unless).

@@ -70,39 +70,6 @@ own. It cannot declare `name` or `port` again.
 <tr>
 <td>
 
-A file of facts in `examples/` states one service and one public service.
-The public service gives the two fields of a service, and also its domain.
-
-</td>
-<td>
-
-```yaml
-# examples/a-service-and-a-public-service.of.yaml
-import:
-  - from: file:../defs/service.of.yaml
-    use: [Service, PublicService]
-
-service/orders:
-  is: Fact
-  kind: Service
-  fields:
-    name: orders
-    port: 8080
-
-service/checkout:
-  is: Fact
-  kind: PublicService
-  fields:
-    name: checkout
-    port: 8443
-    domain: checkout.example.com
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
 A test with no facts can check terms. This test expects what the
 definitions derive about the two kinds: a public service is a service,
 but a service is not a public service.
@@ -133,39 +100,67 @@ aServiceAndAPublicService:
 <tr>
 <td>
 
-A question asks for each service, given the file of facts. The answer
-includes the checkout service, because each public service is also a
-service.
+A second test states one service and one public service. The public service
+gives the two fields of a service, and also its domain.
 
 </td>
 <td>
 
 ```yaml
-# tests/questions/which-services-are-there.of.yaml
+# tests/matches/a-public-service-is-a-service.of.yaml
 import:
   - from: file:../../defs/service.of.yaml
-    use: [Service]
+    use: [Service, PublicService]
 
-whichServicesAreThere:
-  is: Question
-  asks: Which services are there?
-  given: file:../../examples/a-service-and-a-public-service.of.yaml
-  match:
-    - kind: { name: Service, as: $service }
+aPublicServiceIsAService:
+  is: Test
+  says: The facts hold a service and a public service. Each of them is a service.
+  facts:
+    - name: service/orders
+      kind: Service
+      fields:
+        name: orders
+        port: 8080
+    - name: service/checkout
+      kind: PublicService
+      fields:
+        name: checkout
+        port: 8443
+        domain: checkout.example.com
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
+The pattern under `matches` finds each service. `are` lists the rows that the
+pattern must find. They include the checkout service, because each public
+service is also a service.
+
+</td>
+<td>
+
+```yaml
   expect:
-    $service: [service/orders, service/checkout]
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+        are:
+          - $service: service/orders
+          - $service: service/checkout
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+`test` runs the two tests:
 
 ```console
 $ of-lang test extends
 ✓ aServiceAndAPublicService   derived as expected
-✓ whichServicesAreThere       answer matches
+✓ aPublicServiceIsAService    matched as expected
 2 passed, 0 failed
 ```
 

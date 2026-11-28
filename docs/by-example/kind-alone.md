@@ -59,62 +59,35 @@ ownedBy:
 <tr>
 <td>
 
-A file of facts states two teams and one service. The payments team owns the
-service.
+A test states two teams and one service. The payments team owns the service.
 
 </td>
 <td>
 
 ```yaml
-# examples/one-service-two-teams.of.yaml
-import:
-  - from: file:../defs/product.of.yaml
-    use: [Service, Team, ownedBy]
-
-team/payments:
-  is: Fact
-  kind: Team
-  fields:
-    name: payments
-
-team/discovery:
-  is: Fact
-  kind: Team
-  fields:
-    name: discovery
-
-service/checkout:
-  is: Fact
-  kind: Service
-  fields:
-    name: checkout
-  links:
-    ownedBy: team/payments
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
-A question asks which teams own a service. The teams have the variable
-`$team`.
-
-</td>
-<td>
-
-```yaml
-# tests/questions/which-teams-own-a-service.of.yaml
+# tests/matches/only-payments-owns-a-service.of.yaml
 import:
   - from: file:../../defs/product.of.yaml
     use: [Service, Team, ownedBy]
 
-whichTeamsOwnAService:
-  is: Question
-  asks: Which teams own a service?
-  given: file:../../examples/one-service-two-teams.of.yaml
-  match:
-    - kind: { name: Team, as: $team }
+onlyPaymentsOwnsAService:
+  is: Test
+  says: Only the payments team owns a service.
+  facts:
+    - name: team/payments
+      kind: Team
+      fields:
+        name: payments
+    - name: team/discovery
+      kind: Team
+      fields:
+        name: discovery
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+      links:
+        ownedBy: team/payments
 ```
 
 </td>
@@ -122,7 +95,25 @@ whichTeamsOwnAService:
 <tr>
 <td>
 
-The question does not refer to the service again, so the `from` end gives
+The pattern under `matches` finds the teams that own a service. The teams
+have the variable `$team`.
+
+</td>
+<td>
+
+```yaml
+  expect:
+    matches:
+      - match:
+          - kind: { name: Team, as: $team }
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
+The pattern does not refer to the service again, so the `from` end gives
 the kind alone. This end only has to exist. A variable that only one link
 end uses is an error.
 
@@ -130,9 +121,9 @@ end uses is an error.
 <td>
 
 ```yaml
-    - link: ownedBy
-      from: Service
-      to:   $team
+          - link: ownedBy
+            from: Service
+            to:   $team
 ```
 
 </td>
@@ -140,28 +131,28 @@ end uses is an error.
 <tr>
 <td>
 
-The answer is the payments team. No service has a link to the discovery
-team.
+`are` lists the rows that the pattern must find: the payments team. No
+service has a link to the discovery team.
 
 </td>
 <td>
 
 ```yaml
-  expect:
-    $team: [team/payments]
+        are:
+          - $team: team/payments
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+`test` runs the test:
 
 ```console
 $ of-lang test kind-alone
-✓ whichTeamsOwnAService   answer matches
+✓ onlyPaymentsOwnsAService   matched as expected
 1 passed, 0 failed
 ```
 
-More about this: [questions](../../language/reference/test.md#questions),
+More about this: [matches](../../language/reference/test.md#matches),
 [match](../../language/reference/constraint.md#match).

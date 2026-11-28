@@ -62,30 +62,31 @@ readsTable:
 <tr>
 <td>
 
-A file of facts states two tables. Only the customers table holds personal data.
+A test states two tables. Only the customers table holds personal data.
 
 </td>
 <td>
 
 ```yaml
-# examples/two-tables.of.yaml
+# tests/matches/only-checkout-reads-personal-data.of.yaml
 import:
-  - from: file:../defs/product.of.yaml
+  - from: file:../../defs/product.of.yaml
     use: [Service, Table, readsTable]
 
-table/products:
-  is: Fact
-  kind: Table
-  fields:
-    name: products
-    personalData: false
-
-table/customers:
-  is: Fact
-  kind: Table
-  fields:
-    name: customers
-    personalData: true
+onlyCheckoutReadsPersonalData:
+  is: Test
+  says: Only the checkout service reads a table that holds personal data.
+  facts:
+    - name: table/products
+      kind: Table
+      fields:
+        name: products
+        personalData: false
+    - name: table/customers
+      kind: Table
+      fields:
+        name: customers
+        personalData: true
 ```
 
 </td>
@@ -100,21 +101,18 @@ reads the customers table.
 <td>
 
 ```yaml
-service/search:
-  is: Fact
-  kind: Service
-  fields:
-    name: search
-  links:
-    readsTable: table/products
-
-service/checkout:
-  is: Fact
-  kind: Service
-  fields:
-    name: checkout
-  links:
-    readsTable: [table/products, table/customers]
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+      links:
+        readsTable: table/products
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+      links:
+        readsTable: [table/products, table/customers]
 ```
 
 </td>
@@ -122,24 +120,16 @@ service/checkout:
 <tr>
 <td>
 
-A question asks which services read a table that holds personal data. Its
-`match` finds each service.
+The pattern under `matches` finds each service.
 
 </td>
 <td>
 
 ```yaml
-# tests/questions/which-services-read-personal-data.of.yaml
-import:
-  - from: file:../../defs/product.of.yaml
-    use: [Service, Table, readsTable]
-
-whichServicesReadPersonalData:
-  is: Question
-  asks: Which services read a table that holds personal data?
-  given: file:../../examples/two-tables.of.yaml
-  match:
-    - kind: { name: Service, as: $service }
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
 ```
 
 </td>
@@ -155,13 +145,13 @@ block, and nothing outside the block can use it.
 <td>
 
 ```yaml
-  filter:
-    - at least one:
-        match:
-          - kind: { name: Table, as: $table }
-          - link: readsTable
-            from: $service
-            to:   $table
+        filter:
+          - at least one:
+              match:
+                - kind: { name: Table, as: $table }
+                - link: readsTable
+                  from: $service
+                  to:   $table
 ```
 
 </td>
@@ -175,11 +165,11 @@ The `filter` of the nested block keeps the tables that hold personal data.
 <td>
 
 ```yaml
-        filter:
-          - node: $table
-            field: personalData
-            equals:
-              value: true
+              filter:
+                - node: $table
+                  field: personalData
+                  equals:
+                    value: true
 ```
 
 </td>
@@ -188,28 +178,28 @@ The `filter` of the nested block keeps the tables that hold personal data.
 <td>
 
 For the checkout service, the nested block has one match. For the search
-service, it has no matches.
+service, it has no matches. `are` lists the rows that the pattern must find.
 
 </td>
 <td>
 
 ```yaml
-  expect:
-    $service: [service/checkout]
+        are:
+          - $service: service/checkout
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+`test` runs the test:
 
 ```console
 $ of-lang test at-least-one
-✓ whichServicesReadPersonalData   answer matches
+✓ onlyCheckoutReadsPersonalData   matched as expected
 1 passed, 0 failed
 ```
 
-More about this: [questions](../../language/reference/test.md#questions),
+More about this: [matches](../../language/reference/test.md#matches),
 [filter and
 unless](../../language/reference/constraint.md#filter-and-unless).

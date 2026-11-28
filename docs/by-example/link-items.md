@@ -58,81 +58,59 @@ ownedBy:
 <tr>
 <td>
 
-A file of facts states two teams.
+A test tells who owns which service. It holds its facts: two teams and
+two services. The payments team owns the checkout service. The search
+service has no owner.
 
 </td>
 <td>
 
 ```yaml
-# examples/services-and-owners.of.yaml
-import:
-  - from: file:../defs/product.of.yaml
-    use: [Service, Team, ownedBy]
-
-team/payments:
-  is: Fact
-  kind: Team
-  fields:
-    name: payments
-
-team/discovery:
-  is: Fact
-  kind: Team
-  fields:
-    name: discovery
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
-The payments team owns the checkout service. The search service has no
-owner.
-
-</td>
-<td>
-
-```yaml
-service/checkout:
-  is: Fact
-  kind: Service
-  fields:
-    name: checkout
-  links:
-    ownedBy: team/payments
-
-service/search:
-  is: Fact
-  kind: Service
-  fields:
-    name: search
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
-A question asks which teams own which services. Each variable has a kind
-item.
-
-</td>
-<td>
-
-```yaml
-# tests/questions/which-teams-own-which-services.of.yaml
+# tests/matches/payments-owns-checkout.of.yaml
 import:
   - from: file:../../defs/product.of.yaml
     use: [Service, Team, ownedBy]
 
-whichTeamsOwnWhichServices:
-  is: Question
-  asks: Which teams own which services?
-  given: file:../../examples/services-and-owners.of.yaml
-  match:
-    - kind: { name: Service, as: $service }
-    - kind: { name: Team, as: $team }
+paymentsOwnsCheckout:
+  is: Test
+  says: The payments team owns the checkout service.
+  facts:
+    - name: team/payments
+      kind: Team
+      fields:
+        name: payments
+    - name: team/discovery
+      kind: Team
+      fields:
+        name: discovery
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+      links:
+        ownedBy: team/payments
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
+The pattern under `matches` has a kind item for each variable.
+
+</td>
+<td>
+
+```yaml
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+          - kind: { name: Team, as: $team }
 ```
 
 </td>
@@ -147,9 +125,9 @@ a service and a team for which the `ownedBy` link exists.
 <td>
 
 ```yaml
-    - link: ownedBy
-      from: $service
-      to:   $team
+          - link: ownedBy
+            from: $service
+            to:   $team
 ```
 
 </td>
@@ -157,30 +135,29 @@ a service and a team for which the `ownedBy` link exists.
 <tr>
 <td>
 
-There is one match: the checkout service and the payments team. The search
-service and the discovery team have no such link, so they are not in the
-answer.
+`are` lists the rows that the pattern must find. There is one row: the
+checkout service and the payments team. The search service and the
+discovery team have no such link, so they are not in a row.
 
 </td>
 <td>
 
 ```yaml
-  expect:
-    $service: [service/checkout]
-    $team: [team/payments]
+        are:
+          - { $service: service/checkout, $team: team/payments }
 ```
 
 </td>
 </tr>
 </table>
 
-`test` runs the test and the question:
+`test` runs the test:
 
 ```console
 $ of-lang test link-items
-✓ whichTeamsOwnWhichServices   answer matches
+✓ paymentsOwnsCheckout   matched as expected
 1 passed, 0 failed
 ```
 
-More about this: [questions](../../language/reference/test.md#questions),
+More about this: [expect matches](../../language/reference/test.md#matches),
 [match](../../language/reference/constraint.md#match).

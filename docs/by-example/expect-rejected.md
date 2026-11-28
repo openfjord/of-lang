@@ -42,7 +42,8 @@ finds each service with 0 replicas.
 
 ```yaml
 serviceRuns:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: A service must have at least one replica.
   match:
     - kind: { name: Service, as: $service }

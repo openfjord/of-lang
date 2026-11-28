@@ -7,7 +7,8 @@ title: Derive a link — The OpenFjord modeling language by example
 > Part of [the language by example](README.md).
 
 A derivative adds facts that follow from other facts. This one adds a link
-between two things.
+between two things. A derivative is a rule: it has `is: Rule` and `type:
+derivative`.
 
 <table>
 <tr>
@@ -92,7 +93,8 @@ words.
 
 ```yaml
 dataFromTable:
-  is: Derivative
+  is: Rule
+  type: derivative
   says: A service handles each data class that one of the tables it reads holds.
 ```
 

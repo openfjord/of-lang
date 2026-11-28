@@ -7,9 +7,9 @@ title: Facts — The OpenFjord modeling language by example
 > Part of [the language by example](README.md).
 
 A fact tells what a thing is: its kind, its fields and its links. Facts
-are the data for tests and questions. A test holds its own facts under
-`facts:`. A question reads its facts from a file of facts in the
-`examples/` folder of the package.
+are the data for tests and for the rules. A test holds its own facts
+under `facts:`. A file of facts in the `examples/` folder of the package
+describes a particular case, and `of-lang check` runs the rules over it.
 
 <table>
 <tr>
