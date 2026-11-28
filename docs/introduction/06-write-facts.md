@@ -59,7 +59,7 @@ $ of-lang check examples/busy-week.of.yaml
 $ of-lang show loan/1
 loan/1 is a Loan
   due: 2026-12-15
-  loan/1 is for the book book/dune
+  loan/1 is for book/dune
   loan/1 is borrowed by member/ana
 ```
 

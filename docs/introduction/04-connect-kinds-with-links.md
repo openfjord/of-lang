@@ -30,7 +30,7 @@ lentBook:
   is: Link
   from: Loan
   to: Book
-  reads: "{from} is for the book {to}"
+  reads: "{from} is for {to}"
   definition: The book that the loan lends out.
 
 borrowedBy:
@@ -62,7 +62,7 @@ Loan (Kind)
   fields:
     due          string    required
   links:
-    lentBook     exactly 1   a Loan is for the book a Book
+    lentBook     exactly 1   a Loan is for a Book
     borrowedBy   exactly 1   a Loan is borrowed by a Member
 ```
 

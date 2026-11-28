@@ -58,7 +58,7 @@ Member   A person with a library card.
   fields:
     due          string    required
   links:
-    lentBook     exactly 1   a Loan is for the book a Book
+    lentBook     exactly 1   a Loan is for a Book
     borrowedBy   exactly 1   a Loan is borrowed by a Member
 `},
 		{"04", []string{"path", "Member", "Book"}, exitOK, "Member  —hasLoan→  Loan  —lentBook→  Book\n"},
@@ -81,7 +81,7 @@ Borrower = Member | PartnerLibrary
 		{"06", []string{"check", "examples/busy-week.of.yaml"}, exitOK, "3 facts, 0 problems\n"},
 		{"06", []string{"show", "loan/1"}, exitOK, `loan/1 is a Loan
   due: 2026-12-15
-  loan/1 is for the book book/dune
+  loan/1 is for book/dune
   loan/1 is borrowed by member/ana
 `},
 		{"07", []string{"rules"}, exitOK, `referenceBookIsNotLent        A reference book must not be lent, because it stays in the building.
@@ -102,7 +102,7 @@ Loan: borrowedBy              exactly 1
 		{"08", []string{"why", "member/ana", "hasBorrowed", "book/dune"}, exitOK, `member/ana has borrowed book/dune
   by memberHasBorrowedBook, because:
     loan/1 is borrowed by member/ana
-    loan/1 is for the book book/dune
+    loan/1 is for book/dune
 `},
 		{"08", []string{"why", "member/ana", "Member"}, exitOK, `member/ana is a Member
   written at examples/busy-week.of.yaml:13:1
@@ -110,7 +110,7 @@ Loan: borrowedBy              exactly 1
 		{"08", []string{"why", "member/ana", "hasBorrowed", "book/atlas", "--facts", "examples/atlas-lent.of.yaml"}, exitOK, `member/ana has borrowed book/atlas
   by memberHasBorrowedBook, because:
     loan/2 is borrowed by member/ana
-    loan/2 is for the book book/atlas
+    loan/2 is for book/atlas
 `},
 		{"08", []string{"why", "member/ana", "hasBorrowed", "book/atlas", "--facts", "examples/busy-week.of.yaml"}, exitProblems, "does not hold: member/ana has borrowed book/atlas\n"},
 		{"09", []string{"test"}, exitOK, `✓ lendingAReferenceBook   rejected by referenceBookIsNotLent, as expected
@@ -209,8 +209,8 @@ func TestCommandsInASubfolder(t *testing.T) {
   title: Dune
   isbn: 9780441013593
   pages: 412
-  genre: fiction                        (default)
-  loan/1 is for the book book/dune
+  genre: fiction               (default)
+  loan/1 is for book/dune
 `
 	if code != exitOK || out != want {
 		t.Errorf("exit %d, output:\n%s\nwant:\n%s", code, out, want)

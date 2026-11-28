@@ -38,7 +38,7 @@ lentBook:
   is: Link
   from: Loan
   to: Book
-  reads: "{from} is for the book {to}"
+  reads: "{from} is for {to}"
   definition: The book that the loan lends out.
 
 borrowedBy:

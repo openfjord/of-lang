@@ -51,7 +51,7 @@ $ of-lang why member/ana hasBorrowed book/dune
 member/ana has borrowed book/dune
   by memberHasBorrowedBook, because:
     loan/1 is borrowed by member/ana
-    loan/1 is for the book book/dune
+    loan/1 is for book/dune
 ```
 
 Next: [Prove the rules with Tests](09-prove-the-rules-with-tests.md).

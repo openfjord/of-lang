@@ -63,13 +63,13 @@ func TestBrokenPackages(t *testing.T) {
 	}{
 		{
 			name: "reads without to", file: "defs/library.of.yaml",
-			old: `reads: "{from} is for the book {to}"`, replacement: `reads: "{from} is for a book"`,
+			old: `reads: "{from} is for {to}"`, replacement: `reads: "{from} is for a book"`,
 			command: "check", want: "library.of.yaml:45:3: the reads of lentBook must use both {from} and {to} (LK2)",
 		},
 		{
 			name: "derived fact that does not hold", file: "tests/lending-a-reference-book.of.yaml",
 			old: "  expect:\n", replacement: "  expect:\n    derived:\n      - { link: lentBook, from: loan/2, to: book/dune }\n",
-			command: "test", want: "expected derived, but not: loan/2 is for the book book/dune",
+			command: "test", want: "expected derived, but not: loan/2 is for book/dune",
 		},
 		{
 			name: "wrong answer", file: "tests/who-has-borrowed-dune.of.yaml",
