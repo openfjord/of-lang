@@ -113,32 +113,20 @@ Loan: borrowedBy              exactly 1
     loan/2 is for book/atlas
 `},
 		{"08", []string{"why", "member/ana", "hasBorrowed", "book/atlas", "--facts", "examples/busy-week.of.yaml"}, exitProblems, "does not hold: member/ana has borrowed book/atlas\n"},
-		{"09", []string{"test"}, exitOK, `✓ lendingAReferenceBook   rejected by referenceBookIsNotLent, as expected
-1 passed, 0 failed
+		{"09", []string{"test"}, exitOK, `✓ lendingAReferenceBook    rejected by referenceBookIsNotLent, as expected
+✓ onlyAnaHasBorrowedDune   matched as expected
+2 passed, 0 failed
 `},
 		{"09", []string{"test", "--coverage"}, exitOK, `referenceBookIsNotLent        broken by 1 test, passed by none
-memberHoldsAtMostThreeLoans   no tests
+memberHoldsAtMostThreeLoans   broken by none, passed by 1 test
 sequelsDoNotLoop              no tests
 memberHasBorrowedBook         no tests
 `},
-		{"10", []string{"ask", "whoHasBorrowedDune"}, exitOK, `Which members have borrowed Dune?
-  $member: member/ana
-`},
-		{"10", []string{"test"}, exitOK, `✓ lendingAReferenceBook     rejected by referenceBookIsNotLent, as expected
-✓ whoHasBorrowedDune        answer matches
-✓ whoHasBorrowedTheHobbit   answer matches
-3 passed, 0 failed
-`},
-		{"10", []string{"test", "--coverage"}, exitOK, `referenceBookIsNotLent        broken by 1 test, passed by none
-memberHoldsAtMostThreeLoans   no tests
-sequelsDoNotLoop              no tests
-memberHasBorrowedBook         derived by none, not derived by none, asked about by 2 questions
-`},
-		{"11", []string{"exports"}, exitOK, `kinds:       Book, ReferenceBook, Member, PremiumMember, Loan, Borrower
+		{"10", []string{"exports"}, exitOK, `kinds:       Book, ReferenceBook, Member, PremiumMember, Loan, Borrower
 links:       lentBook, borrowedBy, hasBorrowed, sequelOf
 valueTypes:  Genre, Isbn
 `},
-		{"11", []string{"deps"}, exitOK, "depends on no package\n"},
+		{"10", []string{"deps"}, exitOK, "depends on no package\n"},
 		{"01", []string{"kinds", "--tree"}, exitOK, "no kinds yet\n"},
 		{"01", []string{"exports"}, exitOK, "exports nothing\n"},
 		{"06", []string{"rules"}, exitOK, "Loan: lentBook     exactly 1\nLoan: borrowedBy   exactly 1\n"},
@@ -165,7 +153,7 @@ func TestCommandErrors(t *testing.T) {
 		{stepDir("08"), []string{"show", "book/emma"}, "book/emma is not a fact in the files of facts in examples/"},
 		{stepDir("08"), []string{"why", "member/ana", "hasBorrowed"}, "hasBorrowed is a link, so why needs the object too"},
 		{stepDir("08"), []string{"why", "member/ana", "Genre"}, "Genre is a ValueType; why takes a link or a kind"},
-		{stepDir("10"), []string{"ask", "whoIsLate"}, "no question in tests/ is named whoIsLate"},
+		{stepDir("09"), []string{"ask", "whoHasBorrowedDune"}, `unknown command "ask"`},
 		{stepDir("02"), []string{"info", "--tree"}, "info does not take --tree"},
 		{stepDir("06"), []string{"check", "examples/busy-week.of.yaml", "."}, "check takes package folders, or one file of facts"},
 		{stepDir("01"), []string{"init", "-y"}, "is already a package: it has package.yaml"},
@@ -219,13 +207,14 @@ func TestCommandsInASubfolder(t *testing.T) {
 
 func TestTestOutput(t *testing.T) {
 	const tests = "tests/loans.of.yaml"
-	dir := writeLibrary(t, [3]string{tests, "$member: [member/ana]", "$member: [member/ben]"},
+	dir := writeLibrary(t, [3]string{tests, "- $member: member/ana", "- $member: member/ben"},
 		[3]string{tests, "      - { link: hasBorrowed, from: member/ana, to: book/dune }\n\nanaBorrowsNothing", "      - { link: hasBorrowed, from: member/ana, to: book/dune }\n      - { link: hasBorrowed, from: member/ana, to: book/emma }\n      - { link: hasBorrowed, from: loan/1, to: book/emma }\n\nanaBorrowsNothing"})
 	code, out := runTool(t, "-C", dir, "test")
 	want := `✗ anaBorrowsDune       expected derived, but not: member/ana has borrowed book/emma
                        expected derived, but not: loan/1 has borrowed book/emma
 ✓ anaBorrowsNothing    derived as expected
-✗ whoHasBorrowedDune   $member: expected [member/ben], got [member/ana]
+✗ whoHasBorrowedDune   expected a match with $member: member/ben, but there is none
+                       matched unexpectedly: $member: member/ana
 1 passed, 2 failed
 `
 	if code != exitProblems || out != want {
@@ -237,7 +226,8 @@ func TestCoverage(t *testing.T) {
 	const defs, tests = "defs/library.of.yaml", "tests/loans.of.yaml"
 	dir := writeLibrary(t,
 		[3]string{defs, "memberHasBorrowedBook:", `loanHasABook:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: A loan must not lend a book with no title.
   match:
     - kind: { name: Loan, as: $loan }
@@ -270,8 +260,8 @@ memberHasBorrowedBook:`},
 
 anaBorrowsNothing:`})
 	code, out := runTool(t, "-C", dir, "test", "--coverage")
-	want := `loanHasABook            broken by 1 test, passed by 1 test
-memberHasBorrowedBook   derived by 1 test, not derived by 1 test, asked about by 1 question
+	want := `loanHasABook            broken by 1 test, passed by 2 tests
+memberHasBorrowedBook   derived by 1 test, not derived by 1 test
 `
 	if code != exitOK || out != want {
 		t.Errorf("exit %d, output:\n%s\nwant:\n%s", code, out, want)
@@ -339,7 +329,7 @@ func TestInitWithDefaults(t *testing.T) {
 
 func TestDeps(t *testing.T) {
 	root := t.TempDir()
-	if err := os.CopyFS(filepath.Join(root, "library"), os.DirFS(stepDir("11"))); err != nil {
+	if err := os.CopyFS(filepath.Join(root, "library"), os.DirFS(stepDir("10"))); err != nil {
 		t.Fatal(err)
 	}
 	loans := filepath.Join(root, "loans")
@@ -410,10 +400,9 @@ func TestJSONOutput(t *testing.T) {
 		{"07", []string{"check", "examples/atlas-lent.of.yaml"}, "rejected"},
 		{"08", []string{"show", "member/ana"}, "facts"},
 		{"08", []string{"why", "member/ana", "hasBorrowed", "book/dune"}, "because"},
-		{"10", []string{"ask", "whoHasBorrowedDune"}, "answers"},
 		{"10", []string{"test", "--coverage"}, "rules"},
-		{"11", []string{"exports"}, "valueTypes"},
-		{"11", []string{"deps"}, "dependsOn"},
+		{"10", []string{"exports"}, "valueTypes"},
+		{"10", []string{"deps"}, "dependsOn"},
 	} {
 		_, out := runTool(t, append([]string{"-C", stepDir(c.step), "--format", "json"}, c.args...)...)
 		var v map[string]any

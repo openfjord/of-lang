@@ -3,3 +3,7 @@ version: 0.1.0
 authors:
   - Ana Lima <ana@acme.example>
 rdfNamespace: library
+exports:
+  kinds: [Book, ReferenceBook, Member, PremiumMember, Loan, Borrower]
+  links: [lentBook, borrowedBy, hasBorrowed, sequelOf]
+  valueTypes: [Genre, Isbn]

@@ -1,0 +1,32 @@
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book, Member, Loan, lentBook, borrowedBy, hasBorrowed]
+
+onlyAnaHasBorrowedDune:
+  is: Test
+  says: Ana borrows Dune, and Ben borrows nothing. Only Ana has borrowed Dune.
+  facts:
+    - name: book/dune
+      kind: Book
+      fields: { title: Dune, isbn: "9780441013593", pages: 412 }
+    - name: member/ana
+      kind: Member
+      fields: { name: Ana }
+    - name: member/ben
+      kind: Member
+      fields: { name: Ben }
+    - name: loan/1
+      kind: Loan
+      fields: { due: 2026-12-15 }
+      links:
+        lentBook: book/dune
+        borrowedBy: member/ana
+  expect:
+    matches:
+      - match:
+          - kind: { name: Member, as: $member }
+          - link: hasBorrowed
+            from: $member
+            to:   book/dune
+        are:
+          - $member: member/ana

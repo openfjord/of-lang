@@ -2,7 +2,7 @@
 
 // Command of-lang checks packages written in the modeling language, tells
 // what they define, runs their rules over facts, tells why a fact holds,
-// compares two sets of facts, and runs a package's tests and questions.
+// compares two sets of facts, and runs a package's tests.
 package main
 
 import (
@@ -37,13 +37,12 @@ commands:
   validate <ValueType> <value>               whether a value is a value of a value type
   path <Kind> <Kind>                         the links that connect one kind to another
   is-a <Kind> <Kind>                         whether one kind is the other kind, and why
-  rules                                      each constraint and each link count
+  rules                                      each constraint rule and each link count
   show <fact-id>                             one fact, with what derivatives add to it
   why <subject> <link-or-kind> [object]      why one fact holds
   check [<package-dir>...]                   check definitions, docs and examples
   check <facts.yaml>                         run the rules over one file of facts
-  test [<package-dir>] [--coverage]          run the package's tests and questions
-  ask <question>                             run one question and print its answer
+  test [<package-dir>] [--coverage]          run the package's tests
   exports                                    what the package exports
   deps                                       the packages it depends on, and what it uses from them
   run <package-dir> <facts.yaml>             derive facts and check constraints
@@ -104,7 +103,6 @@ var commands = map[string]command{
 	"why":      {2, 3, []string{"--facts"}},
 	"check":    {0, -1, nil},
 	"test":     {0, 1, []string{"--coverage"}},
-	"ask":      {1, 1, nil},
 	"exports":  {0, 0, nil},
 	"deps":     {0, 0, nil},
 	"run":      {2, 2, nil},
@@ -232,8 +230,6 @@ func run(args []string, in io.Reader, out io.Writer) (int, error) {
 		return cmdShow(r, opts, o.facts, rest[0])
 	case "why":
 		return cmdWhy(r, opts, o.facts, rest)
-	case "ask":
-		return cmdAsk(r, opts, rest[0])
 	default:
 		return cmdModel(r, opts, name, rest, o.tree)
 	}
@@ -480,23 +476,6 @@ func cmdTest(r reporter, opts load.Options, dir string, coverage bool) (int, err
 		return exitProblems, nil
 	}
 	return exitOK, nil
-}
-
-func cmdAsk(r reporter, opts load.Options, name string) (int, error) {
-	p, code, err := preparedHere(r, opts)
-	if err != nil || code != exitOK {
-		return code, err
-	}
-	o, found, ds, err := suite.Ask(p.loaded, p.strata, name)
-	switch {
-	case err != nil:
-		return exitBroken, err
-	case !found:
-		return exitBroken, fmt.Errorf("no question in tests/ is named %s", name)
-	case len(ds) > 0:
-		return exitProblems, r.diagnostics(relative(ds))
-	}
-	return exitOK, r.answer(o)
 }
 
 // relative shortens diagnostic paths to the working directory, so output reads

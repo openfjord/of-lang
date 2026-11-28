@@ -71,7 +71,7 @@ func Run(w model.World, strata [][]model.QName, g Graph) Result {
 	res := Result{Graph: g}
 	for _, q := range w.Order {
 		st := w.Statements[q]
-		if st.Sort == model.SortConstraint {
+		if st.Type == model.RuleConstraint {
 			res.Violations = append(res.Violations, violations(w, g, st)...)
 		}
 	}
@@ -189,6 +189,21 @@ func derived(g Graph, d model.Derivation, env map[string]string) (Fact, bool) {
 	default:
 		return Fact{}, false
 	}
+}
+
+// Rows returns what a pattern of a test binds to its variables: each match
+// of its match and filter, except those that its unless holds for.
+func Rows(w model.World, g Graph, st model.Statement) []map[string]string {
+	var out []map[string]string
+	for _, m := range Find(w, g, st.Match, nil, false) {
+		if len(st.Unless) > 0 {
+			if _, ok := allHold(w, g, st.Unless, m); ok {
+				continue
+			}
+		}
+		out = append(out, m.Env)
+	}
+	return out
 }
 
 func violations(w model.World, g Graph, st model.Statement) []Violation {

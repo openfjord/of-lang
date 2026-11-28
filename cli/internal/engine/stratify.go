@@ -22,7 +22,7 @@ type read struct {
 func Stratify(w model.World) ([][]model.QName, []diag.Diagnostic) {
 	var derivs []model.QName
 	for _, q := range w.Order {
-		if w.Statements[q].Sort == model.SortDerivative {
+		if w.Statements[q].Type == model.RuleDerivative {
 			derivs = append(derivs, q)
 		}
 	}

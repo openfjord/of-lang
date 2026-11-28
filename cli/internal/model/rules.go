@@ -3,8 +3,8 @@
 package model
 
 // Rules names the rules of the specification that a constraint, a
-// derivative and a question share. Each sort numbers its own copy of a rule,
-// so a message names the copy that applies.
+// derivative and a pattern of a test share. Each numbers its own copy of a
+// rule, so a message names the copy that applies.
 type Rules struct {
 	Sentence    string // the sentence is plain words, with no $ word
 	Items       string // each match item is a kind item or a link item
@@ -23,18 +23,18 @@ type Rules struct {
 	Count       string // count has one comparison word with a whole number
 }
 
-// RulesFor returns the rule names for a sort of statement.
-func RulesFor(s Sort) Rules {
-	switch s {
-	case SortDerivative:
+// RulesFor returns the rule names for a type of rule, or for a pattern.
+func RulesFor(t RuleType) Rules {
+	switch t {
+	case RuleDerivative:
 		return Rules{
 			Sentence: "DV1", Items: "DV2", Ends: "DV3", EndKinds: "DV4", Vars: "DV5", Scope: "DV6",
 			Conds: "DV7", Types: "DV8", Fields: "DV9", NodeKinds: "DV10", Parts: "DV18", Match: "DV19",
 			OneKindItem: "DV20", Unused: "DV21", Count: "DV22",
 		}
-	case SortQuestion:
+	case RuleMatches:
 		return Rules{
-			Sentence: "TS4", Items: "TS5", Ends: "TS6", EndKinds: "TS6", Vars: "TS7", Scope: "TS7",
+			Sentence: "", Items: "TS5", Ends: "TS6", EndKinds: "TS6", Vars: "TS7", Scope: "TS7",
 			Conds: "TS16", Types: "TS8", Fields: "TS8", NodeKinds: "TS8", Parts: "TS11", Match: "TS12",
 			OneKindItem: "TS13", Unused: "TS14", Count: "TS17",
 		}

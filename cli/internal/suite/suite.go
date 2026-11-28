@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package suite runs a package's tests: examples that expect facts and terms
-// to be derived and constraints to reject, and questions that expect answers.
+// to be derived, constraints to reject, and patterns to find rows.
 package suite
 
 import (
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -22,7 +21,7 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/world"
 )
 
-// Outcome is the result of one test or question.
+// Outcome is the result of one test.
 type Outcome struct {
 	Name     string   `json:"name"`
 	Sort     string   `json:"sort"`
@@ -38,22 +37,13 @@ type Outcome struct {
 	NotDerived []engine.Fact `json:"-"`
 	// Terms says whether a test expects terms.
 	Terms bool `json:"-"`
-	// Facts holds the facts of a test, or the given facts of a question.
+	// Matches counts the patterns under matches.
+	Matches int `json:"-"`
+	// Facts holds the facts of a test.
 	Facts *engine.Graph `json:"-"`
-	// Uses is what the match of a question reads: its links and kinds.
-	Uses []model.QName `json:"-"`
-	// Answers is, for each variable that a question expects, what it
-	// represents, in the order of expect.
-	Answers []Answer `json:"answers,omitzero"`
 }
 
-// Answer is what one variable of a question represents.
-type Answer struct {
-	Var string   `json:"var"`
-	IDs []string `json:"ids"`
-}
-
-// Passed says whether a test or question met every expectation.
+// Passed says whether a test met every expectation.
 func Passed(o Outcome) bool { return len(o.Failures) == 0 }
 
 // Run runs every test file of the root package. Diagnostics are problems in
@@ -67,53 +57,21 @@ func Run(l load.Loaded, strata [][]model.QName) ([]Outcome, []diag.Diagnostic, e
 			return nil, nil, err
 		}
 		ds = append(ds, fds...)
-		entries := slices.Clone(f.Questions)
 		for _, t := range f.Tests {
-			entries = append(entries, t.Entry)
-		}
-		for _, e := range entries {
-			if !check.LowerCamel(e.Name) {
-				ds = append(ds, diag.New(e.Pos, "%s is not lowerCamelCase (FL7)", e.Name))
+			if !check.LowerCamel(t.Entry.Name) {
+				ds = append(ds, diag.New(t.Entry.Pos, "%s is not lowerCamelCase (FL7)", t.Entry.Name))
 			}
 		}
-		if len(entries) == 0 {
-			ds = append(ds, diag.New(diag.Pos{File: f.Path, Line: 1, Column: 1}, "a test file holds one or more Tests and Questions (TS1)"))
+		if len(f.Tests) == 0 {
+			ds = append(ds, diag.New(diag.Pos{File: f.Path, Line: 1, Column: 1}, "a test file holds one or more Tests (TS1)"))
 		}
 		for _, t := range f.Tests {
 			// Each test runs with only its own facts.
 			res := engine.Run(l.World, strata, t.Graph)
 			outcomes = append(outcomes, runTest(l.World, f, t, res, &ds))
 		}
-		for _, q := range f.Questions {
-			o, err := runQuestion(l, strata, f, q, &ds)
-			if err != nil {
-				return nil, nil, err
-			}
-			outcomes = append(outcomes, o)
-		}
 	}
 	return outcomes, diag.Sorted(ds), nil
-}
-
-// Ask runs the question with a name, from the test files of the root
-// package. found is false when no test file has it. Diagnostics are problems
-// in the file that holds the question.
-func Ask(l load.Loaded, strata [][]model.QName, name string) (o Outcome, found bool, ds []diag.Diagnostic, err error) {
-	for _, path := range l.World.Packages[l.World.Root].Tests {
-		f, fds, err := facts.Read(l, path)
-		if err != nil {
-			return o, false, nil, err
-		}
-		for _, q := range f.Questions {
-			if q.Name != name {
-				continue
-			}
-			ds = fds
-			o, err := runQuestion(l, strata, f, q, &ds)
-			return o, true, diag.Sorted(ds), err
-		}
-	}
-	return o, false, nil, nil
 }
 
 func runTest(w model.World, f facts.File, t facts.Test, res engine.Result, ds *[]diag.Diagnostic) Outcome {
@@ -146,8 +104,8 @@ func runTest(w model.World, f facts.File, t facts.Test, res engine.Result, ds *[
 		return o
 	}
 	for _, p := range em.Pairs {
-		if !slices.Contains([]string{"derived", "notDerived", "rejected"}, p.Key) {
-			*ds = append(*ds, diag.New(p.Pos, "%s is not allowed here; expect has derived, notDerived and rejected (FL2)", p.Key))
+		if !slices.Contains([]string{"derived", "notDerived", "rejected", "matches"}, p.Key) {
+			*ds = append(*ds, diag.New(p.Pos, "%s is not allowed here; expect has derived, notDerived, rejected and matches (FL2)", p.Key))
 		}
 	}
 	noFacts := t.Facts == 0
@@ -196,10 +154,139 @@ func runTest(w model.World, f facts.File, t facts.Test, res engine.Result, ds *[
 			o.Failures = append(o.Failures, "expected rejection by "+name+", but nothing broke it")
 		}
 	}
+	if p, ok := pair(em, "matches"); ok {
+		if noFacts {
+			*ds = append(*ds, diag.New(p.Pos, "a test with no facts lists only terms, and no matches (TS15)"))
+		}
+		o.Matches = runMatches(w, f, t, p, res.Graph, &o, ds)
+	}
 	return o
 }
 
-// rejections reads the items under rejected: the name of a constraint, or a
+// runMatches runs each pattern under matches on the facts of a test, after
+// its derivatives, and compares the rows that it finds with the rows under
+// are. It returns the number of patterns.
+func runMatches(w model.World, f facts.File, t facts.Test, p source.Pair, g engine.Graph, o *Outcome, ds *[]diag.Diagnostic) int {
+	if p.Value.Kind != yaml.SequenceNode {
+		*ds = append(*ds, diag.New(p.Pos, "matches is a list of patterns, each with match and are (TS21)"))
+		return 0
+	}
+	items := p.Value.Content
+	for i, item := range items {
+		m, ok := source.AsMap(f.Path, item, ds)
+		if !ok {
+			continue
+		}
+		st := load.Statement(model.QName{Pkg: w.Root, Name: t.Entry.Name}, model.RuleMatches, f.Path, m, f.Scope, ds)
+		vars := engine.BlockVars(st.Match)
+		*ds = append(*ds, check.Statement(w, st, vars)...)
+		for _, id := range endIDs(st.Match) {
+			if !engine.HasNode(t.Graph, id.ID) {
+				*ds = append(*ds, diag.New(id.Pos, "%s is not a kind, and not a fact of %s (TS6)", id.ID, t.Entry.Name))
+			}
+		}
+		ap, ok := pair(m, "are")
+		if !ok {
+			*ds = append(*ds, diag.New(m.Pos, "a pattern under matches needs are: with the rows that it must find, or are: [] (TS21)"))
+			continue
+		}
+		want, ok := expectedRows(f, ap, vars, ds)
+		if !ok {
+			continue
+		}
+		prefix := ""
+		if len(items) > 1 {
+			prefix = fmt.Sprintf("pattern %d of matches: ", i+1)
+		}
+		got := Rows(w, g, st, vars)
+		for _, r := range want {
+			if !slices.Contains(got, r) {
+				o.Failures = append(o.Failures, prefix+"expected a match with "+r+", but there is none")
+			}
+		}
+		for _, r := range got {
+			if !slices.Contains(want, r) {
+				o.Failures = append(o.Failures, prefix+"matched unexpectedly: "+r)
+			}
+		}
+	}
+	return len(items)
+}
+
+// expectedRows reads the rows under are. Each row gives each variable of
+// the match the id of a fact.
+func expectedRows(f facts.File, p source.Pair, vars []string, ds *[]diag.Diagnostic) ([]string, bool) {
+	if p.Value.Kind != yaml.SequenceNode {
+		*ds = append(*ds, diag.New(p.Pos, "are is a list of rows, or [] when the pattern finds nothing (TS9)"))
+		return nil, false
+	}
+	var out []string
+	ok := true
+	for _, item := range p.Value.Content {
+		m, isMap := source.AsMap(f.Path, item, ds)
+		if !isMap {
+			ok = false
+			continue
+		}
+		ids := map[string]string{}
+		for _, rp := range m.Pairs {
+			if !slices.Contains(vars, rp.Key) {
+				*ds = append(*ds, diag.New(rp.Pos, "%s is not a variable of the match; a row gives each of %s (TS9)", rp.Key, strings.Join(vars, ", ")))
+				ok = false
+				continue
+			}
+			id, isText := source.Scalar(f.Path, rp.Value, ds)
+			if !isText {
+				ok = false
+				continue
+			}
+			ids[rp.Key] = id
+		}
+		if len(ids) != len(vars) {
+			var missing []string
+			for _, v := range vars {
+				if _, set := ids[v]; !set {
+					missing = append(missing, v)
+				}
+			}
+			if len(missing) > 0 {
+				*ds = append(*ds, diag.New(m.Pos, "the row gives no %s; a row gives each variable of the match (TS9)", strings.Join(missing, ", ")))
+				ok = false
+				continue
+			}
+		}
+		if r := rowText(ids, vars); !slices.Contains(out, r) {
+			out = append(out, r)
+		}
+	}
+	return out, ok
+}
+
+// Rows returns the distinct rows that a pattern finds in a set of facts,
+// sorted, each as rowText writes it. A match that its unless holds for is
+// left out.
+func Rows(w model.World, g engine.Graph, st model.Statement, vars []string) []string {
+	var out []string
+	for _, env := range engine.Rows(w, g, st) {
+		if r := rowText(env, vars); !slices.Contains(out, r) {
+			out = append(out, r)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// rowText writes a row as its variables, in the order of the match, and
+// their ids: "$member: member/ana, $book: book/dune".
+func rowText(ids map[string]string, vars []string) string {
+	parts := make([]string, 0, len(vars))
+	for _, v := range vars {
+		parts = append(parts, v+": "+ids[v])
+	}
+	return strings.Join(parts, ", ")
+}
+
+// rejections reads the items under rejected: the name of a constraint rule, or a
 // kind and a link for a count that the kind states.
 func rejections(w model.World, f facts.File, p source.Pair, ds *[]diag.Diagnostic) []string {
 	if p.Value.Kind != yaml.SequenceNode {
@@ -210,9 +297,15 @@ func rejections(w model.World, f facts.File, p source.Pair, ds *[]diag.Diagnosti
 	for _, item := range p.Value.Content {
 		pos := source.PosOf(f.Path, item)
 		if item.Kind == yaml.ScalarNode {
-			if ref, ok := load.Resolve(f.Scope, item.Value, model.SortConstraint, pos, "TS3", ds); ok {
-				want = append(want, ref.Q.Name)
+			ref, ok := load.Resolve(f.Scope, item.Value, model.SortRule, pos, "TS3", ds)
+			if !ok {
+				continue
 			}
+			if st, decoded := w.Statements[ref.Q]; decoded && st.Type != model.RuleConstraint {
+				*ds = append(*ds, diag.New(pos, "%s is a %s rule; rejected names constraint rules and counts (TS3)", item.Value, st.Type))
+				continue
+			}
+			want = append(want, ref.Q.Name)
 			continue
 		}
 		m, ok := source.AsMap(f.Path, item, ds)
@@ -407,118 +500,6 @@ func neverShare(w model.World, a, b model.QName) bool {
 	return false
 }
 
-func runQuestion(l load.Loaded, strata [][]model.QName, f facts.File, e source.Entry, ds *[]diag.Diagnostic) (Outcome, error) {
-	o := Outcome{Name: e.Name, Sort: string(model.SortQuestion), File: f.Path, Failures: []string{}}
-	m, ok := source.AsMap(f.Path, e.Node, ds)
-	if !ok {
-		return o, nil
-	}
-	st := load.Statement(model.QName{Pkg: l.World.Root, Name: e.Name}, model.SortQuestion, f.Path, m, f.Scope, ds)
-	o.Says = st.Says
-	ep, ok := pair(m, "expect")
-	if !ok {
-		*ds = append(*ds, diag.New(m.Pos, "question %s needs expect: (TS9)", e.Name))
-		return o, nil
-	}
-	em, ok := source.AsMap(f.Path, ep.Value, ds)
-	if !ok {
-		return o, nil
-	}
-	matchVars := engine.BlockVars(st.Match)
-	var vars []string
-	for _, p := range em.Pairs {
-		if !slices.Contains(matchVars, p.Key) {
-			*ds = append(*ds, diag.New(p.Pos, "%s is not a variable of the match of %s (TS9)", p.Key, e.Name))
-			continue
-		}
-		vars = append(vars, p.Key)
-	}
-	*ds = append(*ds, check.Statement(l.World, st, vars)...)
-	given, where, ok, err := givenFacts(l, f, e.Name, m, ds)
-	if err != nil || !ok {
-		return o, err
-	}
-	for _, id := range endIDs(st.Match) {
-		if !engine.HasNode(given, id.ID) {
-			*ds = append(*ds, diag.New(id.Pos, "%s is not a kind, and not a fact %s (TS6)", id.ID, where))
-		}
-	}
-	o.Facts = &given
-	o.Uses = blockUses(st.Match)
-	res := engine.Run(l.World, strata, given)
-	answers := Answers(l.World, res.Graph, st, vars)
-	for _, v := range vars {
-		o.Answers = append(o.Answers, Answer{Var: v, IDs: append([]string{}, answers[v]...)})
-	}
-	for _, p := range em.Pairs {
-		if !slices.Contains(vars, p.Key) {
-			continue
-		}
-		want, _ := source.Strings(f.Path, p.Value, ds)
-		slices.Sort(want)
-		want = slices.Compact(want)
-		if got := answers[p.Key]; !slices.Equal(want, got) {
-			o.Failures = append(o.Failures, fmt.Sprintf("%s: expected [%s], got [%s]", p.Key, strings.Join(want, ", "), strings.Join(got, ", ")))
-		}
-	}
-	return o, nil
-}
-
-// givenFacts reads what a question is given: file: and a file of facts in
-// examples/, or a list of facts that belong to the question alone. where
-// tells where the facts are, for messages.
-func givenFacts(l load.Loaded, f facts.File, name string, m source.Map, ds *[]diag.Diagnostic) (g engine.Graph, where string, ok bool, err error) {
-	n, ok := source.Get(m, "given")
-	if !ok {
-		*ds = append(*ds, diag.New(m.Pos, "question %s needs given: file: and a file of facts in examples/, or a list of facts (TS20)", name))
-		return g, "", false, nil
-	}
-	if n.Kind == yaml.SequenceNode {
-		g, _ = facts.ReadList(l, f, name, "given", n, ds)
-		return g, "given to " + name, true, nil
-	}
-	const want = "given: is file: and the path of a file of facts in the examples/ folder of the package, or a list of facts"
-	if n.Kind != yaml.ScalarNode {
-		*ds = append(*ds, diag.New(source.PosOf(f.Path, n), "%s (TS20)", want))
-		return g, "", false, nil
-	}
-	rel, found := strings.CutPrefix(n.Value, "file:")
-	path := filepath.Join(filepath.Dir(f.Path), rel)
-	if !found || !facts.InExamples(l.World.Packages[l.World.Root], path) {
-		*ds = append(*ds, diag.New(source.PosOf(f.Path, n), "%s, not %q (TS20)", want, n.Value))
-		return g, "", false, nil
-	}
-	file, gds, err := facts.Read(l, path)
-	if err != nil {
-		return g, "", false, err
-	}
-	*ds = append(*ds, gds...)
-	return file.Graph, "in " + n.Value, true, nil
-}
-
-// blockUses returns the links and kinds that a block and its nested blocks
-// read.
-func blockUses(b model.Block) []model.QName {
-	var out []model.QName
-	for _, k := range b.Kinds {
-		out = append(out, k.Kind)
-	}
-	for _, li := range b.Links {
-		out = append(out, li.Link)
-	}
-	var conds func(cs []model.Condition)
-	conds = func(cs []model.Condition) {
-		for _, c := range cs {
-			if c.Block != nil {
-				out = append(out, blockUses(*c.Block)...)
-			}
-			conds(c.Any)
-		}
-	}
-	conds(b.Filter)
-	return out
-}
-
 // endIDs returns the link ends of a block, and of its nested blocks, that
 // name a fact by its id.
 func endIDs(b model.Block) []model.End {
@@ -543,23 +524,6 @@ func condIDs(c model.Condition) []model.End {
 	}
 	for _, a := range c.Any {
 		out = append(out, condIDs(a)...)
-	}
-	return out
-}
-
-// Answers returns, for each variable, the sorted distinct things it stands for
-// across every match of a question.
-func Answers(w model.World, g engine.Graph, st model.Statement, vars []string) map[string][]string {
-	out := map[string][]string{}
-	for _, m := range engine.Find(w, g, st.Match, nil, false) {
-		for _, v := range vars {
-			if id, ok := m.Env[v]; ok && !slices.Contains(out[v], id) {
-				out[v] = append(out[v], id)
-			}
-		}
-	}
-	for v := range out {
-		slices.Sort(out[v])
 	}
 	return out
 }

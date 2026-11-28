@@ -13,62 +13,92 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/source"
 )
 
-// decoder reads the parts that constraints, derivatives and questions share,
-// naming the rules of the sort it reads.
+// decoder reads the parts that constraints, derivatives and the patterns of
+// tests share, naming the rules of the one it reads.
 type decoder struct {
 	path  string
 	scope map[string]model.Ref
 	rules model.Rules
 	ds    *[]diag.Diagnostic
-	// question is set for a question, where a link end can be the id of a
-	// fact.
-	question bool
+	// ids is set for a pattern of a test, where a link end can be the id of
+	// a fact.
+	ids bool
 }
 
-// Statement decodes a constraint, a derivative or a question. A question's
-// sentence is asks; the caller reads its given and expect.
-func Statement(q model.QName, sort model.Sort, path string, m source.Map, scope map[string]model.Ref, ds *[]diag.Diagnostic) model.Statement {
-	d := decoder{path: path, scope: scope, rules: model.RulesFor(sort), ds: ds, question: sort == model.SortQuestion}
-	sentenceKey := "says"
-	var allowed []string
-	switch sort {
-	case model.SortConstraint:
-		allowed = []string{"is", "tags", "says", "match", "filter", "unless", "message"}
+// RuleType reads the type of a rule: constraint or derivative. ok is false
+// when the type is missing or is neither.
+func RuleType(path string, m source.Map, name string, ds *[]diag.Diagnostic) (model.RuleType, bool) {
+	n, ok := source.Get(m, "type")
+	if !ok {
+		*ds = append(*ds, diag.New(m.Pos, "rule %s needs type: constraint or derivative (FL21)", name))
+		return "", false
+	}
+	s, ok := source.Scalar(path, n, ds)
+	if !ok {
+		return "", false
+	}
+	if t := model.RuleType(s); slices.Contains(model.RuleTypes, t) {
+		return t, true
+	}
+	*ds = append(*ds, diag.New(source.PosOf(path, n), "the type of rule %s is constraint or derivative, not %q (FL21)", name, s))
+	return "", false
+}
+
+// Statement decodes a rule of a type, or a pattern under the matches of a
+// test. The caller reads the are of a pattern.
+func Statement(q model.QName, t model.RuleType, path string, m source.Map, scope map[string]model.Ref, ds *[]diag.Diagnostic) model.Statement {
+	d := decoder{path: path, scope: scope, rules: model.RulesFor(t), ds: ds, ids: t == model.RuleMatches}
+	var allowed, special []string
+	switch t {
+	case model.RuleConstraint:
+		allowed = []string{"is", "type", "tags", "says", "match", "filter", "unless", "message"}
+		special = []string{"derive"}
 		if p, ok := pairOf(m, "derive"); ok {
 			*ds = append(*ds, diag.New(p.Pos, "a constraint adds no facts, so it has no derive (CN13)"))
 		}
-	case model.SortDerivative:
-		allowed = []string{"is", "tags", "says", "match", "filter", "derive"}
-		for _, key := range []string{"unless", "message"} {
+	case model.RuleDerivative:
+		allowed = []string{"is", "type", "tags", "says", "match", "filter", "derive"}
+		special = []string{"unless", "message"}
+		for _, key := range special {
 			if p, ok := pairOf(m, key); ok {
 				*ds = append(*ds, diag.New(p.Pos, "a derivative rejects nothing, so it has no %s (DV16)", key))
 			}
 		}
 	default:
-		sentenceKey = "asks"
-		allowed = []string{"is", "asks", "given", "match", "filter", "expect"}
+		allowed = []string{"match", "filter", "unless", "are"}
 	}
 	for _, p := range m.Pairs {
-		if !slices.Contains(allowed, p.Key) && !slices.Contains([]string{"derive", "unless", "message"}, p.Key) {
+		if !slices.Contains(allowed, p.Key) && !slices.Contains(special, p.Key) {
 			*ds = append(*ds, diag.New(p.Pos, "%s is not allowed here; allowed: %v (FL2)", p.Key, allowed))
 		}
 	}
-	st := model.Statement{Q: q, Sort: sort, Pos: m.Pos}
-	st.Says = strings.TrimSpace(requiredText(path, m, sentenceKey, q.Name, d.rules.Sentence, ds))
-	if v := varPattern.FindString(st.Says); v != "" {
-		*ds = append(*ds, diag.New(m.Pos, "%s names %s; the sentence is plain words, and variables belong to the logic (%s)", sentenceKey, v, d.rules.Sentence))
-	}
-	if sort != model.SortQuestion {
+	st := model.Statement{Q: q, Type: t, Pos: m.Pos}
+	if t != model.RuleMatches {
+		st.Says = strings.TrimSpace(requiredText(path, m, "says", q.Name, d.rules.Sentence, ds))
+		if v := varPattern.FindString(st.Says); v != "" {
+			*ds = append(*ds, diag.New(m.Pos, "says names %s; the sentence is plain words, and variables belong to the logic (%s)", v, d.rules.Sentence))
+		}
 		st.Tags = decodeTags(path, m, ds)
 	}
-	st.Match = d.block(m, m.Pos)
-	if n, ok := source.Get(m, "unless"); ok && sort == model.SortConstraint {
+	if _, ok := source.Get(m, "match"); !ok && t == model.RuleConstraint {
+		// A constraint with no match looks at all the facts at once.
+		st.NoMatch = true
+		st.Match = model.Block{Pos: m.Pos}
+		if fn, ok := source.Get(m, "filter"); ok {
+			st.Match.Filter = d.conditions(fn)
+		} else {
+			*ds = append(*ds, diag.New(m.Pos, "constraint %s has no match, so it needs filter: (CN20)", q.Name))
+		}
+	} else {
+		st.Match = d.block(m, m.Pos)
+	}
+	if n, ok := source.Get(m, "unless"); ok && t != model.RuleDerivative {
 		st.Unless = d.conditions(n)
 	}
-	if sort == model.SortConstraint {
+	switch t {
+	case model.RuleConstraint:
 		st.Message = requiredText(path, m, "message", q.Name, "CN12", ds)
-	}
-	if sort == model.SortDerivative {
+	case model.RuleDerivative:
 		n, ok := source.Get(m, "derive")
 		if !ok {
 			*ds = append(*ds, diag.New(m.Pos, "derivative %s needs derive: (DV12)", q.Name))
@@ -78,6 +108,8 @@ func Statement(q model.QName, sort model.Sort, path string, m source.Map, scope 
 				*ds = append(*ds, diag.New(m.Pos, "derive of %s needs at least one item (DV12)", q.Name))
 			}
 		}
+	default:
+		// The caller reads the are of a pattern.
 	}
 	return st
 }
@@ -206,8 +238,8 @@ func (d decoder) end(m source.Map, key string) (model.End, bool) {
 		}
 		return model.End{Pos: pos, Var: s}, true
 	}
-	if _, named := d.scope[s]; !named && d.question {
-		// Not a name of the file, so the id of a fact of the given facts.
+	if _, named := d.scope[s]; !named && d.ids {
+		// Not a name of the file, so the id of a fact of the test.
 		return model.End{Pos: pos, ID: s}, true
 	}
 	ref, ok := resolve(d.scope, s, model.SortKind, pos, d.rules.Ends, d.ds)

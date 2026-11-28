@@ -371,17 +371,22 @@ func joinAnd(words []string) string {
 	}
 }
 
-// passText tells what a test or question that passed showed.
+// passText tells what a test that passed showed.
 func passText(o suite.Outcome) string {
+	var words []string
+	if len(o.Derived)+len(o.NotDerived) > 0 || o.Terms {
+		words = append(words, "derived")
+	}
+	if o.Matches > 0 {
+		words = append(words, "matched")
+	}
 	switch {
-	case o.Sort == string(model.SortQuestion):
-		return "answer matches"
-	case len(o.Rejected) > 0 && (len(o.Derived)+len(o.NotDerived) > 0 || o.Terms):
-		return "rejected by " + joinAnd(o.Rejected) + ", and derived as expected"
+	case len(o.Rejected) > 0 && len(words) > 0:
+		return "rejected by " + joinAnd(o.Rejected) + ", and " + joinAnd(words) + " as expected"
 	case len(o.Rejected) > 0:
 		return "rejected by " + joinAnd(o.Rejected) + ", as expected"
-	case len(o.Derived)+len(o.NotDerived) > 0 || o.Terms:
-		return "derived as expected"
+	case len(words) > 0:
+		return joinAnd(words) + " as expected"
 	default:
 		return "nothing rejected, as expected"
 	}
@@ -423,38 +428,22 @@ func (r reporter) tests(outcomes []suite.Outcome) error {
 	return writeLines(r.out, all)
 }
 
-func (r reporter) answer(o suite.Outcome) error {
-	if r.json {
-		return writeJSON(r.out, map[string]any{"question": o.Name, "asks": o.Says, "answers": o.Answers})
-	}
-	lines := []string{o.Says}
-	for _, a := range o.Answers {
-		ids := strings.Join(a.IDs, ", ")
-		if ids == "" {
-			ids = "nothing"
-		}
-		lines = append(lines, "  "+a.Var+": "+ids)
-	}
-	return writeLines(r.out, lines)
-}
-
-// ruleCoverage is how the tests cover one constraint or derivative.
+// ruleCoverage is how the tests cover one rule.
 type ruleCoverage struct {
 	Rule string `json:"rule"`
-	Sort string `json:"sort"`
+	Type string `json:"type"`
 	// For a constraint: the tests that expect it to break, and the tests
 	// with facts that it looks at and lets pass.
 	BrokenBy []string `json:"brokenBy,omitzero"`
 	PassedBy []string `json:"passedBy,omitzero"`
-	// For a derivative: the tests that expect what it derives, the tests
-	// that expect it not to be derived, and the questions that ask about it.
+	// For a derivative: the tests that expect what it derives, and the
+	// tests that expect it not to be derived.
 	DerivedBy    []string `json:"derivedBy,omitzero"`
 	NotDerivedBy []string `json:"notDerivedBy,omitzero"`
-	AskedBy      []string `json:"askedBy,omitzero"`
 }
 
-// coverageOf tells, for each constraint and derivative of the root package,
-// which tests and questions cover it.
+// coverageOf tells, for each rule of the root package, which tests cover
+// it.
 func coverageOf(w model.World, outcomes []suite.Outcome) []ruleCoverage {
 	var out []ruleCoverage
 	for _, q := range w.Order {
@@ -462,27 +451,21 @@ func coverageOf(w model.World, outcomes []suite.Outcome) []ruleCoverage {
 			continue
 		}
 		st := w.Statements[q]
-		c := ruleCoverage{Rule: q.Name, Sort: string(st.Sort)}
+		c := ruleCoverage{Rule: q.Name, Type: string(st.Type)}
 		for _, o := range outcomes {
 			switch {
-			case st.Sort == model.SortConstraint && o.Sort == string(model.SortTest):
+			case st.Type == model.RuleConstraint:
 				if slices.Contains(o.Rejected, q.Name) {
 					c.BrokenBy = append(c.BrokenBy, o.Name)
 				} else if len(o.Rejected) == 0 && o.Facts != nil && looksAt(w, *o.Facts, st) {
 					c.PassedBy = append(c.PassedBy, o.Name)
 				}
-			case st.Sort == model.SortDerivative && o.Sort == string(model.SortTest):
+			default:
 				if slices.ContainsFunc(o.Derived, func(f engine.Fact) bool { return derives(st, f) }) {
 					c.DerivedBy = append(c.DerivedBy, o.Name)
 				}
 				if slices.ContainsFunc(o.NotDerived, func(f engine.Fact) bool { return derives(st, f) }) {
 					c.NotDerivedBy = append(c.NotDerivedBy, o.Name)
-				}
-			case st.Sort == model.SortDerivative:
-				if slices.ContainsFunc(st.Derive, func(d model.Derivation) bool {
-					return slices.Contains(o.Uses, d.Link) || slices.Contains(o.Uses, d.Kind)
-				}) {
-					c.AskedBy = append(c.AskedBy, o.Name)
 				}
 			}
 		}
@@ -528,20 +511,17 @@ func (r reporter) coverage(w model.World, _ [][]model.QName, outcomes []suite.Ou
 	for _, c := range cs {
 		var text string
 		switch {
-		case c.Sort == string(model.SortConstraint) && len(c.BrokenBy)+len(c.PassedBy) > 0:
+		case c.Type == string(model.RuleConstraint) && len(c.BrokenBy)+len(c.PassedBy) > 0:
 			text = "broken by " + plural(len(c.BrokenBy), "test", "none") + ", passed by " + plural(len(c.PassedBy), "test", "none")
-		case c.Sort == string(model.SortDerivative) && len(c.DerivedBy)+len(c.NotDerivedBy)+len(c.AskedBy) > 0:
+		case c.Type == string(model.RuleDerivative) && len(c.DerivedBy)+len(c.NotDerivedBy) > 0:
 			text = "derived by " + plural(len(c.DerivedBy), "test", "none") + ", not derived by " + plural(len(c.NotDerivedBy), "test", "none")
-			if len(c.AskedBy) > 0 {
-				text += ", asked about by " + plural(len(c.AskedBy), "question", "")
-			}
 		default:
 			text = "no tests"
 		}
 		rows = append(rows, []string{c.Rule, text})
 	}
 	if len(rows) == 0 {
-		return writeLines(r.out, []string{"no constraints and no derivatives"})
+		return writeLines(r.out, []string{"no rules"})
 	}
 	return writeLines(r.out, table(rows, 3))
 }

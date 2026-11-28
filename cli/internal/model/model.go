@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package model holds what the language's files mean once their names are
-// resolved: kinds, links, value types, constraints, derivatives and questions.
+// resolved: kinds, links, value types, and rules, which are constraints and
+// derivatives.
 // It is inert data; loading, checking and running live in other packages.
 package model
 
@@ -27,22 +28,36 @@ type Sort string
 
 // The sorts of statement.
 const (
-	SortKind       Sort = "Kind"
-	SortLink       Sort = "Link"
-	SortValueType  Sort = "ValueType"
-	SortConstraint Sort = "Constraint"
-	SortDerivative Sort = "Derivative"
-	SortDoc        Sort = "Doc"
-	SortFact       Sort = "Fact"
-	SortTest       Sort = "Test"
-	SortQuestion   Sort = "Question"
+	SortKind      Sort = "Kind"
+	SortLink      Sort = "Link"
+	SortValueType Sort = "ValueType"
+	SortRule      Sort = "Rule"
+	SortDoc       Sort = "Doc"
+	SortFact      Sort = "Fact"
+	SortTest      Sort = "Test"
 )
 
 // DefinitionSorts are the sorts that may appear in defs/.
-var DefinitionSorts = []Sort{SortKind, SortLink, SortValueType, SortConstraint, SortDerivative, SortDoc}
+var DefinitionSorts = []Sort{SortKind, SortLink, SortValueType, SortRule, SortDoc}
 
 // TestSorts are the sorts that may appear in tests/.
-var TestSorts = []Sort{SortFact, SortTest, SortQuestion}
+var TestSorts = []Sort{SortFact, SortTest}
+
+// RuleType says what a rule does with each match: the value of its type:
+// key.
+type RuleType string
+
+// The types of rule, and the pattern of a test.
+const (
+	RuleConstraint RuleType = "constraint"
+	RuleDerivative RuleType = "derivative"
+	// RuleMatches is not a type of rule. It is a pattern under the
+	// matches of a test's expect, which has the keys of a rule's logic.
+	RuleMatches RuleType = "matches"
+)
+
+// RuleTypes are the values that the type of a rule can have.
+var RuleTypes = []RuleType{RuleConstraint, RuleDerivative}
 
 // Ref is what a name in a file's scope stands for. A link's inverse name is a
 // Ref to the link with Inverted set.
@@ -216,7 +231,7 @@ type KindItem struct {
 }
 
 // End is one end of a link item: a variable, a kind alone for a thing that
-// nothing else refers to, or, in a question, the id of one fact.
+// nothing else refers to, or, in a pattern of a test, the id of one fact.
 type End struct {
 	Pos  diag.Pos
 	Var  string
@@ -327,11 +342,14 @@ type Derivation struct {
 	SetTo Operand
 }
 
-// Statement is a constraint, a derivative or a question: a match with what to
-// do with each row.
+// Statement is a rule, a constraint or a derivative, or a pattern of a
+// test: a match with what to do with each row. A constraint with no match
+// has an empty Match and NoMatch set, and is checked once against all the
+// facts.
 type Statement struct {
 	Q       QName
-	Sort    Sort
+	Type    RuleType
+	NoMatch bool
 	Pos     diag.Pos
 	Says    string
 	Tags    []Tag
@@ -413,7 +431,7 @@ type World struct {
 	ValueTypes map[QName]ValueType
 	Docs       map[QName]Doc
 	Statements map[QName]Statement
-	// Order is every constraint and derivative in the order it was read, for
+	// Order is every rule in the order it was read, for
 	// stable output.
 	Order []QName
 	// Inverses maps a link's inverse name to the link.

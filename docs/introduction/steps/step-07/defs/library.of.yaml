@@ -75,7 +75,8 @@ PartnerLibrary:
     name: { type: string }
 
 referenceBookIsNotLent:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: A reference book must not be lent, because it stays in the building.
   match:
     - kind: { name: ReferenceBook, as: $book }
@@ -86,7 +87,8 @@ referenceBookIsNotLent:
   message: "{$book} is a reference book, so {$loan} must not lend it."
 
 memberHoldsAtMostThreeLoans:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: A member must not hold more than three loans at once, unless they are a premium member.
   match:
     - kind: { name: Member, as: $member }
@@ -111,7 +113,8 @@ sequelOf:
   definition: The book in the same series that this book follows.
 
 sequelsDoNotLoop:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: A book must not be a sequel of itself, directly or through other books.
   match:
     - kind: { name: Book, as: $book }

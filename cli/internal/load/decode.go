@@ -39,8 +39,12 @@ func decodeDefinition(w *model.World, pkg model.Package, path string, e source.E
 		w.ValueTypes[q] = decodeValueType(q, path, m, scope, &ds)
 	case model.SortDoc:
 		w.Docs[q] = decodeDoc(q, pkg, path, m, &ds)
-	case model.SortConstraint, model.SortDerivative:
-		w.Statements[q] = Statement(q, model.Sort(e.Is), path, m, scope, &ds)
+	case model.SortRule:
+		t, ok := RuleType(path, m, e.Name, &ds)
+		if !ok {
+			return ds
+		}
+		w.Statements[q] = Statement(q, t, path, m, scope, &ds)
 		w.Order = append(w.Order, q)
 	default:
 		// Reported when the package's files were collected.

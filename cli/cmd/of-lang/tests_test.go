@@ -56,7 +56,8 @@ hasBorrowed:
   definition: The member took the book home on a loan.
 
 memberHasBorrowedBook:
-  is: Derivative
+  is: Rule
+  type: derivative
   says: A member has borrowed each book that one of their loans lends.
   match:
     - kind: { name: Member, as: $member }
@@ -130,16 +131,28 @@ anaBorrowsNothing:
       - { link: hasBorrowed, from: member/ana, to: book/dune }
 
 whoHasBorrowedDune:
-  is: Question
-  asks: Which members have borrowed Dune?
-  given: file:../examples/busy-week.of.yaml
-  match:
-    - kind: { name: Member, as: $member }
-    - link: hasBorrowed
-      from: $member
-      to:   book/dune
+  is: Test
+  says: Ana borrows Dune, so only Ana has borrowed Dune.
+  facts:
+    - name: book/dune
+      kind: Book
+      fields: { title: Dune }
+    - name: member/ana
+      kind: Member
+    - name: loan/1
+      kind: Loan
+      links:
+        lentBook: book/dune
+        borrowedBy: member/ana
   expect:
-    $member: [member/ana]
+    matches:
+      - match:
+          - kind: { name: Member, as: $member }
+          - link: hasBorrowed
+            from: $member
+            to:   book/dune
+        are:
+          - $member: member/ana
 `,
 }
 
@@ -175,6 +188,21 @@ func writeLibrary(t *testing.T, changes ...[3]string) string {
 	}
 	return dir
 }
+
+// noMatch is a constraint rule with no match: it looks at all the facts at
+// once.
+const noMatch = `atLeastOneBook:
+  is: Rule
+  type: constraint
+  says: The library must hold one book or more.
+  filter:
+    - count:
+        match:
+          - kind: { name: Book, as: $book }
+      is below:
+        value: 1
+  message: The library must hold one book or more.
+`
 
 func TestLibraryPasses(t *testing.T) {
 	t.Parallel()
@@ -259,44 +287,96 @@ func TestTestsAndExamples(t *testing.T) {
 			command: "test", want: "member/ben is not a fact of anaBorrowsNothing (FC5)",
 		},
 		{
-			name: "question without given", change: [3]string{tests, "  given: file:../examples/busy-week.of.yaml\n", ""},
-			command: "test", want: "question whoHasBorrowedDune needs given: file: and a file of facts in examples/, or a list of facts (TS20)",
+			name: "pattern that finds another row", change: [3]string{tests, "          - $member: member/ana\n", "          - $member: member/ben\n"},
+			command: "test", want: "expected a match with $member: member/ben, but there is none\n",
 		},
 		{
-			name: "question given a test file", change: [3]string{tests, "file:../examples/busy-week.of.yaml", "file:loans.of.yaml"},
-			command: "test", want: `given: is file: and the path of a file of facts in the examples/ folder of the package, or a list of facts, not "file:loans.of.yaml" (TS20)`,
+			name: "pattern that finds a row it does not list", change: [3]string{tests, "        are:\n          - $member: member/ana\n", "        are: []\n"},
+			command: "test", want: "matched unexpectedly: $member: member/ana",
 		},
 		{
-			name: "question given its own facts", change: [3]string{tests, "  given: file:../examples/busy-week.of.yaml\n", "  given:\n    - name: book/dune\n      kind: Book\n      fields: { title: Dune }\n    - name: member/ana\n      kind: Member\n    - name: loan/1\n      kind: Loan\n      links:\n        lentBook: book/dune\n        borrowedBy: member/ana\n"},
+			name: "pattern that unless leaves with no rows", change: [3]string{tests, "        are:\n          - $member: member/ana\n", "        unless:\n          - node: $member\n            equals:\n              value: member/ana\n        are: []\n"},
 			command: "test", want: "3 passed, 0 failed",
 		},
 		{
-			name: "question given its own facts, with another answer", change: [3]string{tests, "  given: file:../examples/busy-week.of.yaml\n", "  given:\n    - name: book/dune\n      kind: Book\n      fields: { title: Dune }\n    - name: member/ana\n      kind: Member\n    - name: loan/1\n      kind: Loan\n      links:\n        lentBook: book/dune\n        borrowedBy: member/ana\n    - name: member/ben\n      kind: Member\n    - name: loan/2\n      kind: Loan\n      links:\n        lentBook: book/dune\n        borrowedBy: member/ben\n"},
-			command: "test", want: "$member: expected [member/ana], got [member/ana, member/ben]",
-		},
-		{
-			name: "question given a fact that says is", change: [3]string{tests, "  given: file:../examples/busy-week.of.yaml\n", "  given:\n    - name: member/ana\n      is: Fact\n      kind: Member\n"},
-			command: "test", want: "a fact under given needs no is:; everything under given is a fact (TS19)",
-		},
-		{
-			name: "question given a link to a fact it does not have", change: [3]string{tests, "  given: file:../examples/busy-week.of.yaml\n", "  given:\n    - name: loan/1\n      kind: Loan\n      links:\n        lentBook: book/dune\n"},
-			command: "test", want: "book/dune is not a fact of whoHasBorrowedDune (FC5)",
-		},
-		{
-			name: "question given its own facts, with an id that is not one", change: [3]string{tests, "  given: file:../examples/busy-week.of.yaml\n", "  given:\n    - name: member/ana\n      kind: Member\n"},
-			command: "test", want: "book/dune is not a kind, and not a fact given to whoHasBorrowedDune (TS6)",
-		},
-		{
-			name: "question given a map", change: [3]string{tests, "  given: file:../examples/busy-week.of.yaml\n", "  given: { file: x }\n"},
-			command: "test", want: "of the package, or a list of facts (TS20)",
-		},
-		{
-			name: "question with an id that is not a fact", change: [3]string{tests, "to:   book/dune", "to:   book/emma"},
-			command: "test", want: "book/emma is not a kind, and not a fact in file:../examples/busy-week.of.yaml (TS6)",
-		},
-		{
-			name: "question with an id that is another fact", change: [3]string{facts, "book/dune:", "book/emma:\n  is: Fact\n  kind: Book\n  fields:\n    title: Emma\n\nbook/dune:"},
+			name: "pattern with a filter", change: [3]string{tests, "        are:\n", "        filter:\n          - node: $member\n            does not equal:\n              value: member/ben\n        are:\n"},
 			command: "test", want: "3 passed, 0 failed",
+		},
+		{
+			name: "pattern with two variables", change: [3]string{tests, "            to:   book/dune\n        are:\n          - $member: member/ana\n", "            to:   $book\n          - kind: { name: Book, as: $book }\n        are:\n          - { $member: member/ana, $book: book/dune }\n"},
+			command: "test", want: "3 passed, 0 failed",
+		},
+		{
+			name: "pattern without are", change: [3]string{tests, "        are:\n          - $member: member/ana\n", ""},
+			command: "test", want: "a pattern under matches needs are: with the rows that it must find, or are: [] (TS21)",
+		},
+		{
+			name: "row with a name that is not a variable", change: [3]string{tests, "- $member: member/ana", "- $reader: member/ana"},
+			command: "test", want: "$reader is not a variable of the match; a row gives each of $member (TS9)",
+		},
+		{
+			name: "row without a variable", change: [3]string{tests, "            to:   book/dune\n        are:\n", "            to:   $book\n          - kind: { name: Book, as: $book }\n        are:\n"},
+			command: "test", want: "the row gives no $book; a row gives each variable of the match (TS9)",
+		},
+		{
+			name: "pattern with an id that is not a fact of the test", change: [3]string{tests, "to:   book/dune", "to:   book/emma"},
+			command: "test", want: "book/emma is not a kind, and not a fact of whoHasBorrowedDune (TS6)",
+		},
+		{
+			name: "pattern with a key of a rule", change: [3]string{tests, "        are:\n", "        message: Ana.\n        are:\n"},
+			command: "test", want: "message is not allowed here; allowed: [match filter unless are] (FL2)",
+		},
+		{
+			name: "matches that is not a list", change: [3]string{tests, "    matches:\n      - match:", "    matches:\n      x:\n      - match:"},
+			command: "test", want: "(TS21)",
+		},
+		{
+			name: "matches in a test with no facts", change: [3]string{tests, "anaBorrowsDune:", "noFacts:\n  is: Test\n  says: No facts.\n  expect:\n    matches: []\n\nanaBorrowsDune:"},
+			command: "test", want: "a test with no facts lists only terms, and no matches (TS15)",
+		},
+		{
+			name: "question", change: [3]string{tests, "whoHasBorrowedDune:\n  is: Test", "whoHasBorrowedDune:\n  is: Question"},
+			command: "test", want: "whoHasBorrowedDune says is: Question; a statement in tests/ is a Test, and a test pins what a pattern finds with expect: matches: (FL4)",
+		},
+		{
+			name: "rule without a type", change: [3]string{defs, "  is: Rule\n  type: derivative\n", "  is: Rule\n"},
+			command: "check", want: "rule memberHasBorrowedBook needs type: constraint or derivative (FL21)",
+		},
+		{
+			name: "rule of an unknown type", change: [3]string{defs, "type: derivative", "type: inference"},
+			command: "check", want: `the type of rule memberHasBorrowedBook is constraint or derivative, not "inference" (FL21)`,
+		},
+		{
+			name: "constraint rule with derive", change: [3]string{defs, "type: derivative", "type: constraint"},
+			command: "check", want: "a constraint adds no facts, so it has no derive (CN13)",
+		},
+		{
+			name: "derivative rule with a message", change: [3]string{defs, "  derive:\n", "  message: x\n  derive:\n"},
+			command: "check", want: "a derivative rejects nothing, so it has no message (DV16)",
+		},
+		{
+			name: "derivative as an entry type", change: [3]string{defs, "  is: Rule\n  type: derivative\n", "  is: Derivative\n"},
+			command: "check", want: "memberHasBorrowedBook says is: Derivative; a constraint or a derivative is a Rule, with is: Rule and type: derivative (FL1)",
+		},
+		{
+			name: "rejected that names a derivative rule", change: [3]string{"tests/rejected.of.yaml", "", "import:\n  - from: file:../defs/library.of.yaml\n    use: [Member, memberHasBorrowedBook]\n\nanaIsAMember:\n  is: Test\n  says: Ana is a member.\n  facts:\n    - name: member/ana\n      kind: Member\n  expect:\n    rejected: [memberHasBorrowedBook]\n"},
+			command: "test", want: "memberHasBorrowedBook is a derivative rule; rejected names constraint rules and counts (TS3)",
+		},
+		{
+			name: "constraint rule with no match", change: [3]string{defs, "memberHasBorrowedBook:", noMatch + "\nmemberHasBorrowedBook:"},
+			command: "check", want: "ok",
+		},
+		{
+			name: "constraint rule with no match and no filter", change: [3]string{defs, "memberHasBorrowedBook:", "aRule:\n  is: Rule\n  type: constraint\n  says: Nothing.\n  message: Nothing.\n\nmemberHasBorrowedBook:"},
+			command: "check", want: "constraint aRule has no match, so it needs filter: (CN20)",
+		},
+		{
+			name: "constraint rule with no match and a placeholder", change: [3]string{defs, "memberHasBorrowedBook:", strings.Replace(noMatch, "message: The library must hold one book or more.", `message: "{$book} must exist."`, 1) + "\nmemberHasBorrowedBook:"},
+			command: "check", want: "the message names {$book}, but a constraint with no match has no variables; its message has no placeholders (CN20)",
+		},
+		{
+			name: "derivative rule with no match", change: [3]string{defs, "  match:\n    - kind: { name: Member, as: $member }\n    - kind: { name: Book, as: $book }\n    - kind: { name: Loan, as: $loan }\n    - link: borrowedBy\n      from: $loan\n      to:   $member\n    - link: lentBook\n      from: $loan\n      to:   $book\n", ""},
+			command: "check", want: "match: is missing (DV19)",
 		},
 		{
 			name: "file of facts with an unknown kind", change: [3]string{facts, "kind: Member", "kind: Reader"},
@@ -332,5 +412,34 @@ func TestTestsAndExamples(t *testing.T) {
 				t.Errorf("%s: exit %d, want %d and %q in output:\n%s", c.command, code, wantCode, c.want, out)
 			}
 		})
+	}
+}
+
+// A constraint rule with no match looks at all the facts of a test at once:
+// it breaks once when its filter holds, and not at all when it does not.
+func TestConstraintWithNoMatch(t *testing.T) {
+	t.Parallel()
+	dir := writeLibrary(t,
+		[3]string{"defs/library.of.yaml", "memberHasBorrowedBook:", noMatch + "\nmemberHasBorrowedBook:"},
+		[3]string{"tests/no-books.of.yaml", "", `import:
+  - from: file:../defs/library.of.yaml
+    use: [Member, atLeastOneBook]
+
+noBooks:
+  is: Test
+  says: The library has a member and no book.
+  facts:
+    - name: member/ana
+      kind: Member
+  expect:
+    rejected: [atLeastOneBook]
+`})
+	code, out := runTool(t, "test", dir)
+	if code != exitOK || !strings.Contains(out, "✓ noBooks") || !strings.HasSuffix(out, "4 passed, 0 failed\n") {
+		t.Errorf("test: exit %d, output:\n%s", code, out)
+	}
+	code, out = runTool(t, "check", filepath.Join(dir, "examples", "busy-week.of.yaml"))
+	if code != exitOK {
+		t.Errorf("check of a file with a book: exit %d, output:\n%s", code, out)
 	}
 }

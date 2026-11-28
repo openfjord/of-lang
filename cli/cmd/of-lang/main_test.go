@@ -72,9 +72,9 @@ func TestBrokenPackages(t *testing.T) {
 			command: "test", want: "expected derived, but not: loan/2 is for book/dune",
 		},
 		{
-			name: "wrong answer", file: "tests/who-has-borrowed-dune.of.yaml",
-			old: "$member: [member/ana]", replacement: "$member: [member/ben]",
-			command: "test", want: "$member: expected [member/ben], got [member/ana]",
+			name: "pattern that finds another row", file: "tests/only-ana-has-borrowed-dune.of.yaml",
+			old: "- $member: member/ana", replacement: "- $member: member/ben",
+			command: "test", want: "expected a match with $member: member/ben, but there is none",
 		},
 		{
 			name: "term that does not hold", file: "tests/lending-a-reference-book.of.yaml",
@@ -134,22 +134,22 @@ func TestBrokenPackages(t *testing.T) {
 func TestPartOfEachChoice(t *testing.T) {
 	t.Parallel()
 	const variants = "../../../docs/by-example/variants"
-	const question = "tests/questions/which-services-have-fixed-replicas.of.yaml"
+	const pattern = "tests/matches/only-the-database-has-fixed-replicas.of.yaml"
 	copyOf := func(old, replacement string) string {
 		root := t.TempDir()
 		if err := os.CopyFS(root, os.DirFS(variants)); err != nil {
 			t.Fatalf("copy variants: %v", err)
 		}
-		path := filepath.Join(root, question)
+		path := filepath.Join(root, pattern)
 		data, err := os.ReadFile(path)
 		if err != nil {
-			t.Fatalf("read %s: %v", question, err)
+			t.Fatalf("read %s: %v", pattern, err)
 		}
 		if !bytes.Contains(data, []byte(old)) {
-			t.Fatalf("%s does not contain %q", question, old)
+			t.Fatalf("%s does not contain %q", pattern, old)
 		}
 		if err := os.WriteFile(path, bytes.ReplaceAll(data, []byte(old), []byte(replacement)), 0o600); err != nil {
-			t.Fatalf("write %s: %v", question, err)
+			t.Fatalf("write %s: %v", pattern, err)
 		}
 		return root
 	}

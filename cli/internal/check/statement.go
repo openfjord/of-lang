@@ -34,16 +34,24 @@ func (c *stmt) add(pos diag.Pos, rule, format string, args ...any) {
 	c.ds = append(c.ds, diag.New(pos, format+" ("+rule+")", args...))
 }
 
-// Statement checks a constraint, a derivative or a question. expect lists the
-// variables a question's expect names, which count as uses.
+// Statement checks a rule, or a pattern of a test. expect lists the
+// variables that the rows of a pattern give, which count as uses.
 func Statement(w model.World, st model.Statement, expect []string) []diag.Diagnostic {
-	c := &stmt{w: w, st: st, rules: model.RulesFor(st.Sort), declared: map[string]*use{}}
-	if !lowerCamel.MatchString(st.Q.Name) {
+	c := &stmt{w: w, st: st, rules: model.RulesFor(st.Type), declared: map[string]*use{}}
+	if st.Type != model.RuleMatches && !lowerCamel.MatchString(st.Q.Name) {
 		c.add(st.Pos, "FL7", "%s must be lowerCamelCase", st.Q.Name)
 	}
 	env := c.block(st.Match, nil)
 	c.conditions(st.Unless, env)
+	if st.NoMatch {
+		if m := engine.MessageVar.FindString(st.Message); m != "" {
+			c.add(st.Pos, "CN20", "the message names %s, but a constraint with no match has no variables; its message has no placeholders", m)
+		}
+	}
 	for _, m := range engine.MessageVar.FindAllStringSubmatch(st.Message, -1) {
+		if st.NoMatch {
+			break
+		}
 		kind, ok := c.lookup(st.Pos, m[1], env, c.rules.Vars)
 		if !ok {
 			continue
@@ -98,7 +106,9 @@ func (c *stmt) block(b model.Block, outer map[string]model.QName) map[string]mod
 			c.add(ki.Pos, c.rules.OneKindItem, "%s already has a kind item", ki.Var)
 			continue
 		}
-		c.declared[ki.Var] = &use{pos: ki.Pos}
+		// A nested block with no link items counts or finds the things of
+		// its kinds, so its kind items are the use of their variables.
+		c.declared[ki.Var] = &use{pos: ki.Pos, other: outer != nil && len(b.Links) == 0}
 		env[ki.Var] = ki.Kind
 	}
 	for _, li := range b.Links {
@@ -106,7 +116,7 @@ func (c *stmt) block(b model.Block, outer map[string]model.QName) map[string]mod
 		want[0], want[1] = world.LinkEnds(c.w, li.Link, li.Inverted)
 		for i, e := range []model.End{li.From, li.To} {
 			if e.ID != "" {
-				// The id of a fact; the tool finds it in the given facts.
+				// The id of a fact; the tool finds it in the facts of the test.
 				continue
 			}
 			kind := e.Kind
@@ -335,7 +345,7 @@ func checkFieldWriters(w model.World) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	for _, q := range w.Order {
 		st := w.Statements[q]
-		if st.Sort != model.SortDerivative || q.Pkg != w.Root {
+		if st.Type != model.RuleDerivative || q.Pkg != w.Root {
 			continue
 		}
 		env := map[string]model.QName{}

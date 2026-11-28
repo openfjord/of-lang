@@ -167,19 +167,23 @@ func (m modelView) info() error {
 		authors = append(authors, authorText(a))
 	}
 	counts := map[model.Sort]int{}
+	types := map[model.RuleType]int{}
 	for _, r := range m.defined() {
 		counts[r.Sort]++
+		if r.Sort == model.SortRule {
+			types[m.w.Statements[r.Q].Type]++
+		}
 	}
 	var defines []string
 	for _, s := range []struct {
-		sort model.Sort
+		n    int
 		word string
 	}{
-		{model.SortKind, "kind"}, {model.SortValueType, "value type"}, {model.SortLink, "link"},
-		{model.SortConstraint, "constraint"}, {model.SortDerivative, "derivative"}, {model.SortDoc, "doc"},
+		{counts[model.SortKind], "kind"}, {counts[model.SortValueType], "value type"}, {counts[model.SortLink], "link"},
+		{types[model.RuleConstraint], "constraint rule"}, {types[model.RuleDerivative], "derivative rule"}, {counts[model.SortDoc], "doc"},
 	} {
-		if n := counts[s.sort]; n > 0 {
-			defines = append(defines, plural(n, s.word, ""))
+		if s.n > 0 {
+			defines = append(defines, plural(s.n, s.word, ""))
 		}
 	}
 	var deps []string
@@ -823,22 +827,25 @@ func (m modelView) rules() error {
 	var rows [][]string
 	type jsonRule struct {
 		Name  string `json:"name"`
-		Sort  string `json:"sort"`
+		Type  string `json:"type"`
 		Says  string `json:"says,omitzero"`
 		Kind  string `json:"kind,omitzero"`
 		Link  string `json:"link,omitzero"`
 		Count string `json:"count,omitzero"`
 	}
 	var js []jsonRule
-	for _, q := range m.definedOf(model.SortConstraint) {
+	for _, q := range m.definedOf(model.SortRule) {
+		if m.w.Statements[q].Type != model.RuleConstraint {
+			continue
+		}
 		says := strings.TrimSpace(m.w.Statements[q].Says)
 		rows = append(rows, []string{q.Name, says})
-		js = append(js, jsonRule{Name: q.Name, Sort: string(model.SortConstraint), Says: says})
+		js = append(js, jsonRule{Name: q.Name, Type: string(model.RuleConstraint), Says: says})
 	}
 	for _, q := range m.definedOf(model.SortKind) {
 		for _, c := range m.w.Kinds[q].Links {
 			rows = append(rows, []string{q.Name + ": " + c.Name, c.Text()})
-			js = append(js, jsonRule{Name: q.Name + "." + c.Name, Sort: "count", Kind: q.Name, Link: c.Name, Count: c.Text()})
+			js = append(js, jsonRule{Name: q.Name + "." + c.Name, Type: "count", Kind: q.Name, Link: c.Name, Count: c.Text()})
 		}
 	}
 	if m.r.json {
@@ -848,7 +855,7 @@ func (m modelView) rules() error {
 		return writeJSON(m.r.out, map[string]any{"rules": js})
 	}
 	if len(rows) == 0 {
-		return writeLines(m.r.out, []string{"no constraints and no link counts"})
+		return writeLines(m.r.out, []string{"no constraint rules and no link counts"})
 	}
 	return writeLines(m.r.out, table(rows, 3))
 }

@@ -296,6 +296,10 @@ func addDefinition(st *state, pkg *model.Package, e source.Entry, path string) {
 			st.diags = append(st.diags, diag.New(e.Pos, "%s is a %s; those belong in %s (FL4)", e.Name, sort, where))
 			return
 		}
+		if e.Is == "Constraint" || e.Is == "Derivative" {
+			st.diags = append(st.diags, diag.New(e.Pos, "%s says is: %s; a constraint or a derivative is a Rule, with is: Rule and type: %s (FL1)", e.Name, e.Is, strings.ToLower(e.Is)))
+			return
+		}
 		st.diags = append(st.diags, diag.New(e.Pos, "%s says is: %s; a statement in defs/ is one of %v (FL1)", e.Name, e.Is, model.DefinitionSorts))
 		return
 	}

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package facts reads a file of facts or a test file: the facts of an
-// example, or the tests with the facts that each one holds, and the questions
-// beside them. Every fact is checked against its kind.
+// example, or the tests with the facts that each one holds. Every fact is
+// checked against its kind.
 package facts
 
 import (
@@ -23,14 +23,13 @@ import (
 )
 
 // File is one file once read. A file of facts has Graph and Facts; a test
-// file has Tests and Questions.
+// file has Tests.
 type File struct {
-	Path      string
-	Scope     map[string]model.Ref
-	Graph     engine.Graph
-	Facts     int
-	Tests     []Test
-	Questions []source.Entry
+	Path  string
+	Scope map[string]model.Ref
+	Graph engine.Graph
+	Facts int
+	Tests []Test
 }
 
 // Test is one Test statement, with the facts that belong to it alone.
@@ -55,7 +54,7 @@ func under(dir, path string) bool {
 }
 
 // Read reads a file against the root package of a loaded world, as the same
-// version of a pending change. A file in tests/ holds tests and questions;
+// version of a pending change. A file in tests/ holds tests;
 // any other file holds facts. The error is for a file that cannot be read at
 // all.
 func Read(l load.Loaded, path string) (File, []diag.Diagnostic, error) {
@@ -93,14 +92,14 @@ func Read(l load.Loaded, path string) (File, []diag.Diagnostic, error) {
 			allow(m, []string{"is", "kind", "fields", "links"}, "a fact has is, kind, fields and links", "FL2", &ds)
 			out.Facts++
 			links = append(links, readFact(l.World, scope, path, &out.Graph, e.Name, e.Pos, m, &ds)...)
-		case (sort == model.SortTest || sort == model.SortQuestion) && !inTests:
+		case sort == model.SortTest && !inTests:
 			ds = append(ds, diag.New(e.Pos, "%s is a %s; those belong in tests/, and a file of facts holds only facts (FL4)", e.Name, sort))
 		case sort == model.SortTest:
 			out.Tests = append(out.Tests, readTest(l.World, pkg, scope, path, e, &ds))
-		case sort == model.SortQuestion:
-			out.Questions = append(out.Questions, e)
+		case inTests && e.Is == "Question":
+			ds = append(ds, diag.New(e.Pos, "%s says is: Question; a statement in tests/ is a Test, and a test pins what a pattern finds with expect: matches: (FL4)", e.Name))
 		case inTests:
-			ds = append(ds, diag.New(e.Pos, "%s says is: %s; a statement in tests/ is a Test or a Question (FL4)", e.Name, e.Is))
+			ds = append(ds, diag.New(e.Pos, "%s says is: %s; a statement in tests/ is a Test (FL4)", e.Name, e.Is))
 		default:
 			ds = append(ds, diag.New(e.Pos, "%s says is: %s; a file of facts holds only facts (FL4)", e.Name, e.Is))
 		}
@@ -123,13 +122,6 @@ func readTest(w model.World, pkg model.Package, scope map[string]model.Ref, path
 	}
 	t.Graph, t.Facts = readList(w, pkg, scope, path, e.Name, "facts", n, ds)
 	return t
-}
-
-// ReadList reads a list of facts that belong to one statement of a test
-// file alone: the facts of a test, or the facts that a question is given in
-// place of a file. key is the key that holds the list.
-func ReadList(l load.Loaded, f File, owner, key string, n *yaml.Node, ds *[]diag.Diagnostic) (engine.Graph, int) {
-	return readList(l.World, l.World.Packages[l.World.Root], f.Scope, f.Path, owner, key, n, ds)
 }
 
 func readList(w model.World, pkg model.Package, scope map[string]model.Ref, path, owner, key string, n *yaml.Node, ds *[]diag.Diagnostic) (engine.Graph, int) {
