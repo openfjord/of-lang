@@ -86,6 +86,6 @@ records its reason.
 
 | Declared | Adds |
 |---|---|
-| `inverse: ownsService` on `ownedBy` | nothing new: `ownsService` is every `ownedBy` in the opposite direction, in all derivatives, constraints, questions and facts |
+| `inverse: ownsService` on `ownedBy` | nothing new: `ownsService` is every `ownedBy` in the opposite direction, in all rules, the patterns of tests, and facts |
 | `under: readsTable` on `writesTable` | a `readsTable` for every `writesTable` |
 | `chains: true` on `dependsOn` | `a dependsOn c` each time that `a dependsOn b` and `b dependsOn c` |

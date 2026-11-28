@@ -10,13 +10,10 @@ A fact tells what a thing is: its kind, its fields and its links. Facts that
 files contain are stated facts. A package states facts in two places:
 
 - A **file of facts** in `examples/` describes a particular case. Each fact
-  in it is a statement with `is: Fact`. A [question](test.md#questions)
-  asks about a file of facts, and `of-lang check` with the path of a file
-  runs the rules over it.
+  in it is a statement with `is: Fact`. `of-lang check` with the path of
+  a file runs the rules over it.
 - A **test** in `tests/` holds its own facts under `facts`
-  ([tests](test.md#examples)). Those facts belong to that test alone. A
-  [question](test.md#questions) can hold its own facts in the same form,
-  under `given`.
+  ([tests](test.md#examples)). Those facts belong to that test alone.
 
 Facts that derivatives add are [derived](#derived-facts). Facts that running
 systems write are deferred
@@ -149,8 +146,9 @@ No file declares a derived fact, because then it is not derived. A derived
 fact exists only after the derivatives run, and the tool shows it in its
 output ([how the tool shows derived facts](../../cli/README.md#derived-facts)).
 A test can expect a derived fact, or expect that it is absent, under `expect`
-([tests](test.md#examples)). Constraints and questions see stated facts and
-derived facts in the same way.
+([tests](test.md#examples)). Constraint rules and the patterns of
+tests ([matches](test.md#matches)) see stated facts and derived facts in
+the same way.
 
 Each derived fact records why it is true. The record contains the derivative
 or declaration that added the fact, what each variable stands for, and the

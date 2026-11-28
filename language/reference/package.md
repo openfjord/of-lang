@@ -27,9 +27,9 @@ platform/
     personal-data.md
   examples/                        # files of facts that describe particular cases
     personal-data-through-a-call.of.yaml
-  tests/                           # tests and questions, which check the definitions
+  tests/                           # tests, which check the definitions
     examples/                         # tests that hold their own facts
-    questions/
+    matches/                          # tests of what a pattern finds in their facts
     terms/                            # tests with no facts: derived terms
 ```
 
@@ -48,7 +48,7 @@ answers ([`init`](../../cli/README.md#init)).
   name of the form of the package, such as `.of.yaml`
   ([FL15](files.md#files-and-statements)). A file in `defs/` MAY hold
   definitions of any sort, in any combination. A file in `examples/` holds
-  [facts](fact.md), and a file in `tests/` holds [tests and questions](test.md).
+  [facts](fact.md), and a file in `tests/` holds [tests](test.md).
 - **PK3.** In `defs/`, a definition SHOULD be in the file of its topic:
   - a link, constraint or derivative that concerns one kind, with that kind
   - definitions that serve one topic across several kinds, such as

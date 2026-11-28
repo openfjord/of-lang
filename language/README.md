@@ -26,8 +26,8 @@ statements, derives what follows, and rejects what breaks a rule.
 The language keeps two things apart.
 
 A **definition** tells what can exist, what follows and what is not allowed.
-A kind, a link, a value type, a derivative, a constraint and a doc are
-definitions. Together, the definitions are the model.
+A kind, a link, a value type, a rule and a doc are definitions. A rule is a
+constraint, which rejects facts, or a derivative, which adds facts. Together, the definitions are the model.
 
 A **fact** tells what does exist: one thing, with its kind, its fields and
 its links. "A public service is a service that customers call" is a definition.
@@ -77,7 +77,8 @@ Thus, an error from the tool can identify the rule that it enforces.
 1. **One model, two readings.** Developers write and read objects. Product
    people read the sentences and examples that the tool generates from the same
    files.
-2. **Constraints reject, derivatives derive.** No construct does both. Only
+2. **Constraints reject, derivatives derive.** A rule is one or the other:
+   its `type` is `constraint` or `derivative`, and no rule does both. Only
    a derivative can give a thing a narrower kind. A link never changes the
    kind of a thing.
 3. **Engineered like code.** The language uses the practices of code:
@@ -116,19 +117,17 @@ Thus, an error from the tool can identify the rule that it enforces.
 |---|---|
 | **package** | a versioned unit with one manifest, which lists its authors; the authors own everything in the package; its name can start with a namespace, as in npm (the Node.js package manager) |
 | **statement** | one named item in a package; its `is:` key tells what it is |
-| **definition** | a statement in `defs/`: a kind, a link, a value type, a constraint, a derivative or a doc |
+| **definition** | a statement in `defs/`: a kind, a link, a value type, a rule or a doc |
 | **kind** | a kind of thing (service, table, data class); a kind can also be exactly one of a fixed list of kinds, with `oneOf` |
 | **field** | a value of the thing itself (a name, a timeout); JSON Schema describes it |
 | **value type** | a named, reusable description of a field's value |
 | **link** | a named, directed relationship between two things |
 | **doc** | a definition that names a Markdown file in `docs/`; a kind lists the docs that tell more about it |
 | **tag** | a label for a purpose that any definition but a doc can carry; the package manifest lists each tag with a name and a description; by default the RDF export includes everything, and an optional list of tags limits it to the items that carry them |
-| **constraint** | finds things by their links and conditions, and rejects the matches that break it |
-| **derivative** | finds things by their links and conditions, and adds links, kinds or field values for every match |
+| **rule** | finds things by their links and conditions, and does one thing with the matches; with `type: constraint`, it rejects the matches that break it, and with `type: derivative`, it adds links, kinds or field values for every match; a constraint with no `match` looks at all the facts at once |
 | **fact** | a stated thing with its fields and links; a file of facts in `examples/` holds facts, and so does each test, under `facts` |
 | **derived fact** | a fact that nobody stated: a derivative adds it, or the `under` or `chains` key of a link implies it; tests can expect one, but no file declares one |
-| **test** | its own facts with what they must derive and reject, or what the definitions must derive about kinds and links |
-| **question** | a match over a file of facts in `examples/`, or over facts of its own, with the answer it expects |
+| **test** | its own facts with what they must derive, what they must reject and what a pattern must find in them, or what the definitions must derive about kinds and links |
 | **derived term** | what the definitions derive about kinds and links, with no facts: a public service is a service, and a write link implies a use link; tests can expect one |
 | **pending change** | the statements that a change adds, removes or updates, marked in the files until somebody accepts or rejects the change; one for each package at most |
 
@@ -147,8 +146,8 @@ takes, and the requirements that the tool checks.
 | [Kinds, fields and value types](reference/kind.md) | kinds, `extends`, unions, fields as a JSON Schema subset, value types | KD, FD, VT |
 | [Links](reference/link.md) | links, `under`, `inverse`, `chains` | LK |
 | [Tags](reference/tag.md) | tags, and the export of a subset to RDF | TG |
-| [Constraints](reference/constraint.md) | `match`, `filter`, `unless`, messages, how they run | CN |
-| [Derivatives](reference/derivative.md) | `match`, `filter`, `derive`, how they run, explanations | DV |
+| [Constraint rules](reference/constraint.md) | `is: Rule` with `type: constraint`: `match`, `filter`, `unless`, messages, constraints with no match, how they run | CN |
+| [Derivative rules](reference/derivative.md) | `is: Rule` with `type: derivative`: `match`, `filter`, `derive`, how they run, explanations | DV |
 | [Facts](reference/fact.md) | files of facts, facts in tests, derived facts | FC |
-| [Tests](reference/test.md) | tests that hold their own facts, derived terms, and questions with their own `match` and `filter` | TS |
+| [Tests](reference/test.md) | tests that hold their own facts, derived terms, and `matches`: what a pattern must find in the facts | TS |
 | [Pending changes](reference/pending.md) | `pending` and `was`: a change that nobody has accepted yet | PD |

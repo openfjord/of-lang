@@ -88,25 +88,29 @@ includes keys that a later version of the language adds.
 | `Kind` | `defs/` | [Kinds](kind.md) |
 | `Link` | `defs/` | [Links](link.md) |
 | `ValueType` | `defs/` | [Value types](kind.md#value-types) |
-| `Constraint` | `defs/` | [Constraints](constraint.md) |
-| `Derivative` | `defs/` | [Derivatives](derivative.md) |
+| `Rule` | `defs/` | [Constraint rules](constraint.md) and [derivative rules](derivative.md) |
 | `Doc` | `defs/` | [Docs](package.md#docs) |
 | `Fact` | `examples/` | [Facts](fact.md) |
 | `Test` | `tests/` | [Tests](test.md) |
-| `Question` | `tests/` | [Tests](test.md#questions) |
+
+A `Rule` also has `type`, which tells what sort of rule it is:
+`constraint` for a rule that rejects facts, or `derivative` for a rule
+that adds facts.
 
 - **FL1.** Every top-level key other than `import` MUST be a statement: a
   mapping with an `is:` key that has a value from the table above.
+- **FL21.** A `Rule` MUST have `type`, and its value MUST be `constraint`
+  or `derivative`.
 - **FL2.** A statement MUST NOT have a key that its page does not list,
   other than `pending` and `was` ([pending changes](pending.md)). The
   tool rejects all keys that are not listed, so a misspelled key is an error.
   The tool does not ignore it.
 - **FL3.** A file MUST NOT repeat a key in the same mapping.
 - **FL4.** Statements in `defs/` MUST be `Kind`, `Link`, `ValueType`,
-  `Constraint`, `Derivative` or `Doc`. Statements in `examples/` MUST be
-  `Fact`. Statements in `tests/` MUST be `Test` or `Question`. A fact that a
+  `Rule` or `Doc`. Statements in `examples/` MUST be
+  `Fact`. Statements in `tests/` MUST be `Test`. A fact that a
   test uses goes under the `facts` of that test ([tests](test.md#examples)),
-  or under the `given` of a question, and is not a statement.
+  and is not a statement.
 - **FL5.** A statement MUST NOT be named `import`.
 
 ## Names
@@ -115,7 +119,7 @@ includes keys that a later version of the language adds.
 |---|---|---|
 | kind, value type, doc | UpperCamelCase | `Service`, `SharedService`, `Seconds`, `PersonalDataCare` |
 | link, link inverse | lowerCamelCase, two words or more | `ownedBy`, `dependsOn`, `ownsService` |
-| constraint, derivative, test, question | lowerCamelCase | `publicServiceDeclaresItsData`, `whichPublicServicesHandlePersonalData` |
+| rule, test | lowerCamelCase | `publicServiceDeclaresItsData`, `onlyCheckoutHandlesPersonalData` |
 | fact | an id: any text, usually a path | `service/checkout` |
 
 - **FL6.** Each name in a package MUST be unique, also when case is
@@ -123,8 +127,8 @@ includes keys that a later version of the language adds.
   names of a package are the names of its definitions and the `inverse`
   names of its links. Thus, a link named `ownsService` cannot exist in a
   package where a different link has `inverse: ownsService`.
-- **FL7.** Kind, value type and doc names MUST be UpperCamelCase; constraint,
-  derivative, test and question names MUST be lowerCamelCase.
+- **FL7.** Kind, value type and doc names MUST be UpperCamelCase; rule and
+  test names MUST be lowerCamelCase.
   [LK1](link.md#rules) gives the rule for link names.
 - **FL8.** The name of a statement in `examples/` or `tests/`, and the
   name of a fact of a test, MUST NOT be the name of a definition in the
@@ -212,9 +216,8 @@ for each word, active voice and simple verb tenses.
 | `description` | tags in the manifest |
 | `reads` | links |
 | `examples`, `notExamples` | kinds |
-| `says` | constraints, derivatives, tests |
-| `asks` | questions |
-| `message` | constraints |
+| `says` | rules, tests |
+| `message` | constraint rules |
 | Markdown | files in `docs/` |
 
 - **FL16.** All free-form text SHOULD follow ASD-STE100. The tool MAY warn

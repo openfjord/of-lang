@@ -1,10 +1,15 @@
 ---
-title: Derivatives — The OpenFjord modeling language
+title: Derivative rules — The OpenFjord modeling language
 ---
 
-# Derivatives
+# Derivative rules
 
 > Part of [the reference](../README.md#reference).
+
+A rule is a definition with `is: Rule`. A rule with `type: derivative`
+adds facts, and a rule with `type: constraint` rejects facts
+([constraint rules](constraint.md)). This page is about derivative rules,
+which it also calls derivatives.
 
 A derivative adds facts that follow from other facts. It finds things and the
 links between them, and it uses conditions to narrow the matches. For each
@@ -13,7 +18,8 @@ match, it adds a link, a kind or a field value.
 ```yaml
 # defs/privacy.of.yaml
 dataFromTable:
-  is: Derivative
+  is: Rule
+  type: derivative
   tags: [privacy]
   says: A service handles each data class that one of its tables holds.
   match:
@@ -50,7 +56,8 @@ Four principles apply to derivatives:
 
 | Key | Required | Value |
 |---|---|---|
-| `is` | yes | `Derivative` |
+| `is` | yes | `Rule` |
+| `type` | yes | `derivative` |
 | `tags` | no | the [tags](tag.md) of the definition |
 | `says` | yes | what the derivative concludes, in plain words |
 | `match` | yes | the things and the links to find |
@@ -116,7 +123,8 @@ and `field`). Then it gives a comparison word and what to compare with:
 ```yaml
 # defs/team.of.yaml
 teamDependsOnTeam:
-  is: Derivative
+  is: Rule
+  type: derivative
   says: >
     A team depends on each different team that owns a service that one of
     its own services depends on.
@@ -191,7 +199,8 @@ negative cases, and each condition stays easy to read alone.
 ```yaml
 # defs/service.of.yaml
 sharedServiceFromCalls:
-  is: Derivative
+  is: Rule
+  type: derivative
   says: >
     A service that more than two services depend on, directly or through other
     services, is a shared service.
@@ -222,7 +231,8 @@ step. `chains: true` on the link adds the longer chains.
 ```yaml
 # defs/privacy.of.yaml
 dataFromService:
-  is: Derivative
+  is: Rule
+  type: derivative
   tags: [privacy]
   says: A service that depends on a second service handles each data class that the second service handles.
   match:
@@ -299,7 +309,9 @@ dataFromService:
   in one derivative MUST NOT give the same variable.
 - **DV21.** Each variable MUST be used outside its kind item: at two or
   more places, or in a condition or `derive`. A variable at one link end and nowhere else
-  refers to nothing, so that end gives the kind alone.
+  refers to nothing, so that end gives the kind alone. In a nested block
+  with no link items, the kind item alone is the use: the block finds or
+  counts the things of that kind.
 - **DV22.** `count` MUST have one comparison word: `equals`, `does not
   equal`, `is above`, `is below`, `is at least` or `is at most`. Its value
   MUST be `value:` with a whole number, 0 or more.
@@ -320,7 +332,7 @@ dataFromService:
   `none`, `count` or `is not set`. Such derivatives can never become stable,
   so the tool rejects them.
 
-[Constraints](constraint.md) run after all derivatives finish.
+[Constraint rules](constraint.md) run after all derivatives finish.
 
 ## Explanations
 

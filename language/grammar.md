@@ -56,7 +56,7 @@ KindRef      ::= UpperName
 ValueTypeRef ::= UpperName
 DocRef       ::= UpperName
 LinkRef      ::= LinkName                                (* a link, or an inverse name *)
-ConstraintRef ::= LowerName
+ConstraintRef ::= LowerName                              (* a rule of type constraint *)
 
 Text         ::= (* a string *)
 Bool         ::= "true" | "false"
@@ -121,13 +121,13 @@ Url          ::= (* an absolute URI, such as https://acme.example/ana *)
 DefsFile     ::= Imports
                & map(UpperName, Kind | ValueType | Doc)
                & map(LinkName, Link)
-               & map(LowerName, Constraint | Derivative)
+               & map(LowerName, Rule)
 
 ExamplesFile ::= Imports
                & map(FactId, Fact)
 
 TestsFile    ::= Imports
-               & map(LowerName, Test | Question)
+               & map(LowerName, Test)
 
 Imports      ::= { import?: list(Import) }
 Import       ::= { from: Source, use: list1(Use) }
@@ -238,18 +238,25 @@ DocLink      ::= "[" Text "](" Path "#" Name ")"         (* a link to a statemen
 Embed        ::= "![](" Path ( "#" Name )? ")"           (* a statement, or a full file, embedded *)
 ```
 
-### Constraints and derivatives
+### Rules
 
 ```ebnf
-Constraint   ::= { is: "Constraint" } & ConstraintBody & Pending(ConstraintBody)
+Rule         ::= Constraint | Derivative
+
+Constraint   ::= { is: "Rule", type: "constraint" } & ConstraintBody & Pending(ConstraintBody)
 ConstraintBody ::= { says: Text,                         (* no "$" word *)
                      match: Match,
                      filter?: Conditions,
                      unless?: Conditions,
                      message: Message,
                      tags?: list(TagName) }
+                 | { says: Text,                         (* no match: all the facts at once *)
+                     filter: Conditions,
+                     unless?: Conditions,
+                     message: MessageText,               (* no slots *)
+                     tags?: list(TagName) }
 
-Derivative   ::= { is: "Derivative" } & DerivativeBody & Pending(DerivativeBody)
+Derivative   ::= { is: "Rule", type: "derivative" } & DerivativeBody & Pending(DerivativeBody)
 DerivativeBody ::= { says: Text,                         (* no "$" word *)
                      match: Match,
                      filter?: Conditions,
@@ -263,8 +270,7 @@ DeriveItem   ::= { link: LinkRef, from: Var, to: Var }
 
 ### Match and conditions
 
-Constraints, derivatives and questions use the same `match` and
-conditions.
+Rules and the patterns of tests use the same `match` and conditions.
 
 ```ebnf
 Match        ::= list1(MatchItem)
@@ -311,7 +317,7 @@ Slot         ::= "{" Var ( ":" " "* FieldName )? "}"     (* an id, or the value 
 MessageText  ::= (* any text with no "{" *)
 ```
 
-## Facts, tests and questions
+## Facts and tests
 
 ```ebnf
 Fact         ::= { is: "Fact" } & FactBody & Pending(FactBody)
@@ -324,7 +330,8 @@ TestBody     ::= { says: Text, facts?: list(TestFact), expect: Expect }
 TestFact     ::= { name: FactId } & FactBody                (* no is: everything under facts is a fact *)
 Expect       ::= { derived?: list(Expected),
                    notDerived?: list(Expected),
-                   rejected?: list(Rejected) }
+                   rejected?: list(Rejected),
+                   matches?: list(Pattern) }
 
 Expected     ::= ExpectedFact | Term
 ExpectedFact ::= { link: LinkRef, from: FactId, to: FactId }
@@ -340,19 +347,18 @@ Term         ::= { kind: KindRef, "is a": KindRef }
 Rejected     ::= ConstraintRef
                | { kind: KindRef, link: LinkRef }        (* a broken link count *)
 
-Question     ::= { is: "Question" } & QuestionBody & Pending(QuestionBody)
-QuestionBody ::= { asks: Text,                           (* no "$" word *)
-                   given: FileSource | list(TestFact),   (* a file in examples/, or facts of its own *)
-                   match: QuestionMatch,
+Pattern      ::= { match: PatternMatch,
                    filter?: Conditions,
-                   expect: map(Var, list(FactId)) }
+                   unless?: Conditions,
+                   are: list(Row) }
+Row          ::= map(Var, FactId)                        (* each variable of the pattern's match *)
 ```
 
-`QuestionMatch` is `Match`, but an `End` can also be the id of one of
-the given facts, as in `to: book/dune`:
+`PatternMatch` is `Match`, but an `End` can also be the id of one of the
+facts of the test, as in `to: book/dune`:
 
 ```ebnf
-QuestionMatch ::= (* Match, with End ::= Var | KindRef | FactId *)
+PatternMatch ::= (* Match, with End ::= Var | KindRef | FactId *)
 ```
 
 A name that the file defines or imports is a kind. Any other end that is

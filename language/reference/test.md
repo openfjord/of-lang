@@ -8,13 +8,10 @@ title: Tests — The OpenFjord modeling language
 
 A package uses the files in its `tests/` folder to prove that it is correct
 (reason 16 in [the design notes](../../docs/design.md#why-ontologies-are-hard-for-software-people)). A file in `tests/` holds
-one or more tests and questions:
-
-- A **test** holds its own facts, and tells what they must derive and
-  which constraints they must break. A test with no facts tells what the
-  definitions derive about kinds and links ([derived terms](#derived-terms)).
-- A **question** asks something about a file of facts in `examples/`, or
-  about facts of its own, and tells what the answer must be.
+one or more tests. A test holds its own facts, and tells what they must
+derive, which constraint rules they must break, and what a pattern must
+find in them ([matches](#matches)). A test with no facts tells what the
+definitions derive about kinds and links ([derived terms](#derived-terms)).
 
 ## Examples
 
@@ -24,8 +21,8 @@ the keys of a [fact](fact.md), but no `is: Fact`: everything under `facts`
 is a fact.
 
 The facts belong to that test alone. The tool runs each test against the
-definitions with only the facts of that test: all the derivatives and
-constraints of the package run on them. Thus, two tests in one file can
+definitions with only the facts of that test: all the
+[rules](constraint.md) of the package run on them. Thus, two tests in one file can
 each have a fact with the same id, and a fact that one test adds never
 changes the result of a different test.
 
@@ -146,15 +143,16 @@ personalDataThroughACall:
 
 | Key under `expect` | Value |
 |---|---|
-| `derived` | facts and terms that must hold after the derivatives run |
+| `derived` | facts and terms that must hold after the derivative rules run |
 | `notDerived` | facts and terms that must not hold |
-| `rejected` | all constraints and link counts that the facts must break |
+| `rejected` | all constraint rules and link counts that the facts must break |
+| `matches` | patterns, each with the rows that it must find ([matches](#matches)) |
 
-`expect: {}` expects that the facts break no constraint and no count. Thus,
-a test can show that a valid case passes. Write two tests for each rule: one
-that breaks it, and one that does not.
+`expect: {}` expects that the facts break no constraint rule and no count.
+Thus, a test can show that a valid case passes. Write two tests for each
+rule: one that breaks it, and one that does not.
 
-An item under `rejected` is the name of a constraint. For a
+An item under `rejected` is the name of a constraint rule. For a
 [count that a kind states](kind.md#links-of-a-thing), the item has `kind`
 and `link`, because a count has no name of its own:
 `{ kind: Backup, link: storedIn }`.
@@ -168,9 +166,8 @@ with ids in place of variables:
 | a kind | `node`, `becomes` |
 | a field value | `node`, `field`, `set to` with `value:` |
 
-- **TS1.** A file in `tests/` MUST hold one or more `Test` and `Question`
-  statements. Each `Test` MUST have `says` and `expect`, and MAY have
-  `facts`.
+- **TS1.** A file in `tests/` MUST hold one or more `Test` statements.
+  Each `Test` MUST have `says` and `expect`, and MAY have `facts`.
 - **TS19.** `facts` MUST be a list. Each item MUST have `name` and `kind`,
   MAY have `fields` and `links`, and MUST NOT have `is` or other keys. Two
   facts of one test MUST NOT have the same `name`. The rules for
@@ -179,22 +176,25 @@ with ids in place of variables:
 - **TS2.** The test passes only if all of these are true:
   - every fact and term under `derived` holds
   - no fact or term under `notDerived` holds
-  - the facts break exactly the constraints and the counts under `rejected`
+  - the facts break exactly the constraint rules and the counts under
+    `rejected`
+  - each pattern under `matches` finds exactly its rows ([TS10](#matches))
   - every fact obeys its kind ([FC3](fact.md#rules)).
 
   The tool checks this with only the facts of the test.
 
   A test with no `rejected` is the same as a test that expects no broken
-  constraints and no broken counts.
-- **TS3.** The file MUST import each link, kind and constraint that the test
-  names.
+  constraint rules and no broken counts.
+- **TS3.** The file MUST import each link, kind and rule that the test
+  names. An item under `rejected` MUST name a constraint rule or a count,
+  and not a derivative rule.
 - **TS18.** A count under `rejected` MUST have `kind` and `link`, and no
   other key. The kind MUST state a count for that link, and `link` MUST name
   the link in the direction that the kind names it.
 - **TS15.** A term under `derived` or `notDerived` MUST have one of the
   forms in [derived terms](#derived-terms). A test MAY list only terms. A
   test with no facts MUST list only terms under `expect`, and no
-  `rejected`.
+  `rejected` and no `matches`.
 
 ## Derived terms
 
@@ -240,131 +240,112 @@ writeIsARead:
 
 A term names kinds and links only, never ids of facts.
 
-## Questions
+## Matches
 
-A question asks something about the facts of a file of facts in
-`examples/`, or about facts of its own, and tells what the answer must be. It finds things and the links between them, and it uses
-conditions to narrow the matches. Then it compares the things that a variable
-represented with the expected list.
-
-```yaml
-# tests/questions/which-public-services-handle-personal-data.of.yaml
-import:
-  - from: file:../../defs/service.of.yaml
-    use: [PublicService]
-  - from: file:../../defs/table.of.yaml
-    use: [DataClass]
-  - from: file:../../defs/privacy.of.yaml
-    use: [handlesData]
-
-whichPublicServicesHandlePersonalData:
-  is: Question
-  asks: Which public services handle personal data?
-  given: file:../../examples/personal-data-through-a-call.of.yaml
-  match:
-    - kind: { name: PublicService, as: $service }
-    - kind: { name: DataClass, as: $data }
-    - link: handlesData
-      from: $service
-      to:   $data
-  filter:
-    - node: $data
-      equals:
-        value: data/personal
-  expect:
-    $service: [service/checkout]
-```
-
-| Key | Required | Value |
-|---|---|---|
-| `is` | yes | `Question` |
-| `asks` | yes | the question, in plain words |
-| `given` | yes | `file:` and the path of a file of facts in `examples/`, relative to this file, or a list of facts of the question's own |
-| `match` | yes | the things and the links to find |
-| `filter` | no | conditions that narrow the matches |
-| `expect` | yes | for each listed variable, the ids that it must represent |
-
-`given` can also hold the facts themselves, as a list in the same form as
-the `facts` of a [test](#examples): each fact has a `name`, `kind`,
-`fields` and `links`, and no `is`. These facts belong to that question
-alone, as the facts of a test belong to that test:
+A test can tell what a pattern must find in its facts. The pattern goes
+under `matches`, in `expect`. It finds things and the links between them,
+and it uses conditions to narrow the matches, as the `match`, `filter` and
+`unless` of a [constraint rule](constraint.md) do. `are` lists the rows
+that the pattern must find. The pattern is written in the test, and it has
+no name: nothing else can use it.
 
 ```yaml
-# tests/questions/which-services-does-checkout-need.of.yaml
+# tests/matches/checkout-needs-orders-and-the-database.of.yaml
 import:
+  - from: pkg:@acme/org
+    use: [Team]
   - from: file:../../defs/service.of.yaml
-    use: [Service, dependsOn]
+    use: [Service, ownedBy, dependsOn]
 
-whichServicesDoesCheckoutNeed:
-  is: Question
-  asks: Which services does the checkout service need, directly or through other services?
-  given:
+checkoutNeedsOrdersAndTheDatabase:
+  is: Test
+  says: The checkout service needs the orders service and the database, directly or through other services.
+  facts:
+    - name: team/web
+      kind: Team
+      fields: { name: web }
     - name: service/checkout
       kind: Service
       fields: { name: checkout, repository: https://code.example.com/checkout }
       links:
+        ownedBy: team/web
         dependsOn: service/orders
     - name: service/orders
       kind: Service
       fields: { name: orders, repository: https://code.example.com/orders }
       links:
+        ownedBy: team/web
         dependsOn: service/database
     - name: service/database
       kind: Service
       fields: { name: database, repository: https://code.example.com/database }
-  match:
-    - kind: { name: Service, as: $needed }
-    - link: dependsOn
-      from: service/checkout
-      to:   $needed
+      links:
+        ownedBy: team/web
   expect:
-    $needed: [service/database, service/orders]
+    matches:
+      - match:
+          - kind: { name: Service, as: $needed }
+          - link: dependsOn
+            from: service/checkout
+            to:   $needed
+        are:
+          - $needed: service/database
+          - $needed: service/orders
 ```
 
-Use a file in `examples/` for facts that describe a case worth keeping, and
-that other questions can ask about too. Use facts of the question's own for
-a case that only this question needs.
+| Key of a pattern | Required | Value |
+|---|---|---|
+| `match` | yes | the things and the links to find |
+| `filter` | no | conditions that narrow the matches |
+| `unless` | no | conditions that remove a match |
+| `are` | yes | the rows that the pattern must find, or `[]` when it must find nothing |
 
-Each item in `match` is a kind item or a link item. A kind item, such as
-`kind: { name: PublicService, as: $service }`, gives a variable to the things of a kind:
+The pattern runs after the derivative rules of the package, on the facts
+of the test: the facts that the test states and the facts that the rules
+derive from them. The facts of the test must also pass the constraint
+rules, or the test lists the rules that they break under `rejected`.
+
+Each item in `match` is a kind item or a link item, as in a
+[constraint rule](constraint.md#match). A kind item, such as
+`kind: { name: Service, as: $needed }`, gives a variable to the things of a kind:
 the variable represents each thing of that kind in turn. Each variable has
 exactly one kind item. A link item is one link that must exist, with
 `link`, `from` and `to`. `from` and `to` are each a variable, a kind
 alone for a thing that nothing else refers to, or the id of one of the
-given facts, such as `to: service/checkout`. `repeated: true` on a link
-item follows the link for one or more steps. `match` finds each combination
-of things for which all its items hold. Each combination is one match, which
-gives one thing to each variable. An end with a kind alone only has to
-exist.
+facts of the test, such as `from: service/checkout`. `repeated: true` on a
+link item follows the link for one or more steps.
 
-`filter` keeps the matches for which each condition holds. A condition names
-a `node`, an optional `field`, a comparison word and what to compare with:
+`filter` keeps the matches for which each condition holds, and `unless`
+removes the matches for which all its conditions hold. The conditions have
+the forms of the conditions of a constraint rule
+([filter and unless](constraint.md#filter-and-unless)): a comparison word on
+a `node` or a `field`, a `part` of an `object` field, `is a`, `is set`,
+`is not set`, `any of`, and a nested block with `at least one`, `none` or
+`count`.
 
-| Word | Takes |
-|---|---|
-| `equals`, `does not equal`, `is above`, `is below`, `is at least`, `is at most` | `value:` or `same as:` |
-| `is one of` | `values: [...]` |
-| `is a` | a kind |
-| `is set`, `is not set` | a `field`, and nothing more |
+Each match gives one thing to each variable of the pattern's own `match`:
+it is one row. Each row under `are` gives each of these variables the id of
+a fact, and gives nothing else. A row with one variable is
+`- $needed: service/orders`. A row with two variables is
+`- { $service: service/checkout, $team: team/payments }`. The order of the
+rows does not matter. Two matches that give the same things to the
+variables are one row.
 
-A condition can also contain a nested block with its own `match` and
-`filter`. The words for this are `at least one`, `none`, or `count` with a
-comparison word. `any of` holds when one of its listed conditions holds.
+`are: []` tells that the pattern must find nothing. Thus, a test can show
+that a case does not occur.
 
-A condition can also name a `part` of an `object` field, as in
-[constraints](constraint.md#filter-and-unless).
-
-- **TS4.** A question MUST have an `asks` sentence, and the sentence MUST NOT
-  contain a `$` word.
-- **TS5.** Every item in `match` MUST be a kind item or a link item. A kind
+- **TS21.** `matches` MUST be a list. Each item MUST have `match` and
+  `are`, MAY have `filter` and `unless`, and MUST NOT have other keys.
+- **TS5.** Every item in the `match` of a pattern MUST be a kind item or a
+  link item. A kind
   item MUST have `kind` with `name` and `as`. `name` MUST be a kind that the
   file imports, and `as` MUST be a variable. A link item MUST have `link`,
   `from` and `to`, and MAY have `repeated: true`. `link` MUST be a link, or
   an inverse name, that the file imports.
 - **TS6.** Each `from` and each `to` MUST be a variable, a kind, or the id
-  of one of the `given` facts. A name that the file defines or imports
+  of one of the facts of the test. A name that the file defines or imports
   is a kind, and any other text that is not a variable is an id. An id
-  MUST be the id of one of the given facts. A
+  MUST be the id of one of the facts that the test states. A
   variable there MUST have a kind item, in the same `match` or in a
   `match` that encloses its nested block. The kind at each end MUST be the kind of
   the link at that end, or a kind that extends it. For a variable, this is
@@ -380,28 +361,27 @@ A condition can also name a `part` of an `object` field, as in
   extends. Two nodes that a condition
   compares without fields MUST have the same kind, or kinds where one
   extends the other.
-- **TS9.** Each key under `expect` MUST be a variable of the question's
-  `match`.
-- **TS10.** The question passes only if, for each listed variable, the
-  distinct things that it represents in all matches are exactly the listed
-  ids.
+- **TS9.** `are` MUST be a list. Each row MUST give each variable of the
+  pattern's own `match`, and only those variables, and the value of each
+  MUST be an id.
+- **TS10.** The pattern passes only if the distinct rows that it finds are
+  exactly the rows under `are`, in any order. A match for which the
+  conditions under `unless` all hold is not a row.
 - **TS11.** `part` MAY appear only next to `field`. Each name in `part`
   MUST be a part that the schema of the field defines. For a `oneOf`, one
   or more of the choices MUST define it. The comparison uses the type of
   that part.
-- **TS12.** A question MUST have `match`, with at least one item. Each
+- **TS12.** A pattern MUST have `match`, with at least one item. Each
   nested block MUST also have `match`, with at least one item.
 - **TS13.** Each variable MUST have exactly one kind item. Two kind items
-  in one question MUST NOT give the same variable.
+  in one pattern MUST NOT give the same variable.
 - **TS14.** Each variable MUST be used outside its kind item: at two or
-  more places, or in a condition or `expect`. A variable at one link end
-  and nowhere else refers to nothing, so that end gives the kind alone.
+  more places, or in a condition or a row. A variable at one link end
+  and nowhere else refers to nothing, so that end gives the kind alone. In
+  a nested block with no link items, the kind item alone is the use: the
+  block finds or counts the things of that kind.
 - **TS16.** A condition MUST be one of the forms above. `is set` and `is
   not set` MUST name a field. `is a` MUST name a kind.
-- **TS20.** A question MUST have `given`: `file:` and the path of a file
-  in the `examples/` folder of the package, or a list of facts. The rules
-  of [TS19](#examples) apply to that list, and a link names one of the
-  facts of the list ([FC5](fact.md#rules)).
 - **TS17.** `count` MUST have one comparison word: `equals`, `does not
   equal`, `is above`, `is below`, `is at least` or `is at most`. Its value
   MUST be `value:` with a whole number, 0 or more.

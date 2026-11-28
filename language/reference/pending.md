@@ -19,7 +19,8 @@ Engineer:                    # the change adds this statement
   definition: A person who builds and runs services in one or more teams.
 
 serviceHasOneOwner:          # the change removes this statement
-  is: Constraint
+  is: Rule
+  type: constraint
   pending: removed
   says: Exactly one team owns each service.
   match:

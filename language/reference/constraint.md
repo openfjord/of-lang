@@ -1,22 +1,29 @@
 ---
-title: Constraints — The OpenFjord modeling language
+title: Constraint rules — The OpenFjord modeling language
 ---
 
-# Constraints
+# Constraint rules
 
 > Part of [the reference](../README.md#reference).
+
+A rule is a definition with `is: Rule`. Its `type` tells what it does with
+each match: a rule with `type: constraint` rejects facts, and a rule with
+`type: derivative` adds facts ([derivative rules](derivative.md)). This
+page is about constraint rules, which it also calls constraints.
 
 A constraint rejects facts. It finds things and the links between them, and
 it uses conditions to narrow the matches. It reports each match as a
 violation. A match that satisfies the conditions under `unless` is not a
-violation.
+violation. A constraint with no `match` looks at all the facts at once
+([with no match](#with-no-match)).
 
 ## With `unless`
 
 ```yaml
 # defs/privacy.of.yaml
 publicServiceDeclaresItsData:
-  is: Constraint
+  is: Rule
+  type: constraint
   tags: [privacy]
   says: >
     The privacy notice must name each data class that an active public
@@ -50,7 +57,8 @@ class next to the service.
 ```yaml
 # defs/service.of.yaml
 noCallLoop:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: A service must not depend on itself, directly or through other services.
   match:
     - kind: { name: Service, as: $service }
@@ -62,6 +70,40 @@ noCallLoop:
 
 Each match is a violation. The link `dependsOn` chains, so this constraint
 also finds a service that depends on itself through other services.
+
+## With no match
+
+A constraint can leave out `match`. Then it has no variables, and it looks
+at all the facts at once: its `filter` holds or does not hold for the
+facts as a whole. The tool checks it one time. When each condition of the
+`filter` holds, the facts break the constraint one time. Use it for a fact
+that must exist, such as one library with its default language:
+
+<!-- snippet: skip, a rule with no match applies to every test of the platform example, so the package does not have this one; the by-example page "Constraints with no match" shows it in a package -->
+```yaml
+# defs/library.of.yaml
+oneLibrary:
+  is: Rule
+  type: constraint
+  says: Exactly one library must be defined.
+  filter:
+    - count:
+        match:
+          - kind: { name: Library, as: $library }
+      does not equal:
+        value: 1
+  message: Exactly one library must be defined.
+```
+
+The conditions of such a `filter` use nested blocks (`count`, `at least
+one`, `none`, and `any of` with these), because there is no variable for a
+`node` to name. A nested block with only kind items finds or counts the
+things of those kinds. The message has no placeholders: it states the rule.
+
+Each test holds its own facts, and all the constraints run on them. Thus,
+a constraint with no match applies to each test with facts. A test with no
+facts is about [derived terms](test.md#derived-terms), and the constraints
+do not check it.
 
 Four principles apply to constraints:
 
@@ -77,10 +119,11 @@ Four principles apply to constraints:
 
 | Key | Required | Value |
 |---|---|---|
-| `is` | yes | `Constraint` |
+| `is` | yes | `Rule` |
+| `type` | yes | `constraint` |
 | `tags` | no | the [tags](tag.md) of the definition |
 | `says` | yes | the rule, in plain words |
-| `match` | yes | the things and the links to find |
+| `match` | no | the things and the links to find; with no `match`, the constraint looks at all the facts at once |
 | `filter` | no | conditions that narrow the matches |
 | `unless` | no | conditions that excuse a match |
 | `message` | yes | what a violation says |
@@ -92,7 +135,8 @@ Four principles apply to constraints:
 ```yaml
 # defs/service.of.yaml
 sharedServiceWritesNoTable:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: A shared service writes no table, so that it gives the same answer to each service that depends on it.
   match:
     - kind: { name: SharedService, as: $service }
@@ -137,7 +181,8 @@ things is still one match. Explanations list the steps.
 ```yaml
 # defs/team.of.yaml
 noTeamLoop:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: A team must not depend on itself, directly or through other teams.
   match:
     - kind: { name: Team, as: $team }
@@ -172,7 +217,8 @@ and `field`). Then it gives a comparison word and what to compare with:
 ```yaml
 # defs/service.of.yaml
 publicServiceWaitsLongest:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: A public service waits longer for an answer than each other service that it depends on.
   match:
     - kind: { name: PublicService, as: $service }
@@ -286,20 +332,26 @@ the value of a field, or the words "not set" when the field has no value.
   MUST be a part that the schema of the field defines. For a `oneOf`, one
   or more of the choices MUST define it. The comparison uses the type of
   that part.
-- **CN16.** A constraint MUST have `match`, with at least one item. Each
-  nested block MUST also have `match`, with at least one item.
+- **CN16.** A constraint that has `match` MUST have at least one item in
+  it. Each nested block MUST have `match`, with at least one item.
+- **CN20.** A constraint with no `match` MUST have `filter`. Its message
+  MUST NOT quote a variable, because it has none. The tool checks it one
+  time against all the facts, and the facts break it one time when each
+  condition of its `filter` holds.
 - **CN17.** Each variable MUST have exactly one kind item. Two kind items
   in one constraint MUST NOT give the same variable.
 - **CN18.** Each variable MUST be used outside its kind item: at two or
   more places, or in a condition or the message. A variable at one link end and nowhere else
-  refers to nothing, so that end gives the kind alone.
+  refers to nothing, so that end gives the kind alone. In a nested block
+  with no link items, the kind item alone is the use: the block finds or
+  counts the things of that kind.
 - **CN19.** `count` MUST have one comparison word: `equals`, `does not
   equal`, `is above`, `is below`, `is at least` or `is at most`. Its value
   MUST be `value:` with a whole number, 0 or more.
 
 ## How constraints run
 
-Constraints run after all [derivatives](derivative.md) finish. They run over
+Constraints run after all [derivative rules](derivative.md) finish. They run over
 stated facts and derived facts, and they add no facts. A link that is not
 stated and not derived does not exist. A field with no value is not set, not unknown.
 

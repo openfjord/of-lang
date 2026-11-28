@@ -16,10 +16,10 @@ The name of every file in `defs/`, `examples/` and `tests/` ends in `.of.yaml` o
 ```
 my-package/
   package.yaml       # required: the manifest
-  defs/              # optional: Kind, Link, ValueType, Constraint, Derivative, Doc
+  defs/              # optional: Kind, Link, ValueType, Rule, Doc
   docs/              # optional: Markdown that links to or embeds definitions; each file has a Doc, or other docs refer to it
   examples/          # optional: Fact; files of facts that describe particular cases
-  tests/             # optional: Test, Question
+  tests/             # optional: Test
 ```
 
 ```yaml
@@ -54,14 +54,14 @@ import:
     use: [Team, { name: Region, as: SalesRegion }]
 
 SomeStatement:
-  is: Kind        # or Link, ValueType, Constraint, Derivative, Doc; Fact in examples/; Test, Question in tests/
+  is: Kind        # or Link, ValueType, Rule, Doc; Fact in examples/; Test in tests/
 ```
 
 The import schemes are `file:` and `pkg:`. A later version can add more.
 A file imports each name that it uses but does not define, and no other
 name. A file does not import field names.
 
-All free-form text (`definition`, `reads`, `examples`, `says`, `asks`,
+All free-form text (`definition`, `reads`, `examples`, `says`,
 `message`, docs) follows ASD-STE100 Simplified Technical English.
 
 ## Definitions
@@ -149,9 +149,8 @@ choices carry a `const` part such as `variant`). The language does not have
 
 ## Match and filter
 
-Derivatives, constraints and questions each define their own `match` and
-`filter`. All three use the same syntax, but each can change apart from the
-others.
+Each rule and each pattern of a test defines its own `match` and `filter`.
+They all use the same syntax, but each can change apart from the others.
 
 ```yaml
 match:                                             # things and links that must exist
@@ -163,7 +162,7 @@ match:                                             # things and links that must 
   - link: dependsOn
     from: $service
     to:   $called                                  # dependsOn chains, so this also finds longer chains
-                                                   # in a question, an end can also be a fact's id: to: service/checkout
+                                                   # in a pattern of a test, an end can also be a fact's id: to: service/checkout
 filter:                                            # conditions; all must hold
   - node: $called
     does not equal: { same as: $service }
@@ -204,11 +203,12 @@ for a part in a part.
 | `count: { match, filter }` + a comparison | the number of matches satisfies the comparison |
 | `any of: [conditions]` | one of them holds |
 
-## Constraints and derivatives
+## Rules
 
 ```yaml
 publicServiceDeclaresItsData:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: The privacy notice must name each data class that an active public service handles.   # no $ words
   match: [ ... ]
   filter: [ ... ]
@@ -216,14 +216,27 @@ publicServiceDeclaresItsData:
   message: "The privacy notice must tell that {$service} handles {$data}."
 
 dataFromTable:
-  is: Derivative
+  is: Rule
+  type: derivative
   says: A service handles each data class that one of its tables holds.
   match: [ ... ]
   derive:
     - { link: handlesData, from: $service, to: $data }                    # a link
     - { node: $service, becomes: SharedService }                          # a kind
     - { node: $service, field: timeoutSeconds, set to: { value: 30 } }    # a field value
+
+oneLibrary:                              # a constraint with no match: all the facts at once
+  is: Rule
+  type: constraint
+  says: Exactly one library must be defined.
+  filter:
+    - count: { match: [ { kind: { name: Library, as: $library } } ] }
+      does not equal: { value: 1 }
+  message: Exactly one library must be defined.   # no {$...} placeholders
 ```
+
+A rule has `type: constraint` or `type: derivative`. A constraint has no
+`derive`, and a derivative has no `unless` or `message`.
 
 ## Tests
 
@@ -240,7 +253,7 @@ service/checkout:                        # a fact's id
     ownedBy: team/web
     dependsOn: [service/catalog, service/accounts]   # a link: an id, or a list of ids
 
-# tests/examples/some-example.of.yaml — one or more tests and questions
+# tests/examples/some-example.of.yaml — one or more tests
 someExample:
   is: Test
   says: What this example shows.
@@ -256,7 +269,7 @@ someExample:
   expect:                                # expect: {} means that nothing is rejected
     derived:    [ { link: handlesData, from: service/checkout, to: data/personal } ]
     notDerived: [ { node: service/accounts, becomes: SharedService } ]
-    rejected:   [publicServiceDeclaresItsData]      # a constraint; a count of a kind is { kind: Service, link: ownedBy }
+    rejected:   [publicServiceDeclaresItsData]      # a constraint rule; a count of a kind is { kind: Service, link: ownedBy }
 
 # tests/terms/write.of.yaml — no facts: what the definitions derive about kinds and links
 writeIsARead:
@@ -269,26 +282,20 @@ writeIsARead:
     notDerived:
       - { link: readsTable, implies: writesTable }
 
-# tests/questions/which-public-services-handle-personal-data.of.yaml
-whichPublicServicesHandlePersonalData:
-  is: Question
-  asks: Which public services handle personal data?
-  given: file:../../examples/personal-data-through-a-call.of.yaml   # required; a file of facts in examples/
-  match: [ ... ]
-  filter: [ ... ]
+# tests/matches/checkout-needs-orders-and-the-database.of.yaml — what a pattern finds in the facts
+checkoutNeedsOrdersAndTheDatabase:
+  is: Test
+  says: The checkout service needs the orders service and the database, directly or through other services.
+  facts: [ ... ]
   expect:
-    $service: [service/checkout]
-
-# tests/questions/which-services-does-checkout-need.of.yaml — facts of the question's own
-whichServicesDoesCheckoutNeed:
-  is: Question
-  asks: Which services does the checkout service need, directly or through other services?
-  given:                                 # or a list of facts, as under facts of a test
-    - { name: service/checkout, kind: Service, fields: { ... }, links: { dependsOn: service/orders } }
-    - { name: service/orders, kind: Service, fields: { ... } }
-  match: [ ... ]
-  expect:
-    $needed: [service/orders]
+    matches:                             # runs after the derivative rules, on this test's facts
+      - match:
+          - kind: { name: Service, as: $needed }
+          - { link: dependsOn, from: service/checkout, to: $needed }   # an end can be a fact's id
+        filter: [ ... ]                  # optional; unless: [ ... ] too
+        are:                             # exactly these rows, in any order; are: [] finds nothing
+          - $needed: service/database
+          - $needed: service/orders      # two variables: - { $service: service/checkout, $team: team/web }
 ```
 
 ## Pending changes

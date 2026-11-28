@@ -49,7 +49,8 @@ tags. They are exported with their kind.
 ```yaml
 # defs/privacy.of.yaml
 dataFromService:
-  is: Derivative
+  is: Rule
+  type: derivative
   tags: [privacy]
   says: A service that depends on a second service handles each data class that the second service handles.
   match:
