@@ -6,15 +6,17 @@ title: Write a Constraint — The of-lang tutorial
 
 > Step 7 of [the tutorial](README.md).
 
-For rules beyond counts, write a **Constraint**: a pattern where every match
-is a violation.
+For rules beyond counts, write a **Rule** with `type: constraint`: a pattern
+where every match is a violation. Rules have two types, and the other one
+comes in the next step.
 
 ## Rule 1: a reference book is never lent
 
 ```yaml
 # defs/library.of.yaml
 referenceBookIsNotLent:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: A reference book must not be lent, because it stays in the building.
   match:
     - kind: { name: ReferenceBook, as: $book }
@@ -37,7 +39,8 @@ Use `filter` to narrow down the matches:
 ```yaml
 # defs/library.of.yaml
 memberHoldsAtMostThreeLoans:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: A member must not hold more than three loans at once.
   match:
     - kind: { name: Member, as: $member }
@@ -63,7 +66,8 @@ match:
 ```yaml
 # defs/library.of.yaml
 memberHoldsAtMostThreeLoans:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: A member must not hold more than three loans at once, unless they are a premium member.
   match:
     - kind: { name: Member, as: $member }
@@ -114,7 +118,8 @@ A book must never end up, through a chain of sequels, as a sequel of itself:
 ```yaml
 # defs/library.of.yaml
 sequelsDoNotLoop:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: A book must not be a sequel of itself, directly or through other books.
   match:
     - kind: { name: Book, as: $book }
@@ -155,5 +160,5 @@ in the package of this step.
 
 Next: [Infer with a Derivative](08-infer-with-a-derivative.md).
 
-More about this: [constraints](../../language/reference/constraint.md) in the
+More about this: [constraint rules](../../language/reference/constraint.md) in the
 reference.

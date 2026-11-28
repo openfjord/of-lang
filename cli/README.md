@@ -7,7 +7,7 @@ title: of-lang — The OpenFjord modeling language
 A command-line tool for [the OpenFjord modeling language](../language/README.md):
 it makes and checks packages, tells what they define, runs their rules over
 facts, tells why a fact holds, compares two sets of facts, and runs a
-package's tests and questions.
+package's tests.
 
 ## Install
 
@@ -57,7 +57,6 @@ of-lang why <subject> <link-or-kind> [object] [--facts <facts-file>]
 of-lang check [<package-dir>...]
 of-lang check <facts-file>
 of-lang test [<package-dir>] [--coverage]
-of-lang ask <question>
 of-lang exports
 of-lang deps
 of-lang run <package-dir> <facts-file>
@@ -74,12 +73,11 @@ of-lang version
 | `validate` | whether a value is a value of the value type, and why not |
 | `path` | the shortest chains of links that connect one kind to another |
 | `is-a` | whether one kind is the other kind, and why |
-| `rules` | each constraint with its `says`, and each link count |
+| `rules` | each constraint rule with its `says`, and each link count |
 | `show` | one thing of the facts, as sentences, with the facts that the rules add to it |
 | `why` | why one fact holds: a link (`subject link object`) or a kind (`subject Kind`) |
 | `check` | with packages, or none for the current one: checks the definitions, the docs and the files of facts in `examples/`, but does not run the rules over the facts. With one file of facts: runs the rules over it, and lists each problem |
-| `test` | runs every test and question in the package's `tests/`, including tests of derived terms; each test runs with only its own facts. `--coverage` tells, for each constraint and derivative, which tests cover it |
-| `ask` | runs one question, and prints its answer |
+| `test` | runs every test in the package's `tests/`, including tests of derived terms and tests of what a pattern finds (`matches`); each test runs with only its own facts. `--coverage` tells, for each rule, which tests cover it |
 | `exports` | the kinds, links and value types that the package exports |
 | `deps` | each package in `dependsOn`, with its range and the names that the files use from it |
 | `run` | derives what follows from a file of facts, then checks constraints and link counts, and lists every derived fact |
@@ -344,57 +342,50 @@ rejected:
 
 ### `test`
 
-One line per test or question, with `✓` or `✗`, then a total. A failure says
+One line per test, with `✓` or `✗`, then a total. A failure says
 what was expected and did not happen. In this example, somebody made the
 checkout service write the products table, not the payments table, in the
 facts of the test in `tests/examples/personal-data-through-a-call.of.yaml`:
 
 ```
 $ of-lang -C platform test
-✓ backupInWrongRegion                     rejected by backupInAllowedRegion, as expected
-✗ personalDataThroughACall                expected derived, but not: service/checkout handles data/payment
-                                          expected derived, but not: service/checkout reads table/payments
-✓ serviceWithoutDeclaredData              rejected by publicServiceDeclaresItsData, as expected
-✓ catalogCalledByThreeServices            derived as expected
-✓ whichPublicServicesHandlePersonalData   answer matches
-✓ whichServicesDoesCheckoutNeed           answer matches
-✓ whichTeamsStopWithTheCoreTeam           answer matches
-✓ writeIsARead                            derived as expected
+✓ backupInWrongRegion                 rejected by backupInAllowedRegion, as expected
+✗ personalDataThroughACall            expected derived, but not: service/checkout handles data/payment
+                                      expected derived, but not: service/checkout reads table/payments
+✓ serviceWithoutDeclaredData          rejected by publicServiceDeclaresItsData, as expected
+✓ catalogCalledByThreeServices        derived as expected
+✓ checkoutNeedsOrdersAndTheDatabase   matched as expected
+✓ onlyCheckoutHandlesPersonalData     matched as expected
+✓ onlyWebStopsWithTheCoreTeam         matched as expected
+✓ writeIsARead                        derived as expected
 7 passed, 1 failed
 ```
 
-`test --coverage` tells how the tests cover each constraint and derivative.
-A test breaks a constraint when it expects the constraint under `rejected`.
+A pattern under `matches` that finds other rows says which:
+`expected a match with $needed: service/orders, but there is none`, or
+`matched unexpectedly: $needed: service/catalog`.
+
+`test --coverage` tells how the tests cover each rule.
+A test breaks a constraint rule when it expects the rule under `rejected`.
 It passes a constraint when it expects nothing under `rejected`, and the
 `match` of the constraint, without `filter` and `unless`, finds something in
 its facts. A test covers a derivative when it expects, under `derived` or
-`notDerived`, a fact of the sort that the derivative adds, and a question
-asks about it when its `match` reads what the derivative adds.
+`notDerived`, a fact of the sort that the derivative adds. A pattern under
+`matches` does not count.
 
 ```
 $ of-lang -C platform test --coverage
 backupInAllowedRegion          broken by 1 test, passed by none
 deleteOnAfterMadeOn            no tests
-dataFromTable                  derived by 1 test, not derived by 1 test, asked about by 1 question
-dataFromService                derived by 1 test, not derived by 1 test, asked about by 1 question
-publicServiceDeclaresItsData   broken by 1 test, passed by 1 test
+dataFromTable                  derived by 1 test, not derived by 1 test
+dataFromService                derived by 1 test, not derived by 1 test
+publicServiceDeclaresItsData   broken by 1 test, passed by 3 tests
 sharedServiceFromCalls         derived by 1 test, not derived by 1 test
-serviceHasOneOwner             broken by none, passed by 2 tests
-teamDependsOnTeam              derived by 1 test, not derived by 1 test, asked about by 1 question
+serviceHasOneOwner             broken by none, passed by 5 tests
+teamDependsOnTeam              derived by 1 test, not derived by 1 test
 ```
 
 `test --coverage` always exits with 0.
-
-### `ask`
-
-The question's `asks`, and what each variable under its `expect`
-represents:
-
-```
-$ of-lang -C platform ask whichServicesDoesCheckoutNeed
-Which services does the checkout service need, directly or through other services?
-  $needed: service/database, service/orders
-```
 
 ### `exports`
 
@@ -545,7 +536,7 @@ tools. Nobody writes them.
 The export does not translate each statement into one RDF item. One
 statement can give many RDF items, or none, and several statements can give
 one. The export holds the same knowledge as the package and its
-dependencies. The check for this: each question and each test of the
+dependencies. The check for this: each test of the
 package gets the same result from the exported RDF, with the same example
 facts, as from the package.
 
@@ -602,11 +593,9 @@ internal/schema/
   kind.schema.json
   link.schema.json
   valuetype.schema.json
-  constraint.schema.json
-  derivative.schema.json
+  rule.schema.json
   fact.schema.json
   test.schema.json
-  question.schema.json
 ```
 
 The schemas can also be published for other tools to use; the server never
@@ -623,7 +612,7 @@ needs them to.
 | Completion | the keys and words the schema allows at that place; after `link:`, the links the file imports; in a link item's `from` and `to`, only variables and kinds that fit that end of the link; in `kind: { name: … }`, only kinds; after `field:`, only fields of that node's kind; a name not yet imported, with its import |
 | Code actions | add a missing import; rename a definition and the imports that use it, warning when the name is exported |
 | Inlay hints | in test files, the derived facts beside the facts they are about |
-| Code lens | run a `Test` or `Question` from above it |
+| Code lens | run a `Test` from above it |
 
 ### What it needs from the tool
 

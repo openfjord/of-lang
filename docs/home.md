@@ -142,7 +142,7 @@ Or download a binary for macOS or Linux from the
 [releases](https://github.com/openfjord/of-lang/releases).
 
 - [The tutorial](introduction/README.md) builds a model of a lending library
-  in eleven steps. Each step adds one idea, and ends with what you can ask
+  in ten steps. Each step adds one idea, and ends with what you can ask
   the tool.
 - [The language by example](by-example/README.md) has one short page for each
   thing in the language, with the text next to the code.

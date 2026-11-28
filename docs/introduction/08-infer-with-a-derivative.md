@@ -6,13 +6,14 @@ title: Infer with a Derivative — The of-lang tutorial
 
 > Step 8 of [the tutorial](README.md).
 
-A **Derivative** uses the same pattern, but adds a connection instead of
-reporting one:
+A **Rule** with `type: derivative` uses the same pattern, but adds a
+connection instead of reporting one:
 
 ```yaml
 # defs/library.of.yaml
 memberHasBorrowedBook:
-  is: Derivative
+  is: Rule
+  type: derivative
   says: A member has borrowed each book that one of their loans lends.
   match:
     - kind: { name: Member, as: $member }
@@ -56,5 +57,5 @@ member/ana has borrowed book/dune
 
 Next: [Prove the rules with Tests](09-prove-the-rules-with-tests.md).
 
-More about this: [derivatives](../../language/reference/derivative.md) in the
+More about this: [derivative rules](../../language/reference/derivative.md) in the
 reference.

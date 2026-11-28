@@ -4,7 +4,7 @@ title: Share the package — The of-lang tutorial
 
 # Share the package
 
-> Step 11 of [the tutorial](README.md).
+> Step 10 of [the tutorial](README.md).
 
 List what other packages may use in `package.yaml`:
 
@@ -59,10 +59,10 @@ $ of-lang deps
 
 - A **model**: Kinds, ValueTypes and Links, with plain definitions and link
   counts.
-- **Rules**: Constraints that catch bad facts, and Derivatives that fill in
-  connections.
+- **Rules**: constraint rules that catch bad facts, and derivative rules
+  that fill in connections.
 - **Proof**: Tests that the rules catch what they should and nothing more,
-  plus Questions that pin down answers.
+  and that pin down what a pattern finds.
 
 The full package is in [`examples/library`](../../examples/library/).
 

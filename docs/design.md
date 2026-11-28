@@ -109,7 +109,7 @@ reasons table wait on them:
 1. **Checking a tagged export.** An export must hold the same knowledge as
    its package and answer the same questions. A tagged export must hold only
    the tagged knowledge: it must not answer a question that needs knowledge
-   without the tag. Tests and questions carry no tags. Which of them belong
+   without the tag. Tests carry no tags. Which of them belong
    to a subset, and how does the tool check that a tagged export passes
    those, and no others? An untagged derivative that adds facts to a tagged
    link is part of this question: the subset then misses those facts.

@@ -86,7 +86,7 @@ navigation of the site, and each heading is a group there.
 
 ## The tutorial
 
-The eleven steps in `docs/introduction/` grow the library package one idea at
+The ten steps in `docs/introduction/` grow the library package one idea at
 a time. Each step is one page, and ends with a "What you can ask now"
 section: the questions that the package can answer at that point, with the
 command and its output.

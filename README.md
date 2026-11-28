@@ -83,7 +83,7 @@ The package is in [`examples/quickstart/depends-on`](examples/quickstart/depends
 ## Read more
 
 - [What it is and what it is good for](https://lang.openfjord.io/)
-- [The tutorial](https://lang.openfjord.io/docs/introduction/), in eleven steps
+- [The tutorial](https://lang.openfjord.io/docs/introduction/), in ten steps
 - [The language by example](https://lang.openfjord.io/docs/by-example/)
 - [The reference](https://lang.openfjord.io/language/)
 - [The `of-lang` tool](cli/README.md)

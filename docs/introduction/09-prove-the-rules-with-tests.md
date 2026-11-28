@@ -55,14 +55,64 @@ What `expect` can say:
 > Write both kinds for every rule: one test that breaks it and one that
 > doesn't.
 
+## Pin what a pattern finds
+
+A test can also say what a pattern must find in its facts. Put the
+pattern under `matches` in `expect`, and list the rows it must find under
+`are`:
+
+```yaml
+# tests/only-ana-has-borrowed-dune.of.yaml
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book, Member, Loan, lentBook, borrowedBy, hasBorrowed]
+
+onlyAnaHasBorrowedDune:
+  is: Test
+  says: Ana borrows Dune, and Ben borrows nothing. Only Ana has borrowed Dune.
+  facts:
+    - name: book/dune
+      kind: Book
+      fields: { title: Dune, isbn: "9780441013593", pages: 412 }
+    - name: member/ana
+      kind: Member
+      fields: { name: Ana }
+    - name: member/ben
+      kind: Member
+      fields: { name: Ben }
+    - name: loan/1
+      kind: Loan
+      fields: { due: 2026-12-15 }
+      links:
+        lentBook: book/dune
+        borrowedBy: member/ana
+  expect:
+    matches:
+      - match:
+          - kind: { name: Member, as: $member }
+          - link: hasBorrowed
+            from: $member
+            to:   book/dune
+        are:
+          - $member: member/ana
+```
+
+The pattern is written like the `match` of a rule, and `to: book/dune`
+names a fact of the test. It runs after the derivative rules, so it sees
+the `hasBorrowed` link that `memberHasBorrowedBook` adds. Each row under
+`are` gives each placeholder a fact: the test passes only if the pattern
+finds exactly those rows. Ben has borrowed nothing, so he is not a row.
+`are: []` says that the pattern must find nothing.
+
 ## What you can ask now
 
 **Do the rules behave as intended?**
 
 ```console
 $ of-lang test
-✓ lendingAReferenceBook   rejected by referenceBookIsNotLent, as expected
-1 passed, 0 failed
+✓ lendingAReferenceBook    rejected by referenceBookIsNotLent, as expected
+✓ onlyAnaHasBorrowedDune   matched as expected
+2 passed, 0 failed
 ```
 
 **Which rules aren't tested yet?**
@@ -70,13 +120,13 @@ $ of-lang test
 ```console
 $ of-lang test --coverage
 referenceBookIsNotLent        broken by 1 test, passed by none
-memberHoldsAtMostThreeLoans   no tests
+memberHoldsAtMostThreeLoans   broken by none, passed by 1 test
 sequelsDoNotLoop              no tests
 memberHasBorrowedBook         no tests
 ```
 
-Next: [Ask a Question](10-ask-a-question.md).
+Next: [Share the package](10-share-the-package.md).
 
-More about this: [tests](../../language/reference/test.md) and
-[derived terms](../../language/reference/test.md#derived-terms) in the
-reference.
+More about this: [tests](../../language/reference/test.md),
+[derived terms](../../language/reference/test.md#derived-terms) and
+[matches](../../language/reference/test.md#matches) in the reference.

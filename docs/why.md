@@ -77,7 +77,7 @@ Then a tool can do things that text in a wiki page cannot do:
 
 In `of-lang` 0.3.0, `check`, `run`, `show` and `why` check, derive and tell
 why a fact holds, `kinds`, `explain`, `path` and `rules` tell what a model
-says, `test` and `ask` answer the questions that a package writes as tests,
+says, `test` answers the questions that a package writes as tests,
 and `diff` shows what a change to the facts does. The report for a change to the model, the pages
 and the export are planned; [the tool's page](../cli/README.md) describes them.
 

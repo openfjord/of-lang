@@ -30,8 +30,7 @@ idea.
 7. [Write a Constraint](07-write-a-constraint.md)
 8. [Infer with a Derivative](08-infer-with-a-derivative.md)
 9. [Prove the rules with Tests](09-prove-the-rules-with-tests.md)
-10. [Ask a Question](10-ask-a-question.md)
-11. [Share the package](11-share-the-package.md)
+10. [Share the package](10-share-the-package.md)
 
 Each step ends with what you can ask the tool about the package at that
 point: the commands, and what they print. [The tool's
@@ -41,7 +40,7 @@ page](../../cli/README.md#commands) tells more about each command.
 
 The folder [`steps/`](steps/) holds the package as it is after each step:
 `steps/step-01` after step 1, `steps/step-02` after step 2, and so on. Each
-one is a full package that the tool accepts. `steps/step-11` holds the same
+one is a full package that the tool accepts. `steps/step-10` holds the same
 files as [the example package](../../examples/library/).
 
 ## Other ways to learn
