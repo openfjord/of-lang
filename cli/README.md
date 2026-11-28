@@ -49,11 +49,11 @@ of-lang version
 
 | Command | Does |
 |---|---|
-| `check` | checks definitions and docs of one or more packages |
-| `run` | derives what follows from a facts file, then checks constraints and link counts |
+| `check` | checks the definitions, the docs and the files of facts in `examples/` of one or more packages; it does not run the rules over the facts |
+| `run` | derives what follows from a file of facts, then checks constraints and link counts |
 | `explain` | shows why one fact holds: a link (`subject link object`) or a kind (`subject Kind`) |
 | `diff` | shows what changes between two facts files: stated, derived and rejected |
-| `test` | runs every test and question in the package's `tests/`, including tests of derived terms |
+| `test` | runs every test and question in the package's `tests/`, including tests of derived terms; each test runs with only its own facts |
 | `version` | prints the tool's version (also `--version`) |
 
 | Flag | Means |
@@ -97,7 +97,7 @@ Every derived fact as its `reads` sentence, with what derived it: a derivative, 
 `under` or `chains` on a link. Then every rejection, with its message.
 
 ```
-$ of-lang run platform platform/tests/examples/personal-data-through-a-call.of.yaml
+$ of-lang run platform platform/examples/personal-data-through-a-call.of.yaml
 derived:
   service/checkout reads table/payments  (under)
   service/accounts handles data/personal  (derivative dataFromTable)
@@ -109,7 +109,7 @@ rejected:
 ```
 
 ```
-$ of-lang run platform platform/tests/examples/service-without-declared-data.of.yaml
+$ of-lang run platform platform/examples/service-without-declared-data.of.yaml
 derived:
   service/accounts handles data/personal  (derivative dataFromTable)
   service/checkout handles data/personal  (derivative dataFromService)
@@ -127,22 +127,22 @@ the match used. A derived fact among them unfolds into its own explanation,
 indented below it.
 
 ```
-$ of-lang explain platform platform/tests/examples/personal-data-through-a-call.of.yaml service/checkout handlesData data/personal
+$ of-lang explain platform platform/examples/personal-data-through-a-call.of.yaml service/checkout handlesData data/personal
 service/checkout handles data/personal  (derivative dataFromService)
   A service that depends on a second service handles each data class that the second service handles.
   with $called = service/accounts, $data = data/personal, $service = service/checkout
   because:
-    service/checkout depends on service/accounts  (written at platform/tests/examples/personal-data-through-a-call.of.yaml:119:5)
+    service/checkout depends on service/accounts  (written at platform/examples/personal-data-through-a-call.of.yaml:86:5)
     service/accounts handles data/personal  (derivative dataFromTable)
       A service handles each data class that one of its tables holds.
       with $data = data/personal, $service = service/accounts, $table = table/customers
       because:
-        service/accounts reads table/customers  (written at platform/tests/examples/personal-data-through-a-call.of.yaml:98:5)
-        table/customers holds data/personal  (written at platform/tests/examples/personal-data-through-a-call.of.yaml:74:5)
+        service/accounts reads table/customers  (written at platform/examples/personal-data-through-a-call.of.yaml:65:5)
+        table/customers holds data/personal  (written at platform/examples/personal-data-through-a-call.of.yaml:41:5)
 ```
 
 ```
-$ of-lang explain platform platform/tests/examples/shared-service.of.yaml service/catalog SharedService
+$ of-lang explain platform platform/examples/shared-service.of.yaml service/catalog SharedService
 service/catalog is a SharedService  (derivative sharedServiceFromCalls)
   A service that more than two services depend on, directly or through other services, is a shared service.
   with $service = service/catalog
@@ -154,12 +154,12 @@ What changes from one facts file to the other, in three parts: facts stated,
 facts derived, and rejections. `+` is added, `-` is gone. A field value is a
 fact of its own, so a changed value shows as one `-` and one `+`.
 
-In this example, a copy of the test file makes the search service depend on the
+In this example, a copy of the file of facts makes the search service depend on the
 accounts service and increases its availability. The file is
 `search-with-accounts.of.yaml`.
 
 ```
-$ of-lang diff platform platform/tests/examples/personal-data-through-a-call.of.yaml search-with-accounts.of.yaml
+$ of-lang diff platform platform/examples/personal-data-through-a-call.of.yaml search-with-accounts.of.yaml
 stated:
   + service/search depends on service/accounts
   + service/search has availability 99.9
@@ -176,8 +176,8 @@ rejected:
 
 One line per test or question, then a total. A failure says what was
 expected and did not happen. In this example, somebody made the checkout
-service write the products table, not the payments table, in
-`personal-data-through-a-call.of.yaml`:
+service write the products table, not the payments table, in the facts of
+the test in `tests/examples/personal-data-through-a-call.of.yaml`:
 
 ```
 $ of-lang test platform
@@ -252,6 +252,35 @@ service/accounts:
 ```
 
 The tool does not write facts in this form yet.
+
+## Planned commands
+
+[The tutorial](../docs/introduction/README.md) uses a set of commands that
+the tool does not have yet. They are planned, and not built. Each one runs
+in the folder of the package, so it takes no `<package-dir>`. The table
+tells what each one does and what the tool has today.
+
+| Planned command | Does | Today |
+|---|---|---|
+| `init [-y]` | asks for the package name, the version, the authors and the RDF namespace, writes `package.yaml`, and makes `defs/`, `examples/` and `tests/`; `-y` accepts each default | nothing; write `package.yaml` by hand |
+| `info` | the name, the version and the authors of the package, and what it defines | nothing; read `package.yaml` |
+| `kinds [--tree]` | each kind with its definition; `--tree` shows which kinds extend which, and the kinds of each union | nothing |
+| `explain <Kind\|ValueType>` | one kind or value type: its definition, examples, fields, link counts, or the values that it allows | nothing; today's `explain` is the planned `why` |
+| `validate <ValueType> <value>` | whether a value is a value of the value type, and why not | nothing |
+| `path <Kind> <Kind>` | the links that connect one kind to another | nothing |
+| `is-a <Kind> <Kind>` | whether one kind is the other kind, and why | a test that expects the term `{ kind: A, is a: B }` |
+| `show <fact-id>` | one fact as sentences, with the facts that derivatives add to it | `run`, which shows every derived fact of a file of facts |
+| `why <subject> <link-or-kind> [object]` | why one fact holds | `explain <package-dir> <facts-file> <subject> <link-or-kind> [object]` |
+| `rules` | each constraint with its `says`, and each link count | nothing |
+| `check <facts-file>` | runs the rules over one file of facts, and lists each problem | `run <package-dir> <facts-file>`; today's `check` checks packages |
+| `test [--coverage]` | runs the tests and questions, one line with ✓ or ✗ each; `--coverage` tells, for each rule, how many tests break it and how many pass it | `test <package-dir>`, with `pass` or `FAIL` lines and no `--coverage` |
+| `ask <question>` | runs one question, and prints its answer | `test`, which runs every question and compares its answer |
+| `exports` | the kinds, links and value types that the package exports | nothing; read `exports` in `package.yaml` |
+| `deps` | each package in `dependsOn`, with its range and the names that the files use from it | nothing |
+
+Two names change meaning when these commands come: `explain` becomes the
+command for one kind or value type, and the command for why a fact holds
+becomes `why`. `check` takes a file of facts as well as packages.
 
 ## Planned outputs
 
