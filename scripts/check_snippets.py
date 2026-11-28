@@ -43,7 +43,7 @@ and the command must give that output when it runs in the step's package.
 
 A block can carry a mark on the line before it. A block after
 ``<!-- snippet: skip, why -->`` is not checked, for example the output of a
-command that the tool does not have yet. A YAML block after ``<!-- snippet:
+command in a different package. A YAML block after ``<!-- snippet:
 part, why -->`` shows some lines of one file, and these lines must be in the
 file in the same order, with no line between them.
 

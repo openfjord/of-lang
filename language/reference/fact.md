@@ -11,7 +11,8 @@ files contain are stated facts. A package states facts in two places:
 
 - A **file of facts** in `examples/` describes a particular case. Each fact
   in it is a statement with `is: Fact`. A [question](test.md#questions)
-  asks about a file of facts, and `of-lang run` runs the rules over one.
+  asks about a file of facts, and `of-lang check` with the path of a file
+  runs the rules over it.
 - A **test** in `tests/` holds its own facts under `facts`
   ([tests](test.md#examples)). Those facts belong to that test alone. A
   [question](test.md#questions) can hold its own facts in the same form,
@@ -114,7 +115,8 @@ backupInWrongRegion:
 `of-lang check` checks each file of facts in `examples/` against the
 definitions: its imports, the kind and the fields of each fact, and its
 links. It does not run the rules over the facts, because a file of facts can
-describe a case that breaks a rule on purpose. `of-lang run` runs them.
+describe a case that breaks a rule on purpose. `of-lang check` with the
+path of one file runs them over that file.
 
 ## Rules
 

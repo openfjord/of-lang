@@ -107,12 +107,11 @@ the command must print that output when it runs in the package of the step.
 A snippet that the check cannot compare carries a mark on the line before
 it:
 
-- `<!-- snippet: skip, why -->`: the check skips the block. Use it for the
-  output of a command that the tool does not have yet (see
-  [the planned commands](cli/README.md#planned-commands)), for an earlier
-  version of a statement that a later snippet replaces, and for a file of a
-  different package. Do not remove such a snippet: when the tool gets the
-  command, remove the mark.
+- `<!-- snippet: skip, why -->`: the check skips the block. Use it for an
+  earlier version of a statement that a later snippet replaces, for a file
+  of a different package, and for the output of a command that runs on a
+  changed copy of a file or in a different package. Every other console
+  block runs, so the tool must have its command.
 - `<!-- snippet: part, why -->`: the block shows some lines of one file,
   after the comment that names it. The lines must be in the file in the same
   order, with no line between them.

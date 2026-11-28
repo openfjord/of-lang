@@ -36,8 +36,7 @@ platform/
 `of-lang init` makes a new package: it asks for the name, the version, the
 authors and the RDF namespace, writes the manifest, and makes the folders
 `defs/`, `examples/` and `tests/`. `of-lang init -y` accepts the default
-answers. This command is planned
-([the planned commands](../../cli/README.md#planned-commands)).
+answers ([`init`](../../cli/README.md#init)).
 
 - **PK1.** The top level of a package MUST hold the manifest. It MAY hold
   the lock file, `defs/`, `docs/`, `examples/` and `tests/`, and MUST NOT
