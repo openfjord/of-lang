@@ -9,23 +9,26 @@ title: Cheat sheet — The OpenFjord modeling language
 
 ## A package
 
-The name of every file in `defs/` and `tests/` ends in `.of.yaml` or `.of.yml`
+The name of every file in `defs/`, `examples/` and `tests/` ends in `.of.yaml` or `.of.yml`
 (in the JSON form, `.of.json`; a package uses one form). The manifest is always YAML:
 `package.yaml` or `package.yml`.
 
 ```
 my-package/
   package.yaml       # required: the manifest
-  defs/              # required: Kind, Link, ValueType, Constraint, Derivative, Doc
+  defs/              # optional: Kind, Link, ValueType, Constraint, Derivative, Doc
   docs/              # optional: Markdown that links to or embeds definitions; each file has a Doc, or other docs refer to it
-  tests/             # optional: Fact, Test, Question
+  examples/          # optional: Fact; files of facts that describe particular cases
+  tests/             # optional: Test, Question
 ```
 
 ```yaml
 # package.yaml
 package: "@acme/platform"          # required; quoted because of the leading @
 version: 0.1.0                     # required
-owner: platform                    # required; owns everything in the package
+authors:                           # required; one author or more
+  - Platform team <platform@acme.example>          # Name <email> (url); email and url are optional
+  - { name: Ana Lima, email: ana@acme.example, url: https://acme.example/ana }
 rdfNamespace: platform             # required; used only in exported RDF
 dependsOn:
   "@acme/org": ^1.2
@@ -51,7 +54,7 @@ import:
     use: [Team, { name: Region, as: SalesRegion }]
 
 SomeStatement:
-  is: Kind        # or Link, ValueType, Constraint, Derivative, Doc — Fact, Test, Question in tests/
+  is: Kind        # or Link, ValueType, Constraint, Derivative, Doc; Fact in examples/; Test, Question in tests/
 ```
 
 The import schemes are `file:` and `pkg:`. A later version can add more.
@@ -160,6 +163,7 @@ match:                                             # things and links that must 
   - link: dependsOn
     from: $service
     to:   $called                                  # dependsOn chains, so this also finds longer chains
+                                                   # in a question, an end can also be a fact's id: to: service/checkout
 filter:                                            # conditions; all must hold
   - node: $called
     does not equal: { same as: $service }
@@ -224,7 +228,7 @@ dataFromTable:
 ## Tests
 
 ```yaml
-# tests/examples/some-example.of.yaml — facts plus exactly one Test
+# examples/personal-data-through-a-call.of.yaml — a file of facts: only facts, and imports
 service/checkout:                        # a fact's id
   is: Fact
   kind: PublicService
@@ -236,10 +240,20 @@ service/checkout:                        # a fact's id
     ownedBy: team/web
     dependsOn: [service/catalog, service/accounts]   # a link: an id, or a list of ids
 
+# tests/examples/some-example.of.yaml — one or more tests and questions
 someExample:
   is: Test
   says: What this example shows.
-  expect:
+  facts:                                 # this test's own facts; it runs with only these
+    - name: service/checkout             # the fact's id; no is: Fact
+      kind: PublicService
+      fields: { name: checkout, repository: https://code.example.com/checkout, availability: 99.9 }
+      links:
+        ownedBy: team/web                # a fact of the same test
+    - name: team/web
+      kind: Team
+      fields: { name: web }
+  expect:                                # expect: {} means that nothing is rejected
     derived:    [ { link: handlesData, from: service/checkout, to: data/personal } ]
     notDerived: [ { node: service/accounts, becomes: SharedService } ]
     rejected:   [publicServiceDeclaresItsData]      # a constraint; a count of a kind is { kind: Service, link: ownedBy }
@@ -259,7 +273,7 @@ writeIsARead:
 whichPublicServicesHandlePersonalData:
   is: Question
   asks: Which public services handle personal data?
-  given: file:../examples/personal-data-through-a-call.of.yaml
+  given: file:../../examples/personal-data-through-a-call.of.yaml   # required; a file of facts in examples/
   match: [ ... ]
   filter: [ ... ]
   expect:
