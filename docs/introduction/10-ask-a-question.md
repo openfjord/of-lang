@@ -24,53 +24,34 @@ whoHasBorrowedDune:
     $member: [member/ana]
 ```
 
-`given` can also hold the facts themselves, in the same form as the `facts`
-of a test. These facts belong to that question alone, so they suit a case
-that no other question needs:
+`given` takes one of two forms: a reference to a file of facts in `examples/`, as above, so several questions can share one set of facts; or a list of inline facts, in the same shape as a test's `facts`, which belong to that question alone.
 
-<!-- snippet: skip, a question that the package of this step does not have, so that the output of the tests below stays as it is -->
 ```yaml
-# tests/two-members-borrow-dune.of.yaml
-import:
-  - from: file:../defs/library.of.yaml
-    use: [Book, Member, Loan, lentBook, borrowedBy, hasBorrowed]
-
-whoHasBorrowedDuneWithBen:
+# tests/who-has-borrowed-the-hobbit.of.yaml
+whoHasBorrowedTheHobbit:
   is: Question
-  asks: Which members have borrowed Dune, when Ben borrows it after Ana?
+  asks: Which members have borrowed The Hobbit?
   given:
-    - name: book/dune
+    - name: book/hobbit
       kind: Book
-      fields: { title: Dune, isbn: "9780441013593", pages: 412 }
-    - name: member/ana
-      kind: Member
-      fields: { name: Ana }
+      fields: { title: The Hobbit, isbn: "9780547928227", pages: 310 }
     - name: member/ben
       kind: Member
       fields: { name: Ben }
-    - name: loan/1
-      kind: Loan
-      fields: { due: 2026-12-15 }
-      links:
-        lentBook: book/dune
-        borrowedBy: member/ana
     - name: loan/3
       kind: Loan
-      fields: { due: 2027-01-05 }
+      fields: { due: 2026-12-22 }
       links:
-        lentBook: book/dune
+        lentBook: book/hobbit
         borrowedBy: member/ben
   match:
     - kind: { name: Member, as: $member }
     - link: hasBorrowed
       from: $member
-      to:   book/dune
+      to:   book/hobbit
   expect:
-    $member: [member/ana, member/ben]
+    $member: [member/ben]
 ```
-
-Use a file in `examples/` for a case worth keeping, which other questions
-can ask about too.
 
 ## What you can ask now
 
@@ -86,9 +67,10 @@ Which members have borrowed Dune?
 
 ```console
 $ of-lang test
-✓ lendingAReferenceBook   rejected by referenceBookIsNotLent, as expected
-✓ whoHasBorrowedDune      answer matches
-2 passed, 0 failed
+✓ lendingAReferenceBook     rejected by referenceBookIsNotLent, as expected
+✓ whoHasBorrowedDune        answer matches
+✓ whoHasBorrowedTheHobbit   answer matches
+3 passed, 0 failed
 ```
 
 Next: [Share the package](11-share-the-package.md).

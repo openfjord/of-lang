@@ -124,14 +124,15 @@ memberHasBorrowedBook         no tests
 		{"10", []string{"ask", "whoHasBorrowedDune"}, exitOK, `Which members have borrowed Dune?
   $member: member/ana
 `},
-		{"10", []string{"test"}, exitOK, `✓ lendingAReferenceBook   rejected by referenceBookIsNotLent, as expected
-✓ whoHasBorrowedDune      answer matches
-2 passed, 0 failed
+		{"10", []string{"test"}, exitOK, `✓ lendingAReferenceBook     rejected by referenceBookIsNotLent, as expected
+✓ whoHasBorrowedDune        answer matches
+✓ whoHasBorrowedTheHobbit   answer matches
+3 passed, 0 failed
 `},
 		{"10", []string{"test", "--coverage"}, exitOK, `referenceBookIsNotLent        broken by 1 test, passed by none
 memberHoldsAtMostThreeLoans   no tests
 sequelsDoNotLoop              no tests
-memberHasBorrowedBook         derived by none, not derived by none, asked about by 1 question
+memberHasBorrowedBook         derived by none, not derived by none, asked about by 2 questions
 `},
 		{"11", []string{"exports"}, exitOK, `kinds:       Book, ReferenceBook, Member, PremiumMember, Loan, Borrower
 links:       lentBook, borrowedBy, hasBorrowed, sequelOf
