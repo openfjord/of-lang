@@ -6,22 +6,28 @@ title: Tests — The OpenFjord modeling language
 
 > Part of [the reference](../README.md#reference).
 
-A package uses tests in its `tests/` folder to prove that it is correct
-(reason 16 in [the design notes](../../docs/design.md#why-ontologies-are-hard-for-software-people)). A test is an example or a
-question:
+A package uses the files in its `tests/` folder to prove that it is correct
+(reason 16 in [the design notes](../../docs/design.md#why-ontologies-are-hard-for-software-people)). A file in `tests/` holds
+one or more tests and questions:
 
-- An **example** tells what a set of facts must derive, and which constraints
-  the facts must break. An example with no facts tells what the definitions
-  derive about kinds and links ([derived terms](#derived-terms)).
-- A **question** asks something about a set of facts, and tells what the
-  answer must be.
+- A **test** holds its own facts, and tells what they must derive and
+  which constraints they must break. A test with no facts tells what the
+  definitions derive about kinds and links ([derived terms](#derived-terms)).
+- A **question** asks something about a file of facts in `examples/`, and
+  tells what the answer must be.
 
 ## Examples
 
-An example is a file of facts with one `Test` statement. All the
-derivatives and constraints of the package run on the facts of the
-example. A question asks about the stated facts and the derived facts
-together.
+A test is an example: a set of facts with the outcome that it expects. Its
+facts go under `facts`. Each fact there has a `name`, which is its id, and
+the keys of a [fact](fact.md), but no `is: Fact`: everything under `facts`
+is a fact.
+
+The facts belong to that test alone. The tool runs each test against the
+definitions with only the facts of that test: all the derivatives and
+constraints of the package run on them. Thus, two tests in one file can
+each have a fact with the same id, and a fact that one test adds never
+changes the result of a different test.
 
 ```yaml
 # tests/examples/personal-data-through-a-call.of.yaml
@@ -45,6 +51,75 @@ personalDataThroughACall:
     holds payment data. Thus, the checkout service handles personal data and
     payment data. The privacy notice names the two data classes, so the
     service breaks no constraint. The web team depends on the core team.
+  facts:
+    - name: team/web
+      kind: Team
+      fields:
+        name: web
+    - name: team/core
+      kind: Team
+      fields:
+        name: core
+    - name: data/personal
+      kind: DataClass
+      fields:
+        name: personal
+    - name: data/payment
+      kind: DataClass
+      fields:
+        name: payment
+    - name: table/customers
+      kind: Table
+      fields:
+        name: customers
+      links:
+        holdsData: data/personal
+    - name: table/payments
+      kind: Table
+      fields:
+        name: payments
+      links:
+        holdsData: data/payment
+    - name: table/products
+      kind: Table
+      fields:
+        name: products
+    - name: service/accounts
+      kind: Service
+      fields:
+        name: accounts
+        repository: https://code.example.com/accounts
+      links:
+        ownedBy: team/core
+        readsTable: table/customers
+    - name: service/catalog
+      kind: Service
+      fields:
+        name: catalog
+        repository: https://code.example.com/catalog
+      links:
+        ownedBy: team/core
+        readsTable: table/products
+    - name: service/checkout
+      kind: PublicService
+      fields:
+        name: checkout
+        repository: https://code.example.com/checkout
+        availability: 99.9
+      links:
+        ownedBy: team/web
+        dependsOn: [service/catalog, service/accounts]
+        writesTable: table/payments
+        declaresData: [data/personal, data/payment]
+    - name: service/search
+      kind: PublicService
+      fields:
+        name: search
+        repository: https://code.example.com/search
+        availability: 99.5
+      links:
+        ownedBy: team/web
+        dependsOn: service/catalog
   expect:
     derived:
       - link: handlesData
@@ -67,96 +142,6 @@ personalDataThroughACall:
         from: team/core
         to:   team/web
     rejected: []
-
-team/web:
-  is: Fact
-  kind: Team
-  fields:
-    name: web
-
-team/core:
-  is: Fact
-  kind: Team
-  fields:
-    name: core
-
-data/personal:
-  is: Fact
-  kind: DataClass
-  fields:
-    name: personal
-
-data/payment:
-  is: Fact
-  kind: DataClass
-  fields:
-    name: payment
-
-table/customers:
-  is: Fact
-  kind: Table
-  fields:
-    name: customers
-  links:
-    holdsData: data/personal
-
-table/payments:
-  is: Fact
-  kind: Table
-  fields:
-    name: payments
-  links:
-    holdsData: data/payment
-
-table/products:
-  is: Fact
-  kind: Table
-  fields:
-    name: products
-
-service/accounts:
-  is: Fact
-  kind: Service
-  fields:
-    name: accounts
-    repository: https://code.example.com/accounts
-  links:
-    ownedBy: team/core
-    readsTable: table/customers
-
-service/catalog:
-  is: Fact
-  kind: Service
-  fields:
-    name: catalog
-    repository: https://code.example.com/catalog
-  links:
-    ownedBy: team/core
-    readsTable: table/products
-
-service/checkout:
-  is: Fact
-  kind: PublicService
-  fields:
-    name: checkout
-    repository: https://code.example.com/checkout
-    availability: 99.9
-  links:
-    ownedBy: team/web
-    dependsOn: [service/catalog, service/accounts]
-    writesTable: table/payments
-    declaresData: [data/personal, data/payment]
-
-service/search:
-  is: Fact
-  kind: PublicService
-  fields:
-    name: search
-    repository: https://code.example.com/search
-    availability: 99.5
-  links:
-    ownedBy: team/web
-    dependsOn: service/catalog
 ```
 
 | Key under `expect` | Value |
@@ -164,6 +149,10 @@ service/search:
 | `derived` | facts and terms that must hold after the derivatives run |
 | `notDerived` | facts and terms that must not hold |
 | `rejected` | all constraints and link counts that the facts must break |
+
+`expect: {}` expects that the facts break no constraint and no count. Thus,
+a test can show that a valid case passes. Write two tests for each rule: one
+that breaks it, and one that does not.
 
 An item under `rejected` is the name of a constraint. For a
 [count that a kind states](kind.md#links-of-a-thing), the item has `kind`
@@ -179,13 +168,21 @@ with ids in place of variables:
 | a kind | `node`, `becomes` |
 | a field value | `node`, `field`, `set to` with `value:` |
 
-- **TS1.** An example file MUST hold exactly one `Test` statement, which MUST
-  have `says` and `expect`.
+- **TS1.** A file in `tests/` MUST hold one or more `Test` and `Question`
+  statements. Each `Test` MUST have `says` and `expect`, and MAY have
+  `facts`.
+- **TS19.** `facts` MUST be a list. Each item MUST have `name` and `kind`,
+  MAY have `fields` and `links`, and MUST NOT have `is` or other keys. Two
+  facts of one test MUST NOT have the same `name`. The rules for
+  [facts](fact.md#rules) apply to each item, and a link names a fact of
+  the same test ([FC5](fact.md#rules)).
 - **TS2.** The test passes only if all of these are true:
   - every fact and term under `derived` holds
   - no fact or term under `notDerived` holds
   - the facts break exactly the constraints and the counts under `rejected`
   - every fact obeys its kind ([FC3](fact.md#rules)).
+
+  The tool checks this with only the facts of the test.
 
   A test with no `rejected` is the same as a test that expects no broken
   constraints and no broken counts.
@@ -196,7 +193,7 @@ with ids in place of variables:
   the link in the direction that the kind names it.
 - **TS15.** A term under `derived` or `notDerived` MUST have one of the
   forms in [derived terms](#derived-terms). A test MAY list only terms. A
-  test in a file with no facts MUST list only terms under `expect`, and no
+  test with no facts MUST list only terms under `expect`, and no
   `rejected`.
 
 ## Derived terms
@@ -245,8 +242,8 @@ A term names kinds and links only, never ids of facts.
 
 ## Questions
 
-A question asks something about the facts of an example, and tells what the
-answer must be. It finds things and the links between them, and it uses
+A question asks something about the facts of a file of facts in
+`examples/`, and tells what the answer must be. It finds things and the links between them, and it uses
 conditions to narrow the matches. Then it compares the things that a variable
 represented with the expected list.
 
@@ -263,7 +260,7 @@ import:
 whichPublicServicesHandlePersonalData:
   is: Question
   asks: Which public services handle personal data?
-  given: file:../examples/personal-data-through-a-call.of.yaml
+  given: file:../../examples/personal-data-through-a-call.of.yaml
   match:
     - kind: { name: PublicService, as: $service }
     - kind: { name: DataClass, as: $data }
@@ -282,7 +279,7 @@ whichPublicServicesHandlePersonalData:
 |---|---|---|
 | `is` | yes | `Question` |
 | `asks` | yes | the question, in plain words |
-| `given` | no | `file:` and an example file with the facts to ask about; if not given, the facts in this file |
+| `given` | yes | `file:` and the path of a file of facts in `examples/`, relative to this file |
 | `match` | yes | the things and the links to find |
 | `filter` | no | conditions that narrow the matches |
 | `expect` | yes | for each listed variable, the ids that it must represent |
@@ -291,8 +288,9 @@ Each item in `match` is a kind item or a link item. A kind item, such as
 `kind: { name: PublicService, as: $service }`, gives a variable to the things of a kind:
 the variable represents each thing of that kind in turn. Each variable has
 exactly one kind item. A link item is one link that must exist, with
-`link`, `from` and `to`. `from` and `to` are each a variable, or a kind
-alone for a thing that nothing else refers to. `repeated: true` on a link
+`link`, `from` and `to`. `from` and `to` are each a variable, a kind
+alone for a thing that nothing else refers to, or the id of one fact of
+the given file, such as `to: service/checkout`. `repeated: true` on a link
 item follows the link for one or more steps. `match` finds each combination
 of things for which all its items hold. Each combination is one match, which
 gives one thing to each variable. An end with a kind alone only has to
@@ -322,7 +320,10 @@ A condition can also name a `part` of an `object` field, as in
   file imports, and `as` MUST be a variable. A link item MUST have `link`,
   `from` and `to`, and MAY have `repeated: true`. `link` MUST be a link, or
   an inverse name, that the file imports.
-- **TS6.** Each `from` and each `to` MUST be a variable or a kind. A
+- **TS6.** Each `from` and each `to` MUST be a variable, a kind, or the id
+  of a fact of the `given` file. A name that the file defines or imports
+  is a kind, and any other text that is not a variable is an id. An id
+  MUST be the id of a fact of the given file. A
   variable there MUST have a kind item, in the same `match` or in a
   `match` that encloses its nested block. The kind at each end MUST be the kind of
   the link at that end, or a kind that extends it. For a variable, this is
@@ -356,6 +357,8 @@ A condition can also name a `part` of an `object` field, as in
   and nowhere else refers to nothing, so that end gives the kind alone.
 - **TS16.** A condition MUST be one of the forms above. `is set` and `is
   not set` MUST name a field. `is a` MUST name a kind.
+- **TS20.** A question MUST have `given`: `file:` and the path of a file
+  in the `examples/` folder of the package.
 - **TS17.** `count` MUST have one comparison word: `equals`, `does not
   equal`, `is above`, `is below`, `is at least` or `is at most`. Its value
   MUST be `value:` with a whole number, 0 or more.

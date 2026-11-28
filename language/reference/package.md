@@ -8,8 +8,8 @@ title: Packages — The OpenFjord modeling language
 
 A package is the unit that people version, own, review and depend on. It
 holds definitions: kinds, links, value types, constraints and derivatives. It
-also holds the docs that explain these definitions and the tests that prove
-them.
+also holds the docs that explain these definitions, the facts that describe
+particular cases, and the tests that prove the definitions.
 
 ## Layout
 
@@ -25,21 +25,31 @@ platform/
     privacy.of.yaml                   # the privacy topic: its links, derivatives and constraint
   docs/                            # Markdown that explains the definitions
     personal-data.md
-  tests/                           # examples and questions
-    examples/
+  examples/                        # files of facts that describe particular cases
+    personal-data-through-a-call.of.yaml
+  tests/                           # tests and questions, which check the definitions
+    examples/                         # tests that hold their own facts
     questions/
-    terms/                            # examples with no facts: derived terms
+    terms/                            # tests with no facts: derived terms
 ```
 
-- **PK1.** The top level of a package MUST hold the manifest and `defs/`, MAY
-  hold the lock file, `docs/` and `tests/`, and MUST NOT hold anything else. The manifest
+`of-lang init` makes a new package: it asks for the name, the version, the
+authors and the RDF namespace, writes the manifest, and makes the folders
+`defs/`, `examples/` and `tests/`. `of-lang init -y` accepts the default
+answers. This command is planned
+([the planned commands](../../cli/README.md#planned-commands)).
+
+- **PK1.** The top level of a package MUST hold the manifest. It MAY hold
+  the lock file, `defs/`, `docs/`, `examples/` and `tests/`, and MUST NOT
+  hold anything else. A folder with no files is the same as no folder. The manifest
   is a YAML file named `package.yaml` or `package.yml`, in every form of the
   language. A package MUST NOT hold both.
-- **PK2.** In `defs/`, `docs/` and `tests/`, the author chooses the layout.
-  Files in `defs/` and `tests/` have names that end in `.of.`, then the
+- **PK2.** In `defs/`, `docs/`, `examples/` and `tests/`, the author chooses the layout.
+  Files in `defs/`, `examples/` and `tests/` have names that end in `.of.`, then the
   name of the form of the package, such as `.of.yaml`
   ([FL15](files.md#files-and-statements)). A file in `defs/` MAY hold
-  definitions of any sort, in any combination.
+  definitions of any sort, in any combination. A file in `examples/` holds
+  [facts](fact.md), and a file in `tests/` holds [tests and questions](test.md).
 - **PK3.** In `defs/`, a definition SHOULD be in the file of its topic:
   - a link, constraint or derivative that concerns one kind, with that kind
   - definitions that serve one topic across several kinds, such as
@@ -51,7 +61,8 @@ platform/
 # package.yaml
 package: "@acme/platform"         # namespace, then name; quoted, since YAML reserves a leading @
 version: 0.1.0
-owner: platform                   # who must approve any change to the package
+authors:                          # who wrote the package
+  - Platform team <platform@acme.example>
 rdfNamespace: platform            # used only in exported RDF, never in the files
 dependsOn:
   "@acme/org": ^1.2               # semantic-version range; package.lock.yaml pins the exact version
@@ -73,14 +84,14 @@ tags:                             # the labels that definitions of this package 
 |---|---|---|
 | `package` | yes | the full name of the package |
 | `version` | yes | a semantic version, `MAJOR.MINOR.PATCH` |
-| `owner` | yes | who must approve any change to the package |
+| `authors` | yes | a list of the people who wrote the package ([authors](#authors)) |
 | `rdfNamespace` | yes | the prefix that the tool puts in front of each name in the exported RDF |
 | `dependsOn` | no | a mapping from package names to version ranges |
 | `exports` | no | the `kinds`, `links` and `valueTypes` that other packages can import |
 | `openFor` | no | a list of extension points, each `extend: <kind>` or `under: <link>` |
 | `tags` | no | a list of [tags](tag.md), each with a `name` and a `description` |
 
-- **PK4.** The manifest MUST have `package`, `version`, `owner` and
+- **PK4.** The manifest MUST have `package`, `version`, `authors` and
   `rdfNamespace`, and MUST NOT have a key that is not in the table.
 - **PK5.** `version` MUST be `MAJOR.MINOR.PATCH`, three whole numbers.
 - **PK15.** Each item in `tags` MUST have a `name` and a `description`, and
@@ -104,15 +115,43 @@ is the package `platform` in the namespace `@acme`.
 - **PK7.** `dependsOn` and `pkg:` imports MUST use the full name, with the
   namespace.
 
-## Owners
+## Authors
 
-A package has one owner. That owner owns everything in the package:
-definitions, docs and tests. The owner must approve each change to the package
-(reasons 7 and 8 in [the design notes](../../docs/design.md#why-ontologies-are-hard-for-software-people)). The users choose which
-packages hold which terms.
+`authors` tells who wrote the package. Each author is a name, then an
+optional email in angle brackets, then an optional web address in
+parentheses:
 
-- **PK8.** No item in a package has its own owner. Thus, terms with different
-  owners MUST be in different packages.
+<!-- snippet: skip, the forms of an author, not the manifest of the example -->
+```yaml
+authors:
+  - Ana Lima <ana@acme.example>
+  - Ben Okafor (https://acme.example/ben)
+```
+
+An author can also be written out in full, with `name`, `email` and `url`:
+
+<!-- snippet: skip, the forms of an author, not the manifest of the example -->
+```yaml
+authors:
+  - name: Ana Lima
+    email: ana@acme.example
+    url: https://acme.example/ana
+```
+
+The package is the unit of ownership. Its authors own everything in the
+package together: definitions, docs, examples and tests. They approve each
+change to the package (reasons 7 and 8 in
+[the design notes](../../docs/design.md#why-ontologies-are-hard-for-software-people)).
+The users choose which packages hold which terms.
+
+- **PK17.** `authors` MUST list one author or more. An author written as
+  text MUST start with a name, then MAY have `<` an email `>`, then MAY
+  have `(` a web address `)`. An author written as a mapping MUST have
+  `name`, MAY have `email` and `url`, and MUST NOT have other keys. An
+  email MUST have one `@`. A web address MUST be an absolute URI, with a
+  scheme such as `https:`.
+- **PK8.** No item in a package has its own authors. Thus, terms that
+  different people own MUST be in different packages.
 
 ## Dependencies
 
@@ -154,7 +193,7 @@ them.
   |---|---|---|
   | major | reject facts that passed, change what follows, or remove a name that other packages use | remove, rename or stop exporting a definition; add a constraint; change the `match`, `filter` or `unless` of a constraint; add or change a derivative; add a required field; add a link count to a kind, or make one stricter; narrow a field, a value type, or the `from` or `to` of a link; add `under` or `chains` to a link |
   | minor | add names, and nothing more | add a kind, a link, a value type or an optional field; add a tag; remove a constraint; remove a link count, or make one less strict; export a definition |
-  | patch | change only text | `definition`, `reads`, `says`, `message`, `examples`, `notExamples`, docs, tests |
+  | patch | change only text | `definition`, `reads`, `says`, `message`, `examples`, `notExamples`, docs, files of facts in `examples/`, tests, `authors` |
 
   A derivative is major because the facts that it adds can make the
   constraints of a different package reject. Removing a constraint is minor,

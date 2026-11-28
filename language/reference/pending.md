@@ -92,8 +92,9 @@ To reject the change, the tool does these steps as one operation:
 
 ## Rules
 
-- **PD1.** Any statement in `defs/` or `tests/` MAY have `pending`, with the
-  value `added`, `removed` or `updated`.
+- **PD1.** Any statement in `defs/`, `examples/` or `tests/` MAY have `pending`, with the
+  value `added`, `removed` or `updated`. A fact under the `facts` of a test
+  has no marks of its own: the change marks the whole test.
 - **PD2.** A statement with `pending: updated` MUST have `was`. `was` MUST
   hold the whole statement as it was before the change, without `is`,
   `pending` and `was`. A statement with a different `pending` value MUST NOT

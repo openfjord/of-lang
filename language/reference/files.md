@@ -6,7 +6,7 @@ title: Files and statements — The OpenFjord modeling language
 
 > Part of [the reference](../README.md#reference).
 
-Packages, the `defs/` and `tests/` folders, files and imports are the same
+Packages, the `defs/`, `examples/` and `tests/` folders, files and imports are the same
 in every form of the language ([principle 7](../README.md#principles)). Only
 the syntax inside a file depends on its form. This page shows the YAML form,
 which is the default.
@@ -23,11 +23,11 @@ of the package, and its name is `package.yaml` or `package.yml`
 In the YAML form, a file is a mapping: an optional `import` block, and then
 statements. The key of each statement is its name.
 
-- **FL15.** The name of every file in `defs/` and `tests/` MUST end in
+- **FL15.** The name of every file in `defs/`, `examples/` and `tests/` MUST end in
   `.of.`, then an ending of a form that the tool reads: `yaml` or `yml` for
   YAML, `json` for JSON. Any other file there
   is an error. The tool does not ignore it.
-- **FL18.** All the files in `defs/` and `tests/` of a package MUST use the
+- **FL18.** All the files in `defs/`, `examples/` and `tests/` of a package MUST use the
   same form.
 
 ```yaml
@@ -91,7 +91,7 @@ includes keys that a later version of the language adds.
 | `Constraint` | `defs/` | [Constraints](constraint.md) |
 | `Derivative` | `defs/` | [Derivatives](derivative.md) |
 | `Doc` | `defs/` | [Docs](package.md#docs) |
-| `Fact` | `tests/` | [Facts](fact.md) |
+| `Fact` | `examples/` | [Facts](fact.md) |
 | `Test` | `tests/` | [Tests](test.md) |
 | `Question` | `tests/` | [Tests](test.md#questions) |
 
@@ -103,8 +103,10 @@ includes keys that a later version of the language adds.
   The tool does not ignore it.
 - **FL3.** A file MUST NOT repeat a key in the same mapping.
 - **FL4.** Statements in `defs/` MUST be `Kind`, `Link`, `ValueType`,
-  `Constraint`, `Derivative` or `Doc`. Statements in `tests/` MUST be `Fact`, `Test` or
-  `Question`.
+  `Constraint`, `Derivative` or `Doc`. Statements in `examples/` MUST be
+  `Fact`. Statements in `tests/` MUST be `Test` or `Question`. A fact that a
+  test uses goes under the `facts` of that test ([tests](test.md#examples)),
+  and is not a statement.
 - **FL5.** A statement MUST NOT be named `import`.
 
 ## Names
@@ -124,8 +126,10 @@ includes keys that a later version of the language adds.
 - **FL7.** Kind, value type and doc names MUST be UpperCamelCase; constraint,
   derivative, test and question names MUST be lowerCamelCase.
   [LK1](link.md#rules) gives the rule for link names.
-- **FL8.** The name of a statement in a test file MUST NOT be the name of a
-  definition in the package, also when case is ignored. Statements in a test file are local to that file.
+- **FL8.** The name of a statement in `examples/` or `tests/`, and the
+  name of a fact of a test, MUST NOT be the name of a definition in the
+  package, also when case is ignored. Statements in these files are local to
+  their file.
 
 ## Imports
 

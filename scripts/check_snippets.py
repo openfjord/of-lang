@@ -27,17 +27,25 @@ blocks starts with a comment that names a package and a file, such as
 console blocks holds one ``of-lang`` command and its output, and the command
 must give that output when it runs in ``examples/quickstart``.
 
-Each folder in ``docs/introduction/steps`` is the restaurant package as it is
-after the chapter of the introduction with the same number: ``step-01`` after
-chapter 01. ``of-lang check``
+Each folder in ``docs/introduction/steps`` is the library package of the
+tutorial as it is after the step with the same number: ``step-01`` after
+step 01. ``of-lang check``
 and ``of-lang test`` must pass on each one, with ``examples/`` as the place of
 its dependencies, and the last one must have exactly the files of
-``examples/restaurant``. Each snippet of a chapter starts with a comment that
+``examples/library``. Each snippet of a step starts with a comment that
 names its file, and each statement, import block and manifest key that it shows
-must be exactly the one of the chapter's package. A statement with a pending
+must be exactly the one of the step's package. A statement with a pending
 change is the exception: the version without the change must be the real one,
-and an added statement must be absent. Such a chapter's snippets are merged
+and an added statement must be absent. Such a step's snippets are merged
 into a fresh copy of its package, which must then pass the two commands.
+Each console block of a step holds one ``of-lang`` command and its output,
+and the command must give that output when it runs in the step's package.
+
+A block can carry a mark on the line before it. A block after
+``<!-- snippet: skip, why -->`` is not checked, for example the output of a
+command that the tool does not have yet. A YAML block after ``<!-- snippet:
+part, why -->`` shows some lines of one file, and these lines must be in the
+file in the same order, with no line between them.
 
 Usage: uv run scripts/check_snippets.py
 """
@@ -57,7 +65,7 @@ import yaml
 REPO = Path(__file__).resolve().parents[1]
 EXAMPLES = REPO / "examples"
 PACKAGE = "platform"
-FINISHED = "restaurant"
+FINISHED = "library"
 PAGES = (REPO / "language" / "reference",)
 BY_EXAMPLE = REPO / "docs" / "by-example"
 INTRODUCTION = REPO / "docs" / "introduction"
@@ -66,15 +74,21 @@ STEP_PREFIX = "step-"
 QUICKSTART = EXAMPLES / "quickstart"
 QUICKSTART_PAGES = (REPO / "README.md", REPO / "docs" / "home.md")
 QUICKSTART_HEADER = re.compile(
-    r"^# ([a-z0-9-]+/(?:(?:defs|tests)/\S+\.of\.ya?ml|package\.ya?ml))\s*$"
+    r"^# ([a-z0-9-]+/(?:(?:defs|examples|tests)/\S+\.of\.ya?ml|package\.ya?ml))\s*$"
 )
 CONSOLE_OPEN = "```console"
 PROMPT = "$ of-lang "
 CHAPTERS = "[0-9][0-9]-*.md"
-PACKAGE_FILES = ("package.y*ml", "defs/**/*.of.*", "tests/**/*.of.*")
+PACKAGE_FILES = (
+    "package.y*ml",
+    "defs/**/*.of.*",
+    "examples/**/*.of.*",
+    "tests/**/*.of.*",
+)
 MANIFESTS = frozenset({"package.yaml", "package.yml"})
-HEADER = re.compile(r"^# ((?:defs|tests)/\S+\.of\.ya?ml|package\.ya?ml)\s*$")
+HEADER = re.compile(r"^# ((?:defs|examples|tests)/\S+\.of\.ya?ml|package\.ya?ml)\s*$")
 FENCE_OPEN = "```yaml"
+MARK = re.compile(r"^<!-- snippet: (skip|part), \S.* -->$")
 FENCE_CLOSE = "```"
 
 type Yaml = object
@@ -105,22 +119,56 @@ class Problem:
     text: str
 
 
-def yaml_blocks(text: str) -> tuple[tuple[int, tuple[str, ...]], ...]:
-    """Return each YAML block of a Markdown page with the line it starts on."""
-    blocks: list[tuple[int, tuple[str, ...]]] = []
+def fenced_blocks(
+    text: str, opener: str
+) -> tuple[tuple[int, tuple[str, ...], str], ...]:
+    """Return each block of a Markdown page that opens with a fence, with its line and its mark.
+
+    The mark is ``skip`` or ``part`` when the last line with text before the
+    fence is a ``<!-- snippet: skip, why -->`` or ``<!-- snippet: part, why
+    -->`` comment, and empty otherwise.
+    """
+    blocks: list[tuple[int, tuple[str, ...], str]] = []
     current: list[str] | None = None
-    start = 0
+    start, mark, before = 0, "", ""
     for number, line in enumerate(text.splitlines(), start=1):
         if current is None:
-            if line.strip() == FENCE_OPEN:
-                current, start = [], number
+            if line.strip() == opener:
+                found = MARK.match(before)
+                current, start, mark = [], number, found.group(1) if found else ""
+            elif line.strip():
+                before = line.strip()
             continue
         if line.strip() == FENCE_CLOSE:
-            blocks.append((start, tuple(current)))
-            current = None
+            blocks.append((start, tuple(current), mark))
+            current, before = None, ""
             continue
         current.append(line)
     return tuple(blocks)
+
+
+def yaml_blocks(text: str) -> tuple[tuple[int, tuple[str, ...]], ...]:
+    """Return each YAML block of a Markdown page with the line it starts on.
+
+    A block with a mark is left out: a skipped block is not checked, and a
+    part is checked by itself.
+    """
+    return tuple(
+        (line, lines)
+        for line, lines, mark in fenced_blocks(text, FENCE_OPEN)
+        if not mark
+    )
+
+
+def marked_blocks(
+    text: str, fence: str, mark: str
+) -> tuple[tuple[int, tuple[str, ...]], ...]:
+    """Return the blocks of a page that open with a fence and carry a mark."""
+    return tuple(
+        (line, lines)
+        for line, lines, found in fenced_blocks(text, fence)
+        if found == mark
+    )
 
 
 def split_files(lines: Sequence[str]) -> tuple[SnippetFile, ...] | None:
@@ -345,25 +393,31 @@ def shown_files(page: Path, header: re.Pattern[str] = HEADER) -> dict[str, list[
 
 
 def console_blocks(text: str) -> tuple[tuple[int, str, str], ...]:
-    """Return each console block of a page: its line, its command and its output."""
+    """Return each console block of a page that has no mark: its line, its command and its output."""
     blocks: list[tuple[int, str, str]] = []
-    lines = text.splitlines()
-    for number, line in enumerate(lines):
-        if line.strip() != CONSOLE_OPEN:
+    for number, lines, mark in fenced_blocks(text, CONSOLE_OPEN):
+        if mark or not lines or not lines[0].startswith(PROMPT):
             continue
-        end = next(
-            i for i in range(number + 1, len(lines)) if lines[i].strip() == FENCE_CLOSE
-        )
-        command, output = lines[number + 1], "\n".join(lines[number + 2 : end])
-        if command.startswith(PROMPT):
-            blocks.append((number + 1, command.removeprefix(PROMPT), output.strip()))
+        command, output = lines[0], "\n".join(lines[1:])
+        blocks.append((number, command.removeprefix(PROMPT), output.strip()))
     return tuple(blocks)
+
+
+def unnamed_consoles(text: str) -> tuple[int, ...]:
+    """Return the line of each console block with no mark that does not hold one of-lang command."""
+    return tuple(
+        number
+        for number, lines, mark in fenced_blocks(text, CONSOLE_OPEN)
+        if not mark and (not lines or not lines[0].startswith(PROMPT))
+    )
 
 
 def check_quickstart(tool: Path) -> tuple[str, ...]:
     """Compare the README and the home page with the packages that they show."""
     return tuple(
-        problem for page in QUICKSTART_PAGES for problem in check_quickstart_page(tool, page)
+        problem
+        for page in QUICKSTART_PAGES
+        for problem in check_quickstart_page(tool, page)
     )
 
 
@@ -456,7 +510,7 @@ def all_files(package: Path) -> dict[str, bytes]:
 
 
 def check_finished(step: Path) -> tuple[str, ...]:
-    """Compare the last package of the introduction with the restaurant example."""
+    """Compare the last package of the introduction with the library example."""
     where = step.relative_to(REPO).as_posix()
     shown, real = all_files(step), all_files(EXAMPLES / FINISHED)
     return (
@@ -509,6 +563,8 @@ def check_chapter(tool: Path, page: Path) -> tuple[int, tuple[str, ...]]:
             for difference in differences(file, step, whole=True)
         ),
     ]
+    problems.extend(check_parts(page, step))
+    problems.extend(check_consoles(tool, page, step))
     files = tuple(file for snippet in snippets for file in snippet.files)
     changes = any(
         has_pending(value)
@@ -521,6 +577,55 @@ def check_chapter(tool: Path, page: Path) -> tuple[int, tuple[str, ...]]:
             (f"{where}: with its pending change: {failure}",) if failure else ()
         )
     return len(snippets), tuple(problems)
+
+
+def check_parts(page: Path, step: Path) -> tuple[str, ...]:
+    """Check that each part of a chapter is lines of its file, in the same order, with no line between them."""
+    where = page.relative_to(REPO).as_posix()
+    problems: list[str] = []
+    for line, lines in marked_blocks(page.read_text(), FENCE_OPEN, "part"):
+        files = split_files(lines)
+        if files is None or len(files) != 1:
+            problems.append(
+                f"{where}:{line}: a part starts with a comment that names its file, and shows one file"
+            )
+            continue
+        file = files[0]
+        target = step / file.path
+        shown = [l.rstrip() for l in file.text.splitlines() if l.strip()]
+        real = (
+            [l.rstrip() for l in target.read_text().splitlines() if l.strip()]
+            if target.exists()
+            else []
+        )
+        if not any(real[i : i + len(shown)] == shown for i in range(len(real))):
+            problems.append(
+                f"{where}:{line}: {file.path}: the part is not lines of the file in steps/{step.name}"
+            )
+    return tuple(problems)
+
+
+def check_consoles(tool: Path, page: Path, step: Path) -> tuple[str, ...]:
+    """Run each console block of a chapter that has no mark in its package, and compare the output."""
+    where = page.relative_to(REPO).as_posix()
+    text = page.read_text()
+    problems = [
+        f"{where}:{line}: a console block holds one of-lang command and its output, or has a skip mark"
+        for line in unnamed_consoles(text)
+    ]
+    for line, command, output in console_blocks(text):
+        done = subprocess.run(  # noqa: S603 — runs the tool this script just built
+            [str(tool), *command.split()],
+            cwd=step,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if (done.stdout + done.stderr).strip() != output:
+            problems.append(
+                f"{where}:{line}: of-lang {command} does not give the output that the page shows"
+            )
+    return tuple(problems)
 
 
 def build_tool(into: Path) -> Path:

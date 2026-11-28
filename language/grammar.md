@@ -74,7 +74,8 @@ No statement is named `import` ([FL5](reference/files.md#statements)).
 ## Packages
 
 ```ebnf
-Package      ::= Manifest LockFile? "defs/" DefsFile* ( "docs/" Markdown* )? ( "tests/" TestsFile* )?
+Package      ::= Manifest LockFile? ( "defs/" DefsFile* )? ( "docs/" Markdown* )?
+                 ( "examples/" ExamplesFile* )? ( "tests/" TestsFile* )?
 
 FileName     ::= Text ".of." Form
 Form         ::= "yaml" | "yml" | "json"                 (* one form in each package *)
@@ -82,15 +83,16 @@ Form         ::= "yaml" | "yml" | "json"                 (* one form in each pac
 
 The manifest is `package.yaml` or `package.yml`. The lock file is
 `package.lock.yaml` or `package.lock.yml`. The tool writes the lock file,
-so this page does not give its grammar. In `defs/`, `docs/` and `tests/`,
-the author chooses the folders.
+so this page does not give its grammar. In `defs/`, `docs/`, `examples/`
+and `tests/`, the author chooses the folders. A folder that has no files can
+be absent.
 
 ### The manifest
 
 ```ebnf
 Manifest     ::= { package: PackageName,
                    version: Version,
-                   owner: Text,
+                   authors: list1(Author),
                    rdfNamespace: Text,
                    dependsOn?: map(PackageName, Range),
                    exports?: Exports,
@@ -105,6 +107,12 @@ Range        ::= Version | ( "^" | "~" ) Nat "." Nat ( "." Nat )?
 Exports      ::= { kinds?: list(KindRef), links?: list(LinkName), valueTypes?: list(ValueTypeRef) }
 OpenPoint    ::= { extend: KindRef } | { under: LinkName }
 TagItem      ::= { name: TagName, description: Text }
+
+Author       ::= AuthorText
+               | { name: Text, email?: Email, url?: Url }
+AuthorText   ::= Text ( " "* "<" Email ">" )? ( " "* "(" Url ")" )?   (* "Name <email> (url)" *)
+Email        ::= Text "@" Text
+Url          ::= (* an absolute URI, such as https://acme.example/ana *)
 ```
 
 ## Files
@@ -115,8 +123,10 @@ DefsFile     ::= Imports
                & map(LinkName, Link)
                & map(LowerName, Constraint | Derivative)
 
-TestsFile    ::= Imports
+ExamplesFile ::= Imports
                & map(FactId, Fact)
+
+TestsFile    ::= Imports
                & map(LowerName, Test | Question)
 
 Imports      ::= { import?: list(Import) }
@@ -129,7 +139,7 @@ The `is:` key of a statement tells which production it matches.
 
 ## Pending changes
 
-Each statement in `defs/` and `tests/` can carry the marks of a
+Each statement in `defs/`, `examples/` and `tests/` can carry the marks of a
 [pending change](reference/pending.md). In the productions below, a
 statement is its `is:` key, its body, and the marks:
 
@@ -310,7 +320,8 @@ FactBody     ::= { kind: KindRef,
                    links?: map(LinkRef, FactId | list1(FactId)) }
 
 Test         ::= { is: "Test" } & TestBody & Pending(TestBody)
-TestBody     ::= { says: Text, expect: Expect }
+TestBody     ::= { says: Text, facts?: list(TestFact), expect: Expect }
+TestFact     ::= { name: FactId } & FactBody                (* no is: everything under facts is a fact *)
 Expect       ::= { derived?: list(Expected),
                    notDerived?: list(Expected),
                    rejected?: list(Rejected) }
@@ -331,11 +342,21 @@ Rejected     ::= ConstraintRef
 
 Question     ::= { is: "Question" } & QuestionBody & Pending(QuestionBody)
 QuestionBody ::= { asks: Text,                           (* no "$" word *)
-                   given?: FileSource,
-                   match: Match,
+                   given: FileSource,                    (* a file in examples/ *)
+                   match: QuestionMatch,
                    filter?: Conditions,
                    expect: map(Var, list(FactId)) }
 ```
+
+`QuestionMatch` is `Match`, but an `End` can also be the id of a fact
+of the given file, as in `to: book/dune`:
+
+```ebnf
+QuestionMatch ::= (* Match, with End ::= Var | KindRef | FactId *)
+```
+
+A name that the file defines or imports is a kind. Any other end that is
+not a variable is the id of a fact.
 
 ## What the grammar does not cover
 
@@ -350,5 +371,5 @@ more than the tree of one statement:
 | [LK](reference/link.md#rules) | the `from` and `to` of a link, and the links that it is `under` |
 | [TG](reference/tag.md#rules) | the tags of the manifest, and the definitions that a tagged definition refers to |
 | [CN](reference/constraint.md#rules), [DV](reference/derivative.md#rules), [TS](reference/test.md) | where each variable is declared and used, the kinds at the ends of links, and the types of comparisons |
-| [FC](reference/fact.md#rules) | the kind of each fact, and the facts in the same file |
+| [FC](reference/fact.md#rules) | the kind of each fact, and the facts in the same file or the same test |
 | [PD](reference/pending.md#rules) | the two versions of a package |

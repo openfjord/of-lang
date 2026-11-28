@@ -33,10 +33,11 @@ A **fact** tells what does exist: one thing, with its kind, its fields and
 its links. "A public service is a service that customers call" is a definition.
 "Checkout is a public service, and it depends on the accounts service" is two facts.
 
-A package holds definitions. The only facts in a package are in its tests,
-where they are examples: they show what the definitions derive and reject.
-The facts of a real product are not in a package. They come from the
-systems that run the product.
+A package holds definitions. The only facts in a package are examples. A
+file of facts in `examples/` describes a particular case, and a test in
+`tests/` holds its own facts, which show what the definitions derive and
+reject. The facts of a real product are not in a package. They come from
+the systems that run the product.
 
 Thus, a change to a fact never changes the model, and one model can check
 the facts of many products.
@@ -45,6 +46,7 @@ the facts of many products.
 
 | If you want to | Read |
 |---|---|
+| learn the language one step at a time | [the tutorial](../docs/introduction/README.md) |
 | find exactly how something works | [the reference](#reference), one page for each part of the language |
 | see all of the language on one page | [the cheat sheet](cheatsheet.md) |
 | see the syntax as a formal grammar | [the grammar](grammar.md) |
@@ -54,8 +56,8 @@ Every example uses one small, fictional software product. Teams own
 services, services depend on services and read tables, and tables hold data
 classes. [examples/platform](../examples/platform/) holds the full
 domain as one package, with the teams in a second package,
-[examples/org](../examples/org/). [The introduction](../docs/introduction/README.md)
-uses a different example, the kitchen of a restaurant.
+[examples/org](../examples/org/). [The tutorial](../docs/introduction/README.md)
+uses a different example, a lending library.
 
 ## Conventions
 
@@ -96,8 +98,8 @@ Thus, an error from the tool can identify the rule that it enforces.
 7. **YAML is the default form, not the language.** The language is the
    statements, their keys and their values. YAML is the default way to write
    them, and this specification shows them in YAML. A different form, such as
-   JSON, can hold the same statements. Packages, the `defs/` and `tests/`
-   folders, files and imports are the same in every form. Only the syntax
+   JSON, can hold the same statements. Packages, the `defs/`, `examples/` and
+   `tests/` folders, files and imports are the same in every form. Only the syntax
    inside a file and the ending of its name change, and a package uses one
    form. The manifest is always YAML. The tool reads each form into the
    same model. A
@@ -112,7 +114,7 @@ Thus, an error from the tool can identify the rule that it enforces.
 
 | Word | Meaning |
 |---|---|
-| **package** | a versioned unit with one manifest and one owner; the owner owns everything in the package; its name can start with a namespace, as in npm (the Node.js package manager) |
+| **package** | a versioned unit with one manifest, which lists its authors; the authors own everything in the package; its name can start with a namespace, as in npm (the Node.js package manager) |
 | **statement** | one named item in a package; its `is:` key tells what it is |
 | **definition** | a statement in `defs/`: a kind, a link, a value type, a constraint, a derivative or a doc |
 | **kind** | a kind of thing (service, table, data class); a kind can also be exactly one of a fixed list of kinds, with `oneOf` |
@@ -123,10 +125,10 @@ Thus, an error from the tool can identify the rule that it enforces.
 | **tag** | a label for a purpose that any definition but a doc can carry; the package manifest lists each tag with a name and a description; by default the RDF export includes everything, and an optional list of tags limits it to the items that carry them |
 | **constraint** | finds things by their links and conditions, and rejects the matches that break it |
 | **derivative** | finds things by their links and conditions, and adds links, kinds or field values for every match |
-| **fact** | a stated thing with its fields and links; tests and examples use facts |
+| **fact** | a stated thing with its fields and links; a file of facts in `examples/` holds facts, and so does each test, under `facts` |
 | **derived fact** | a fact that nobody stated: a derivative adds it, or the `under` or `chains` key of a link implies it; tests can expect one, but no file declares one |
-| **test** | facts with what they must derive and reject, or what the definitions must derive about kinds and links |
-| **question** | a match over the facts of an example, with the answer it expects |
+| **test** | its own facts with what they must derive and reject, or what the definitions must derive about kinds and links |
+| **question** | a match over a file of facts in `examples/`, with the answer it expects |
 | **derived term** | what the definitions derive about kinds and links, with no facts: a public service is a service, and a write link implies a use link; tests can expect one |
 | **pending change** | the statements that a change adds, removes or updates, marked in the files until somebody accepts or rejects the change; one for each package at most |
 
@@ -141,12 +143,12 @@ takes, and the requirements that the tool checks.
 | Page | Covers | Codes |
 |---|---|---|
 | [Files and statements](reference/files.md) | files, statements, `is:`, names, imports, ids | FL |
-| [Packages](reference/package.md) | the manifest, owners, namespaces, the fixed layout, exports, docs | PK, DC |
+| [Packages](reference/package.md) | the manifest, authors, namespaces, the fixed layout, exports, docs | PK, DC |
 | [Kinds, fields and value types](reference/kind.md) | kinds, `extends`, unions, fields as a JSON Schema subset, value types | KD, FD, VT |
 | [Links](reference/link.md) | links, `under`, `inverse`, `chains` | LK |
 | [Tags](reference/tag.md) | tags, and the export of a subset to RDF | TG |
 | [Constraints](reference/constraint.md) | `match`, `filter`, `unless`, messages, how they run | CN |
 | [Derivatives](reference/derivative.md) | `match`, `filter`, `derive`, how they run, explanations | DV |
-| [Facts](reference/fact.md) | facts in tests, derived facts | FC |
-| [Tests](reference/test.md) | examples, derived terms, and questions with their own `match` and `filter` | TS |
+| [Facts](reference/fact.md) | files of facts, facts in tests, derived facts | FC |
+| [Tests](reference/test.md) | tests that hold their own facts, derived terms, and questions with their own `match` and `filter` | TS |
 | [Pending changes](reference/pending.md) | `pending` and `was`: a change that nobody has accepted yet | PD |
