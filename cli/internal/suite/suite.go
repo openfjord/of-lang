@@ -29,6 +29,28 @@ type Outcome struct {
 	File     string   `json:"file"`
 	Says     string   `json:"says"`
 	Failures []string `json:"failures"`
+	// Rejected names the constraints and counts that a test expects to
+	// break, as Kind.link for a count.
+	Rejected []string `json:"rejected,omitzero"`
+	// Derived and NotDerived are the facts that a test expects to hold and
+	// not to hold. Terms are not among them.
+	Derived    []engine.Fact `json:"-"`
+	NotDerived []engine.Fact `json:"-"`
+	// Terms says whether a test expects terms.
+	Terms bool `json:"-"`
+	// Facts holds the facts of a test, or the given facts of a question.
+	Facts *engine.Graph `json:"-"`
+	// Uses is what the match of a question reads: its links and kinds.
+	Uses []model.QName `json:"-"`
+	// Answers is, for each variable that a question expects, what it
+	// represents, in the order of expect.
+	Answers []Answer `json:"answers,omitzero"`
+}
+
+// Answer is what one variable of a question represents.
+type Answer struct {
+	Var string   `json:"var"`
+	IDs []string `json:"ids"`
 }
 
 // Passed says whether a test or question met every expectation.
@@ -73,9 +95,30 @@ func Run(l load.Loaded, strata [][]model.QName) ([]Outcome, []diag.Diagnostic, e
 	return outcomes, diag.Sorted(ds), nil
 }
 
+// Ask runs the question with a name, from the test files of the root
+// package. found is false when no test file has it. Diagnostics are problems
+// in the file that holds the question.
+func Ask(l load.Loaded, strata [][]model.QName, name string) (o Outcome, found bool, ds []diag.Diagnostic, err error) {
+	for _, path := range l.World.Packages[l.World.Root].Tests {
+		f, fds, err := facts.Read(l, path)
+		if err != nil {
+			return o, false, nil, err
+		}
+		for _, q := range f.Questions {
+			if q.Name != name {
+				continue
+			}
+			ds = fds
+			o, err := runQuestion(l, strata, f, q, &ds)
+			return o, true, diag.Sorted(ds), err
+		}
+	}
+	return o, false, nil, nil
+}
+
 func runTest(w model.World, f facts.File, t facts.Test, res engine.Result, ds *[]diag.Diagnostic) Outcome {
 	e := t.Entry
-	o := Outcome{Name: e.Name, Sort: string(model.SortTest), File: f.Path, Failures: []string{}}
+	o := Outcome{Name: e.Name, Sort: string(model.SortTest), File: f.Path, Failures: []string{}, Facts: &t.Graph}
 	m, ok := source.AsMap(f.Path, e.Node, ds)
 	if !ok {
 		return o
@@ -114,6 +157,14 @@ func runTest(w model.World, f facts.File, t facts.Test, res engine.Result, ds *[
 			continue
 		}
 		for _, x := range expected(w, f, n, noFacts, ds) {
+			switch {
+			case x.fact == nil:
+				o.Terms = true
+			case key == "derived":
+				o.Derived = append(o.Derived, *x.fact)
+			default:
+				o.NotDerived = append(o.NotDerived, *x.fact)
+			}
 			holds := x.holds(res.Graph)
 			switch {
 			case key == "derived" && !holds:
@@ -130,6 +181,7 @@ func runTest(w model.World, f facts.File, t facts.Test, res engine.Result, ds *[
 		}
 		want = rejections(w, f, p, ds)
 	}
+	o.Rejected = want
 	var got []string
 	for _, v := range res.Violations {
 		if !slices.Contains(got, v.Constraint.Name) {
@@ -391,8 +443,13 @@ func runQuestion(l load.Loaded, strata [][]model.QName, f facts.File, e source.E
 			*ds = append(*ds, diag.New(id.Pos, "%s is not a kind, and not a fact %s (TS6)", id.ID, where))
 		}
 	}
+	o.Facts = &given
+	o.Uses = blockUses(st.Match)
 	res := engine.Run(l.World, strata, given)
 	answers := Answers(l.World, res.Graph, st, vars)
+	for _, v := range vars {
+		o.Answers = append(o.Answers, Answer{Var: v, IDs: append([]string{}, answers[v]...)})
+	}
 	for _, p := range em.Pairs {
 		if !slices.Contains(vars, p.Key) {
 			continue
@@ -437,6 +494,29 @@ func givenFacts(l load.Loaded, f facts.File, name string, m source.Map, ds *[]di
 	}
 	*ds = append(*ds, gds...)
 	return file.Graph, "in " + n.Value, true, nil
+}
+
+// blockUses returns the links and kinds that a block and its nested blocks
+// read.
+func blockUses(b model.Block) []model.QName {
+	var out []model.QName
+	for _, k := range b.Kinds {
+		out = append(out, k.Kind)
+	}
+	for _, li := range b.Links {
+		out = append(out, li.Link)
+	}
+	var conds func(cs []model.Condition)
+	conds = func(cs []model.Condition) {
+		for _, c := range cs {
+			if c.Block != nil {
+				out = append(out, blockUses(*c.Block)...)
+			}
+			conds(c.Any)
+		}
+	}
+	conds(b.Filter)
+	return out
 }
 
 // endIDs returns the link ends of a block, and of its nested blocks, that

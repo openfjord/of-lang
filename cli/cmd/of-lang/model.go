@@ -1,0 +1,943 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/openfjord/of-lang/cli/internal/diag"
+	"github.com/openfjord/of-lang/cli/internal/load"
+	"github.com/openfjord/of-lang/cli/internal/model"
+	"github.com/openfjord/of-lang/cli/internal/source"
+	"github.com/openfjord/of-lang/cli/internal/value"
+	"github.com/openfjord/of-lang/cli/internal/world"
+)
+
+// cmdModel runs a command that tells about the definitions of the package
+// of the current folder, not about facts.
+func cmdModel(r reporter, opts load.Options, name string, args []string, tree bool) (int, error) {
+	p, code, err := preparedHere(r, opts)
+	if err != nil || code != exitOK {
+		return code, err
+	}
+	m := modelView{l: p.loaded, w: p.loaded.World, r: r}
+	switch name {
+	case "info":
+		return exitOK, m.info()
+	case "kinds":
+		if tree {
+			return exitOK, m.kindTree()
+		}
+		return exitOK, m.kinds()
+	case "explain":
+		return m.explain(args[0])
+	case "validate":
+		return m.validate(args[0], args[1])
+	case "path":
+		return m.path(args[0], args[1])
+	case "is-a":
+		return m.isA(args[0], args[1])
+	case "rules":
+		return exitOK, m.rules()
+	case "exports":
+		return exitOK, m.exports()
+	default:
+		return m.deps()
+	}
+}
+
+type modelView struct {
+	l load.Loaded
+	w model.World
+	r reporter
+}
+
+func (m modelView) root() model.Package { return m.w.Packages[m.w.Root] }
+
+// defined returns the names that the root package defines, in the order of
+// its files, with what each one is.
+func (m modelView) defined() []model.Ref {
+	var out []model.Ref
+	for _, path := range m.root().Files {
+		for _, e := range m.l.Files[path].Entries {
+			d, ok := m.root().Defs[e.Name]
+			if !ok || d.InverseOf != "" || slices.ContainsFunc(out, func(r model.Ref) bool { return r.Q.Name == e.Name }) {
+				continue
+			}
+			q := model.QName{Pkg: m.w.Root, Name: e.Name}
+			if !m.exists(d.Sort, q) {
+				continue
+			}
+			out = append(out, model.Ref{Sort: d.Sort, Q: q})
+		}
+	}
+	return out
+}
+
+// exists says whether a definition is in the world: a pending change can
+// remove one that a file still names.
+func (m modelView) exists(s model.Sort, q model.QName) bool {
+	var ok bool
+	switch s {
+	case model.SortKind:
+		_, ok = m.w.Kinds[q]
+	case model.SortLink:
+		_, ok = m.w.Links[q]
+	case model.SortValueType:
+		_, ok = m.w.ValueTypes[q]
+	case model.SortDoc:
+		_, ok = m.w.Docs[q]
+	default:
+		_, ok = m.w.Statements[q]
+	}
+	return ok
+}
+
+func (m modelView) definedOf(s model.Sort) []model.QName {
+	var out []model.QName
+	for _, r := range m.defined() {
+		if r.Sort == s {
+			out = append(out, r.Q)
+		}
+	}
+	return out
+}
+
+// find resolves a name that the command line gives: a definition of the
+// root package, or else of the one package that defines it.
+func (m modelView) find(name string, sorts ...model.Sort) (model.Ref, error) {
+	if ref, ok := packageRef(m.w, name); ok && slices.Contains(sorts, ref.Sort) {
+		return ref, nil
+	}
+	for _, pkg := range sortedNames(m.w.Packages) {
+		if d, ok := m.w.Packages[pkg].Defs[name]; ok && d.InverseOf == "" && slices.Contains(sorts, d.Sort) {
+			return model.Ref{Sort: d.Sort, Q: model.QName{Pkg: pkg, Name: name}}, nil
+		}
+	}
+	words := make([]string, 0, len(sorts))
+	for _, s := range sorts {
+		words = append(words, article(string(s)))
+	}
+	return model.Ref{}, fmt.Errorf("%s is not %s of the package or its dependencies", name, joinOr(words))
+}
+
+func sortedNames[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
+}
+
+func joinOr(words []string) string {
+	if len(words) < 2 {
+		return strings.Join(words, "")
+	}
+	return strings.Join(words[:len(words)-1], ", ") + " or " + words[len(words)-1]
+}
+
+// article puts a or an before a word.
+func article(word string) string {
+	if word != "" && strings.ContainsRune("AEIOUaeiou", rune(word[0])) {
+		return "an " + word
+	}
+	return "a " + word
+}
+
+func authorText(a model.Author) string {
+	s := a.Name
+	if a.Email != "" {
+		s += " <" + a.Email + ">"
+	}
+	if a.URL != "" {
+		s += " (" + a.URL + ")"
+	}
+	return s
+}
+
+func (m modelView) info() error {
+	man := m.root().Manifest
+	var authors []string
+	for _, a := range man.Authors {
+		authors = append(authors, authorText(a))
+	}
+	counts := map[model.Sort]int{}
+	for _, r := range m.defined() {
+		counts[r.Sort]++
+	}
+	var defines []string
+	for _, s := range []struct {
+		sort model.Sort
+		word string
+	}{
+		{model.SortKind, "kind"}, {model.SortValueType, "value type"}, {model.SortLink, "link"},
+		{model.SortConstraint, "constraint"}, {model.SortDerivative, "derivative"}, {model.SortDoc, "doc"},
+	} {
+		if n := counts[s.sort]; n > 0 {
+			defines = append(defines, plural(n, s.word, ""))
+		}
+	}
+	var deps []string
+	for _, name := range sortedNames(man.DependsOn) {
+		deps = append(deps, name+" "+man.DependsOn[name])
+	}
+	if m.r.json {
+		return writeJSON(m.r.out, map[string]any{
+			"package": man.Package, "version": man.Version, "authors": authors,
+			"dependsOn": man.DependsOn, "defines": counts,
+		})
+	}
+	rows := [][]string{{"authors:", strings.Join(authors, ", ")}}
+	if len(deps) > 0 {
+		rows = append(rows, []string{"depends on:", strings.Join(deps, ", ")})
+	}
+	text := strings.Join(defines, ", ")
+	if text == "" {
+		text = "nothing yet"
+	}
+	rows = append(rows, []string{"defines:", text})
+	return writeLines(m.r.out, append([]string{man.Package + " " + man.Version}, table(rows, 2)...))
+}
+
+func (m modelView) kinds() error {
+	kinds := m.definedOf(model.SortKind)
+	if m.r.json {
+		out := []map[string]string{}
+		for _, q := range kinds {
+			out = append(out, map[string]string{"name": q.Name, "definition": m.w.Kinds[q].Definition})
+		}
+		return writeJSON(m.r.out, map[string]any{"kinds": out})
+	}
+	if len(kinds) == 0 {
+		return writeLines(m.r.out, []string{"no kinds yet"})
+	}
+	rows := make([][]string, 0, len(kinds))
+	for _, q := range kinds {
+		rows = append(rows, []string{q.Name, strings.TrimSpace(m.w.Kinds[q].Definition)})
+	}
+	return writeLines(m.r.out, table(rows, 3))
+}
+
+// treeRoots returns the kinds at the top of the tree: each kind that is not
+// a union and extends no kind of the package, in the order of the files.
+// The kinds that a union lists stay together, after the first of them.
+func (m modelView) treeRoots(kinds []model.QName) []model.QName {
+	var roots []model.QName
+	for _, q := range kinds {
+		k := m.w.Kinds[q]
+		if len(k.OneOf) == 0 && (k.Extends == nil || !slices.Contains(kinds, *k.Extends)) {
+			roots = append(roots, q)
+		}
+	}
+	for _, q := range kinds {
+		anchor := -1
+		for _, l := range m.w.Kinds[q].OneOf {
+			i := slices.Index(roots, l)
+			switch {
+			case i < 0:
+				continue
+			case anchor >= 0 && i != anchor+1:
+				roots = slices.Delete(roots, i, i+1)
+				if i < anchor {
+					anchor--
+				}
+				roots = slices.Insert(roots, anchor+1, l)
+				i = anchor + 1
+			}
+			anchor = i
+		}
+	}
+	return roots
+}
+
+type jsonKindNode struct {
+	Name     string         `json:"name"`
+	Extended []jsonKindNode `json:"extendedBy,omitzero"`
+}
+
+func (m modelView) kindTree() error {
+	kinds := m.definedOf(model.SortKind)
+	children := func(q model.QName) []model.QName {
+		var out []model.QName
+		for _, c := range kinds {
+			if e := m.w.Kinds[c].Extends; e != nil && *e == q {
+				out = append(out, c)
+			}
+		}
+		return out
+	}
+	roots := m.treeRoots(kinds)
+	var unions []model.QName
+	for _, q := range kinds {
+		if len(m.w.Kinds[q].OneOf) > 0 {
+			unions = append(unions, q)
+		}
+	}
+	if m.r.json {
+		var node func(q model.QName) jsonKindNode
+		node = func(q model.QName) jsonKindNode {
+			n := jsonKindNode{Name: q.Name}
+			for _, c := range children(q) {
+				n.Extended = append(n.Extended, node(c))
+			}
+			return n
+		}
+		out := struct {
+			Kinds  []jsonKindNode      `json:"kinds"`
+			Unions map[string][]string `json:"unions"`
+		}{Kinds: []jsonKindNode{}, Unions: map[string][]string{}}
+		for _, q := range roots {
+			out.Kinds = append(out.Kinds, node(q))
+		}
+		for _, q := range unions {
+			for _, l := range m.w.Kinds[q].OneOf {
+				out.Unions[q.Name] = append(out.Unions[q.Name], l.Name)
+			}
+		}
+		return writeJSON(m.r.out, out)
+	}
+	var lines []string
+	var walk func(q model.QName, pad string)
+	walk = func(q model.QName, pad string) {
+		cs := children(q)
+		for i, c := range cs {
+			branch, next := "├─ ", "│  "
+			if i == len(cs)-1 {
+				branch, next = "└─ ", "   "
+			}
+			lines = append(lines, pad+branch+c.Name)
+			walk(c, pad+next)
+		}
+	}
+	for _, q := range roots {
+		lines = append(lines, q.Name)
+		walk(q, "")
+	}
+	for _, q := range unions {
+		var names []string
+		for _, l := range m.w.Kinds[q].OneOf {
+			names = append(names, l.Name)
+		}
+		lines = append(lines, q.Name+" = "+strings.Join(names, " | "))
+	}
+	if len(lines) == 0 {
+		lines = []string{"no kinds yet"}
+	}
+	return writeLines(m.r.out, lines)
+}
+
+func (m modelView) explain(name string) (int, error) {
+	ref, err := m.find(name, model.SortKind, model.SortValueType)
+	if err != nil {
+		return exitBroken, err
+	}
+	if ref.Sort == model.SortKind {
+		return exitOK, m.explainKind(m.w.Kinds[ref.Q])
+	}
+	return exitOK, m.explainValueType(m.w.ValueTypes[ref.Q])
+}
+
+// fieldType is how explain names the type of a field: its value type, its
+// built-in type, or the type of the values that it lists.
+func fieldType(s model.Schema) string {
+	switch {
+	case s.HasRef:
+		return s.Ref.Name
+	case s.Type != "":
+		return s.Type
+	}
+	if t, ok := world.TypeOf(s); ok {
+		return world.TypeText(t)
+	}
+	return "any"
+}
+
+func fieldNeed(f model.Field) string {
+	switch {
+	case f.Schema.Default != nil:
+		return "default " + value.Format(*f.Schema.Default)
+	case f.Optional:
+		return "optional"
+	default:
+		return "required"
+	}
+}
+
+type jsonField struct {
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	Optional bool   `json:"optional"`
+	Default  any    `json:"default,omitzero"`
+}
+
+type jsonCount struct {
+	Link     string `json:"link"`
+	Count    string `json:"count"`
+	Sentence string `json:"sentence"`
+}
+
+// countSentence reads a count's link with a thing of each kind: "a Loan is
+// borrowed by a Member".
+func (m modelView) countSentence(k model.Kind, c model.LinkCount) string {
+	_, far := world.LinkEnds(m.w, c.Link, c.Inverted)
+	from, to := article(k.Q.Name), article(far.Name)
+	if c.Inverted {
+		from, to = to, from
+	}
+	return world.Reads(m.w, c.Link, from, to)
+}
+
+func (m modelView) explainKind(k model.Kind) error {
+	fields := world.Fields(m.w, k.Q)
+	if m.r.json {
+		out := struct {
+			Name        string      `json:"name"`
+			Sort        string      `json:"sort"`
+			Definition  string      `json:"definition"`
+			Extends     string      `json:"extends,omitzero"`
+			OneOf       []string    `json:"oneOf,omitzero"`
+			Examples    []string    `json:"examples,omitzero"`
+			NotExamples []string    `json:"notExamples,omitzero"`
+			Fields      []jsonField `json:"fields"`
+			Links       []jsonCount `json:"links"`
+		}{Name: k.Q.Name, Sort: string(model.SortKind), Definition: strings.TrimSpace(k.Definition),
+			Fields: []jsonField{}, Links: []jsonCount{}}
+		out.Examples, out.NotExamples = k.Examples, k.NotExamples
+		if k.Extends != nil {
+			out.Extends = k.Extends.Name
+		}
+		for _, l := range k.OneOf {
+			out.OneOf = append(out.OneOf, l.Name)
+		}
+		for _, f := range fields {
+			j := jsonField{Name: f.Name, Type: fieldType(f.Schema), Optional: f.Optional}
+			if f.Schema.Default != nil {
+				j.Default = value.Plain(*f.Schema.Default)
+			}
+			out.Fields = append(out.Fields, j)
+		}
+		for _, c := range k.Links {
+			out.Links = append(out.Links, jsonCount{Link: c.Name, Count: c.Text(), Sentence: m.countSentence(k, c)})
+		}
+		return writeJSON(m.r.out, out)
+	}
+	lines := []string{k.Q.Name + " (Kind)"}
+	if d := strings.TrimSpace(k.Definition); d != "" {
+		lines = append(lines, "  "+d)
+	}
+	var about [][]string
+	if k.Extends != nil {
+		about = append(about, []string{"extends:", k.Extends.Name})
+	}
+	if len(k.OneOf) > 0 {
+		var names []string
+		for _, l := range k.OneOf {
+			names = append(names, l.Name)
+		}
+		about = append(about, []string{"one of:", strings.Join(names, ", ")})
+	}
+	if len(k.Examples) > 0 {
+		about = append(about, []string{"examples:", strings.Join(k.Examples, ", ")})
+	}
+	if len(k.NotExamples) > 0 {
+		about = append(about, []string{"not examples:", strings.Join(k.NotExamples, "; ")})
+	}
+	for _, l := range table(about, 2) {
+		lines = append(lines, "  "+l)
+	}
+	nameWidth := 0
+	for _, f := range fields {
+		nameWidth = max(nameWidth, len(f.Name))
+	}
+	for _, c := range k.Links {
+		nameWidth = max(nameWidth, len(c.Name))
+	}
+	if len(fields) > 0 {
+		lines = append(lines, "  fields:")
+		rows := make([][]string, 0, len(fields))
+		for _, f := range fields {
+			rows = append(rows, []string{f.Name, fieldType(f.Schema), fieldNeed(f)})
+		}
+		// The type column is at least as wide as the widest built-in type,
+		// integer, so the columns of different kinds line up.
+		for _, l := range table(rows, 3, nameWidth, len("integer")) {
+			lines = append(lines, "    "+l)
+		}
+	}
+	if len(k.Links) > 0 {
+		lines = append(lines, "  links:")
+		rows := make([][]string, 0, len(k.Links))
+		for _, c := range k.Links {
+			rows = append(rows, []string{c.Name, c.Text(), m.countSentence(k, c)})
+		}
+		for _, l := range table(rows, 3, nameWidth) {
+			lines = append(lines, "    "+l)
+		}
+	}
+	return writeLines(m.r.out, lines)
+}
+
+// schemaRows tells what a schema allows, one row for each keyword that
+// limits it.
+func schemaRows(s model.Schema) [][]string {
+	var rows [][]string
+	if s.Type != "" && len(s.Enum) == 0 && s.Const == nil {
+		rows = append(rows, []string{"type:", s.Type})
+	}
+	if len(s.Enum) > 0 {
+		vals := make([]string, 0, len(s.Enum))
+		for _, v := range s.Enum {
+			vals = append(vals, value.Format(v))
+		}
+		rows = append(rows, []string{"one of:", strings.Join(vals, ", ")})
+	}
+	if s.Const != nil {
+		rows = append(rows, []string{"is:", value.Format(*s.Const)})
+	}
+	if s.Pattern != "" {
+		rows = append(rows, []string{"pattern:", s.Pattern})
+	}
+	if s.Format != "" {
+		rows = append(rows, []string{"format:", s.Format})
+	}
+	if s.MinLength != nil {
+		rows = append(rows, []string{"length:", fmt.Sprintf("at least %d characters", *s.MinLength)})
+	}
+	if s.MaxLength != nil {
+		rows = append(rows, []string{"length:", fmt.Sprintf("at most %d characters", *s.MaxLength)})
+	}
+	if s.Minimum != nil {
+		rows = append(rows, []string{"minimum:", s.Minimum.RatString()})
+	}
+	if s.Maximum != nil {
+		rows = append(rows, []string{"maximum:", s.Maximum.RatString()})
+	}
+	if s.Default != nil {
+		rows = append(rows, []string{"default:", value.Format(*s.Default)})
+	}
+	return rows
+}
+
+func (m modelView) explainValueType(vt model.ValueType) error {
+	s := world.Resolved(m.w, vt.Schema)
+	rows := schemaRows(s)
+	if m.r.json {
+		allows := map[string]string{}
+		for _, r := range rows {
+			allows[strings.TrimSuffix(r[0], ":")] = r[1]
+		}
+		return writeJSON(m.r.out, map[string]any{
+			"name": vt.Q.Name, "sort": string(model.SortValueType),
+			"definition": strings.TrimSpace(vt.Definition), "allows": allows,
+		})
+	}
+	lines := []string{vt.Q.Name + " (ValueType)"}
+	if d := strings.TrimSpace(vt.Definition); d != "" {
+		lines = append(lines, "  "+d)
+	}
+	for _, l := range table(rows, 2) {
+		lines = append(lines, "  "+l)
+	}
+	return writeLines(m.r.out, lines)
+}
+
+// parseValue reads a value from the command line. For a value type of
+// strings, the text is the string, even when YAML reads it as a number.
+func parseValue(s model.Schema, text string) (model.Value, error) {
+	if t, ok := world.TypeOf(s); ok && t.Builtin == "string" {
+		return value.Text(text), nil
+	}
+	var n yaml.Node
+	if err := yaml.Unmarshal([]byte(text), &n); err != nil || len(n.Content) == 0 {
+		return value.Text(text), nil // text that is not YAML is a string
+	}
+	var ds []diag.Diagnostic
+	v, ok := load.Value("command line", n.Content[0], &ds)
+	if !ok {
+		return model.Value{}, fmt.Errorf("%s is not a value", text)
+	}
+	return v, nil
+}
+
+// mustText tells, for each keyword of a schema that a value breaks, what the
+// value must be.
+func mustText(w model.World, s model.Schema, v model.Value) []string {
+	breaks := func(one model.Schema) bool { return len(value.Validate(w, one, v)) > 0 }
+	var out []string
+	if s.Type != "" && breaks(model.Schema{Type: s.Type}) {
+		return []string{"it must be " + article(s.Type)}
+	}
+	if len(s.Enum) > 0 && breaks(model.Schema{Enum: s.Enum}) {
+		vals := make([]string, 0, len(s.Enum))
+		for _, e := range s.Enum {
+			vals = append(vals, value.Format(e))
+		}
+		out = append(out, "it must be one of "+strings.Join(vals, ", "))
+	}
+	if s.Const != nil && breaks(model.Schema{Const: s.Const}) {
+		out = append(out, "it must be "+value.Format(*s.Const))
+	}
+	if s.Pattern != "" && breaks(model.Schema{Pattern: s.Pattern}) {
+		out = append(out, "it must match "+s.Pattern)
+	}
+	if s.Format != "" && breaks(model.Schema{Format: s.Format}) {
+		out = append(out, "it must be "+article(s.Format))
+	}
+	if s.MinLength != nil && breaks(model.Schema{MinLength: s.MinLength}) {
+		out = append(out, fmt.Sprintf("it must have at least %d characters", *s.MinLength))
+	}
+	if s.MaxLength != nil && breaks(model.Schema{MaxLength: s.MaxLength}) {
+		out = append(out, fmt.Sprintf("it must have at most %d characters", *s.MaxLength))
+	}
+	if s.Minimum != nil && breaks(model.Schema{Minimum: s.Minimum}) {
+		out = append(out, "it must be at least "+s.Minimum.RatString())
+	}
+	if s.Maximum != nil && breaks(model.Schema{Maximum: s.Maximum}) {
+		out = append(out, "it must be at most "+s.Maximum.RatString())
+	}
+	if len(out) == 0 {
+		// Items, parts and oneOf: what Validate says.
+		out = value.Validate(w, s, v)
+	}
+	return out
+}
+
+func (m modelView) validate(name, text string) (int, error) {
+	ref, err := m.find(name, model.SortValueType)
+	if err != nil {
+		return exitBroken, err
+	}
+	s := world.Resolved(m.w, m.w.ValueTypes[ref.Q].Schema)
+	v, err := parseValue(s, text)
+	if err != nil {
+		return exitBroken, err
+	}
+	shown := value.Format(v)
+	if v.Kind == model.ValueString {
+		shown = fmt.Sprintf("%q", v.Text)
+	}
+	var why []string
+	if len(value.Validate(m.w, s, v)) > 0 {
+		why = mustText(m.w, s, v)
+	}
+	if m.r.json {
+		if why == nil {
+			why = []string{}
+		}
+		if err := writeJSON(m.r.out, map[string]any{"valueType": name, "value": value.Plain(v), "valid": len(why) == 0, "reasons": why}); err != nil {
+			return exitBroken, err
+		}
+	} else {
+		line := "✓ " + shown + " is " + article(name)
+		if len(why) > 0 {
+			line = "✗ " + shown + " is not " + article(name) + ": " + strings.Join(why, "; ")
+		}
+		if err := writeLines(m.r.out, []string{line}); err != nil {
+			return exitBroken, err
+		}
+	}
+	if len(why) > 0 {
+		return exitProblems, nil
+	}
+	return exitOK, nil
+}
+
+// step is one link from one kind to another, as path shows it.
+type step struct {
+	text string
+	to   model.QName
+}
+
+// allLinks returns the links of the root package in the order of its files,
+// then those of the other packages.
+func (m modelView) allLinks() []model.QName {
+	out := m.definedOf(model.SortLink)
+	var rest []model.QName
+	for q := range m.w.Links {
+		if !slices.Contains(out, q) {
+			rest = append(rest, q)
+		}
+	}
+	slices.SortFunc(rest, func(a, b model.QName) int { return strings.Compare(a.Pkg+"\x00"+a.Name, b.Pkg+"\x00"+b.Name) })
+	return append(out, rest...)
+}
+
+// steps returns the links that a thing of a kind can have: in the
+// direction of the link, by its inverse name, or back against a link that
+// has no inverse name.
+func (m modelView) steps(k model.QName) []step {
+	var out []step
+	for _, q := range m.allLinks() {
+		l := m.w.Links[q]
+		if world.IsA(m.w, k, l.From) {
+			out = append(out, step{"—" + q.Name + "→", l.To})
+		}
+		if world.IsA(m.w, k, l.To) {
+			if l.Inverse != "" {
+				out = append(out, step{"—" + l.Inverse + "→", l.From})
+			} else {
+				out = append(out, step{"←" + q.Name + "—", l.From})
+			}
+		}
+	}
+	return out
+}
+
+func (m modelView) path(fromName, toName string) (int, error) {
+	from, err := m.find(fromName, model.SortKind)
+	if err != nil {
+		return exitBroken, err
+	}
+	to, err := m.find(toName, model.SortKind)
+	if err != nil {
+		return exitBroken, err
+	}
+	reached := func(k model.QName) bool { return world.Compatible(m.w, k, to.Q) }
+	// Find the length of the shortest path, then each path of that length.
+	var paths [][]string
+	frontier := [][]step{{{text: "", to: from.Q}}}
+	for depth := 0; depth < len(m.w.Kinds) && len(paths) == 0; depth++ {
+		var next [][]step
+		for _, p := range frontier {
+			last := p[len(p)-1].to
+			for _, s := range m.steps(last) {
+				if slices.ContainsFunc(p, func(o step) bool { return o.to == s.to }) {
+					continue
+				}
+				np := append(slices.Clone(p), s)
+				if reached(s.to) {
+					text := []string{from.Q.Name}
+					for _, x := range np[1:] {
+						text = append(text, x.text, x.to.Name)
+					}
+					paths = append(paths, text)
+					continue
+				}
+				next = append(next, np)
+			}
+		}
+		frontier = next
+	}
+	if m.r.json {
+		if paths == nil {
+			paths = [][]string{}
+		}
+		if err := writeJSON(m.r.out, map[string]any{"from": from.Q.Name, "to": to.Q.Name, "paths": paths}); err != nil {
+			return exitBroken, err
+		}
+	} else {
+		var lines []string
+		for _, p := range paths {
+			lines = append(lines, strings.Join(p, "  "))
+		}
+		if len(lines) == 0 {
+			lines = []string{"no links connect " + from.Q.Name + " to " + to.Q.Name}
+		}
+		if err := writeLines(m.r.out, lines); err != nil {
+			return exitBroken, err
+		}
+	}
+	if len(paths) == 0 {
+		return exitProblems, nil
+	}
+	return exitOK, nil
+}
+
+// isAReasons returns the steps that make a kind another kind: a kind that it
+// extends, or a union that lists it. It is nil when the kind is not the
+// other kind.
+func (m modelView) isAReasons(a, b model.QName) []string {
+	type node struct {
+		q   model.QName
+		why []string
+	}
+	queue := []node{{q: a}}
+	seen := []model.QName{a}
+	for len(queue) > 0 {
+		n := queue[0]
+		queue = queue[1:]
+		if n.q == b {
+			return n.why
+		}
+		var next []node
+		if e := m.w.Kinds[n.q].Extends; e != nil {
+			next = append(next, node{*e, append(slices.Clone(n.why), n.q.Name+" extends "+e.Name)})
+		}
+		for _, u := range world.Unions(m.w) {
+			if slices.Contains(u.OneOf, n.q) {
+				next = append(next, node{u.Q, append(slices.Clone(n.why), u.Q.Name+" lists "+n.q.Name)})
+			}
+		}
+		for _, x := range next {
+			if !slices.Contains(seen, x.q) {
+				seen = append(seen, x.q)
+				queue = append(queue, x)
+			}
+		}
+	}
+	return nil
+}
+
+func (m modelView) isA(aName, bName string) (int, error) {
+	a, err := m.find(aName, model.SortKind)
+	if err != nil {
+		return exitBroken, err
+	}
+	b, err := m.find(bName, model.SortKind)
+	if err != nil {
+		return exitBroken, err
+	}
+	holds := world.IsA(m.w, a.Q, b.Q)
+	why := m.isAReasons(a.Q, b.Q)
+	if m.r.json {
+		if why == nil {
+			why = []string{}
+		}
+		if err := writeJSON(m.r.out, map[string]any{"kind": a.Q.Name, "isA": b.Q.Name, "holds": holds, "because": why}); err != nil {
+			return exitBroken, err
+		}
+	} else {
+		line := "no: nothing makes " + article(a.Q.Name) + " " + article(b.Q.Name)
+		switch {
+		case holds && a.Q == b.Q:
+			line = "yes: it is the same kind"
+		case holds:
+			line = "yes: " + strings.Join(why, ", and ")
+		}
+		if err := writeLines(m.r.out, []string{line}); err != nil {
+			return exitBroken, err
+		}
+	}
+	if !holds {
+		return exitProblems, nil
+	}
+	return exitOK, nil
+}
+
+func (m modelView) rules() error {
+	var rows [][]string
+	type jsonRule struct {
+		Name  string `json:"name"`
+		Sort  string `json:"sort"`
+		Says  string `json:"says,omitzero"`
+		Kind  string `json:"kind,omitzero"`
+		Link  string `json:"link,omitzero"`
+		Count string `json:"count,omitzero"`
+	}
+	var js []jsonRule
+	for _, q := range m.definedOf(model.SortConstraint) {
+		says := strings.TrimSpace(m.w.Statements[q].Says)
+		rows = append(rows, []string{q.Name, says})
+		js = append(js, jsonRule{Name: q.Name, Sort: string(model.SortConstraint), Says: says})
+	}
+	for _, q := range m.definedOf(model.SortKind) {
+		for _, c := range m.w.Kinds[q].Links {
+			rows = append(rows, []string{q.Name + ": " + c.Name, c.Text()})
+			js = append(js, jsonRule{Name: q.Name + "." + c.Name, Sort: "count", Kind: q.Name, Link: c.Name, Count: c.Text()})
+		}
+	}
+	if m.r.json {
+		if js == nil {
+			js = []jsonRule{}
+		}
+		return writeJSON(m.r.out, map[string]any{"rules": js})
+	}
+	if len(rows) == 0 {
+		return writeLines(m.r.out, []string{"no constraints and no link counts"})
+	}
+	return writeLines(m.r.out, table(rows, 3))
+}
+
+func (m modelView) exports() error {
+	e := m.root().Manifest.Exports
+	if m.r.json {
+		orEmpty := func(s []string) []string {
+			if s == nil {
+				return []string{}
+			}
+			return s
+		}
+		return writeJSON(m.r.out, map[string]any{"kinds": orEmpty(e.Kinds), "links": orEmpty(e.Links), "valueTypes": orEmpty(e.ValueTypes)})
+	}
+	var rows [][]string
+	for _, g := range []struct {
+		key   string
+		names []string
+	}{{"kinds:", e.Kinds}, {"links:", e.Links}, {"valueTypes:", e.ValueTypes}} {
+		if len(g.names) > 0 {
+			rows = append(rows, []string{g.key, strings.Join(g.names, ", ")})
+		}
+	}
+	if len(rows) == 0 {
+		return writeLines(m.r.out, []string{"exports nothing"})
+	}
+	return writeLines(m.r.out, table(rows, 2))
+}
+
+// uses returns the names that the files of the root package import from
+// another package, in the order of the files.
+func (m modelView) uses(pkg string) ([]string, error) {
+	root := m.root()
+	var out []string
+	for _, path := range slices.Concat(root.Files, root.Examples, root.Tests) {
+		f, ok := m.l.Files[path]
+		if !ok {
+			read, _, err := source.ReadFile(path)
+			if err != nil {
+				return nil, err
+			}
+			f = read
+		}
+		for _, imp := range f.Imports {
+			if imp.From != "pkg:"+pkg {
+				continue
+			}
+			for _, u := range imp.Uses {
+				if !slices.Contains(out, u.Name) {
+					out = append(out, u.Name)
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
+func (m modelView) deps() (int, error) {
+	man := m.root().Manifest
+	type jsonDep struct {
+		Package string   `json:"package"`
+		Range   string   `json:"range"`
+		Uses    []string `json:"uses"`
+	}
+	deps := []jsonDep{}
+	for _, name := range sortedNames(man.DependsOn) {
+		uses, err := m.uses(name)
+		if err != nil {
+			return exitBroken, err
+		}
+		if uses == nil {
+			uses = []string{}
+		}
+		deps = append(deps, jsonDep{Package: name, Range: man.DependsOn[name], Uses: uses})
+	}
+	if m.r.json {
+		return exitOK, writeJSON(m.r.out, map[string]any{"dependsOn": deps})
+	}
+	if len(deps) == 0 {
+		return exitOK, writeLines(m.r.out, []string{"depends on no package"})
+	}
+	rows := make([][]string, 0, len(deps))
+	for _, d := range deps {
+		uses := "uses nothing"
+		if len(d.Uses) > 0 {
+			uses = "uses " + strings.Join(d.Uses, ", ")
+		}
+		rows = append(rows, []string{d.Package + " " + d.Range, uses})
+	}
+	return exitOK, writeLines(m.r.out, table(rows, 3))
+}

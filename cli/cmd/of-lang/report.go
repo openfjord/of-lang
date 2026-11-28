@@ -8,6 +8,7 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/openfjord/of-lang/cli/internal/diag"
 	"github.com/openfjord/of-lang/cli/internal/engine"
@@ -198,33 +199,34 @@ func (r reporter) explanation(w model.World, g engine.Graph, f engine.Fact) erro
 		return writeJSON(r.out, e)
 	}
 	var lines []string
-	var walk func(e jsonExplanation, depth int)
-	walk = func(e jsonExplanation, depth int) {
+	var walk func(e jsonExplanation, depth int, top bool)
+	walk = func(e jsonExplanation, depth int, top bool) {
 		pad := strings.Repeat("  ", depth)
-		head := pad + e.Fact.Sentence
+		lines = append(lines, pad+e.Fact.Sentence)
+		by := ""
 		switch {
 		case e.Derivative != "":
-			head += "  (derivative " + e.Derivative + ")"
-		case e.At != "" && e.Reason == string(engine.ReasonDefault):
-			head += "  (default at " + e.At + ")"
-		case e.At != "":
-			head += "  (written at " + e.At + ")"
-		default:
-			head += "  (" + e.Reason + ")"
+			by = "by " + e.Derivative
+		case e.Reason == string(engine.ReasonUnder), e.Reason == string(engine.ReasonChains):
+			by = "by " + e.Reason
+		case e.Reason == string(engine.ReasonDefault):
+			by = "by the default of its field"
+		case top && e.At != "":
+			lines = append(lines, pad+"  written at "+e.At)
 		}
-		lines = append(lines, head)
-		if e.Derivative != "" {
-			lines = append(lines, pad+"  "+strings.TrimSpace(e.Says))
-			lines = append(lines, pad+"  with "+engine.BindingsText(e.Bindings))
-			if len(e.Because) > 0 {
-				lines = append(lines, pad+"  because:")
-			}
+		if by == "" {
+			return
 		}
+		if len(e.Because) == 0 {
+			lines = append(lines, pad+"  "+by)
+			return
+		}
+		lines = append(lines, pad+"  "+by+", because:")
 		for _, c := range e.Because {
-			walk(c, depth+2)
+			walk(c, depth+2, false)
 		}
 	}
-	walk(e, 0)
+	walk(e, 0, true)
 	return writeLines(r.out, lines)
 }
 
@@ -314,6 +316,77 @@ func (r reporter) diff(w model.World, a, b engine.Result) error {
 	return writeLines(r.out, lines)
 }
 
+// table lines up rows of cells: each column but the last is as wide as its
+// widest cell, or as the column's minimum in mins, and then gap spaces.
+func table(rows [][]string, gap int, mins ...int) []string {
+	var widths []int
+	for _, row := range rows {
+		for i, cell := range row {
+			for len(widths) <= i {
+				w := 0
+				if len(widths) < len(mins) {
+					w = mins[len(widths)]
+				}
+				widths = append(widths, w)
+			}
+			widths[i] = max(widths[i], utf8.RuneCountInString(cell))
+		}
+	}
+	out := make([]string, 0, len(rows))
+	for _, row := range rows {
+		var b strings.Builder
+		for i, cell := range row {
+			b.WriteString(cell)
+			if i < len(row)-1 {
+				b.WriteString(strings.Repeat(" ", widths[i]-utf8.RuneCountInString(cell)+gap))
+			}
+		}
+		out = append(out, strings.TrimRight(b.String(), " "))
+	}
+	return out
+}
+
+// plural counts things: "1 test", "2 tests", or "none" for zero when none is
+// set.
+func plural(n int, one string, none string) string {
+	switch {
+	case n == 0 && none != "":
+		return none
+	case n == 1:
+		return "1 " + one
+	default:
+		return fmt.Sprintf("%d %ss", n, one)
+	}
+}
+
+// joinAnd joins words with commas and a last "and".
+func joinAnd(words []string) string {
+	switch len(words) {
+	case 0:
+		return ""
+	case 1:
+		return words[0]
+	default:
+		return strings.Join(words[:len(words)-1], ", ") + " and " + words[len(words)-1]
+	}
+}
+
+// passText tells what a test or question that passed showed.
+func passText(o suite.Outcome) string {
+	switch {
+	case o.Sort == string(model.SortQuestion):
+		return "answer matches"
+	case len(o.Rejected) > 0 && (len(o.Derived)+len(o.NotDerived) > 0 || o.Terms):
+		return "rejected by " + joinAnd(o.Rejected) + ", and derived as expected"
+	case len(o.Rejected) > 0:
+		return "rejected by " + joinAnd(o.Rejected) + ", as expected"
+	case len(o.Derived)+len(o.NotDerived) > 0 || o.Terms:
+		return "derived as expected"
+	default:
+		return "nothing rejected, as expected"
+	}
+}
+
 func (r reporter) tests(outcomes []suite.Outcome) error {
 	if r.json {
 		if outcomes == nil {
@@ -321,19 +394,154 @@ func (r reporter) tests(outcomes []suite.Outcome) error {
 		}
 		return writeJSON(r.out, map[string]any{"tests": outcomes})
 	}
-	var lines []string
+	var rows [][]string
+	var more [][]string
 	failed := 0
 	for _, o := range outcomes {
-		status := "pass"
-		if !suite.Passed(o) {
-			status = "FAIL"
-			failed++
+		if suite.Passed(o) {
+			rows = append(rows, []string{"✓ " + o.Name, passText(o)})
+			more = append(more, nil)
+			continue
 		}
-		lines = append(lines, fmt.Sprintf("%s  %s %s  (%s)", status, strings.ToLower(o.Sort), o.Name, o.File))
-		for _, f := range o.Failures {
-			lines = append(lines, "      "+f)
+		failed++
+		rows = append(rows, []string{"✗ " + o.Name, o.Failures[0]})
+		more = append(more, o.Failures[1:])
+	}
+	lines := table(rows, 3)
+	width := 0
+	for _, row := range rows {
+		width = max(width, utf8.RuneCountInString(row[0]))
+	}
+	var all []string
+	for i, line := range lines {
+		all = append(all, line)
+		for _, f := range more[i] {
+			all = append(all, strings.Repeat(" ", width+3)+f)
 		}
 	}
-	lines = append(lines, fmt.Sprintf("%d passed, %d failed", len(outcomes)-failed, failed))
+	all = append(all, fmt.Sprintf("%d passed, %d failed", len(outcomes)-failed, failed))
+	return writeLines(r.out, all)
+}
+
+func (r reporter) answer(o suite.Outcome) error {
+	if r.json {
+		return writeJSON(r.out, map[string]any{"question": o.Name, "asks": o.Says, "answers": o.Answers})
+	}
+	lines := []string{o.Says}
+	for _, a := range o.Answers {
+		ids := strings.Join(a.IDs, ", ")
+		if ids == "" {
+			ids = "nothing"
+		}
+		lines = append(lines, "  "+a.Var+": "+ids)
+	}
 	return writeLines(r.out, lines)
+}
+
+// ruleCoverage is how the tests cover one constraint or derivative.
+type ruleCoverage struct {
+	Rule string `json:"rule"`
+	Sort string `json:"sort"`
+	// For a constraint: the tests that expect it to break, and the tests
+	// with facts that it looks at and lets pass.
+	BrokenBy []string `json:"brokenBy,omitzero"`
+	PassedBy []string `json:"passedBy,omitzero"`
+	// For a derivative: the tests that expect what it derives, the tests
+	// that expect it not to be derived, and the questions that ask about it.
+	DerivedBy    []string `json:"derivedBy,omitzero"`
+	NotDerivedBy []string `json:"notDerivedBy,omitzero"`
+	AskedBy      []string `json:"askedBy,omitzero"`
+}
+
+// coverageOf tells, for each constraint and derivative of the root package,
+// which tests and questions cover it.
+func coverageOf(w model.World, outcomes []suite.Outcome) []ruleCoverage {
+	var out []ruleCoverage
+	for _, q := range w.Order {
+		if q.Pkg != w.Root {
+			continue
+		}
+		st := w.Statements[q]
+		c := ruleCoverage{Rule: q.Name, Sort: string(st.Sort)}
+		for _, o := range outcomes {
+			switch {
+			case st.Sort == model.SortConstraint && o.Sort == string(model.SortTest):
+				if slices.Contains(o.Rejected, q.Name) {
+					c.BrokenBy = append(c.BrokenBy, o.Name)
+				} else if len(o.Rejected) == 0 && o.Facts != nil && looksAt(w, *o.Facts, st) {
+					c.PassedBy = append(c.PassedBy, o.Name)
+				}
+			case st.Sort == model.SortDerivative && o.Sort == string(model.SortTest):
+				if slices.ContainsFunc(o.Derived, func(f engine.Fact) bool { return derives(st, f) }) {
+					c.DerivedBy = append(c.DerivedBy, o.Name)
+				}
+				if slices.ContainsFunc(o.NotDerived, func(f engine.Fact) bool { return derives(st, f) }) {
+					c.NotDerivedBy = append(c.NotDerivedBy, o.Name)
+				}
+			case st.Sort == model.SortDerivative:
+				if slices.ContainsFunc(st.Derive, func(d model.Derivation) bool {
+					return slices.Contains(o.Uses, d.Link) || slices.Contains(o.Uses, d.Kind)
+				}) {
+					c.AskedBy = append(c.AskedBy, o.Name)
+				}
+			}
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// looksAt says whether the match of a constraint, without its filter and
+// unless, finds something in a set of facts: the constraint looks at them.
+func looksAt(w model.World, g engine.Graph, st model.Statement) bool {
+	b := st.Match
+	b.Filter = nil
+	return len(engine.Find(w, g, b, nil, false)) > 0
+}
+
+// derives says whether a derivative can derive a fact: one of its derive
+// items adds that link, that kind or that field.
+func derives(st model.Statement, f engine.Fact) bool {
+	return slices.ContainsFunc(st.Derive, func(d model.Derivation) bool {
+		switch {
+		case d.Type == model.DeriveLink && f.Type == engine.FactLink:
+			return d.Link == f.Edge.Link
+		case d.Type == model.DeriveKind && f.Type == engine.FactKind:
+			return d.Kind == f.Kind
+		case d.Type == model.DeriveField && f.Type == engine.FactField:
+			return d.Field == f.Field
+		default:
+			return false
+		}
+	})
+}
+
+func (r reporter) coverage(w model.World, _ [][]model.QName, outcomes []suite.Outcome) error {
+	cs := coverageOf(w, outcomes)
+	if r.json {
+		if cs == nil {
+			cs = []ruleCoverage{}
+		}
+		return writeJSON(r.out, map[string]any{"rules": cs})
+	}
+	rows := make([][]string, 0, len(cs))
+	for _, c := range cs {
+		var text string
+		switch {
+		case c.Sort == string(model.SortConstraint) && len(c.BrokenBy)+len(c.PassedBy) > 0:
+			text = "broken by " + plural(len(c.BrokenBy), "test", "none") + ", passed by " + plural(len(c.PassedBy), "test", "none")
+		case c.Sort == string(model.SortDerivative) && len(c.DerivedBy)+len(c.NotDerivedBy)+len(c.AskedBy) > 0:
+			text = "derived by " + plural(len(c.DerivedBy), "test", "none") + ", not derived by " + plural(len(c.NotDerivedBy), "test", "none")
+			if len(c.AskedBy) > 0 {
+				text += ", asked about by " + plural(len(c.AskedBy), "question", "")
+			}
+		default:
+			text = "no tests"
+		}
+		rows = append(rows, []string{c.Rule, text})
+	}
+	if len(rows) == 0 {
+		return writeLines(r.out, []string{"no constraints and no derivatives"})
+	}
+	return writeLines(r.out, table(rows, 3))
 }

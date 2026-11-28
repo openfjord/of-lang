@@ -15,7 +15,7 @@ const example = "../../../examples/library"
 func runTool(t *testing.T, args ...string) (int, string) {
 	t.Helper()
 	var out bytes.Buffer
-	code, err := run(args, &out)
+	code, err := run(args, strings.NewReader(""), &out)
 	if err != nil {
 		t.Fatalf("of-lang %s: %v", strings.Join(args, " "), err)
 	}
