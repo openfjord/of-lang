@@ -1,0 +1,44 @@
+import:
+  - from: file:../../defs/service.of.yaml
+    use: [Service, dependsOn]
+
+onlyCheckoutDependsOnMoreThanTwoServices:
+  is: Test
+  says: Only the checkout service depends on more than two services.
+  facts:
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+      links:
+        dependsOn: [service/orders, service/search, service/database]
+    - name: service/orders
+      kind: Service
+      fields:
+        name: orders
+      links:
+        dependsOn: [service/search, service/database]
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+    - name: service/database
+      kind: Service
+      fields:
+        name: database
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+
+        filter:
+          - count:
+              match:
+                - link: dependsOn
+                  from: $service
+                  to:   Service
+
+            is above:
+              value: 2
+        are:
+          - $service: service/checkout

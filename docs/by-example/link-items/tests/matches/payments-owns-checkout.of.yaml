@@ -1,0 +1,37 @@
+import:
+  - from: file:../../defs/product.of.yaml
+    use: [Service, Team, ownedBy]
+
+paymentsOwnsCheckout:
+  is: Test
+  says: The payments team owns the checkout service.
+  facts:
+    - name: team/payments
+      kind: Team
+      fields:
+        name: payments
+    - name: team/discovery
+      kind: Team
+      fields:
+        name: discovery
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+      links:
+        ownedBy: team/payments
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+          - kind: { name: Team, as: $team }
+
+          - link: ownedBy
+            from: $service
+            to:   $team
+        are:
+          - { $service: service/checkout, $team: team/payments }

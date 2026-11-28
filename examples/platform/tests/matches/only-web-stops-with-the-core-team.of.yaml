@@ -1,0 +1,98 @@
+import:
+  - from: pkg:@acme/org
+    use: [Team]
+  - from: file:../../defs/team.of.yaml
+    use: [dependsOnTeam]
+  - from: file:../../defs/service.of.yaml
+    use: [Service, PublicService, ownedBy, dependsOn, readsTable, writesTable]
+  - from: file:../../defs/table.of.yaml
+    use: [Table, DataClass, holdsData]
+  - from: file:../../defs/privacy.of.yaml
+    use: [declaresData]
+
+onlyWebStopsWithTheCoreTeam:
+  is: Test
+  says: Only the web team has services that cannot all work when the services of the core team stop.
+  facts:
+    - name: team/web
+      kind: Team
+      fields:
+        name: web
+    - name: team/core
+      kind: Team
+      fields:
+        name: core
+    - name: data/personal
+      kind: DataClass
+      fields:
+        name: personal
+    - name: data/payment
+      kind: DataClass
+      fields:
+        name: payment
+    - name: table/customers
+      kind: Table
+      fields:
+        name: customers
+      links:
+        holdsData: data/personal
+    - name: table/payments
+      kind: Table
+      fields:
+        name: payments
+      links:
+        holdsData: data/payment
+    - name: table/products
+      kind: Table
+      fields:
+        name: products
+    - name: service/accounts
+      kind: Service
+      fields:
+        name: accounts
+        repository: https://code.example.com/accounts
+      links:
+        ownedBy: team/core
+        readsTable: table/customers
+    - name: service/catalog
+      kind: Service
+      fields:
+        name: catalog
+        repository: https://code.example.com/catalog
+      links:
+        ownedBy: team/core
+        readsTable: table/products
+    - name: service/checkout
+      kind: PublicService
+      fields:
+        name: checkout
+        repository: https://code.example.com/checkout
+        availability: 99.9
+      links:
+        ownedBy: team/web
+        dependsOn: [service/catalog, service/accounts]
+        writesTable: table/payments
+        declaresData: [data/personal, data/payment]
+    - name: service/search
+      kind: PublicService
+      fields:
+        name: search
+        repository: https://code.example.com/search
+        availability: 99.5
+      links:
+        ownedBy: team/web
+        dependsOn: service/catalog
+  expect:
+    matches:
+      - match:
+          - kind: { name: Team, as: $team }
+          - kind: { name: Team, as: $other }
+          - link: dependsOnTeam
+            from: $team
+            to:   $other
+        filter:
+          - node: $other
+            equals:
+              value: team/core
+        are:
+          - { $team: team/web, $other: team/core }

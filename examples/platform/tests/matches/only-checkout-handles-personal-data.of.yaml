@@ -1,0 +1,96 @@
+import:
+  - from: file:../../defs/service.of.yaml
+    use: [PublicService, Service, ownedBy, dependsOn, readsTable, writesTable]
+  - from: file:../../defs/table.of.yaml
+    use: [DataClass, Table, holdsData]
+  - from: file:../../defs/privacy.of.yaml
+    use: [handlesData, declaresData]
+  - from: pkg:@acme/org
+    use: [Team]
+
+onlyCheckoutHandlesPersonalData:
+  is: Test
+  says: Only the checkout service is a public service that handles personal data.
+  facts:
+    - name: team/web
+      kind: Team
+      fields:
+        name: web
+    - name: team/core
+      kind: Team
+      fields:
+        name: core
+    - name: data/personal
+      kind: DataClass
+      fields:
+        name: personal
+    - name: data/payment
+      kind: DataClass
+      fields:
+        name: payment
+    - name: table/customers
+      kind: Table
+      fields:
+        name: customers
+      links:
+        holdsData: data/personal
+    - name: table/payments
+      kind: Table
+      fields:
+        name: payments
+      links:
+        holdsData: data/payment
+    - name: table/products
+      kind: Table
+      fields:
+        name: products
+    - name: service/accounts
+      kind: Service
+      fields:
+        name: accounts
+        repository: https://code.example.com/accounts
+      links:
+        ownedBy: team/core
+        readsTable: table/customers
+    - name: service/catalog
+      kind: Service
+      fields:
+        name: catalog
+        repository: https://code.example.com/catalog
+      links:
+        ownedBy: team/core
+        readsTable: table/products
+    - name: service/checkout
+      kind: PublicService
+      fields:
+        name: checkout
+        repository: https://code.example.com/checkout
+        availability: 99.9
+      links:
+        ownedBy: team/web
+        dependsOn: [service/catalog, service/accounts]
+        writesTable: table/payments
+        declaresData: [data/personal, data/payment]
+    - name: service/search
+      kind: PublicService
+      fields:
+        name: search
+        repository: https://code.example.com/search
+        availability: 99.5
+      links:
+        ownedBy: team/web
+        dependsOn: service/catalog
+  expect:
+    matches:
+      - match:
+          - kind: { name: PublicService, as: $service }
+          - kind: { name: DataClass, as: $data }
+          - link: handlesData
+            from: $service
+            to:   $data
+        filter:
+          - node: $data
+            equals:
+              value: data/personal
+        are:
+          - { $service: service/checkout, $data: data/personal }

@@ -1,0 +1,33 @@
+import:
+  - from: file:../../defs/job.of.yaml
+    use: [Job]
+
+onlyTheReportCanRunIntoItsNextStart:
+  is: Test
+  says: Only the report job can run for longer than the time between two starts.
+  facts:
+    - name: job/backup
+      kind: Job
+      fields:
+        name: backup
+        everyMinutes: 1440
+        timeoutMinutes: 120
+    - name: job/report
+      kind: Job
+      fields:
+        name: report
+        everyMinutes: 15
+        timeoutMinutes: 30
+  expect:
+    matches:
+      - match:
+          - kind: { name: Job, as: $job }
+        filter:
+          - node: $job
+            field: timeoutMinutes
+            is above:
+              same as:
+                node: $job
+                field: everyMinutes
+        are:
+          - $job: job/report

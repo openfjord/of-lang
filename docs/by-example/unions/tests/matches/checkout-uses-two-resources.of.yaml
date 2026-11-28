@@ -1,0 +1,37 @@
+import:
+  - from: file:../../defs/resource.of.yaml
+    use: [Service, Resource, usesResource, Table]
+
+checkoutUsesTwoResources:
+  is: Test
+  says: The checkout service uses the orders service and the customers table. Each is a resource.
+  facts:
+    - name: table/customers
+      kind: Table
+      fields:
+        name: customers
+    - name: service/orders
+      kind: Service
+      fields:
+        name: orders
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+      links:
+        usesResource: [service/orders, table/customers]
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+          - kind: { name: Resource, as: $resource }
+          - link: usesResource
+            from: $service
+            to:   $resource
+        filter:
+          - node: $service
+            equals:
+              value: service/checkout
+        are:
+          - { $service: service/checkout, $resource: service/orders }
+          - { $service: service/checkout, $resource: table/customers }

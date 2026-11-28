@@ -25,7 +25,8 @@ declaresData:
   definition: The privacy notice names the data class next to the service.
 
 dataFromTable:
-  is: Derivative
+  is: Rule
+  type: derivative
   tags: [privacy]
   says: A service handles each data class that one of its tables holds.
   match:
@@ -44,7 +45,8 @@ dataFromTable:
       to:   $data
 
 dataFromService:
-  is: Derivative
+  is: Rule
+  type: derivative
   tags: [privacy]
   says: A service that depends on a second service handles each data class that the second service handles.
   match:
@@ -63,7 +65,8 @@ dataFromService:
       to:   $data
 
 publicServiceDeclaresItsData:
-  is: Constraint
+  is: Rule
+  type: constraint
   tags: [privacy]
   says: >
     The privacy notice must name each data class that an active public

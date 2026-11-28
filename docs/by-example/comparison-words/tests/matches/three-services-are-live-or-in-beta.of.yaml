@@ -1,0 +1,43 @@
+import:
+  - from: file:../../defs/service.of.yaml
+    use: [Service, PublicService]
+
+threeServicesAreLiveOrInBeta:
+  is: Test
+  says: The orders, checkout and search services are live or in beta.
+  facts:
+    - name: service/orders
+      kind: Service
+      fields:
+        name: orders
+        stage: live
+        onCall: payments
+    - name: service/reports
+      kind: Service
+      fields:
+        name: reports
+        stage: retired
+    - name: service/checkout
+      kind: PublicService
+      fields:
+        name: checkout
+        stage: beta
+        onCall: payments
+    - name: service/search
+      kind: PublicService
+      fields:
+        name: search
+        stage: live
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+        filter:
+          - node: $service
+            field: stage
+            is one of:
+              values: [live, beta]
+        are:
+          - $service: service/orders
+          - $service: service/checkout
+          - $service: service/search

@@ -1,0 +1,35 @@
+import:
+  - from: file:../../defs/service.of.yaml
+    use: [Service]
+
+onlyCheckoutHasPaymentsOnCall:
+  is: Test
+  says: Only the checkout service has the payments team on call.
+  facts:
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+        onCall:
+          team: payments
+          phone: "+31 20 555 0100"
+        ports: [8443, 9090]
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+        onCall:
+          team: discovery
+        ports: [8080]
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+        filter:
+          - node: $service
+            field: onCall
+            part: team
+            equals:
+              value: payments
+        are:
+          - $service: service/checkout

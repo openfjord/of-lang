@@ -1,0 +1,29 @@
+import:
+  - from: file:../../defs/table.of.yaml
+    use: [Table]
+
+onlyCustomersIsConfidential:
+  is: Test
+  says: Only the customers table is confidential.
+  facts:
+    - name: table/products
+      kind: Table
+      fields:
+        name: products
+        sensitivity: public
+    - name: table/customers
+      kind: Table
+      fields:
+        name: customers
+        sensitivity: confidential
+  expect:
+    matches:
+      - match:
+          - kind: { name: Table, as: $table }
+        filter:
+          - node: $table
+            field: sensitivity
+            equals:
+              value: confidential
+        are:
+          - $table: table/customers

@@ -1,0 +1,50 @@
+import:
+  - from: file:../../defs/product.of.yaml
+    use: [Service, Table, readsTable]
+
+onlyCheckoutReadsPersonalData:
+  is: Test
+  says: Only the checkout service reads a table that holds personal data.
+  facts:
+    - name: table/products
+      kind: Table
+      fields:
+        name: products
+        personalData: false
+    - name: table/customers
+      kind: Table
+      fields:
+        name: customers
+        personalData: true
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+      links:
+        readsTable: table/products
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+      links:
+        readsTable: [table/products, table/customers]
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+
+        filter:
+          - at least one:
+              match:
+                - kind: { name: Table, as: $table }
+                - link: readsTable
+                  from: $service
+                  to:   $table
+
+              filter:
+                - node: $table
+                  field: personalData
+                  equals:
+                    value: true
+        are:
+          - $service: service/checkout

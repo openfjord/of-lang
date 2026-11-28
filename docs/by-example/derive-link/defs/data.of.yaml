@@ -32,7 +32,8 @@ handlesData:
   definition: Data of the data class passes through the service.
 
 dataFromTable:
-  is: Derivative
+  is: Rule
+  type: derivative
   says: A service handles each data class that one of the tables it reads holds.
 
   match:

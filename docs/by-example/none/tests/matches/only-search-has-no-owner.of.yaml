@@ -1,0 +1,35 @@
+import:
+  - from: file:../../defs/product.of.yaml
+    use: [Service, Team, ownedBy]
+
+onlySearchHasNoOwner:
+  is: Test
+  says: Only the search service has no owner.
+  facts:
+    - name: team/payments
+      kind: Team
+      fields:
+        name: payments
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+      links:
+        ownedBy: team/payments
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+
+        filter:
+          - none:
+              match:
+                - link: ownedBy
+                  from: $service
+                  to:   Team
+        are:
+          - $service: service/search

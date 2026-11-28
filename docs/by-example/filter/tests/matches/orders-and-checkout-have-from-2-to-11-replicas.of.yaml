@@ -1,0 +1,41 @@
+import:
+  - from: file:../../defs/service.of.yaml
+    use: [Service]
+
+ordersAndCheckoutHaveFrom2To11Replicas:
+  is: Test
+  says: The orders service and the checkout service have 2 or more replicas, but fewer than 12.
+  facts:
+    - name: service/orders
+      kind: Service
+      fields:
+        name: orders
+        replicas: 2
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+        replicas: 4
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+        replicas: 12
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+
+        filter:
+          - node: $service
+            field: replicas
+            is at least:
+              value: 2
+
+          - node: $service
+            field: replicas
+            is below:
+              value: 12
+        are:
+          - $service: service/orders
+          - $service: service/checkout

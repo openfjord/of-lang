@@ -1,0 +1,25 @@
+import:
+  - from: file:../../defs/service.of.yaml
+    use: [Service, Team, ownedBy]
+
+onlyCheckoutHasAnOwner:
+  is: Test
+  says: Only the checkout service has an owner.
+  facts:
+    - name: team/payments
+      kind: Team
+    - name: service/checkout
+      kind: Service
+      links:
+        ownedBy: team/payments
+    - name: service/search
+      kind: Service
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+          - link: ownedBy
+            from: $service
+            to:   Team
+        are:
+          - $service: service/checkout

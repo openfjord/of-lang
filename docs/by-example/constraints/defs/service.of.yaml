@@ -8,7 +8,8 @@ Service:
       type: integer
 
 serviceStaysInBudget:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: A service does not cost more than its budget.
 
   match:

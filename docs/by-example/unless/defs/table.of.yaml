@@ -8,7 +8,8 @@ Table:
       type: boolean
 
 tableDeletesOldRows:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: >
     A table keeps a row for 90 days or less, unless the law requires the
     company to keep its rows.

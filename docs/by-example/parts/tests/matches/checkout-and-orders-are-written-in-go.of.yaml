@@ -1,0 +1,41 @@
+import:
+  - from: file:../../defs/service.of.yaml
+    use: [Service]
+
+checkoutAndOrdersAreWrittenInGo:
+  is: Test
+  says: The checkout service and the orders service are written in Go.
+  facts:
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+        runtime:
+          language: go
+          version: "1.24"
+    - name: service/orders
+      kind: Service
+      fields:
+        name: orders
+        runtime:
+          language: go
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+        runtime:
+          language: python
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+
+        filter:
+          - node: $service
+            field: runtime
+            part: language
+            equals:
+              value: go
+        are:
+          - $service: service/checkout
+          - $service: service/orders

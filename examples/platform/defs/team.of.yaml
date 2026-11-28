@@ -12,7 +12,8 @@ dependsOnTeam:
   definition: The services of the first team cannot all work when the services of the second team stop.
 
 teamDependsOnTeam:
-  is: Derivative
+  is: Rule
+  type: derivative
   says: >
     A team depends on each different team that owns a service that one of
     its own services depends on.

@@ -1,0 +1,35 @@
+import:
+  - from: file:../../defs/service.of.yaml
+    use: [Service]
+
+onlyTheDatabaseHasFixedReplicas:
+  is: Test
+  says: Only the database service has a fixed number of replicas.
+  facts:
+    - name: service/database
+      kind: Service
+      fields:
+        name: database
+        scaling:
+          variant: fixed
+          replicas: 3
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+        scaling:
+          variant: automatic
+          minReplicas: 2
+          maxReplicas: 10
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+        filter:
+          - node: $service
+            field: scaling
+            part: variant
+            equals:
+              value: fixed
+        are:
+          - $service: service/database

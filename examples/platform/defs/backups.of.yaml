@@ -75,7 +75,8 @@ storedIn:
   definition: The platform keeps the backup in the region until the day to delete it.
 
 backupInAllowedRegion:
-  is: Constraint
+  is: Rule
+  type: constraint
   tags: [backups]
   says: The platform keeps each backup in a region that allows data of its sensitivity.
   match:
@@ -94,7 +95,8 @@ backupInAllowedRegion:
   message: "{$backup} must be in a region that allows sensitivity {$backup: sensitivity}, but {$region} allows at most sensitivity {$region: maxSensitivity}."
 
 deleteOnAfterMadeOn:
-  is: Constraint
+  is: Rule
+  type: constraint
   tags: [backups]
   says: The day to delete a backup is on or after the day that the platform made it.
   match:

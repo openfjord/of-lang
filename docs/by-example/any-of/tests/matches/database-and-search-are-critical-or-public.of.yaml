@@ -1,0 +1,40 @@
+import:
+  - from: file:../../defs/service.of.yaml
+    use: [Service, PublicService]
+
+databaseAndSearchAreCriticalOrPublic:
+  is: Test
+  says: The database service is critical, and the search service is a public service.
+  facts:
+    - name: service/database
+      kind: Service
+      fields:
+        name: database
+        tier: critical
+    - name: service/search
+      kind: PublicService
+      fields:
+        name: search
+        tier: standard
+    - name: service/reports
+      kind: Service
+      fields:
+        name: reports
+        tier: standard
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+
+        filter:
+          - any of:
+              - node: $service
+                field: tier
+                equals:
+                  value: critical
+
+              - node: $service
+                is a: PublicService
+        are:
+          - $service: service/database
+          - $service: service/search

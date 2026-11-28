@@ -1,0 +1,26 @@
+import:
+  - from: file:../../defs/service.of.yaml
+    use: [Service, PublicService]
+
+aPublicServiceIsAService:
+  is: Test
+  says: The facts hold a service and a public service. Each of them is a service.
+  facts:
+    - name: service/orders
+      kind: Service
+      fields:
+        name: orders
+        port: 8080
+    - name: service/checkout
+      kind: PublicService
+      fields:
+        name: checkout
+        port: 8443
+        domain: checkout.example.com
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+        are:
+          - $service: service/orders
+          - $service: service/checkout

@@ -1,0 +1,46 @@
+import:
+  - from: file:../../defs/service.of.yaml
+    use: [Service, dependsOn]
+
+checkoutAndOrdersNeedTheDatabase:
+  is: Test
+  says: The checkout service and the orders service depend on the database, directly or through other services.
+  facts:
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+      links:
+        dependsOn: service/orders
+    - name: service/orders
+      kind: Service
+      fields:
+        name: orders
+      links:
+        dependsOn: service/database
+    - name: service/database
+      kind: Service
+      fields:
+        name: database
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+          - kind: { name: Service, as: $other }
+
+          - link: dependsOn
+            from: $service
+            to:   $other
+            repeated: true
+
+        filter:
+          - node: $other
+            equals:
+              value: service/database
+        are:
+          - { $service: service/checkout, $other: service/database }
+          - { $service: service/orders, $other: service/database }

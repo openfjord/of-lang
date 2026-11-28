@@ -1,0 +1,27 @@
+import:
+  - from: file:../../defs/product.of.yaml
+    use: [Service, Team]
+
+checkoutAndSearchAreServices:
+  is: Test
+  says: The facts hold two services and a team. The services are checkout and search.
+  facts:
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+    - name: team/payments
+      kind: Team
+      fields:
+        name: payments
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+        are:
+          - $service: service/checkout
+          - $service: service/search

@@ -1,0 +1,28 @@
+import:
+  - from: file:../../defs/service.of.yaml
+    use: [Service]
+
+onlySearchIsStandard:
+  is: Test
+  says: Only the search service is standard.
+  facts:
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+        tier: critical
+  expect:
+    matches:
+      - match:
+          - kind: { name: Service, as: $service }
+        filter:
+          - node: $service
+            field: tier
+            equals:
+              value: standard
+        are:
+          - $service: service/search

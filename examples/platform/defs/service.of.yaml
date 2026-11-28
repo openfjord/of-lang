@@ -82,7 +82,8 @@ writesTable:
   under: readsTable
 
 sharedServiceFromCalls:
-  is: Derivative
+  is: Rule
+  type: derivative
   says: >
     A service that more than two services depend on, directly or through other
     services, is a shared service.
@@ -101,7 +102,8 @@ sharedServiceFromCalls:
       becomes: SharedService
 
 serviceHasOneOwner:
-  is: Constraint
+  is: Rule
+  type: constraint
   says: Exactly one team owns each service.
   match:
     - kind: { name: Service, as: $service }
