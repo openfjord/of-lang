@@ -433,9 +433,21 @@ noBooks:
       kind: Member
   expect:
     rejected: [atLeastOneBook]
+`},
+		[3]string{"tests/terms.of.yaml", "", `import:
+  - from: file:../defs/library.of.yaml
+    use: [Member, hasBorrowed]
+
+aMemberCanBorrow:
+  is: Test
+  says: A test with no facts is about terms, so the rule with no match does not check it.
+  expect:
+    derived:
+      - kind: Member
+        can have: hasBorrowed
 `})
 	code, out := runTool(t, "test", dir)
-	if code != exitOK || !strings.Contains(out, "✓ noBooks") || !strings.HasSuffix(out, "4 passed, 0 failed\n") {
+	if code != exitOK || !strings.Contains(out, "✓ noBooks") || !strings.Contains(out, "✓ aMemberCanBorrow") || !strings.HasSuffix(out, "5 passed, 0 failed\n") {
 		t.Errorf("test: exit %d, output:\n%s", code, out)
 	}
 	code, out = runTool(t, "check", filepath.Join(dir, "examples", "busy-week.of.yaml"))

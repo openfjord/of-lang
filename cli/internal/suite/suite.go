@@ -141,7 +141,13 @@ func runTest(w model.World, f facts.File, t facts.Test, res engine.Result, ds *[
 	}
 	o.Rejected = want
 	var got []string
-	for _, v := range res.Violations {
+	violations := res.Violations
+	if noFacts {
+		// A test with no facts is about terms. A constraint rule with no
+		// match would break on no facts, so the rules do not check it.
+		violations = nil
+	}
+	for _, v := range violations {
 		if !slices.Contains(got, v.Constraint.Name) {
 			got = append(got, v.Constraint.Name)
 		}
