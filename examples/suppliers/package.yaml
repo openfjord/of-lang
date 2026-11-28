@@ -1,7 +1,0 @@
-package: "@bistro/suppliers"
-version: 1.2.0
-authors:
-  - Purchasing team <purchasing@bistro.example>
-rdfNamespace: suppliers
-exports:
-  kinds: [Supplier, Ingredient]

@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const example = "../../../examples/restaurant"
+const example = "../../../examples/library"
 
 func runTool(t *testing.T, args ...string) (int, string) {
 	t.Helper()
@@ -62,59 +62,59 @@ func TestBrokenPackages(t *testing.T) {
 		name, file, old, replacement, command, want string
 	}{
 		{
-			name: "reads without to", file: "defs/recipe.of.yaml",
-			old: `reads: "{from} is made at {to}"`, replacement: `reads: "{from} is made"`,
-			command: "check", want: "recipe.of.yaml:53:3: the reads of madeAtStation must use both {from} and {to} (LK2)",
+			name: "reads without to", file: "defs/library.of.yaml",
+			old: `reads: "{from} is for the book {to}"`, replacement: `reads: "{from} is for a book"`,
+			command: "check", want: "library.of.yaml:45:3: the reads of lentBook must use both {from} and {to} (LK2)",
 		},
 		{
-			name: "garnish without milk", file: "tests/examples/allergen-through-a-sauce.of.yaml",
-			old: "    usesGarnish: ingredient/parmesan\n", replacement: "    usesGarnish: ingredient/tomatoes\n",
-			command: "test", want: "expected derived, but not: dish/margherita contains allergen/milk",
+			name: "derived fact that does not hold", file: "tests/lending-a-reference-book.of.yaml",
+			old: "  expect:\n", replacement: "  expect:\n    derived:\n      - { link: lentBook, from: loan/2, to: book/dune }\n",
+			command: "test", want: "expected derived, but not: loan/2 is for the book book/dune",
 		},
 		{
-			name: "wrong answer", file: "tests/questions/which-dishes-contain-nuts.of.yaml",
-			old: "$dish: [dish/margherita]", replacement: "$dish: [dish/marinara]",
-			command: "test", want: "$dish: expected [dish/marinara], got [dish/margherita]",
+			name: "wrong answer", file: "tests/who-has-borrowed-dune.of.yaml",
+			old: "$member: [member/ana]", replacement: "$member: [member/ben]",
+			command: "test", want: "$member: expected [member/ben], got [member/ana]",
 		},
 		{
-			name: "term that does not hold", file: "tests/terms/garnish.of.yaml",
-			old: "kind: Dish\n        is a: Recipe", replacement: "kind: Recipe\n        is a: Dish",
-			command: "test", want: "expected derived, but not: Recipe is a Dish",
+			name: "term that does not hold", file: "tests/lending-a-reference-book.of.yaml",
+			old: "  expect:\n", replacement: "  expect:\n    derived:\n      - kind: ReferenceBook\n        is a: Member\n",
+			command: "test", want: "expected derived, but not: ReferenceBook is a Member",
 		},
 		{
-			name: "names that differ only by case", file: "defs/recipe.of.yaml",
-			old: "baseRecipeFromUses:\n", replacement: "baseRecipe:\n",
-			command: "check", want: "baseRecipe differs from BaseRecipe, defined at",
+			name: "names that differ only by case", file: "defs/library.of.yaml",
+			old: "memberHasBorrowedBook:\n", replacement: "hasborrowed:\n",
+			command: "check", want: "hasBorrowed differs from hasborrowed, defined at",
 		},
 		{
-			name: "doc that does not exist", file: "defs/allergens.of.yaml",
-			old: "file:../docs/allergens.md", replacement: "file:../docs/nope.md",
-			command: "check", want: "allergens.of.yaml:9:3: ../docs/nope.md does not exist (DC3)",
+			name: "doc that does not exist", file: "defs/library.of.yaml",
+			old: "Member:\n", replacement: "LendingRules:\n  is: Doc\n  path: file:../docs/nope.md\n\nMember:\n",
+			command: "check", want: "../docs/nope.md does not exist (DC3)",
 		},
 		{
-			name: "kind that lists a kind as a doc", file: "defs/ingredient.of.yaml",
-			old: "docs: [AllergenSafety]", replacement: "docs: [Allergen]",
-			command: "check", want: "Allergen is a Kind, not a Doc (KD14)",
+			name: "kind that lists a kind as a doc", file: "defs/library.of.yaml",
+			old: "  notExamples:\n", replacement: "  docs: [Member]\n  notExamples:\n",
+			command: "check", want: "Member is a Kind, not a Doc (KD14)",
 		},
 		{
-			name: "steps that are not a URL", file: "tests/examples/base-recipe.of.yaml",
-			old: "steps: https://recipes.example.com/pesto", replacement: "steps: pesto.md",
-			command: "test", want: `steps: "pesto.md" is not a uri (from URL) (FC4)`,
+			name: "isbn that does not match its pattern", file: "tests/lending-a-reference-book.of.yaml",
+			old: `isbn: "9780000000001"`, replacement: `isbn: "978"`,
+			command: "test", want: "(FC4)",
 		},
 		{
-			name: "fact of an unknown kind", file: "tests/examples/base-recipe.of.yaml",
-			old: "kind: Station\n", replacement: "kind: Kitchen\n",
-			command: "test", want: "base-recipe.of.yaml:13:7: Kitchen is not defined in this file or imported (FL9)\n",
+			name: "fact of an unknown kind", file: "tests/lending-a-reference-book.of.yaml",
+			old: "kind: ReferenceBook\n", replacement: "kind: Atlas\n",
+			command: "test", want: "lending-a-reference-book.of.yaml:9:7: Atlas is not defined in this file or imported (FL9)\n",
 		},
 		{
-			name: "import that a definition file does not use", file: "defs/station.of.yaml",
-			old: "use: [Name]\n", replacement: "use: [Name, Minutes]\n",
-			command: "check", want: "station.of.yaml:3:17: Minutes is imported and not used (FL20)",
+			name: "import that a file of facts does not use", file: "examples/busy-week.of.yaml",
+			old: "borrowedBy]\n", replacement: "borrowedBy, sequelOf]\n",
+			command: "check", want: "busy-week.of.yaml:3:53: sequelOf is imported and not used (FL20)",
 		},
 		{
-			name: "import that a test file does not use", file: "tests/examples/batch-kept-too-warm.of.yaml",
-			old: "batchKeptColdEnough]", replacement: "batchKeptColdEnough, useByAfterArrival]",
-			command: "test", want: "useByAfterArrival is imported and not used (FL20)",
+			name: "import that a test file does not use", file: "tests/lending-a-reference-book.of.yaml",
+			old: "referenceBookIsNotLent]", replacement: "referenceBookIsNotLent, sequelsDoNotLoop]",
+			command: "test", want: "sequelsDoNotLoop is imported and not used (FL20)",
 		},
 	}
 	for _, c := range cases {
