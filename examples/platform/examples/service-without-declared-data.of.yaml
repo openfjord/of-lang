@@ -1,0 +1,54 @@
+import:
+  - from: pkg:@acme/org
+    use: [Team]
+  - from: file:../defs/service.of.yaml
+    use: [Service, PublicService, ownedBy, dependsOn, readsTable]
+  - from: file:../defs/table.of.yaml
+    use: [Table, DataClass, holdsData]
+
+team/web:
+  is: Fact
+  kind: Team
+  fields:
+    name: web
+
+team/core:
+  is: Fact
+  kind: Team
+  fields:
+    name: core
+
+data/personal:
+  is: Fact
+  kind: DataClass
+  fields:
+    name: personal
+
+table/customers:
+  is: Fact
+  kind: Table
+  fields:
+    name: customers
+  links:
+    holdsData: data/personal
+
+service/accounts:
+  is: Fact
+  kind: Service
+  fields:
+    name: accounts
+    repository: https://code.example.com/accounts
+  links:
+    ownedBy: team/core
+    readsTable: table/customers
+
+service/checkout:
+  is: Fact
+  kind: PublicService
+  fields:
+    name: checkout
+    repository: https://code.example.com/checkout
+    availability: 99.9
+  links:
+    ownedBy: team/web
+    dependsOn: service/accounts

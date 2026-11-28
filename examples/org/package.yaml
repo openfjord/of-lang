@@ -1,6 +1,7 @@
 package: "@acme/org"
 version: 1.2.0
-owner: people
+authors:
+  - People team <people@acme.example>
 rdfNamespace: org
 exports:
   kinds: [Team, Region]

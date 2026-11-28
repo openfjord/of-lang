@@ -1,0 +1,15 @@
+import:
+  - from: file:../defs/service.of.yaml
+    use: [Service]
+
+service/checkout:
+  is: Fact
+  kind: Service
+  fields:
+    replicas: 3
+
+service/search:
+  is: Fact
+  kind: Service
+  fields:
+    replicas: 0

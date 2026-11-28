@@ -5,7 +5,7 @@ import:
 whichServicesHave2OrMoreReplicasButFewerThan12:
   is: Question
   asks: Which services have 2 or more replicas, but fewer than 12?
-  given: file:../examples/three-services.of.yaml
+  given: file:../../examples/three-services.of.yaml
   match:
     - kind: { name: Service, as: $service }
 

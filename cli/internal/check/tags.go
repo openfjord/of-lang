@@ -139,7 +139,7 @@ func blockRefs(b model.Block) []model.QName {
 	for _, li := range b.Links {
 		out = append(out, li.Link)
 		for _, e := range []model.End{li.From, li.To} {
-			if e.Var == "" {
+			if e.Var == "" && e.ID == "" {
 				out = append(out, e.Kind)
 			}
 		}

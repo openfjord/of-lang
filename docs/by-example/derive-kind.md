@@ -95,17 +95,17 @@ extend the kind of the variable.
 <tr>
 <td>
 
-A test file states two services. The checkout service depends on the
+A file of facts states two services. The checkout service depends on the
 database.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/database.of.yaml
+# examples/database.of.yaml
 import:
-  - from: file:../../defs/service.of.yaml
-    use: [Service, SharedService, dependsOn]
+  - from: file:../defs/service.of.yaml
+    use: [Service, dependsOn]
 
 service/database:
   is: Fact
@@ -120,37 +120,12 @@ service/checkout:
 
 </td>
 </tr>
-<tr>
-<td>
-
-The test expects that the database becomes a shared service. No service
-depends on the checkout service, so `notDerived` expects that the checkout
-service does not.
-
-</td>
-<td>
-
-```yaml
-database:
-  is: Test
-  says: The checkout service depends on the database, so only the database is a shared service.
-  expect:
-    derived:
-      - node: service/database
-        becomes: SharedService
-    notDerived:
-      - node: service/checkout
-        becomes: SharedService
-```
-
-</td>
-</tr>
 </table>
 
 `run` shows the kind that the derivative adds:
 
 ```console
-$ of-lang run derive-kind derive-kind/tests/examples/database.of.yaml
+$ of-lang run derive-kind derive-kind/examples/database.of.yaml
 derived:
   service/database is a SharedService  (derivative sharedServiceFromUse)
 rejected:

@@ -7,8 +7,9 @@ title: Facts — The OpenFjord modeling language by example
 > Part of [the language by example](README.md).
 
 A fact tells what a thing is: its kind, its fields and its links. Facts
-occur only in the tests of a package, where they are the data for examples
-and questions.
+are the data for tests and questions. A test holds its own facts under
+`facts:`. A question reads its facts from a file of facts in the
+`examples/` folder of the package.
 
 <table>
 <tr>
@@ -51,16 +52,17 @@ readsTable:
 <tr>
 <td>
 
-Facts go in files in `tests/`. A file of facts imports each kind and each
-link that its facts use. It does not import field names.
+A file of facts goes in `examples/`. It holds only facts and an import
+block. It imports each kind and each link that its facts use. It does not
+import field names.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/one-service.of.yaml
+# examples/one-service.of.yaml
 import:
-  - from: file:../../defs/service.of.yaml
+  - from: file:../defs/service.of.yaml
     use: [Service, Table, readsTable]
 ```
 
@@ -70,7 +72,8 @@ import:
 <td>
 
 The name of the statement is the id of the fact. An id is any text, and
-usually a path. `kind` names the kind of the thing.
+usually a path. A fact under `facts:` of a test gives its id with `name`.
+`kind` names the kind of the thing.
 
 </td>
 <td>
@@ -153,33 +156,16 @@ ends.
 
 </td>
 </tr>
-<tr>
-<td>
-
-A file of facts holds exactly one test. This one expects that the package
-rejects nothing: each fact obeys its kind.
-
-</td>
-<td>
-
-```yaml
-oneService:
-  is: Test
-  says: The checkout service reads the customers table and the orders table.
-  expect:
-    rejected: []
-```
-
-</td>
-</tr>
 </table>
 
-`test` runs the test:
+`run` reads the file of facts. The facts break no rule:
 
 ```console
-$ of-lang test facts
-pass  test oneService  (facts/tests/examples/one-service.of.yaml)
-1 passed, 0 failed
+$ of-lang run facts facts/examples/one-service.of.yaml
+derived:
+  nothing
+rejected:
+  nothing
 ```
 
 More about this: [facts](../../language/reference/fact.md) and [ids](../../language/reference/files.md#ids).

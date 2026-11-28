@@ -80,17 +80,16 @@ ownedBy:
 <tr>
 <td>
 
-A test file states two teams. A file imports an inverse name that it uses,
-as it imports a link.
+A file of facts in `examples/` states two teams.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/service-without-team.of.yaml
+# examples/service-without-team.of.yaml
 import:
-  - from: file:../../defs/service.of.yaml
-    use: [Service, Team, ownedBy, ownsService]
+  - from: file:../defs/service.of.yaml
+    use: [Service, Team, ownedBy]
 
 team/web:
   is: Fact
@@ -137,6 +136,47 @@ service/search:
 <tr>
 <td>
 
+A test holds the same facts under `facts:`. A file imports an inverse name
+that it uses, as it imports a link.
+
+</td>
+<td>
+
+```yaml
+# tests/examples/service-without-team.of.yaml
+import:
+  - from: file:../../defs/service.of.yaml
+    use: [Service, Team, ownedBy, ownsService]
+
+serviceWithoutTeam:
+  is: Test
+  says: A service with no team and a team with no service are rejected.
+  facts:
+    - name: team/web
+      kind: Team
+      fields:
+        name: web
+    - name: team/data
+      kind: Team
+      fields:
+        name: data
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+      links:
+        ownedBy: team/web
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
 A count has no name of its own. Under `rejected`, a test names it with the
 kind that states it and the link.
 
@@ -144,9 +184,6 @@ kind that states it and the link.
 <td>
 
 ```yaml
-serviceWithoutTeam:
-  is: Test
-  says: A service with no team and a team with no service are rejected.
   expect:
     rejected:
       - { kind: Service, link: ownedBy }
@@ -161,7 +198,7 @@ serviceWithoutTeam:
 sentence of the link:
 
 ```console
-$ of-lang run link-counts link-counts/tests/examples/service-without-team.of.yaml
+$ of-lang run link-counts link-counts/examples/service-without-team.of.yaml
 derived:
   nothing
 rejected:

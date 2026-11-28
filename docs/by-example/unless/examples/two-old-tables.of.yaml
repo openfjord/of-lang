@@ -1,0 +1,17 @@
+import:
+  - from: file:../defs/table.of.yaml
+    use: [Table]
+
+table/invoices:
+  is: Fact
+  kind: Table
+  fields:
+    retentionDays: 3650
+    requiredByLaw: true
+
+table/customers:
+  is: Fact
+  kind: Table
+  fields:
+    retentionDays: 365
+    requiredByLaw: false

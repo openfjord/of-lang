@@ -49,16 +49,16 @@ Service:
 <tr>
 <td>
 
-To see the default at work, a test file states two services. The first one
+To see the default at work, a file of facts states two services. The first one
 gives no tier.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/two-services.of.yaml
+# examples/two-services.of.yaml
 import:
-  - from: file:../../defs/service.of.yaml
+  - from: file:../defs/service.of.yaml
     use: [Service]
 
 service/search:
@@ -92,25 +92,6 @@ service/checkout:
 <tr>
 <td>
 
-A file of facts holds exactly one test. This one expects that the package
-rejects nothing: a service without a tier is valid.
-
-</td>
-<td>
-
-```yaml
-twoServices:
-  is: Test
-  says: A service without a tier and a critical service are both valid.
-  expect:
-    rejected: []
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
 A question asks which services are standard, given those facts.
 
 </td>
@@ -125,7 +106,7 @@ import:
 whichServicesAreStandard:
   is: Question
   asks: Which services are standard?
-  given: file:../examples/two-services.of.yaml
+  given: file:../../examples/two-services.of.yaml
   match:
     - kind: { name: Service, as: $service }
   filter:
@@ -158,9 +139,8 @@ The answer is the search service, although its fact does not state a tier.
 
 ```console
 $ of-lang test defaults
-pass  test twoServices  (defaults/tests/examples/two-services.of.yaml)
 pass  question whichServicesAreStandard  (defaults/tests/questions/which-services-are-standard.of.yaml)
-2 passed, 0 failed
+1 passed, 0 failed
 ```
 
 More about this: [fields](../../language/reference/kind.md#fields).

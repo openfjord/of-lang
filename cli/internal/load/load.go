@@ -167,7 +167,7 @@ func loadPackage(st *state, dir, wantName string, from diag.Pos, version source.
 }
 
 // collectFiles checks the layout of a package, reads every file in its defs/,
-// and lists its tests and docs. It reports whether the package has a pending
+// and lists its examples, tests and docs. Each folder is optional. It reports whether the package has a pending
 // change, in its definitions or its tests.
 func collectFiles(st *state, pkg *model.Package, version source.Version) (bool, error) {
 	entries, err := os.ReadDir(pkg.Dir)
@@ -175,7 +175,6 @@ func collectFiles(st *state, pkg *model.Package, version source.Version) (bool, 
 		return false, fmt.Errorf("read package %s: %w", pkg.Name, err)
 	}
 	var manifests, locks []string
-	hasDefs := false
 	for _, e := range entries {
 		name := e.Name()
 		switch {
@@ -185,12 +184,10 @@ func collectFiles(st *state, pkg *model.Package, version source.Version) (bool, 
 			manifests = append(manifests, name)
 		case slices.Contains(lockNames, name) && !e.IsDir():
 			locks = append(locks, name)
-		case name == "defs" && e.IsDir():
-			hasDefs = true
-		case (name == "docs" || name == "tests") && e.IsDir():
+		case slices.Contains([]string{"defs", "docs", "examples", "tests"}, name) && e.IsDir():
 			// Read below.
 		default:
-			st.diags = append(st.diags, diag.New(diag.Pos{File: filepath.Join(pkg.Dir, name)}, "the top level of a package holds only the manifest, the lock file, defs/, docs/ and tests/ (PK1)"))
+			st.diags = append(st.diags, diag.New(diag.Pos{File: filepath.Join(pkg.Dir, name)}, "the top level of a package holds only the manifest, the lock file, defs/, docs/, examples/ and tests/ (PK1)"))
 		}
 	}
 	if len(manifests) > 1 {
@@ -199,15 +196,12 @@ func collectFiles(st *state, pkg *model.Package, version source.Version) (bool, 
 	if len(locks) > 1 {
 		st.diags = append(st.diags, diag.New(diag.Pos{File: filepath.Join(pkg.Dir, locks[1])}, "a package has package.lock.yaml or package.lock.yml, not both (PK16)"))
 	}
-	if !hasDefs {
-		st.diags = append(st.diags, diag.New(diag.Pos{File: pkg.Dir}, "a package needs a defs/ folder (PK1)"))
-	}
 	var form source.Form
 	var formPath string
 	languageFile := func(path string) bool {
 		f, ok := source.FormOf(path)
 		if !ok {
-			st.diags = append(st.diags, diag.New(diag.Pos{File: path}, "files in defs/ and tests/ end in .of.yaml, .of.yml or .of.json (FL15)"))
+			st.diags = append(st.diags, diag.New(diag.Pos{File: path}, "files in defs/, examples/ and tests/ end in .of.yaml, .of.yml or .of.json (FL15)"))
 			return false
 		}
 		switch {
@@ -242,20 +236,25 @@ func collectFiles(st *state, pkg *model.Package, version source.Version) (bool, 
 	if err != nil {
 		return false, fmt.Errorf("read package %s: %w", pkg.Name, err)
 	}
-	err = walkFiles(filepath.Join(pkg.Dir, "tests"), func(path string) error {
-		if !languageFile(path) {
+	for _, folder := range []struct {
+		name  string
+		paths *[]string
+	}{{"examples", &pkg.Examples}, {"tests", &pkg.Tests}} {
+		err = walkFiles(filepath.Join(pkg.Dir, folder.name), func(path string) error {
+			if !languageFile(path) {
+				return nil
+			}
+			*folder.paths = append(*folder.paths, path)
+			raw, _, err := source.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			change = change || source.HasChange(raw)
 			return nil
-		}
-		pkg.Tests = append(pkg.Tests, path)
-		raw, _, err := source.ReadFile(path)
+		})
 		if err != nil {
-			return err
+			return false, fmt.Errorf("read %s of %s: %w", folder.name, pkg.Name, err)
 		}
-		change = change || source.HasChange(raw)
-		return nil
-	})
-	if err != nil {
-		return false, fmt.Errorf("read tests of %s: %w", pkg.Name, err)
 	}
 	err = walkFiles(filepath.Join(pkg.Dir, "docs"), func(path string) error {
 		if strings.HasSuffix(path, ".md") {
@@ -290,7 +289,11 @@ func addDefinition(st *state, pkg *model.Package, e source.Entry, path string) {
 	sort := model.Sort(e.Is)
 	if !slices.Contains(model.DefinitionSorts, sort) {
 		if slices.Contains(model.TestSorts, sort) {
-			st.diags = append(st.diags, diag.New(e.Pos, "%s is a %s; those belong in tests/ (FL4)", e.Name, sort))
+			where := "tests/"
+			if sort == model.SortFact {
+				where = "examples/"
+			}
+			st.diags = append(st.diags, diag.New(e.Pos, "%s is a %s; those belong in %s (FL4)", e.Name, sort, where))
 			return
 		}
 		st.diags = append(st.diags, diag.New(e.Pos, "%s says is: %s; a statement in defs/ is one of %v (FL1)", e.Name, e.Is, model.DefinitionSorts))

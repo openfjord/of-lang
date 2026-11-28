@@ -14,52 +14,41 @@ serviceWithoutDeclaredData:
     The checkout service depends on the accounts service, and the accounts
     service reads a table with personal data. The privacy notice does not
     name personal data, so the constraint rejects the service.
+  facts:
+    - name: team/web
+      kind: Team
+      fields:
+        name: web
+    - name: team/core
+      kind: Team
+      fields:
+        name: core
+    - name: data/personal
+      kind: DataClass
+      fields:
+        name: personal
+    - name: table/customers
+      kind: Table
+      fields:
+        name: customers
+      links:
+        holdsData: data/personal
+    - name: service/accounts
+      kind: Service
+      fields:
+        name: accounts
+        repository: https://code.example.com/accounts
+      links:
+        ownedBy: team/core
+        readsTable: table/customers
+    - name: service/checkout
+      kind: PublicService
+      fields:
+        name: checkout
+        repository: https://code.example.com/checkout
+        availability: 99.9
+      links:
+        ownedBy: team/web
+        dependsOn: service/accounts
   expect:
     rejected: [publicServiceDeclaresItsData]
-
-team/web:
-  is: Fact
-  kind: Team
-  fields:
-    name: web
-
-team/core:
-  is: Fact
-  kind: Team
-  fields:
-    name: core
-
-data/personal:
-  is: Fact
-  kind: DataClass
-  fields:
-    name: personal
-
-table/customers:
-  is: Fact
-  kind: Table
-  fields:
-    name: customers
-  links:
-    holdsData: data/personal
-
-service/accounts:
-  is: Fact
-  kind: Service
-  fields:
-    name: accounts
-    repository: https://code.example.com/accounts
-  links:
-    ownedBy: team/core
-    readsTable: table/customers
-
-service/checkout:
-  is: Fact
-  kind: PublicService
-  fields:
-    name: checkout
-    repository: https://code.example.com/checkout
-    availability: 99.9
-  links:
-    ownedBy: team/web
-    dependsOn: service/accounts

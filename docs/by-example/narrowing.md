@@ -103,8 +103,8 @@ Service:
 <tr>
 <td>
 
-A test file states one service. Each value satisfies the keywords of its
-field.
+A test states one service under `facts:`. Each value satisfies the
+keywords of its field.
 
 </td>
 <td>
@@ -115,15 +115,18 @@ import:
   - from: file:../../defs/service.of.yaml
     use: [Service]
 
-service/checkout:
-  is: Fact
-  kind: Service
-  fields:
-    name: checkout
-    summary: Takes the payment for an order.
-    port: 8443
-    runbook: https://runbooks.example.com/checkout
-    environment: production
+oneService:
+  is: Test
+  says: Each value of the checkout service is a value that its field allows.
+  facts:
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+        summary: Takes the payment for an order.
+        port: 8443
+        runbook: https://runbooks.example.com/checkout
+        environment: production
 ```
 
 </td>
@@ -138,9 +141,6 @@ fields allow all five values.
 <td>
 
 ```yaml
-oneService:
-  is: Test
-  says: Each value of the checkout service is a value that its field allows.
   expect:
     rejected: []
 ```

@@ -5,7 +5,7 @@ import:
 whichServicesDependOnTheDatabase:
   is: Question
   asks: Which services depend on the database, directly or through other services?
-  given: file:../examples/four-services.of.yaml
+  given: file:../../examples/four-services.of.yaml
   match:
     - kind: { name: Service, as: $service }
     - kind: { name: Service, as: $other }

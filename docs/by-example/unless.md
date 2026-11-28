@@ -96,17 +96,17 @@ The message is for the matches that `unless` does not excuse.
 <tr>
 <td>
 
-A test file states two tables that keep a row for more than 90 days. The
+A file of facts states two tables that keep a row for more than 90 days. The
 law requires the company to keep the rows of the invoices table.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/two-old-tables.of.yaml
+# examples/two-old-tables.of.yaml
 import:
-  - from: file:../../defs/table.of.yaml
-    use: [Table, tableDeletesOldRows]
+  - from: file:../defs/table.of.yaml
+    use: [Table]
 
 table/invoices:
   is: Fact
@@ -137,35 +137,13 @@ table/customers:
 
 </td>
 </tr>
-<tr>
-<td>
-
-The facts break the constraint, because the customers table is a
-violation.
-
-</td>
-<td>
-
-```yaml
-twoOldTables:
-  is: Test
-  says: >
-    The invoices table and the customers table both keep a row for more
-    than 90 days. The law requires the rows of the invoices table, so the
-    constraint rejects only the customers table.
-  expect:
-    rejected: [tableDeletesOldRows]
-```
-
-</td>
-</tr>
 </table>
 
 `run` reports one violation. The invoices table is a match, but `unless`
 excuses it:
 
 ```console
-$ of-lang run unless unless/tests/examples/two-old-tables.of.yaml
+$ of-lang run unless unless/examples/two-old-tables.of.yaml
 derived:
   nothing
 rejected:

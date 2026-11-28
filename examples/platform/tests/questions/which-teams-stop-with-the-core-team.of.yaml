@@ -7,7 +7,7 @@ import:
 whichTeamsStopWithTheCoreTeam:
   is: Question
   asks: Which teams have services that cannot all work when the services of the core team stop?
-  given: file:../examples/personal-data-through-a-call.of.yaml
+  given: file:../../examples/personal-data-through-a-call.of.yaml
   match:
     - kind: { name: Team, as: $team }
     - kind: { name: Team, as: $other }

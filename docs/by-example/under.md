@@ -76,8 +76,8 @@ the kinds of the broader link, or kinds that extend them.
 <tr>
 <td>
 
-A test file states that the checkout service writes the customers table.
-It states no `usesTable`.
+A test states under `facts:` that the checkout service writes the
+customers table. It states no `usesTable`.
 
 </td>
 <td>
@@ -88,15 +88,16 @@ import:
   - from: file:../../defs/service.of.yaml
     use: [Service, Table, usesTable, writesTable]
 
-table/customers:
-  is: Fact
-  kind: Table
-
-service/checkout:
-  is: Fact
-  kind: Service
-  links:
-    writesTable: table/customers
+checkoutWritesCustomers:
+  is: Test
+  says: The checkout service writes the customers table, so it uses that table.
+  facts:
+    - name: table/customers
+      kind: Table
+    - name: service/checkout
+      kind: Service
+      links:
+        writesTable: table/customers
 ```
 
 </td>
@@ -111,9 +112,6 @@ uses the customers table.
 <td>
 
 ```yaml
-checkoutWritesCustomers:
-  is: Test
-  says: The checkout service writes the customers table, so it uses that table.
   expect:
     derived:
       - link: usesTable

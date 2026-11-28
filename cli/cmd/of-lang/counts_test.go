@@ -38,6 +38,7 @@ func TestLinkCounts(t *testing.T) {
 	t.Parallel()
 	const defs = "defs/service.of.yaml"
 	const facts = "tests/examples/service-without-team.of.yaml"
+	const example = "examples/service-without-team.of.yaml"
 	narrower := func(count string) string {
 		return "PublicService:\n  is: Kind\n  extends: Service\n  definition: A service that customers call.\n  links:\n    ownedBy: " + count + "\n\nownedBy:\n  is: Link\n"
 	}
@@ -88,9 +89,9 @@ func TestLinkCounts(t *testing.T) {
 			command:     "check", wantCode: exitProblems, want: "Owned counts ownedBy, which starts at Service, and Team is not a Service (KD15)",
 		},
 		{
-			name: "two teams own one service", file: facts,
+			name: "two teams own one service", file: example,
 			old: "    ownedBy: team/web\n", replacement: "    ownedBy: [team/web, team/data]\n",
-			command: "run", arg: facts, wantCode: exitProblems, want: "Service.ownedBy: service/checkout is owned by a Team: a Service needs exactly 1, and service/checkout has 2",
+			command: "run", arg: example, wantCode: exitProblems, want: "Service.ownedBy: service/checkout is owned by a Team: a Service needs exactly 1, and service/checkout has 2",
 		},
 		{
 			name: "count that the test does not expect", file: facts,
@@ -99,7 +100,7 @@ func TestLinkCounts(t *testing.T) {
 		},
 		{
 			name: "expected count that nothing breaks", file: facts,
-			old: "team/data:\n  is: Fact\n  kind: Team\n  fields:\n    name: data\n", replacement: "",
+			old: "    - name: team/data\n      kind: Team\n      fields:\n        name: data\n", replacement: "",
 			command: "test", wantCode: exitProblems, want: "expected rejection by Team.ownsService, but nothing broke it",
 		},
 		{

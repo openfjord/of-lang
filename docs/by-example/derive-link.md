@@ -143,17 +143,17 @@ and `to` adds a link.
 <tr>
 <td>
 
-A test file states the facts. The checkout service reads the customers
+A file of facts states the facts. The checkout service reads the customers
 table, and the customers table holds personal data.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/checkout.of.yaml
+# examples/checkout.of.yaml
 import:
-  - from: file:../../defs/data.of.yaml
-    use: [Service, Table, DataClass, readsTable, holdsData, handlesData]
+  - from: file:../defs/data.of.yaml
+    use: [Service, Table, DataClass, readsTable, holdsData]
 
 data/personal:
   is: Fact
@@ -174,36 +174,13 @@ service/checkout:
 
 </td>
 </tr>
-<tr>
-<td>
-
-The test expects the link that the derivative adds. A fact under `derived`
-has the same form as an item under `derive`, with ids in place of
-variables.
-
-</td>
-<td>
-
-```yaml
-checkout:
-  is: Test
-  says: The checkout service reads the customers table, which holds personal data. Thus, the checkout service handles personal data.
-  expect:
-    derived:
-      - link: handlesData
-        from: service/checkout
-        to:   data/personal
-```
-
-</td>
-</tr>
 </table>
 
 `run` shows each derived fact as the `reads` sentence of its link, with the
 derivative that added it:
 
 ```console
-$ of-lang run derive-link derive-link/tests/examples/checkout.of.yaml
+$ of-lang run derive-link derive-link/examples/checkout.of.yaml
 derived:
   service/checkout handles data/personal  (derivative dataFromTable)
 rejected:

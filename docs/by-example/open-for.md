@@ -62,7 +62,8 @@ The manifest starts with the four required keys.
 # package.yaml
 package: "@by-example/open-for"
 version: 0.1.0
-owner: platform
+authors:
+  - Platform team <platform@acme.example>
 rdfNamespace: open-for
 ```
 

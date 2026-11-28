@@ -5,7 +5,7 @@ import:
 whichServicesAreThere:
   is: Question
   asks: Which services are there?
-  given: file:../examples/a-service-and-a-public-service.of.yaml
+  given: file:../../examples/a-service-and-a-public-service.of.yaml
   match:
     - kind: { name: Service, as: $service }
   expect:

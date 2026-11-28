@@ -5,7 +5,7 @@ import:
 whichServicesHavePaymentsOnCall:
   is: Question
   asks: Which services have the payments team on call?
-  given: file:../examples/two-services.of.yaml
+  given: file:../../examples/two-services.of.yaml
   match:
     - kind: { name: Service, as: $service }
   filter:

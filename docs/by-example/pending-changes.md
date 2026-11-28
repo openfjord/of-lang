@@ -94,8 +94,8 @@ Only an updated statement has `was`.
 <tr>
 <td>
 
-The tests use the package with the change. Thus, a test file can state a
-job, and a service with a tier. It cannot state a script.
+The tests use the package with the change. Thus, a test can state a job,
+and a service with a tier, under `facts:`. It cannot state a script.
 
 </td>
 <td>
@@ -106,16 +106,17 @@ import:
   - from: file:../../defs/programs.of.yaml
     use: [Job, Service]
 
-job/nightly_backup:
-  is: Fact
-  kind: Job
-
-service/checkout:
-  is: Fact
-  kind: Service
-  fields:
-    name: checkout
-    tier: critical
+programsWithTheChange:
+  is: Test
+  says: A job and a service with a tier are valid.
+  facts:
+    - name: job/nightly_backup
+      kind: Job
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+        tier: critical
 ```
 
 </td>
@@ -129,9 +130,6 @@ The test expects that the package with the change rejects nothing.
 <td>
 
 ```yaml
-programsWithTheChange:
-  is: Test
-  says: A job and a service with a tier are valid.
   expect:
     rejected: []
 ```

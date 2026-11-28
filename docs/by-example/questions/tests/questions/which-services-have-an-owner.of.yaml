@@ -5,7 +5,7 @@ import:
 whichServicesHaveAnOwner:
   is: Question
   asks: Which services have an owner?
-  given: file:../examples/two-services.of.yaml
+  given: file:../../examples/two-services.of.yaml
   match:
     - kind: { name: Service, as: $service }
     - link: ownedBy

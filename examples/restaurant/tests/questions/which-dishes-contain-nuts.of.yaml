@@ -9,7 +9,7 @@ import:
 whichDishesContainNuts:
   is: Question
   asks: Which dishes contain nuts?
-  given: file:../examples/allergen-through-a-sauce.of.yaml
+  given: file:../../examples/allergen-through-a-sauce.of.yaml
   match:
     - kind: { name: Dish, as: $dish }
     - kind: { name: Allergen, as: $allergen }

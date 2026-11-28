@@ -73,16 +73,16 @@ a whole number.
 <tr>
 <td>
 
-A test file states two services. The first one gives the two parts of
+A file of facts states two services. The first one gives the two parts of
 `onCall`, and a list of two ports.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/two-services.of.yaml
+# examples/two-services.of.yaml
 import:
-  - from: file:../../defs/service.of.yaml
+  - from: file:../defs/service.of.yaml
     use: [Service]
 
 service/checkout:
@@ -115,12 +115,6 @@ service/search:
     onCall:
       team: discovery
     ports: [8080]
-
-twoServices:
-  is: Test
-  says: A service with a phone number for the team on call and a service without one are both valid.
-  expect:
-    rejected: []
 ```
 
 </td>
@@ -143,7 +137,7 @@ import:
 whichServicesHavePaymentsOnCall:
   is: Question
   asks: Which services have the payments team on call?
-  given: file:../examples/two-services.of.yaml
+  given: file:../../examples/two-services.of.yaml
   match:
     - kind: { name: Service, as: $service }
   filter:
@@ -164,9 +158,8 @@ whichServicesHavePaymentsOnCall:
 
 ```console
 $ of-lang test object-fields
-pass  test twoServices  (object-fields/tests/examples/two-services.of.yaml)
 pass  question whichServicesHavePaymentsOnCall  (object-fields/tests/questions/which-services-have-payments-on-call.of.yaml)
-2 passed, 0 failed
+1 passed, 0 failed
 ```
 
 More about this: [the keywords of a field](../../language/reference/kind.md#keywords)

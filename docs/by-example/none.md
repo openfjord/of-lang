@@ -58,16 +58,16 @@ ownedBy:
 <tr>
 <td>
 
-A test file states one team and two services. The payments team owns the
+A file of facts states one team and two services. The payments team owns the
 checkout service. The search service states no owner.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/two-services.of.yaml
+# examples/two-services.of.yaml
 import:
-  - from: file:../../defs/product.of.yaml
+  - from: file:../defs/product.of.yaml
     use: [Service, Team, ownedBy]
 
 team/payments:
@@ -96,24 +96,6 @@ service/search:
 <tr>
 <td>
 
-A file of facts holds exactly one test.
-
-</td>
-<td>
-
-```yaml
-twoServices:
-  is: Test
-  says: A service with an owner and a service without an owner are both valid.
-  expect:
-    rejected: []
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
 A question asks which services have no owner. Its `match` finds each
 service.
 
@@ -129,7 +111,7 @@ import:
 whichServicesHaveNoOwner:
   is: Question
   asks: Which services have no owner?
-  given: file:../examples/two-services.of.yaml
+  given: file:../../examples/two-services.of.yaml
   match:
     - kind: { name: Service, as: $service }
 ```
@@ -179,9 +161,8 @@ so the nested block has no matches for it.
 
 ```console
 $ of-lang test none
-pass  test twoServices  (none/tests/examples/two-services.of.yaml)
 pass  question whichServicesHaveNoOwner  (none/tests/questions/which-services-have-no-owner.of.yaml)
-2 passed, 0 failed
+1 passed, 0 failed
 ```
 
 More about this: [questions](../../language/reference/test.md#questions),

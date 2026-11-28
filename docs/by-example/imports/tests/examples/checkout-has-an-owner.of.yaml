@@ -4,18 +4,15 @@ import:
   - from: file:../../defs/service.of.yaml
     use: [Service, ownedBy]
 
-team/payments:
-  is: Fact
-  kind: Team
-
-service/checkout:
-  is: Fact
-  kind: Service
-  links:
-    ownedBy: team/payments
-
 checkoutHasAnOwner:
   is: Test
   says: A service that a team owns is valid.
+  facts:
+    - name: team/payments
+      kind: Team
+    - name: service/checkout
+      kind: Service
+      links:
+        ownedBy: team/payments
   expect:
     rejected: []

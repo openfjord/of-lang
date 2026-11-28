@@ -1,0 +1,19 @@
+import:
+  - from: file:../defs/data.of.yaml
+    use: [Service, Table, DataClass, readsTable, holdsData]
+
+data/personal:
+  is: Fact
+  kind: DataClass
+
+table/customers:
+  is: Fact
+  kind: Table
+  links:
+    holdsData: data/personal
+
+service/checkout:
+  is: Fact
+  kind: Service
+  links:
+    readsTable: table/customers

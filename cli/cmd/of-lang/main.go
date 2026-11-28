@@ -27,7 +27,7 @@ import (
 const usage = `usage: of-lang <command> [flags] <args>
 
 commands:
-  check <package-dir>...                                  check definitions and docs
+  check <package-dir>...                                  check definitions, docs and examples
   run <package-dir> <facts.yaml>                          derive facts and check constraints
   explain <package-dir> <facts.yaml> <subject> <link-or-kind> [object]
                                                           show why a fact holds
@@ -156,14 +156,24 @@ func prepare(opts load.Options, dir string) (prepared, []diag.Diagnostic, error)
 	return prepared{loaded: l, strata: strata}, diag.Sorted(ds), nil
 }
 
-// checkVersion loads and checks one version of a package.
+// checkVersion loads and checks one version of a package: its definitions,
+// and each file of facts in its examples/. It does not run the rules over
+// the facts; run does.
 func checkVersion(opts load.Options, dir string, v source.Version) (load.Loaded, []diag.Diagnostic, error) {
 	opts.Version = v
 	l, ds, err := load.Package(dir, opts)
 	if err != nil || len(ds) > 0 {
 		return l, ds, err
 	}
-	return l, check.World(l.World), nil
+	ds = check.World(l.World)
+	for _, path := range l.World.Packages[l.World.Root].Examples {
+		_, fds, err := facts.Read(l, path)
+		if err != nil {
+			return l, nil, err
+		}
+		ds = append(ds, fds...)
+	}
+	return l, diag.Sorted(ds), nil
 }
 
 // cmdCheck checks each package. A package with a pending change is checked
@@ -242,7 +252,10 @@ func cmdExplain(r reporter, opts load.Options, args []string) (int, error) {
 	subject, name := args[2], args[3]
 	ref, ok := f.Scope[name]
 	if !ok {
-		return exitBroken, fmt.Errorf("%s is not imported by %s", name, args[1])
+		ref, ok = packageRef(p.loaded.World, name)
+	}
+	if !ok {
+		return exitBroken, fmt.Errorf("%s is not imported by %s, and not defined in the package", name, args[1])
 	}
 	var fact engine.Fact
 	switch ref.Sort {
@@ -270,6 +283,20 @@ func cmdExplain(r reporter, opts load.Options, args []string) (int, error) {
 		return exitBroken, err
 	}
 	return exitOK, nil
+}
+
+// packageRef finds a name among the definitions of the root package, for a
+// derived link or kind that the file of facts does not need to import.
+func packageRef(w model.World, name string) (model.Ref, bool) {
+	d, ok := w.Packages[w.Root].Defs[name]
+	switch {
+	case !ok:
+		return model.Ref{}, false
+	case d.InverseOf != "":
+		return model.Ref{Sort: model.SortLink, Q: model.QName{Pkg: w.Root, Name: d.InverseOf}, Inverted: true}, true
+	default:
+		return model.Ref{Sort: d.Sort, Q: model.QName{Pkg: w.Root, Name: name}}, true
+	}
 }
 
 func cmdDiff(r reporter, opts load.Options, dir, before, after string) (int, error) {

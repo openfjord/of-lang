@@ -58,15 +58,15 @@ ownedBy:
 <tr>
 <td>
 
-A test file states two teams.
+A file of facts states two teams.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/services-and-owners.of.yaml
+# examples/services-and-owners.of.yaml
 import:
-  - from: file:../../defs/product.of.yaml
+  - from: file:../defs/product.of.yaml
     use: [Service, Team, ownedBy]
 
 team/payments:
@@ -114,24 +114,6 @@ service/search:
 <tr>
 <td>
 
-A file of facts holds exactly one test.
-
-</td>
-<td>
-
-```yaml
-servicesAndOwners:
-  is: Test
-  says: A service with an owner and a service without an owner are both valid.
-  expect:
-    rejected: []
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
 A question asks which teams own which services. Each variable has a kind
 item.
 
@@ -147,7 +129,7 @@ import:
 whichTeamsOwnWhichServices:
   is: Question
   asks: Which teams own which services?
-  given: file:../examples/services-and-owners.of.yaml
+  given: file:../../examples/services-and-owners.of.yaml
   match:
     - kind: { name: Service, as: $service }
     - kind: { name: Team, as: $team }
@@ -196,9 +178,8 @@ answer.
 
 ```console
 $ of-lang test link-items
-pass  test servicesAndOwners  (link-items/tests/examples/services-and-owners.of.yaml)
 pass  question whichTeamsOwnWhichServices  (link-items/tests/questions/which-teams-own-which-services.of.yaml)
-2 passed, 0 failed
+1 passed, 0 failed
 ```
 
 More about this: [questions](../../language/reference/test.md#questions),

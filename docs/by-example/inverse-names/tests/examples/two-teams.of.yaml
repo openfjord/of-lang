@@ -2,29 +2,22 @@ import:
   - from: file:../../defs/service.of.yaml
     use: [Service, Team, ownedBy, ownsService]
 
-team/payments:
-  is: Fact
-  kind: Team
-
-service/checkout:
-  is: Fact
-  kind: Service
-  links:
-    ownedBy: team/payments
-
-service/search:
-  is: Fact
-  kind: Service
-
-team/catalog:
-  is: Fact
-  kind: Team
-  links:
-    ownsService: service/search
-
 twoTeams:
   is: Test
   says: Each of the two teams owns one service.
+  facts:
+    - name: team/payments
+      kind: Team
+    - name: service/checkout
+      kind: Service
+      links:
+        ownedBy: team/payments
+    - name: service/search
+      kind: Service
+    - name: team/catalog
+      kind: Team
+      links:
+        ownsService: service/search
   expect:
     derived:
       - link: ownedBy

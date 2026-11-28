@@ -39,9 +39,9 @@ dependsOn:
 <tr>
 <td>
 
-An example is a file of facts with one `Test` statement. The checkout
-service depends on the orders service, and the orders service depends on
-the database. The search service depends on nothing.
+An example is a `Test` statement that holds its own facts. A test must
+have `says` and `expect`. `says` tells in plain words what the example
+shows.
 
 </td>
 <td>
@@ -52,25 +52,12 @@ import:
   - from: file:../../defs/service.of.yaml
     use: [Service, dependsOn]
 
-service/database:
-  is: Fact
-  kind: Service
-
-service/orders:
-  is: Fact
-  kind: Service
-  links:
-    dependsOn: service/database
-
-service/checkout:
-  is: Fact
-  kind: Service
-  links:
-    dependsOn: service/orders
-
-service/search:
-  is: Fact
-  kind: Service
+whatCheckoutDependsOn:
+  is: Test
+  says: >
+    Checkout depends on orders, which depends on the database. Thus,
+    checkout depends on the database. Search does not depend on the
+    database.
 ```
 
 </td>
@@ -78,20 +65,27 @@ service/search:
 <tr>
 <td>
 
-A test must have `says` and `expect`. `says` tells in plain words what the
-example shows.
+`facts` lists the facts of the test. The checkout service depends on the
+orders service, and the orders service depends on the database. The
+search service depends on nothing.
 
 </td>
 <td>
 
 ```yaml
-whatCheckoutDependsOn:
-  is: Test
-  says: >
-    Checkout depends on orders, which depends on the database. Thus,
-    checkout depends on the database. Search does not depend on the
-    database.
-  expect:
+  facts:
+    - name: service/database
+      kind: Service
+    - name: service/orders
+      kind: Service
+      links:
+        dependsOn: service/database
+    - name: service/checkout
+      kind: Service
+      links:
+        dependsOn: service/orders
+    - name: service/search
+      kind: Service
 ```
 
 </td>
@@ -107,6 +101,7 @@ ids of facts.
 <td>
 
 ```yaml
+  expect:
     derived:
       - link: dependsOn
         from: service/checkout

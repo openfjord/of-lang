@@ -70,16 +70,16 @@ own. It cannot declare `name` or `port` again.
 <tr>
 <td>
 
-A test file states one service and one public service. The public service
-gives the two fields of a service, and also its domain.
+A file of facts in `examples/` states one service and one public service.
+The public service gives the two fields of a service, and also its domain.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/a-service-and-a-public-service.of.yaml
+# examples/a-service-and-a-public-service.of.yaml
 import:
-  - from: file:../../defs/service.of.yaml
+  - from: file:../defs/service.of.yaml
     use: [Service, PublicService]
 
 service/orders:
@@ -103,13 +103,19 @@ service/checkout:
 <tr>
 <td>
 
-The test expects what the definitions derive about the two kinds: a
-public service is a service, but a service is not a public service.
+A test with no facts can check terms. This test expects what the
+definitions derive about the two kinds: a public service is a service,
+but a service is not a public service.
 
 </td>
 <td>
 
 ```yaml
+# tests/examples/a-service-and-a-public-service.of.yaml
+import:
+  - from: file:../../defs/service.of.yaml
+    use: [Service, PublicService]
+
 aServiceAndAPublicService:
   is: Test
   says: A public service is a service, and it has the fields of a service.
@@ -120,7 +126,6 @@ aServiceAndAPublicService:
     notDerived:
       - kind: Service
         is a: PublicService
-    rejected: []
 ```
 
 </td>
@@ -128,8 +133,9 @@ aServiceAndAPublicService:
 <tr>
 <td>
 
-A question asks for each service, given those facts. The answer includes
-the checkout service, because each public service is also a service.
+A question asks for each service, given the file of facts. The answer
+includes the checkout service, because each public service is also a
+service.
 
 </td>
 <td>
@@ -143,7 +149,7 @@ import:
 whichServicesAreThere:
   is: Question
   asks: Which services are there?
-  given: file:../examples/a-service-and-a-public-service.of.yaml
+  given: file:../../examples/a-service-and-a-public-service.of.yaml
   match:
     - kind: { name: Service, as: $service }
   expect:

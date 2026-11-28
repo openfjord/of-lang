@@ -1,0 +1,25 @@
+import:
+  - from: file:../defs/data.of.yaml
+    use: [Service, DataClass, storesData, dependsOn]
+
+data/personal:
+  is: Fact
+  kind: DataClass
+
+service/database:
+  is: Fact
+  kind: Service
+  links:
+    storesData: data/personal
+
+service/orders:
+  is: Fact
+  kind: Service
+  links:
+    dependsOn: service/database
+
+service/checkout:
+  is: Fact
+  kind: Service
+  links:
+    dependsOn: service/orders

@@ -94,15 +94,15 @@ gives a literal, which must be a value that the field allows.
 <tr>
 <td>
 
-A test file states two services. Neither fact states `available`.
+A file of facts states two services. Neither fact states `available`.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/search-is-down.of.yaml
+# examples/search-is-down.of.yaml
 import:
-  - from: file:../../defs/service.of.yaml
+  - from: file:../defs/service.of.yaml
     use: [Service]
 
 service/checkout:
@@ -120,40 +120,12 @@ service/search:
 
 </td>
 </tr>
-<tr>
-<td>
-
-The test expects that the search service is not available. It also expects
-that the derivative does not set the field for the checkout service.
-
-</td>
-<td>
-
-```yaml
-searchIsDown:
-  is: Test
-  says: The search service has no replicas and the checkout service has three, so only the search service is not available.
-  expect:
-    derived:
-      - node:  service/search
-        field: available
-        set to:
-          value: false
-    notDerived:
-      - node:  service/checkout
-        field: available
-        set to:
-          value: false
-```
-
-</td>
-</tr>
 </table>
 
 `run` shows the field value that the derivative sets:
 
 ```console
-$ of-lang run derive-field derive-field/tests/examples/search-is-down.of.yaml
+$ of-lang run derive-field derive-field/examples/search-is-down.of.yaml
 derived:
   service/search has available false  (derivative notAvailableFromReplicas)
 rejected:

@@ -5,7 +5,7 @@ import:
 whichServicesAreWrittenInGo:
   is: Question
   asks: Which services are written in Go?
-  given: file:../examples/three-runtimes.of.yaml
+  given: file:../../examples/three-runtimes.of.yaml
   match:
     - kind: { name: Service, as: $service }
 

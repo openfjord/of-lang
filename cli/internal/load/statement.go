@@ -20,12 +20,15 @@ type decoder struct {
 	scope map[string]model.Ref
 	rules model.Rules
 	ds    *[]diag.Diagnostic
+	// question is set for a question, where a link end can be the id of a
+	// fact.
+	question bool
 }
 
 // Statement decodes a constraint, a derivative or a question. A question's
 // sentence is asks; the caller reads its given and expect.
 func Statement(q model.QName, sort model.Sort, path string, m source.Map, scope map[string]model.Ref, ds *[]diag.Diagnostic) model.Statement {
-	d := decoder{path: path, scope: scope, rules: model.RulesFor(sort), ds: ds}
+	d := decoder{path: path, scope: scope, rules: model.RulesFor(sort), ds: ds, question: sort == model.SortQuestion}
 	sentenceKey := "says"
 	var allowed []string
 	switch sort {
@@ -202,6 +205,10 @@ func (d decoder) end(m source.Map, key string) (model.End, bool) {
 			return model.End{}, false
 		}
 		return model.End{Pos: pos, Var: s}, true
+	}
+	if _, named := d.scope[s]; !named && d.question {
+		// Not a name of the file, so the id of a fact of the given facts.
+		return model.End{Pos: pos, ID: s}, true
 	}
 	ref, ok := resolve(d.scope, s, model.SortKind, pos, d.rules.Ends, d.ds)
 	if !ok {

@@ -91,16 +91,16 @@ Job:
 <tr>
 <td>
 
-A test file states two jobs. Each value is a valid number of minutes, so
+A file of facts states two jobs. Each value is a valid number of minutes, so
 the test passes.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/two-jobs.of.yaml
+# examples/two-jobs.of.yaml
 import:
-  - from: file:../../defs/job.of.yaml
+  - from: file:../defs/job.of.yaml
     use: [Job]
 
 job/backup:
@@ -118,12 +118,6 @@ job/report:
     name: report
     everyMinutes: 15
     timeoutMinutes: 30
-
-twoJobs:
-  is: Test
-  says: The times of the backup job and of the report job are valid numbers of minutes.
-  expect:
-    rejected: []
 ```
 
 </td>
@@ -147,7 +141,7 @@ import:
 whichJobsCanRunIntoTheirNextStart:
   is: Question
   asks: Which jobs can run for longer than the time between two starts?
-  given: file:../examples/two-jobs.of.yaml
+  given: file:../../examples/two-jobs.of.yaml
   match:
     - kind: { name: Job, as: $job }
   filter:
@@ -169,9 +163,8 @@ whichJobsCanRunIntoTheirNextStart:
 
 ```console
 $ of-lang test value-types
-pass  test twoJobs  (value-types/tests/examples/two-jobs.of.yaml)
 pass  question whichJobsCanRunIntoTheirNextStart  (value-types/tests/questions/which-jobs-can-run-into-their-next-start.of.yaml)
-2 passed, 0 failed
+1 passed, 0 failed
 ```
 
 More about this: [value types](../../language/reference/kind.md#value-types).

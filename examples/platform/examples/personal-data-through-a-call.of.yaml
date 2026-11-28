@@ -1,0 +1,99 @@
+import:
+  - from: pkg:@acme/org
+    use: [Team]
+  - from: file:../defs/service.of.yaml
+    use: [Service, PublicService, ownedBy, dependsOn, readsTable, writesTable]
+  - from: file:../defs/table.of.yaml
+    use: [Table, DataClass, holdsData]
+  - from: file:../defs/privacy.of.yaml
+    use: [declaresData]
+
+team/web:
+  is: Fact
+  kind: Team
+  fields:
+    name: web
+
+team/core:
+  is: Fact
+  kind: Team
+  fields:
+    name: core
+
+data/personal:
+  is: Fact
+  kind: DataClass
+  fields:
+    name: personal
+
+data/payment:
+  is: Fact
+  kind: DataClass
+  fields:
+    name: payment
+
+table/customers:
+  is: Fact
+  kind: Table
+  fields:
+    name: customers
+  links:
+    holdsData: data/personal
+
+table/payments:
+  is: Fact
+  kind: Table
+  fields:
+    name: payments
+  links:
+    holdsData: data/payment
+
+table/products:
+  is: Fact
+  kind: Table
+  fields:
+    name: products
+
+service/accounts:
+  is: Fact
+  kind: Service
+  fields:
+    name: accounts
+    repository: https://code.example.com/accounts
+  links:
+    ownedBy: team/core
+    readsTable: table/customers
+
+service/catalog:
+  is: Fact
+  kind: Service
+  fields:
+    name: catalog
+    repository: https://code.example.com/catalog
+  links:
+    ownedBy: team/core
+    readsTable: table/products
+
+service/checkout:
+  is: Fact
+  kind: PublicService
+  fields:
+    name: checkout
+    repository: https://code.example.com/checkout
+    availability: 99.9
+  links:
+    ownedBy: team/web
+    dependsOn: [service/catalog, service/accounts]
+    writesTable: table/payments
+    declaresData: [data/personal, data/payment]
+
+service/search:
+  is: Fact
+  kind: PublicService
+  fields:
+    name: search
+    repository: https://code.example.com/search
+    availability: 99.5
+  links:
+    ownedBy: team/web
+    dependsOn: service/catalog

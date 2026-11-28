@@ -59,16 +59,16 @@ ownedBy:
 <tr>
 <td>
 
-A test file states two teams and one service. The payments team owns the
+A file of facts states two teams and one service. The payments team owns the
 service.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/one-service-two-teams.of.yaml
+# examples/one-service-two-teams.of.yaml
 import:
-  - from: file:../../defs/product.of.yaml
+  - from: file:../defs/product.of.yaml
     use: [Service, Team, ownedBy]
 
 team/payments:
@@ -97,24 +97,6 @@ service/checkout:
 <tr>
 <td>
 
-A file of facts holds exactly one test.
-
-</td>
-<td>
-
-```yaml
-oneServiceTwoTeams:
-  is: Test
-  says: A team that owns a service and a team that owns no service are both valid.
-  expect:
-    rejected: []
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
 A question asks which teams own a service. The teams have the variable
 `$team`.
 
@@ -130,7 +112,7 @@ import:
 whichTeamsOwnAService:
   is: Question
   asks: Which teams own a service?
-  given: file:../examples/one-service-two-teams.of.yaml
+  given: file:../../examples/one-service-two-teams.of.yaml
   match:
     - kind: { name: Team, as: $team }
 ```
@@ -177,9 +159,8 @@ team.
 
 ```console
 $ of-lang test kind-alone
-pass  test oneServiceTwoTeams  (kind-alone/tests/examples/one-service-two-teams.of.yaml)
 pass  question whichTeamsOwnAService  (kind-alone/tests/questions/which-teams-own-a-service.of.yaml)
-2 passed, 0 failed
+1 passed, 0 failed
 ```
 
 More about this: [questions](../../language/reference/test.md#questions),

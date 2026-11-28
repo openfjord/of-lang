@@ -1,4 +1,5 @@
 package: "@by-example/enums"
 version: 0.1.0
-owner: platform
+authors:
+  - Platform team <platform@acme.example>
 rdfNamespace: enums

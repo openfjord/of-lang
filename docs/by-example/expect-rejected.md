@@ -59,8 +59,8 @@ serviceRuns:
 <tr>
 <td>
 
-A test file imports each constraint that its test names. It states two
-services, and the search service has 0 replicas.
+A test file imports each constraint that its test names. The test states
+two services under `facts:`, and the search service has 0 replicas.
 
 </td>
 <td>
@@ -71,17 +71,18 @@ import:
   - from: file:../../defs/service.of.yaml
     use: [Service, serviceRuns]
 
-service/checkout:
-  is: Fact
-  kind: Service
-  fields:
-    replicas: 3
-
-service/search:
-  is: Fact
-  kind: Service
-  fields:
-    replicas: 0
+searchDoesNotRun:
+  is: Test
+  says: The search service has 0 replicas, so the package rejects it.
+  facts:
+    - name: service/checkout
+      kind: Service
+      fields:
+        replicas: 3
+    - name: service/search
+      kind: Service
+      fields:
+        replicas: 0
 ```
 
 </td>
@@ -97,9 +98,6 @@ with `rejected: []` expects that the facts break none.
 <td>
 
 ```yaml
-searchDoesNotRun:
-  is: Test
-  says: The search service has 0 replicas, so the package rejects it.
   expect:
     rejected: [serviceRuns]
 ```

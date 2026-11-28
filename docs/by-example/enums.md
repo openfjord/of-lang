@@ -49,15 +49,15 @@ is public, internal or confidential, and nothing else.
 <tr>
 <td>
 
-A test file states two tables. Each one gives a sensitivity from the list.
+A file of facts states two tables. Each one gives a sensitivity from the list.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/two-tables.of.yaml
+# examples/two-tables.of.yaml
 import:
-  - from: file:../../defs/table.of.yaml
+  - from: file:../defs/table.of.yaml
     use: [Table]
 
 table/products:
@@ -80,25 +80,6 @@ table/customers:
 <tr>
 <td>
 
-A test passes only if every fact obeys its kind. This one passes, so the
-field allows the two values.
-
-</td>
-<td>
-
-```yaml
-twoTables:
-  is: Test
-  says: A public table and a confidential table are both valid.
-  expect:
-    rejected: []
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
 A question asks which tables are confidential, given those facts. A
 condition compares the field with a value from the list.
 
@@ -114,7 +95,7 @@ import:
 whichTablesAreConfidential:
   is: Question
   asks: Which tables are confidential?
-  given: file:../examples/two-tables.of.yaml
+  given: file:../../examples/two-tables.of.yaml
   match:
     - kind: { name: Table, as: $table }
   filter:
@@ -147,9 +128,8 @@ The answer is the customers table.
 
 ```console
 $ of-lang test enums
-pass  test twoTables  (enums/tests/examples/two-tables.of.yaml)
 pass  question whichTablesAreConfidential  (enums/tests/questions/which-tables-are-confidential.of.yaml)
-2 passed, 0 failed
+1 passed, 0 failed
 ```
 
 More about this: [the keywords of a field](../../language/reference/kind.md#keywords)

@@ -5,7 +5,7 @@ import:
 whichTeamsOwnAService:
   is: Question
   asks: Which teams own a service?
-  given: file:../examples/two-teams.of.yaml
+  given: file:../../examples/two-teams.of.yaml
   match:
     - kind: { name: Team, as: $team }
     - link: ownsService

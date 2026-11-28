@@ -83,17 +83,17 @@ value of a field.
 <tr>
 <td>
 
-A test file states two services that have too few replicas. The first one
+A file of facts states two services that have too few replicas. The first one
 states the person on call.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/too-few-replicas.of.yaml
+# examples/too-few-replicas.of.yaml
 import:
-  - from: file:../../defs/service.of.yaml
-    use: [Service, serviceHasEnoughReplicas]
+  - from: file:../defs/service.of.yaml
+    use: [Service]
 
 service/checkout:
   is: Fact
@@ -125,24 +125,6 @@ service/search:
 
 </td>
 </tr>
-<tr>
-<td>
-
-The test expects that the facts break the constraint.
-
-</td>
-<td>
-
-```yaml
-tooFewReplicas:
-  is: Test
-  says: The two services have fewer replicas than they need, so the constraint rejects them.
-  expect:
-    rejected: [serviceHasEnoughReplicas]
-```
-
-</td>
-</tr>
 </table>
 
 `run` prints one line for each violation: the name of the constraint, then
@@ -150,7 +132,7 @@ the message with the values of that match. A field with no value gives the
 words "not set":
 
 ```console
-$ of-lang run messages messages/tests/examples/too-few-replicas.of.yaml
+$ of-lang run messages messages/examples/too-few-replicas.of.yaml
 derived:
   nothing
 rejected:

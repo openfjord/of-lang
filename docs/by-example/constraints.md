@@ -104,17 +104,17 @@ service.
 <tr>
 <td>
 
-A test file states two services. The cost of the search service is above
+A file of facts states two services. The cost of the search service is above
 its budget.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/search-over-budget.of.yaml
+# examples/search-over-budget.of.yaml
 import:
-  - from: file:../../defs/service.of.yaml
-    use: [Service, serviceStaysInBudget]
+  - from: file:../defs/service.of.yaml
+    use: [Service]
 
 service/checkout:
   is: Fact
@@ -133,32 +133,13 @@ service/search:
 
 </td>
 </tr>
-<tr>
-<td>
-
-`rejected` lists all constraints that the facts must break. The file
-imports each constraint that the test names.
-
-</td>
-<td>
-
-```yaml
-searchOverBudget:
-  is: Test
-  says: The search service costs more than its budget, so the constraint rejects it.
-  expect:
-    rejected: [serviceStaysInBudget]
-```
-
-</td>
-</tr>
 </table>
 
 `run` reports each violation with the name of the constraint and its
 message:
 
 ```console
-$ of-lang run constraints constraints/tests/examples/search-over-budget.of.yaml
+$ of-lang run constraints constraints/examples/search-over-budget.of.yaml
 derived:
   nothing
 rejected:

@@ -104,7 +104,7 @@ func TestBrokenPackages(t *testing.T) {
 		{
 			name: "fact of an unknown kind", file: "tests/examples/base-recipe.of.yaml",
 			old: "kind: Station\n", replacement: "kind: Kitchen\n",
-			command: "test", want: "base-recipe.of.yaml:20:1: Kitchen is not defined in this file or imported (FL9)\n",
+			command: "test", want: "base-recipe.of.yaml:13:7: Kitchen is not defined in this file or imported (FL9)\n",
 		},
 		{
 			name: "import that a definition file does not use", file: "defs/station.of.yaml",

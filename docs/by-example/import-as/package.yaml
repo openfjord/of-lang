@@ -1,4 +1,5 @@
 package: "@by-example/import-as"
 version: 0.1.0
-owner: platform
+authors:
+  - Platform team <platform@acme.example>
 rdfNamespace: import-as

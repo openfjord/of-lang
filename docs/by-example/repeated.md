@@ -53,7 +53,7 @@ dependsOn:
 <tr>
 <td>
 
-A test file states three services in a sequence. The checkout service
+A file of facts states three services in a sequence. The checkout service
 depends on the orders service, and the orders service depends on the
 database.
 
@@ -61,9 +61,9 @@ database.
 <td>
 
 ```yaml
-# tests/examples/four-services.of.yaml
+# examples/four-services.of.yaml
 import:
-  - from: file:../../defs/service.of.yaml
+  - from: file:../defs/service.of.yaml
     use: [Service, dependsOn]
 
 service/checkout:
@@ -112,24 +112,6 @@ service/search:
 <tr>
 <td>
 
-A file of facts holds exactly one test.
-
-</td>
-<td>
-
-```yaml
-fourServices:
-  is: Test
-  says: Three services that depend on each other in a sequence, and a fourth service, are valid.
-  expect:
-    rejected: []
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
 A question asks which services depend on the database, directly or through
 other services.
 
@@ -145,7 +127,7 @@ import:
 whichServicesDependOnTheDatabase:
   is: Question
   asks: Which services depend on the database, directly or through other services?
-  given: file:../examples/four-services.of.yaml
+  given: file:../../examples/four-services.of.yaml
   match:
     - kind: { name: Service, as: $service }
     - kind: { name: Service, as: $other }
@@ -211,9 +193,8 @@ service.
 
 ```console
 $ of-lang test repeated
-pass  test fourServices  (repeated/tests/examples/four-services.of.yaml)
 pass  question whichServicesDependOnTheDatabase  (repeated/tests/questions/which-services-depend-on-the-database.of.yaml)
-2 passed, 0 failed
+1 passed, 0 failed
 ```
 
 More about this: [questions](../../language/reference/test.md#questions),

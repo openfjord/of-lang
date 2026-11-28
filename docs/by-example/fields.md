@@ -71,8 +71,8 @@ a fact can omit the field.
 <tr>
 <td>
 
-A test file states two services. The first one gives a value for each
-field.
+A test states two services under `facts:`. The first one gives a value
+for each field.
 
 </td>
 <td>
@@ -83,15 +83,18 @@ import:
   - from: file:../../defs/service.of.yaml
     use: [Service]
 
-service/checkout:
-  is: Fact
-  kind: Service
-  fields:
-    name: checkout
-    monthlyCost: 1250.5
-    replicas: 3
-    public: true
-    onCall: payments
+twoServices:
+  is: Test
+  says: A service with a team on call and a service without one are both valid.
+  facts:
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+        monthlyCost: 1250.5
+        replicas: 3
+        public: true
+        onCall: payments
 ```
 
 </td>
@@ -105,14 +108,13 @@ The second one omits `onCall`, which is the only optional field.
 <td>
 
 ```yaml
-service/search:
-  is: Fact
-  kind: Service
-  fields:
-    name: search
-    monthlyCost: 400
-    replicas: 2
-    public: false
+    - name: service/search
+      kind: Service
+      fields:
+        name: search
+        monthlyCost: 400
+        replicas: 2
+        public: false
 ```
 
 </td>
@@ -128,9 +130,6 @@ field.
 <td>
 
 ```yaml
-twoServices:
-  is: Test
-  says: A service with a team on call and a service without one are both valid.
   expect:
     rejected: []
 ```

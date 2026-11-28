@@ -57,8 +57,8 @@ a link.
 <tr>
 <td>
 
-A test file states two teams and two services. The checkout service gives
-the link by its own name.
+A test states two teams and two services under `facts:`. The checkout
+service gives the link by its own name.
 
 </td>
 <td>
@@ -67,6 +67,74 @@ the link by its own name.
 # tests/examples/two-teams.of.yaml
 import:
   - from: file:../../defs/service.of.yaml
+    use: [Service, Team, ownedBy, ownsService]
+
+twoTeams:
+  is: Test
+  says: Each of the two teams owns one service.
+  facts:
+    - name: team/payments
+      kind: Team
+    - name: service/checkout
+      kind: Service
+      links:
+        ownedBy: team/payments
+    - name: service/search
+      kind: Service
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
+A fact can use the inverse name. This link on the catalog team states the
+same fact as `ownedBy: team/catalog` on the search service.
+
+</td>
+<td>
+
+```yaml
+    - name: team/catalog
+      kind: Team
+      links:
+        ownsService: service/search
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
+The test expects that the link holds from the search service to the
+catalog team, although no fact states it in that direction.
+
+</td>
+<td>
+
+```yaml
+  expect:
+    derived:
+      - link: ownedBy
+        from: service/search
+        to:   team/catalog
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
+A file of facts in `examples/` states the same four facts, for the
+question.
+
+</td>
+<td>
+
+```yaml
+# examples/two-teams.of.yaml
+import:
+  - from: file:../defs/service.of.yaml
     use: [Service, Team, ownedBy, ownsService]
 
 team/payments:
@@ -82,47 +150,12 @@ service/checkout:
 service/search:
   is: Fact
   kind: Service
-```
 
-</td>
-</tr>
-<tr>
-<td>
-
-A fact can use the inverse name. This link on the catalog team states the
-same fact as `ownedBy: team/catalog` on the search service.
-
-</td>
-<td>
-
-```yaml
 team/catalog:
   is: Fact
   kind: Team
   links:
     ownsService: service/search
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
-The test expects that the link holds from the search service to the
-catalog team, although no fact states it in that direction.
-
-</td>
-<td>
-
-```yaml
-twoTeams:
-  is: Test
-  says: Each of the two teams owns one service.
-  expect:
-    derived:
-      - link: ownedBy
-        from: service/search
-        to:   team/catalog
 ```
 
 </td>
@@ -144,7 +177,7 @@ import:
 whichTeamsOwnAService:
   is: Question
   asks: Which teams own a service?
-  given: file:../examples/two-teams.of.yaml
+  given: file:../../examples/two-teams.of.yaml
   match:
     - kind: { name: Team, as: $team }
     - link: ownsService

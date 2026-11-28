@@ -123,7 +123,7 @@ func blockReads(b model.Block, negative bool) []read {
 	for _, li := range b.Links {
 		out = append(out, read{pred: linkPred(li.Link), negative: negative})
 		for _, e := range []model.End{li.From, li.To} {
-			if e.Var == "" {
+			if e.Var == "" && e.ID == "" {
 				out = append(out, read{pred: kindPred(e.Kind), negative: negative})
 			}
 		}

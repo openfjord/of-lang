@@ -57,16 +57,16 @@ PublicService:
 <tr>
 <td>
 
-A test file states two services that are not public. The reports service
+A file of facts states two services that are not public. The reports service
 gives no `onCall`.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/four-services.of.yaml
+# examples/four-services.of.yaml
 import:
-  - from: file:../../defs/service.of.yaml
+  - from: file:../defs/service.of.yaml
     use: [Service, PublicService]
 
 service/orders:
@@ -117,24 +117,6 @@ service/search:
 <tr>
 <td>
 
-A file of facts holds exactly one test.
-
-</td>
-<td>
-
-```yaml
-fourServices:
-  is: Test
-  says: Two services and two public services are valid, with or without a team to call.
-  expect:
-    rejected: []
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
 `is one of` takes `values:` with a list. It holds when the field equals one
 of the values. Only the reports service has a different stage.
 
@@ -150,7 +132,7 @@ import:
 whichServicesAreLiveOrInBeta:
   is: Question
   asks: Which services are live or in beta?
-  given: file:../examples/four-services.of.yaml
+  given: file:../../examples/four-services.of.yaml
   match:
     - kind: { name: Service, as: $service }
   filter:
@@ -182,7 +164,7 @@ import:
 whichServicesArePublic:
   is: Question
   asks: Which services are public services?
-  given: file:../examples/four-services.of.yaml
+  given: file:../../examples/four-services.of.yaml
   match:
     - kind: { name: Service, as: $service }
   filter:
@@ -212,7 +194,7 @@ import:
 whichServicesHaveNoTeamToCall:
   is: Question
   asks: Which services do not give a team to call?
-  given: file:../examples/four-services.of.yaml
+  given: file:../../examples/four-services.of.yaml
   match:
     - kind: { name: Service, as: $service }
   filter:
@@ -231,11 +213,10 @@ whichServicesHaveNoTeamToCall:
 
 ```console
 $ of-lang test comparison-words
-pass  test fourServices  (comparison-words/tests/examples/four-services.of.yaml)
 pass  question whichServicesAreLiveOrInBeta  (comparison-words/tests/questions/which-services-are-live-or-in-beta.of.yaml)
 pass  question whichServicesArePublic  (comparison-words/tests/questions/which-services-are-public.of.yaml)
 pass  question whichServicesHaveNoTeamToCall  (comparison-words/tests/questions/which-services-have-no-team-to-call.of.yaml)
-4 passed, 0 failed
+3 passed, 0 failed
 ```
 
 More about this: [questions](../../language/reference/test.md#questions),

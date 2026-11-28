@@ -52,16 +52,16 @@ PublicService:
 <tr>
 <td>
 
-A test file states three services. The database is critical, and the search
+A file of facts states three services. The database is critical, and the search
 service is public.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/three-services.of.yaml
+# examples/three-services.of.yaml
 import:
-  - from: file:../../defs/service.of.yaml
+  - from: file:../defs/service.of.yaml
     use: [Service, PublicService]
 
 service/database:
@@ -91,24 +91,6 @@ service/reports:
 <tr>
 <td>
 
-A file of facts holds exactly one test.
-
-</td>
-<td>
-
-```yaml
-threeServices:
-  is: Test
-  says: A critical service, a public service and a standard service are valid.
-  expect:
-    rejected: []
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
 A question asks which services are critical or public. Its `match` finds
 each service.
 
@@ -124,7 +106,7 @@ import:
 whichServicesAreCriticalOrPublic:
   is: Question
   asks: Which services are critical or public?
-  given: file:../examples/three-services.of.yaml
+  given: file:../../examples/three-services.of.yaml
   match:
     - kind: { name: Service, as: $service }
 ```
@@ -188,9 +170,8 @@ service. No condition holds for the reports service.
 
 ```console
 $ of-lang test any-of
-pass  test threeServices  (any-of/tests/examples/three-services.of.yaml)
 pass  question whichServicesAreCriticalOrPublic  (any-of/tests/questions/which-services-are-critical-or-public.of.yaml)
-2 passed, 0 failed
+1 passed, 0 failed
 ```
 
 More about this: [questions](../../language/reference/test.md#questions),

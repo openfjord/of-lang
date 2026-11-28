@@ -1,0 +1,17 @@
+import:
+  - from: file:../defs/service.of.yaml
+    use: [Service]
+
+service/checkout:
+  is: Fact
+  kind: Service
+  fields:
+    monthlyCost: 400
+    monthlyBudget: 500
+
+service/search:
+  is: Fact
+  kind: Service
+  fields:
+    monthlyCost: 900
+    monthlyBudget: 600

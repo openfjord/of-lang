@@ -79,17 +79,17 @@ usesResource:
 <tr>
 <td>
 
-A test file states one table and two services. A fact names a listed kind
-as its `kind`, and never the union.
+A file of facts in `examples/` states one table and two services. A fact
+names a listed kind as its `kind`, and never the union.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/a-checkout.of.yaml
+# examples/a-checkout.of.yaml
 import:
-  - from: file:../../defs/resource.of.yaml
-    use: [Service, Table, Resource, usesResource]
+  - from: file:../defs/resource.of.yaml
+    use: [Service, Table, usesResource]
 
 table/customers:
   is: Fact
@@ -129,13 +129,19 @@ service/checkout:
 <tr>
 <td>
 
-The test expects what the definitions derive about the kinds: a service is
-a resource, and a service is never a table.
+A test with no facts can check terms. This test expects what the
+definitions derive about the kinds: a service is a resource, and a
+service is never a table.
 
 </td>
 <td>
 
 ```yaml
+# tests/examples/a-checkout.of.yaml
+import:
+  - from: file:../../defs/resource.of.yaml
+    use: [Service, Table, Resource]
+
 aCheckout:
   is: Test
   says: The checkout service uses a service and a table, and each one is a resource.
@@ -145,7 +151,6 @@ aCheckout:
         is a: Resource
       - kind: Service
         never is: Table
-    rejected: []
 ```
 
 </td>
@@ -168,7 +173,7 @@ import:
 whichResourcesDoesCheckoutUse:
   is: Question
   asks: Which resources does the checkout service use?
-  given: file:../examples/a-checkout.of.yaml
+  given: file:../../examples/a-checkout.of.yaml
   match:
     - kind: { name: Service, as: $service }
     - kind: { name: Resource, as: $resource }

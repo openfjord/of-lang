@@ -82,8 +82,9 @@ means.
 <tr>
 <td>
 
-To see the link at work, a test file states a team and a service. The
-service gives the link under `links`, with the id of the team.
+To see the link at work, a test states a team and a service under
+`facts:`. The service gives the link under `links`, with the id of the
+team.
 
 </td>
 <td>
@@ -94,15 +95,16 @@ import:
   - from: file:../../defs/service.of.yaml
     use: [Service, Team, ownedBy]
 
-team/payments:
-  is: Fact
-  kind: Team
-
-service/checkout:
-  is: Fact
-  kind: Service
-  links:
-    ownedBy: team/payments
+checkoutHasAnOwner:
+  is: Test
+  says: The payments team owns the checkout service.
+  facts:
+    - name: team/payments
+      kind: Team
+    - name: service/checkout
+      kind: Service
+      links:
+        ownedBy: team/payments
 ```
 
 </td>
@@ -117,9 +119,6 @@ service and ends at a team.
 <td>
 
 ```yaml
-checkoutHasAnOwner:
-  is: Test
-  says: The payments team owns the checkout service.
   expect:
     rejected: []
 ```

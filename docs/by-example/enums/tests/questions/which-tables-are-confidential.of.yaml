@@ -5,7 +5,7 @@ import:
 whichTablesAreConfidential:
   is: Question
   asks: Which tables are confidential?
-  given: file:../examples/two-tables.of.yaml
+  given: file:../../examples/two-tables.of.yaml
   match:
     - kind: { name: Table, as: $table }
   filter:

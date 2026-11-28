@@ -5,7 +5,7 @@ import:
 whichServicesShareAPort:
   is: Question
   asks: Which services have the same port as another service?
-  given: file:../examples/two-equal-ports.of.yaml
+  given: file:../../examples/two-equal-ports.of.yaml
   match:
     - kind: { name: Service, as: $service }
     - kind: { name: Service, as: $other }

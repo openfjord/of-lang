@@ -52,16 +52,16 @@ dependsOn:
 <tr>
 <td>
 
-A test file states four services. The checkout service depends on three
+A file of facts states four services. The checkout service depends on three
 services, and the orders service depends on two.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/three-and-two-dependencies.of.yaml
+# examples/three-and-two-dependencies.of.yaml
 import:
-  - from: file:../../defs/service.of.yaml
+  - from: file:../defs/service.of.yaml
     use: [Service, dependsOn]
 
 service/checkout:
@@ -110,24 +110,6 @@ service/database:
 <tr>
 <td>
 
-A file of facts holds exactly one test.
-
-</td>
-<td>
-
-```yaml
-threeAndTwoDependencies:
-  is: Test
-  says: Services that depend on three, on two and on no services are valid.
-  expect:
-    rejected: []
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
 A question asks which services depend on more than two services. Its `match`
 finds each service.
 
@@ -143,7 +125,7 @@ import:
 whichServicesDependOnMoreThanTwoServices:
   is: Question
   asks: Which services depend on more than two services?
-  given: file:../examples/three-and-two-dependencies.of.yaml
+  given: file:../../examples/three-and-two-dependencies.of.yaml
   match:
     - kind: { name: Service, as: $service }
 ```
@@ -207,9 +189,8 @@ The answer is the checkout service. The count for the orders service is 2.
 
 ```console
 $ of-lang test count
-pass  test threeAndTwoDependencies  (count/tests/examples/three-and-two-dependencies.of.yaml)
 pass  question whichServicesDependOnMoreThanTwoServices  (count/tests/questions/which-services-depend-on-more-than-two-services.of.yaml)
-2 passed, 0 failed
+1 passed, 0 failed
 ```
 
 More about this: [questions](../../language/reference/test.md#questions),

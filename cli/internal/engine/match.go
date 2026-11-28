@@ -43,15 +43,19 @@ func Find(w model.World, g Graph, b model.Block, start map[string]string, withAn
 		kinds[ki.Var] = ki.Kind
 	}
 	items := make([]item, 0, len(b.Links))
+	env := maps.Clone(start)
+	if env == nil {
+		env = map[string]string{}
+	}
 	for i, li := range b.Links {
 		it := item{link: li.Link, inverted: li.Inverted, repeated: li.Repeated}
-		it.from = endVar(li.From, fmt.Sprintf("#%d.from", i), kinds)
-		it.to = endVar(li.To, fmt.Sprintf("#%d.to", i), kinds)
+		it.from = endVar(li.From, fmt.Sprintf("#%d.from", i), kinds, env)
+		it.to = endVar(li.To, fmt.Sprintf("#%d.to", i), kinds, env)
 		items = append(items, it)
 	}
 	var out []Match
 	seen := map[string]bool{}
-	for _, m := range matchItems(w, g, items, kinds, Match{Env: maps.Clone(start)}) {
+	for _, m := range matchItems(w, g, items, kinds, Match{Env: env}) {
 		for _, m := range bindRest(w, g, m, b.Kinds) {
 			fm, ok := allHold(w, g, b.Filter, m)
 			if !ok {
@@ -68,9 +72,15 @@ func Find(w model.World, g Graph, b model.Block, start map[string]string, withAn
 	return out
 }
 
-func endVar(e model.End, anon string, kinds map[string]model.QName) string {
-	if e.Var != "" {
+// endVar returns the variable of an end. An end with the id of a fact gets
+// a variable of its own that already stands for that fact.
+func endVar(e model.End, anon string, kinds map[string]model.QName, env map[string]string) string {
+	switch {
+	case e.Var != "":
 		return e.Var
+	case e.ID != "":
+		env[anon] = e.ID
+		return anon
 	}
 	kinds[anon] = e.Kind
 	return anon

@@ -105,26 +105,36 @@ import:
 <tr>
 <td>
 
-The facts use the two kinds and the link, so the file imports all three
-names.
+The facts of the test use the two kinds and the link, so the file imports
+all three names.
 
 </td>
 <td>
 
 ```yaml
-team/payments:
-  is: Fact
-  kind: Team
-
-service/checkout:
-  is: Fact
-  kind: Service
-  links:
-    ownedBy: team/payments
-
 checkoutHasAnOwner:
   is: Test
   says: A service that a team owns is valid.
+  facts:
+    - name: team/payments
+      kind: Team
+    - name: service/checkout
+      kind: Service
+      links:
+        ownedBy: team/payments
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
+The test expects that the package rejects nothing.
+
+</td>
+<td>
+
+```yaml
   expect:
     rejected: []
 ```

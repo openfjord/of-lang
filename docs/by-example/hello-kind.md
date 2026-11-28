@@ -30,14 +30,15 @@ version: 0.1.0
 <tr>
 <td>
 
-The owner owns everything in the package. The export to RDF (Resource
+`authors` lists who wrote the package. The export to RDF (Resource
 Description Framework) uses `rdfNamespace`, and nothing else does.
 
 </td>
 <td>
 
 ```yaml
-owner: platform
+authors:
+  - Platform team <platform@acme.example>
 rdfNamespace: hello-kind
 ```
 

@@ -9,7 +9,7 @@ import:
 whichPublicServicesHandlePersonalData:
   is: Question
   asks: Which public services handle personal data?
-  given: file:../examples/personal-data-through-a-call.of.yaml
+  given: file:../../examples/personal-data-through-a-call.of.yaml
   match:
     - kind: { name: PublicService, as: $service }
     - kind: { name: DataClass, as: $data }

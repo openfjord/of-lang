@@ -55,8 +55,8 @@ it.
 <tr>
 <td>
 
-A test file states three services. The checkout service depends on the
-orders service, and the orders service depends on the database.
+A test states three services under `facts:`. The checkout service depends
+on the orders service, and the orders service depends on the database.
 
 </td>
 <td>
@@ -67,21 +67,20 @@ import:
   - from: file:../../defs/service.of.yaml
     use: [Service, dependsOn]
 
-service/database:
-  is: Fact
-  kind: Service
-
-service/orders:
-  is: Fact
-  kind: Service
-  links:
-    dependsOn: service/database
-
-service/checkout:
-  is: Fact
-  kind: Service
-  links:
-    dependsOn: service/orders
+checkoutNeedsTheDatabase:
+  is: Test
+  says: Checkout depends on orders, which depends on the database. Thus, checkout depends on the database.
+  facts:
+    - name: service/database
+      kind: Service
+    - name: service/orders
+      kind: Service
+      links:
+        dependsOn: service/database
+    - name: service/checkout
+      kind: Service
+      links:
+        dependsOn: service/orders
 ```
 
 </td>
@@ -96,9 +95,6 @@ expects it as a derived fact.
 <td>
 
 ```yaml
-checkoutNeedsTheDatabase:
-  is: Test
-  says: Checkout depends on orders, which depends on the database. Thus, checkout depends on the database.
   expect:
     derived:
       - link: dependsOn

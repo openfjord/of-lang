@@ -80,16 +80,16 @@ can see which shape a value has.
 <tr>
 <td>
 
-A test file states two services. The database always runs three replicas,
+A file of facts states two services. The database always runs three replicas,
 and the checkout service runs from two to ten.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/two-services.of.yaml
+# examples/two-services.of.yaml
 import:
-  - from: file:../../defs/service.of.yaml
+  - from: file:../defs/service.of.yaml
     use: [Service]
 
 service/database:
@@ -117,25 +117,6 @@ service/checkout:
 <tr>
 <td>
 
-A test passes only if every fact obeys its kind. This one passes, so each
-value of `scaling` matches exactly one choice.
-
-</td>
-<td>
-
-```yaml
-twoServices:
-  is: Test
-  says: A fixed number of replicas and an automatic number of replicas are both valid.
-  expect:
-    rejected: []
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
 A condition reads a part of the value with `part`. This question uses the
 `variant` part to find the services with a fixed number of replicas.
 
@@ -151,7 +132,7 @@ import:
 whichServicesHaveFixedReplicas:
   is: Question
   asks: Which services have a fixed number of replicas?
-  given: file:../examples/two-services.of.yaml
+  given: file:../../examples/two-services.of.yaml
   match:
     - kind: { name: Service, as: $service }
   filter:
@@ -172,9 +153,8 @@ whichServicesHaveFixedReplicas:
 
 ```console
 $ of-lang test variants
-pass  test twoServices  (variants/tests/examples/two-services.of.yaml)
 pass  question whichServicesHaveFixedReplicas  (variants/tests/questions/which-services-have-fixed-replicas.of.yaml)
-2 passed, 0 failed
+1 passed, 0 failed
 ```
 
 More about this: [variants](../../language/reference/kind.md#variants) and

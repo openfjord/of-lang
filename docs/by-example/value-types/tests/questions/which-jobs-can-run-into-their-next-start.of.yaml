@@ -5,7 +5,7 @@ import:
 whichJobsCanRunIntoTheirNextStart:
   is: Question
   asks: Which jobs can run for longer than the time between two starts?
-  given: file:../examples/two-jobs.of.yaml
+  given: file:../../examples/two-jobs.of.yaml
   match:
     - kind: { name: Job, as: $job }
   filter:

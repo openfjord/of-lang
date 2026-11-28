@@ -2,32 +2,25 @@ import:
   - from: file:../../defs/service.of.yaml
     use: [Service, dependsOn]
 
-service/database:
-  is: Fact
-  kind: Service
-
-service/orders:
-  is: Fact
-  kind: Service
-  links:
-    dependsOn: service/database
-
-service/checkout:
-  is: Fact
-  kind: Service
-  links:
-    dependsOn: service/orders
-
-service/search:
-  is: Fact
-  kind: Service
-
 whatCheckoutDependsOn:
   is: Test
   says: >
     Checkout depends on orders, which depends on the database. Thus,
     checkout depends on the database. Search does not depend on the
     database.
+  facts:
+    - name: service/database
+      kind: Service
+    - name: service/orders
+      kind: Service
+      links:
+        dependsOn: service/database
+    - name: service/checkout
+      kind: Service
+      links:
+        dependsOn: service/orders
+    - name: service/search
+      kind: Service
   expect:
     derived:
       - link: dependsOn

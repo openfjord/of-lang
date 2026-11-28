@@ -139,7 +139,7 @@ derivative matches in the pass after it.
 <tr>
 <td>
 
-A test file states a chain of three services. The checkout service depends
+A file of facts states a chain of three services. The checkout service depends
 on the orders service, the orders service depends on the database, and the
 database stores personal data.
 
@@ -147,10 +147,10 @@ database stores personal data.
 <td>
 
 ```yaml
-# tests/examples/data-in-the-database.of.yaml
+# examples/data-in-the-database.of.yaml
 import:
-  - from: file:../../defs/data.of.yaml
-    use: [Service, DataClass, storesData, dependsOn, handlesData]
+  - from: file:../defs/data.of.yaml
+    use: [Service, DataClass, storesData, dependsOn]
 
 data/personal:
   is: Fact
@@ -177,53 +177,27 @@ service/checkout:
 
 </td>
 </tr>
-<tr>
-<td>
-
-The test expects a link that no single pass can add. The orders service
-must handle personal data before the derivative can find that the checkout
-service handles it.
-
-</td>
-<td>
-
-```yaml
-dataInTheDatabase:
-  is: Test
-  says: >
-    The database stores personal data. The checkout service depends on the
-    orders service, which depends on the database. Thus, the checkout
-    service handles personal data.
-  expect:
-    derived:
-      - link: handlesData
-        from: service/checkout
-        to:   data/personal
-```
-
-</td>
-</tr>
 </table>
 
 `explain` shows why a fact holds, down to the facts that the file states:
 
 ```console
-$ of-lang explain derivatives-together derivatives-together/tests/examples/data-in-the-database.of.yaml service/checkout handlesData data/personal
+$ of-lang explain derivatives-together derivatives-together/examples/data-in-the-database.of.yaml service/checkout handlesData data/personal
 service/checkout handles data/personal  (derivative dataFromDependency)
   A service handles each data class that one of the services it depends on handles.
   with $data = data/personal, $other = service/orders, $service = service/checkout
   because:
-    service/checkout depends on service/orders  (written at derivatives-together/tests/examples/data-in-the-database.of.yaml:25:5)
+    service/checkout depends on service/orders  (written at derivatives-together/examples/data-in-the-database.of.yaml:25:5)
     service/orders handles data/personal  (derivative dataFromDependency)
       A service handles each data class that one of the services it depends on handles.
       with $data = data/personal, $other = service/database, $service = service/orders
       because:
-        service/orders depends on service/database  (written at derivatives-together/tests/examples/data-in-the-database.of.yaml:19:5)
+        service/orders depends on service/database  (written at derivatives-together/examples/data-in-the-database.of.yaml:19:5)
         service/database handles data/personal  (derivative dataFromStore)
           A service handles each data class that it stores.
           with $data = data/personal, $service = service/database
           because:
-            service/database stores data/personal  (written at derivatives-together/tests/examples/data-in-the-database.of.yaml:13:5)
+            service/database stores data/personal  (written at derivatives-together/examples/data-in-the-database.of.yaml:13:5)
 ```
 
 More about this: [how derivatives run](../../language/reference/derivative.md#how-derivatives-run)

@@ -5,7 +5,7 @@ import:
 whichStationsStopWithTheSauceStation:
   is: Question
   asks: Which stations cannot make all of their recipes when the sauce station stops work?
-  given: file:../examples/allergen-through-a-sauce.of.yaml
+  given: file:../../examples/allergen-through-a-sauce.of.yaml
   match:
     - kind: { name: Station, as: $station }
     - kind: { name: Station, as: $other }

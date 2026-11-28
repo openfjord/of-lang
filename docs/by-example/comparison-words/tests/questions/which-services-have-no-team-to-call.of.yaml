@@ -5,7 +5,7 @@ import:
 whichServicesHaveNoTeamToCall:
   is: Question
   asks: Which services do not give a team to call?
-  given: file:../examples/four-services.of.yaml
+  given: file:../../examples/four-services.of.yaml
   match:
     - kind: { name: Service, as: $service }
   filter:

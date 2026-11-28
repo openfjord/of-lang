@@ -5,7 +5,7 @@ import:
 whichServicesDependOnMoreThanTwoServices:
   is: Question
   asks: Which services depend on more than two services?
-  given: file:../examples/three-and-two-dependencies.of.yaml
+  given: file:../../examples/three-and-two-dependencies.of.yaml
   match:
     - kind: { name: Service, as: $service }
 

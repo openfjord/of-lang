@@ -62,15 +62,15 @@ readsTable:
 <tr>
 <td>
 
-A test file states two tables. Only the customers table holds personal data.
+A file of facts states two tables. Only the customers table holds personal data.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/two-tables.of.yaml
+# examples/two-tables.of.yaml
 import:
-  - from: file:../../defs/product.of.yaml
+  - from: file:../defs/product.of.yaml
     use: [Service, Table, readsTable]
 
 table/products:
@@ -122,24 +122,6 @@ service/checkout:
 <tr>
 <td>
 
-A file of facts holds exactly one test.
-
-</td>
-<td>
-
-```yaml
-twoTables:
-  is: Test
-  says: A service that reads personal data and a service that reads none are both valid.
-  expect:
-    rejected: []
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
 A question asks which services read a table that holds personal data. Its
 `match` finds each service.
 
@@ -155,7 +137,7 @@ import:
 whichServicesReadPersonalData:
   is: Question
   asks: Which services read a table that holds personal data?
-  given: file:../examples/two-tables.of.yaml
+  given: file:../../examples/two-tables.of.yaml
   match:
     - kind: { name: Service, as: $service }
 ```
@@ -224,9 +206,8 @@ service, it has no matches.
 
 ```console
 $ of-lang test at-least-one
-pass  test twoTables  (at-least-one/tests/examples/two-tables.of.yaml)
 pass  question whichServicesReadPersonalData  (at-least-one/tests/questions/which-services-read-personal-data.of.yaml)
-2 passed, 0 failed
+1 passed, 0 failed
 ```
 
 More about this: [questions](../../language/reference/test.md#questions),

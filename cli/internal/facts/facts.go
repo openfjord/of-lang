@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package facts reads a test file: its facts, checked against their kinds,
-// and the tests and questions written beside them.
+// Package facts reads a file of facts or a test file: the facts of an
+// example, or the tests with the facts that each one holds, and the questions
+// beside them. Every fact is checked against its kind.
 package facts
 
 import (
@@ -9,6 +10,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 
 	"github.com/openfjord/of-lang/cli/internal/diag"
 	"github.com/openfjord/of-lang/cli/internal/engine"
@@ -19,19 +22,42 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/world"
 )
 
-// File is one test file once read.
+// File is one file once read. A file of facts has Graph and Facts; a test
+// file has Tests and Questions.
 type File struct {
 	Path      string
 	Scope     map[string]model.Ref
 	Graph     engine.Graph
 	Facts     int
-	Tests     []source.Entry
+	Tests     []Test
 	Questions []source.Entry
 }
 
-// Read reads a test file against the root package of a loaded world, as the
-// same version of a pending change. The error is for a file that cannot be
-// read at all.
+// Test is one Test statement, with the facts that belong to it alone.
+type Test struct {
+	Entry source.Entry
+	Graph engine.Graph
+	Facts int
+}
+
+// InTests says whether a path is in the tests/ folder of a package.
+func InTests(pkg model.Package, path string) bool {
+	return under(filepath.Join(pkg.Dir, "tests"), path)
+}
+
+// InExamples says whether a path is in the examples/ folder of a package.
+func InExamples(pkg model.Package, path string) bool {
+	return under(filepath.Join(pkg.Dir, "examples"), path)
+}
+
+func under(dir, path string) bool {
+	return strings.HasPrefix(path, dir+string(filepath.Separator))
+}
+
+// Read reads a file against the root package of a loaded world, as the same
+// version of a pending change. A file in tests/ holds tests and questions;
+// any other file holds facts. The error is for a file that cannot be read at
+// all.
 func Read(l load.Loaded, path string) (File, []diag.Diagnostic, error) {
 	path, err := filepath.Abs(path)
 	if err != nil {
@@ -48,40 +74,121 @@ func Read(l load.Loaded, path string) (File, []diag.Diagnostic, error) {
 	scope, sds := load.Scope(l.World.Packages, pkg, sf)
 	ds = append(ds, sds...)
 	out := File{Path: path, Scope: scope, Graph: engine.NewGraph()}
+	inTests := InTests(pkg, path)
 	var links []factLink
 	for _, e := range sf.Entries {
 		if other, ok := definitionNamed(pkg, e.Name); ok {
-			ds = append(ds, diag.New(e.Pos, "%s is the name of the definition %s in package %s, also when case is ignored; statements in a test file need their own names (FL8)", e.Name, other, pkg.Name))
+			ds = append(ds, diag.New(e.Pos, "%s is the name of the definition %s in package %s, also when case is ignored; statements in a test file or a file of facts need their own names (FL8)", e.Name, other, pkg.Name))
 			continue
 		}
-		switch model.Sort(e.Is) {
-		case model.SortFact:
+		sort := model.Sort(e.Is)
+		switch {
+		case sort == model.SortFact && inTests:
+			ds = append(ds, diag.New(e.Pos, "%s is a Fact; in tests/, a fact goes under facts: of the test that uses it, and a file of facts goes in examples/ (FL4)", e.Name))
+		case sort == model.SortFact:
 			m, ok := source.AsMap(path, e.Node, &ds)
 			if !ok {
 				continue
 			}
+			allow(m, []string{"is", "kind", "fields", "links"}, "a fact has is, kind, fields and links", "FL2", &ds)
 			out.Facts++
-			links = append(links, readFact(l.World, &out, e, m, &ds)...)
-		case model.SortTest:
-			out.Tests = append(out.Tests, e)
-		case model.SortQuestion:
+			links = append(links, readFact(l.World, scope, path, &out.Graph, e.Name, e.Pos, m, &ds)...)
+		case (sort == model.SortTest || sort == model.SortQuestion) && !inTests:
+			ds = append(ds, diag.New(e.Pos, "%s is a %s; those belong in tests/, and a file of facts holds only facts (FL4)", e.Name, sort))
+		case sort == model.SortTest:
+			out.Tests = append(out.Tests, readTest(l.World, pkg, scope, path, e, &ds))
+		case sort == model.SortQuestion:
 			out.Questions = append(out.Questions, e)
+		case inTests:
+			ds = append(ds, diag.New(e.Pos, "%s says is: %s; a statement in tests/ is a Test or a Question (FL4)", e.Name, e.Is))
 		default:
-			ds = append(ds, diag.New(e.Pos, "%s says is: %s; a statement in tests/ is a Fact, a Test or a Question (FL4)", e.Name, e.Is))
+			ds = append(ds, diag.New(e.Pos, "%s says is: %s; a file of facts holds only facts (FL4)", e.Name, e.Is))
 		}
 	}
+	addLinks(&out.Graph, links, "a fact in this file", &ds)
+	return out, ds, nil
+}
+
+// readTest reads the facts that a test holds under facts. Each is a mapping
+// with a name, and needs no is.
+func readTest(w model.World, pkg model.Package, scope map[string]model.Ref, path string, e source.Entry, ds *[]diag.Diagnostic) Test {
+	t := Test{Entry: e, Graph: engine.NewGraph()}
+	m, ok := source.AsMap(path, e.Node, ds)
+	if !ok {
+		return t
+	}
+	n, ok := source.Get(m, "facts")
+	if !ok {
+		return t
+	}
+	pos := source.PosOf(path, n)
+	if n.Kind != yaml.SequenceNode {
+		*ds = append(*ds, diag.New(pos, "facts of %s is a list of facts, each with name, kind, fields and links (TS19)", e.Name))
+		return t
+	}
+	var links []factLink
+	seen := map[string]bool{}
+	for _, item := range n.Content {
+		fm, ok := source.AsMap(path, item, ds)
+		if !ok {
+			continue
+		}
+		if p, ok := pair(fm, "is"); ok {
+			*ds = append(*ds, diag.New(p.Pos, "a fact under facts needs no is:; everything under facts is a fact (TS19)"))
+		}
+		allow(fm, []string{"is", "name", "kind", "fields", "links"}, "a fact of a test has name, kind, fields and links", "TS19", ds)
+		name, ok := source.GetScalar(fm, "name", ds)
+		if !ok || name == "" {
+			*ds = append(*ds, diag.New(fm.Pos, "a fact under facts needs name: (TS19)"))
+			continue
+		}
+		if seen[name] {
+			*ds = append(*ds, diag.New(fm.Pos, "%s is already a fact of %s (TS19)", name, e.Name))
+			continue
+		}
+		seen[name] = true
+		if other, ok := definitionNamed(pkg, name); ok {
+			*ds = append(*ds, diag.New(fm.Pos, "%s is the name of the definition %s in package %s, also when case is ignored; facts need their own names (FL8)", name, other, pkg.Name))
+			continue
+		}
+		t.Facts++
+		links = append(links, readFact(w, scope, path, &t.Graph, name, fm.Pos, fm, ds)...)
+	}
+	addLinks(&t.Graph, links, "a fact of "+e.Name, ds)
+	return t
+}
+
+func allow(m source.Map, allowed []string, what, rule string, ds *[]diag.Diagnostic) {
+	for _, p := range m.Pairs {
+		if !slices.Contains(allowed, p.Key) {
+			*ds = append(*ds, diag.New(p.Pos, "%s is not allowed here; %s (%s)", p.Key, what, rule))
+		}
+	}
+}
+
+func pair(m source.Map, key string) (source.Pair, bool) {
+	for _, p := range m.Pairs {
+		if p.Key == key {
+			return p, true
+		}
+	}
+	return source.Pair{}, false
+}
+
+// addLinks adds the links of a set of facts once all of them are known. A
+// link must point to a fact of the same set.
+func addLinks(g *engine.Graph, links []factLink, where string, ds *[]diag.Diagnostic) {
 	for _, fl := range links {
-		if !engine.HasNode(out.Graph, fl.to) {
-			ds = append(ds, diag.New(fl.pos, "%s is not a fact in this file (FC5)", fl.to))
+		if !engine.HasNode(*g, fl.to) {
+			*ds = append(*ds, diag.New(fl.pos, "%s is not %s (FC5)", fl.to, where))
 			continue
 		}
 		from, to := fl.from, fl.to
 		if fl.ref.Inverted {
 			from, to = to, from
 		}
-		engine.Add(&out.Graph, engine.LinkFact(from, fl.ref.Q, to), engine.Reason{Type: engine.ReasonStated, Pos: fl.pos})
+		engine.Add(g, engine.LinkFact(from, fl.ref.Q, to), engine.Reason{Type: engine.ReasonStated, Pos: fl.pos})
 	}
-	return out, ds, nil
 }
 
 // definitionNamed finds a definition of the package with a name, ignoring
@@ -102,33 +209,26 @@ type factLink struct {
 	pos  diag.Pos
 }
 
-// readFact records a fact's kind and fields, and returns its links to add
-// once every fact in the file is known.
-func readFact(w model.World, out *File, e source.Entry, m source.Map, ds *[]diag.Diagnostic) []factLink {
-	path := out.Path
-	for _, p := range m.Pairs {
-		if !slices.Contains([]string{"is", "kind", "fields", "links"}, p.Key) {
-			*ds = append(*ds, diag.New(p.Pos, "%s is not allowed here; a fact has is, kind, fields and links (FL2)", p.Key))
-		}
-	}
+// readFact records a fact's kind and fields in a graph, and returns its links
+// to add once every fact of the same set is known.
+func readFact(w model.World, scope map[string]model.Ref, path string, g *engine.Graph, id string, pos diag.Pos, m source.Map, ds *[]diag.Diagnostic) []factLink {
 	// The id is known even when the kind is not, so links to it report
 	// nothing more.
-	engine.AddNode(&out.Graph, e.Name, e.Pos)
+	engine.AddNode(g, id, pos)
 	kindName, ok := source.GetScalar(m, "kind", ds)
 	if !ok {
-		*ds = append(*ds, diag.New(e.Pos, "fact %s needs kind: (FC1)", e.Name))
+		*ds = append(*ds, diag.New(pos, "fact %s needs kind: (FC1)", id))
 		return nil
 	}
-	kref, ok := load.Resolve(out.Scope, kindName, model.SortKind, e.Pos, "FC1", ds)
+	kref, ok := load.Resolve(scope, kindName, model.SortKind, pos, "FC1", ds)
 	if !ok {
 		return nil
 	}
 	if world.IsUnion(w, kref.Q) {
-		*ds = append(*ds, diag.New(e.Pos, "%s is a union; a fact names one of its listed kinds (KD10)", kindName))
+		*ds = append(*ds, diag.New(pos, "%s is a union; a fact names one of its listed kinds (KD10)", kindName))
 		return nil
 	}
-	kindFact := engine.KindFact(e.Name, kref.Q)
-	engine.Add(&out.Graph, kindFact, engine.Reason{Type: engine.ReasonStated, Pos: e.Pos})
+	engine.Add(g, engine.KindFact(id, kref.Q), engine.Reason{Type: engine.ReasonStated, Pos: pos})
 	if n, ok := source.Get(m, "fields"); ok {
 		if fm, ok := source.AsMap(path, n, ds); ok {
 			for _, p := range fm.Pairs {
@@ -144,12 +244,11 @@ func readFact(w model.World, out *File, e source.Entry, m source.Map, ds *[]diag
 				for _, msg := range value.Validate(w, f.Schema, v) {
 					*ds = append(*ds, diag.New(p.Pos, "%s: %s (FC4)", p.Key, msg))
 				}
-				engine.Add(&out.Graph, engine.FieldFact(e.Name, p.Key, v), engine.Reason{Type: engine.ReasonStated, Pos: p.Pos})
+				engine.Add(g, engine.FieldFact(id, p.Key, v), engine.Reason{Type: engine.ReasonStated, Pos: p.Pos})
 			}
 		}
 	}
-	engine.AddDefaults(w, &out.Graph, e.Name, kref.Q, engine.Reason{Type: engine.ReasonDefault})
-	var links []factLink
+	engine.AddDefaults(w, g, id, kref.Q, engine.Reason{Type: engine.ReasonDefault})
 	n, ok := source.Get(m, "links")
 	if !ok {
 		return nil
@@ -158,8 +257,9 @@ func readFact(w model.World, out *File, e source.Entry, m source.Map, ds *[]diag
 	if !ok {
 		return nil
 	}
+	var links []factLink
 	for _, p := range lm.Pairs {
-		ref, ok := out.Scope[p.Key]
+		ref, ok := scope[p.Key]
 		if !ok || ref.Sort != model.SortLink {
 			*ds = append(*ds, diag.New(p.Pos, "%s is not a link that this file imports (FC2)", p.Key))
 			continue
@@ -174,7 +274,7 @@ func readFact(w model.World, out *File, e source.Entry, m source.Map, ds *[]diag
 			continue
 		}
 		for _, t := range targets {
-			links = append(links, factLink{from: e.Name, ref: ref, to: t, pos: p.Pos})
+			links = append(links, factLink{from: id, ref: ref, to: t, pos: p.Pos})
 		}
 	}
 	return links

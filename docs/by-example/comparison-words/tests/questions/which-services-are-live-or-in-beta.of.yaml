@@ -5,7 +5,7 @@ import:
 whichServicesAreLiveOrInBeta:
   is: Question
   asks: Which services are live or in beta?
-  given: file:../examples/four-services.of.yaml
+  given: file:../../examples/four-services.of.yaml
   match:
     - kind: { name: Service, as: $service }
   filter:

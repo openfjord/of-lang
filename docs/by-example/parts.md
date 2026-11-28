@@ -38,15 +38,15 @@ Service:
 <tr>
 <td>
 
-A test file states a service that is written in Go.
+A file of facts states a service that is written in Go.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/three-runtimes.of.yaml
+# examples/three-runtimes.of.yaml
 import:
-  - from: file:../../defs/service.of.yaml
+  - from: file:../defs/service.of.yaml
     use: [Service]
 
 service/checkout:
@@ -92,24 +92,6 @@ service/search:
 <tr>
 <td>
 
-A file of facts holds exactly one test.
-
-</td>
-<td>
-
-```yaml
-threeRuntimes:
-  is: Test
-  says: Services in Go and in Python are valid, with or without a version.
-  expect:
-    rejected: []
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
 A question asks which services are written in Go.
 
 </td>
@@ -124,7 +106,7 @@ import:
 whichServicesAreWrittenInGo:
   is: Question
   asks: Which services are written in Go?
-  given: file:../examples/three-runtimes.of.yaml
+  given: file:../../examples/three-runtimes.of.yaml
   match:
     - kind: { name: Service, as: $service }
 ```
@@ -173,9 +155,8 @@ The answer is the two services that are written in Go.
 
 ```console
 $ of-lang test parts
-pass  test threeRuntimes  (parts/tests/examples/three-runtimes.of.yaml)
 pass  question whichServicesAreWrittenInGo  (parts/tests/questions/which-services-are-written-in-go.of.yaml)
-2 passed, 0 failed
+1 passed, 0 failed
 ```
 
 More about this: [filter and

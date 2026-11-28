@@ -1,6 +1,7 @@
 package: "@bistro/suppliers"
 version: 1.2.0
-owner: purchasing
+authors:
+  - Purchasing team <purchasing@bistro.example>
 rdfNamespace: suppliers
 exports:
   kinds: [Supplier, Ingredient]

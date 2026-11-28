@@ -3,6 +3,7 @@
 package load
 
 import (
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -18,6 +19,10 @@ var (
 	packageNamePattern = regexp.MustCompile(`^(@[a-z][a-z0-9-]*/)?[a-z][a-z0-9-]*$`)
 	versionPattern     = regexp.MustCompile(`^(\d+)\.(\d+)\.(\d+)$`)
 	tagNamePattern     = regexp.MustCompile(`^[a-z][A-Za-z0-9]*$`)
+	// authorPattern reads "Name <email> (url)"; the email and the web
+	// address are optional.
+	authorPattern = regexp.MustCompile(`^([^<>()]*?)\s*(?:<([^<>]*)>)?\s*(?:\(([^()]*)\))?$`)
+	emailPattern  = regexp.MustCompile(`^[^@\s<>()]+@[^@\s<>()]+$`)
 )
 
 func parseManifest(path string, data []byte) (model.Manifest, []diag.Diagnostic) {
@@ -29,12 +34,12 @@ func parseManifest(path string, data []byte) (model.Manifest, []diag.Diagnostic)
 	if !ok {
 		return model.Manifest{}, ds
 	}
-	keys := []string{"package", "version", "owner", "rdfNamespace", "dependsOn", "exports", "openFor", "tags"}
+	keys := []string{"package", "version", "authors", "rdfNamespace", "dependsOn", "exports", "openFor", "tags"}
 	allow(mm, keys, "PK4", &ds)
 	m := model.Manifest{Pos: mm.Pos, DependsOn: map[string]string{}}
 	m.Package = manifestText(mm, "package", &ds)
 	m.Version = manifestText(mm, "version", &ds)
-	m.Owner = manifestText(mm, "owner", &ds)
+	m.Authors = parseAuthors(path, mm, &ds)
 	m.RDFNamespace = manifestText(mm, "rdfNamespace", &ds)
 	if m.Package != "" && !packageNamePattern.MatchString(m.Package) {
 		ds = append(ds, diag.New(mm.Pos, "package name %s must be lowercase letters, digits and hyphens, with a letter first, and an optional @namespace/ before it (PK6)", m.Package))
@@ -74,6 +79,68 @@ func parseManifest(path string, data []byte) (model.Manifest, []diag.Diagnostic)
 		m.Tags = parseTags(path, n, &ds)
 	}
 	return m, ds
+}
+
+// parseAuthors reads authors: a list where each item is the text
+// "Name <email> (url)", or a mapping with name, email and url.
+func parseAuthors(path string, m source.Map, ds *[]diag.Diagnostic) []model.Author {
+	n, ok := source.Get(m, "authors")
+	if !ok {
+		*ds = append(*ds, diag.New(m.Pos, "the manifest needs authors: (PK4)"))
+		return nil
+	}
+	items, ok := sequence(path, n, ds)
+	if !ok {
+		return nil
+	}
+	if len(items) == 0 {
+		*ds = append(*ds, diag.New(source.PosOf(path, n), "authors lists one author or more (PK17)"))
+	}
+	var out []model.Author
+	for _, item := range items {
+		a, ok := parseAuthor(path, item, ds)
+		if ok {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func parseAuthor(path string, n *yaml.Node, ds *[]diag.Diagnostic) (model.Author, bool) {
+	a := model.Author{Pos: source.PosOf(path, n)}
+	if n.Kind == yaml.ScalarNode {
+		parts := authorPattern.FindStringSubmatch(n.Value)
+		if parts == nil || parts[1] == "" {
+			*ds = append(*ds, diag.New(a.Pos, "author %q must be a name, then an optional <email>, then an optional (web address) (PK17)", n.Value))
+			return a, false
+		}
+		a.Name, a.Email, a.URL = parts[1], parts[2], parts[3]
+	} else {
+		am, ok := source.AsMap(path, n, ds)
+		if !ok {
+			return a, false
+		}
+		allow(am, []string{"name", "email", "url"}, "PK17", ds)
+		a.Name, _ = source.GetScalar(am, "name", ds)
+		a.Email, _ = source.GetScalar(am, "email", ds)
+		a.URL, _ = source.GetScalar(am, "url", ds)
+		if a.Name == "" {
+			*ds = append(*ds, diag.New(a.Pos, "an author needs a name (PK17)"))
+			return a, false
+		}
+	}
+	valid := true
+	if a.Email != "" && !emailPattern.MatchString(a.Email) {
+		*ds = append(*ds, diag.New(a.Pos, "%q is not an email address (PK17)", a.Email))
+		valid = false
+	}
+	if a.URL != "" {
+		if u, err := url.Parse(a.URL); err != nil || !u.IsAbs() {
+			*ds = append(*ds, diag.New(a.Pos, "%q is not an absolute web address (PK17)", a.URL))
+			valid = false
+		}
+	}
+	return a, valid
 }
 
 func manifestText(m source.Map, key string, ds *[]diag.Diagnostic) string {

@@ -48,9 +48,9 @@ has no owner.
 <td>
 
 ```yaml
-# tests/examples/two-services.of.yaml
+# examples/two-services.of.yaml
 import:
-  - from: file:../../defs/service.of.yaml
+  - from: file:../defs/service.of.yaml
     use: [Service, Team, ownedBy]
 
 team/payments:
@@ -66,12 +66,6 @@ service/checkout:
 service/search:
   is: Fact
   kind: Service
-
-twoServices:
-  is: Test
-  says: The payments team owns the checkout service, and the search service has no owner.
-  expect:
-    rejected: []
 ```
 
 </td>
@@ -107,7 +101,7 @@ whichServicesHaveAnOwner:
 <td>
 
 ```yaml
-  given: file:../examples/two-services.of.yaml
+  given: file:../../examples/two-services.of.yaml
 ```
 
 </td>
@@ -167,9 +161,8 @@ checkout service only.
 
 ```console
 $ of-lang test questions
-pass  test twoServices  (questions/tests/examples/two-services.of.yaml)
 pass  question whichServicesHaveAnOwner  (questions/tests/questions/which-services-have-an-owner.of.yaml)
-2 passed, 0 failed
+1 passed, 0 failed
 ```
 
 More about this: [questions](../../language/reference/test.md#questions).

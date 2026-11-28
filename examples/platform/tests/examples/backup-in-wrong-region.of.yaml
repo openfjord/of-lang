@@ -12,47 +12,38 @@ backupInWrongRegion:
     the United States, which allows at most sensitivity 1, so the constraint
     rejects it. The days to delete the backups are after the days that the
     platform made them.
+  facts:
+    - name: table/customers
+      kind: Table
+      fields:
+        name: customers
+    - name: region/eu
+      kind: Region
+      fields:
+        name: eu
+        maxSensitivity: 3
+    - name: region/us
+      kind: Region
+      fields:
+        name: us
+        maxSensitivity: 1
+    - name: backup/customers_monday
+      kind: Backup
+      fields:
+        madeOn: 2026-11-16
+        deleteOn: 2026-12-14
+        sensitivity: 3
+      links:
+        backupOf: table/customers
+        storedIn: region/eu
+    - name: backup/customers_tuesday
+      kind: Backup
+      fields:
+        madeOn: 2026-11-17
+        deleteOn: 2026-12-15
+        sensitivity: 3
+      links:
+        backupOf: table/customers
+        storedIn: region/us
   expect:
     rejected: [backupInAllowedRegion]
-
-table/customers:
-  is: Fact
-  kind: Table
-  fields:
-    name: customers
-
-region/eu:
-  is: Fact
-  kind: Region
-  fields:
-    name: eu
-    maxSensitivity: 3
-
-region/us:
-  is: Fact
-  kind: Region
-  fields:
-    name: us
-    maxSensitivity: 1
-
-backup/customers_monday:
-  is: Fact
-  kind: Backup
-  fields:
-    madeOn: 2026-11-16
-    deleteOn: 2026-12-14
-    sensitivity: 3
-  links:
-    backupOf: table/customers
-    storedIn: region/eu
-
-backup/customers_tuesday:
-  is: Fact
-  kind: Backup
-  fields:
-    madeOn: 2026-11-17
-    deleteOn: 2026-12-15
-    sensitivity: 3
-  links:
-    backupOf: table/customers
-    storedIn: region/us

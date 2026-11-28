@@ -105,6 +105,10 @@ func (c *stmt) block(b model.Block, outer map[string]model.QName) map[string]mod
 		var want [2]model.QName
 		want[0], want[1] = world.LinkEnds(c.w, li.Link, li.Inverted)
 		for i, e := range []model.End{li.From, li.To} {
+			if e.ID != "" {
+				// The id of a fact; the tool finds it in the given facts.
+				continue
+			}
 			kind := e.Kind
 			if e.Var != "" {
 				k, ok := env[e.Var]

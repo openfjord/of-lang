@@ -35,15 +35,15 @@ Service:
 <tr>
 <td>
 
-A test file states three services. Two of them have the same port.
+A file of facts states three services. Two of them have the same port.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/two-equal-ports.of.yaml
+# examples/two-equal-ports.of.yaml
 import:
-  - from: file:../../defs/service.of.yaml
+  - from: file:../defs/service.of.yaml
     use: [Service]
 
 service/checkout:
@@ -73,24 +73,6 @@ service/search:
 <tr>
 <td>
 
-A file of facts holds exactly one test.
-
-</td>
-<td>
-
-```yaml
-twoEqualPorts:
-  is: Test
-  says: Two services with the same port and a third service are valid.
-  expect:
-    rejected: []
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
 A question asks which services have the same port as another service. It has
 two variables for services. `match` finds each combination of two services.
 
@@ -106,7 +88,7 @@ import:
 whichServicesShareAPort:
   is: Question
   asks: Which services have the same port as another service?
-  given: file:../examples/two-equal-ports.of.yaml
+  given: file:../../examples/two-equal-ports.of.yaml
   match:
     - kind: { name: Service, as: $service }
     - kind: { name: Service, as: $other }
@@ -174,9 +156,8 @@ service has the port of the search service.
 
 ```console
 $ of-lang test same-as
-pass  test twoEqualPorts  (same-as/tests/examples/two-equal-ports.of.yaml)
 pass  question whichServicesShareAPort  (same-as/tests/questions/which-services-share-a-port.of.yaml)
-2 passed, 0 failed
+1 passed, 0 failed
 ```
 
 More about this: [questions](../../language/reference/test.md#questions),

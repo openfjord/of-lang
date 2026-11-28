@@ -36,15 +36,15 @@ Service:
 <tr>
 <td>
 
-A test file states three services with different numbers of replicas.
+A file of facts states three services with different numbers of replicas.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/three-services.of.yaml
+# examples/three-services.of.yaml
 import:
-  - from: file:../../defs/service.of.yaml
+  - from: file:../defs/service.of.yaml
     use: [Service]
 
 service/orders:
@@ -74,24 +74,6 @@ service/search:
 <tr>
 <td>
 
-A file of facts holds exactly one test.
-
-</td>
-<td>
-
-```yaml
-threeServices:
-  is: Test
-  says: Three services with different numbers of replicas are valid.
-  expect:
-    rejected: []
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
 A question asks about the numbers of replicas. Its `match` finds each
 service.
 
@@ -107,7 +89,7 @@ import:
 whichServicesHave2OrMoreReplicasButFewerThan12:
   is: Question
   asks: Which services have 2 or more replicas, but fewer than 12?
-  given: file:../examples/three-services.of.yaml
+  given: file:../../examples/three-services.of.yaml
   match:
     - kind: { name: Service, as: $service }
 ```
@@ -176,9 +158,8 @@ it.
 
 ```console
 $ of-lang test filter
-pass  test threeServices  (filter/tests/examples/three-services.of.yaml)
 pass  question whichServicesHave2OrMoreReplicasButFewerThan12  (filter/tests/questions/which-services-have-2-or-more-replicas-but-fewer-than-12.of.yaml)
-2 passed, 0 failed
+1 passed, 0 failed
 ```
 
 More about this: [questions](../../language/reference/test.md#questions),

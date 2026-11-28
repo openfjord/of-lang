@@ -45,20 +45,22 @@ func Run(l load.Loaded, strata [][]model.QName) ([]Outcome, []diag.Diagnostic, e
 			return nil, nil, err
 		}
 		ds = append(ds, fds...)
-		for _, e := range append(slices.Clone(f.Tests), f.Questions...) {
+		entries := slices.Clone(f.Questions)
+		for _, t := range f.Tests {
+			entries = append(entries, t.Entry)
+		}
+		for _, e := range entries {
 			if !check.LowerCamel(e.Name) {
 				ds = append(ds, diag.New(e.Pos, "%s is not lowerCamelCase (FL7)", e.Name))
 			}
 		}
-		switch {
-		case len(f.Tests) > 1:
-			ds = append(ds, diag.New(f.Tests[1].Pos, "an example file holds one Test; %s is the second (TS1)", f.Tests[1].Name))
-		case len(f.Tests) == 0 && len(f.Questions) == 0:
-			ds = append(ds, diag.New(diag.Pos{File: f.Path, Line: 1, Column: 1}, "a test file holds one Test, or one or more Questions (TS1)"))
+		if len(entries) == 0 {
+			ds = append(ds, diag.New(diag.Pos{File: f.Path, Line: 1, Column: 1}, "a test file holds one or more Tests and Questions (TS1)"))
 		}
-		if len(f.Tests) > 0 {
-			res := engine.Run(l.World, strata, f.Graph)
-			outcomes = append(outcomes, runTest(l.World, f, f.Tests[0], res, &ds))
+		for _, t := range f.Tests {
+			// Each test runs with only its own facts.
+			res := engine.Run(l.World, strata, t.Graph)
+			outcomes = append(outcomes, runTest(l.World, f, t, res, &ds))
 		}
 		for _, q := range f.Questions {
 			o, err := runQuestion(l, strata, f, q, &ds)
@@ -71,15 +73,16 @@ func Run(l load.Loaded, strata [][]model.QName) ([]Outcome, []diag.Diagnostic, e
 	return outcomes, diag.Sorted(ds), nil
 }
 
-func runTest(w model.World, f facts.File, e source.Entry, res engine.Result, ds *[]diag.Diagnostic) Outcome {
+func runTest(w model.World, f facts.File, t facts.Test, res engine.Result, ds *[]diag.Diagnostic) Outcome {
+	e := t.Entry
 	o := Outcome{Name: e.Name, Sort: string(model.SortTest), File: f.Path, Failures: []string{}}
 	m, ok := source.AsMap(f.Path, e.Node, ds)
 	if !ok {
 		return o
 	}
 	for _, p := range m.Pairs {
-		if !slices.Contains([]string{"is", "says", "expect"}, p.Key) {
-			*ds = append(*ds, diag.New(p.Pos, "%s is not allowed here; a test has is, says and expect (FL2)", p.Key))
+		if !slices.Contains([]string{"is", "says", "facts", "expect"}, p.Key) {
+			*ds = append(*ds, diag.New(p.Pos, "%s is not allowed here; a test has is, says, facts and expect (FL2)", p.Key))
 		}
 	}
 	says, ok := source.GetScalar(m, "says", ds)
@@ -104,7 +107,7 @@ func runTest(w model.World, f facts.File, e source.Entry, res engine.Result, ds 
 			*ds = append(*ds, diag.New(p.Pos, "%s is not allowed here; expect has derived, notDerived and rejected (FL2)", p.Key))
 		}
 	}
-	noFacts := f.Facts == 0
+	noFacts := t.Facts == 0
 	for _, key := range []string{"derived", "notDerived"} {
 		n, ok := source.Get(em, key)
 		if !ok {
@@ -379,19 +382,26 @@ func runQuestion(l load.Loaded, strata [][]model.QName, f facts.File, e source.E
 		vars = append(vars, p.Key)
 	}
 	*ds = append(*ds, check.Statement(l.World, st, vars)...)
-	given := f
-	if gn, ok := source.GetScalar(m, "given", ds); ok {
-		rel, found := strings.CutPrefix(gn, "file:")
-		if !found {
-			*ds = append(*ds, diag.New(m.Pos, "given: names an example file with file: (FL2)"))
-			return o, nil
+	gn, ok := source.GetScalar(m, "given", ds)
+	if !ok {
+		*ds = append(*ds, diag.New(m.Pos, "question %s needs given: file: and a file of facts in examples/ (TS20)", e.Name))
+		return o, nil
+	}
+	rel, found := strings.CutPrefix(gn, "file:")
+	path := filepath.Join(filepath.Dir(f.Path), rel)
+	if !found || !facts.InExamples(l.World.Packages[l.World.Root], path) {
+		*ds = append(*ds, diag.New(m.Pos, "given: is file: and the path of a file of facts in the examples/ folder of the package, not %q (TS20)", gn))
+		return o, nil
+	}
+	given, gds, err := facts.Read(l, path)
+	if err != nil {
+		return o, err
+	}
+	*ds = append(*ds, gds...)
+	for _, id := range endIDs(st.Match) {
+		if !engine.HasNode(given.Graph, id.ID) {
+			*ds = append(*ds, diag.New(id.Pos, "%s is not a kind, and not a fact in %s (TS6)", id.ID, gn))
 		}
-		g, gds, err := facts.Read(l, filepath.Join(filepath.Dir(f.Path), rel))
-		if err != nil {
-			return o, err
-		}
-		*ds = append(*ds, gds...)
-		given = g
 	}
 	res := engine.Run(l.World, strata, given.Graph)
 	answers := Answers(l.World, res.Graph, st, vars)
@@ -407,6 +417,34 @@ func runQuestion(l load.Loaded, strata [][]model.QName, f facts.File, e source.E
 		}
 	}
 	return o, nil
+}
+
+// endIDs returns the link ends of a block, and of its nested blocks, that
+// name a fact by its id.
+func endIDs(b model.Block) []model.End {
+	var out []model.End
+	for _, li := range b.Links {
+		for _, e := range []model.End{li.From, li.To} {
+			if e.ID != "" {
+				out = append(out, e)
+			}
+		}
+	}
+	for _, c := range b.Filter {
+		out = append(out, condIDs(c)...)
+	}
+	return out
+}
+
+func condIDs(c model.Condition) []model.End {
+	var out []model.End
+	if c.Block != nil {
+		out = append(out, endIDs(*c.Block)...)
+	}
+	for _, a := range c.Any {
+		out = append(out, condIDs(a)...)
+	}
+	return out
 }
 
 // Answers returns, for each variable, the sorted distinct things it stands for

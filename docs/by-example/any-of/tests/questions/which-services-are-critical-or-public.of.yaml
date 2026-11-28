@@ -5,7 +5,7 @@ import:
 whichServicesAreCriticalOrPublic:
   is: Question
   asks: Which services are critical or public?
-  given: file:../examples/three-services.of.yaml
+  given: file:../../examples/three-services.of.yaml
   match:
     - kind: { name: Service, as: $service }
 

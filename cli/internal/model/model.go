@@ -215,12 +215,13 @@ type KindItem struct {
 	Kind QName
 }
 
-// End is one end of a link item: a variable, or a kind alone for a thing that
-// nothing else refers to.
+// End is one end of a link item: a variable, a kind alone for a thing that
+// nothing else refers to, or, in a question, the id of one fact.
 type End struct {
 	Pos  diag.Pos
 	Var  string
-	Kind QName // set when Var is empty
+	Kind QName  // set when Var and ID are empty
+	ID   string // set for the id of a fact
 }
 
 // LinkItem is one link a match must find. Link is always the declared link;
@@ -361,12 +362,20 @@ type TagDecl struct {
 	Description string
 }
 
+// Author is one person who wrote a package. Only Name is required.
+type Author struct {
+	Pos   diag.Pos
+	Name  string
+	Email string
+	URL   string
+}
+
 // Manifest is a package's package.yaml.
 type Manifest struct {
 	Pos          diag.Pos
 	Package      string
 	Version      string
-	Owner        string
+	Authors      []Author
 	RDFNamespace string
 	DependsOn    map[string]string
 	Exports      Exports
@@ -389,6 +398,7 @@ type Package struct {
 	Dir      string
 	Manifest Manifest
 	Files    []string
+	Examples []string
 	Tests    []string
 	Docs     []string
 	Defs     map[string]Definition

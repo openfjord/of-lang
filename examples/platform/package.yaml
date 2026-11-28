@@ -1,6 +1,7 @@
 package: "@acme/platform"
 version: 0.1.0
-owner: platform
+authors:
+  - Platform team <platform@acme.example>
 rdfNamespace: platform
 dependsOn:
   "@acme/org": ^1.2

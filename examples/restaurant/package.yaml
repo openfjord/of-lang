@@ -1,6 +1,7 @@
 package: "@bistro/kitchen"
 version: 0.1.0
-owner: kitchen
+authors:
+  - Kitchen team <kitchen@bistro.example>
 rdfNamespace: kitchen
 dependsOn:
   "@bistro/suppliers": ^1.2

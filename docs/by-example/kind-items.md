@@ -51,15 +51,15 @@ Team:
 <tr>
 <td>
 
-A test file states two services and one team.
+A file of facts states two services and one team.
 
 </td>
 <td>
 
 ```yaml
-# tests/examples/two-services-and-a-team.of.yaml
+# examples/two-services-and-a-team.of.yaml
 import:
-  - from: file:../../defs/product.of.yaml
+  - from: file:../defs/product.of.yaml
     use: [Service, Team]
 
 service/checkout:
@@ -86,25 +86,6 @@ team/payments:
 <tr>
 <td>
 
-A file of facts holds exactly one test. This one expects that the package
-rejects nothing.
-
-</td>
-<td>
-
-```yaml
-twoServicesAndATeam:
-  is: Test
-  says: Two services and a team are valid.
-  expect:
-    rejected: []
-```
-
-</td>
-</tr>
-<tr>
-<td>
-
 A question asks which services there are, given those facts.
 
 </td>
@@ -119,7 +100,7 @@ import:
 whichServicesAreThere:
   is: Question
   asks: Which services are there?
-  given: file:../examples/two-services-and-a-team.of.yaml
+  given: file:../../examples/two-services-and-a-team.of.yaml
 ```
 
 </td>
@@ -163,9 +144,8 @@ never represents it.
 
 ```console
 $ of-lang test kind-items
-pass  test twoServicesAndATeam  (kind-items/tests/examples/two-services-and-a-team.of.yaml)
 pass  question whichServicesAreThere  (kind-items/tests/questions/which-services-are-there.of.yaml)
-2 passed, 0 failed
+1 passed, 0 failed
 ```
 
 More about this: [questions](../../language/reference/test.md#questions),

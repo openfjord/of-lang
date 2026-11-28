@@ -1,0 +1,23 @@
+import:
+  - from: file:../defs/resource.of.yaml
+    use: [Service, Table, usesResource]
+
+table/customers:
+  is: Fact
+  kind: Table
+  fields:
+    name: customers
+
+service/orders:
+  is: Fact
+  kind: Service
+  fields:
+    name: orders
+
+service/checkout:
+  is: Fact
+  kind: Service
+  fields:
+    name: checkout
+  links:
+    usesResource: [service/orders, table/customers]

@@ -5,7 +5,7 @@ import:
 whichServicesArePublic:
   is: Question
   asks: Which services are public services?
-  given: file:../examples/four-services.of.yaml
+  given: file:../../examples/four-services.of.yaml
   match:
     - kind: { name: Service, as: $service }
   filter:
