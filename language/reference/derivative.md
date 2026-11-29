@@ -311,7 +311,8 @@ dataFromService:
   more places, or in a condition or `derive`. A variable at one link end and nowhere else
   refers to nothing, so that end gives the kind alone. In a nested block
   with no link items, the kind item alone is the use: the block finds or
-  counts the things of that kind.
+  counts the things of that kind, and the kind item MAY leave out `as`.
+  Everywhere else a kind item MUST have `as`.
 - **DV22.** `count` MUST have one comparison word: `equals`, `does not
   equal`, `is above`, `is below`, `is at least` or `is at most`. Its value
   MUST be `value:` with a whole number, 0 or more.

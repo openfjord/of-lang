@@ -198,7 +198,7 @@ const noMatch = `atLeastOneBook:
   filter:
     - count:
         match:
-          - kind: { name: Book, as: $book }
+          - kind: { name: Book }
       is below:
         value: 1
   message: The library must hold one book or more.
@@ -373,6 +373,14 @@ func TestTestsAndExamples(t *testing.T) {
 		{
 			name: "constraint rule with no match and a placeholder", change: [3]string{defs, "memberHasBorrowedBook:", strings.Replace(noMatch, "message: The library must hold one book or more.", `message: "{$book} must exist."`, 1) + "\nmemberHasBorrowedBook:"},
 			command: "check", want: "the message names {$book}, but a constraint with no match has no variables; its message has no placeholders (CN20)",
+		},
+		{
+			name: "kind item with no as in a match", change: [3]string{defs, "    - kind: { name: Member, as: $member }\n    - kind: { name: Book, as: $book }\n    - kind: { name: Loan, as: $loan }\n", "    - kind: { name: Member, as: $member }\n    - kind: { name: Book, as: $book }\n    - kind: { name: Loan, as: $loan }\n    - kind: { name: Member }\n"},
+			command: "check", want: "a kind item needs as:, unless it is in a nested block with no link items",
+		},
+		{
+			name: "kind item with no as in a nested block with links", change: [3]string{defs, "memberHasBorrowedBook:", strings.Replace(noMatch, "          - kind: { name: Book }\n", "          - kind: { name: Book }\n          - kind: { name: Loan, as: $loan }\n          - link: lentBook\n            from: $loan\n            to:   Book\n", 1) + "\nmemberHasBorrowedBook:"},
+			command: "check", want: "a kind item needs as:, unless it is in a nested block with no link items",
 		},
 		{
 			name: "derivative rule with no match", change: [3]string{defs, "  match:\n    - kind: { name: Member, as: $member }\n    - kind: { name: Book, as: $book }\n    - kind: { name: Loan, as: $loan }\n    - link: borrowedBy\n      from: $loan\n      to:   $member\n    - link: lentBook\n      from: $loan\n      to:   $book\n", ""},

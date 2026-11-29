@@ -379,7 +379,8 @@ that a case does not occur.
   more places, or in a condition or a row. A variable at one link end
   and nowhere else refers to nothing, so that end gives the kind alone. In
   a nested block with no link items, the kind item alone is the use: the
-  block finds or counts the things of that kind.
+  block finds or counts the things of that kind, and the kind item MAY
+  leave out `as`. Everywhere else a kind item MUST have `as`.
 - **TS16.** A condition MUST be one of the forms above. `is set` and `is
   not set` MUST name a field. `is a` MUST name a kind.
 - **TS17.** `count` MUST have one comparison word: `equals`, `does not

@@ -3,6 +3,7 @@
 package load
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -90,7 +91,7 @@ func Statement(q model.QName, t model.RuleType, path string, m source.Map, scope
 			*ds = append(*ds, diag.New(m.Pos, "constraint %s has no match, so it needs filter: (CN20)", q.Name))
 		}
 	} else {
-		st.Match = d.block(m, m.Pos)
+		st.Match = d.block(m, m.Pos, false)
 	}
 	if n, ok := source.Get(m, "unless"); ok && t != model.RuleDerivative {
 		st.Unless = d.conditions(n)
@@ -129,7 +130,7 @@ func (d decoder) diag(pos diag.Pos, rule, format string, args ...any) {
 
 // block reads the match and filter keys of a mapping: a statement or a
 // nested block.
-func (d decoder) block(m source.Map, pos diag.Pos) model.Block {
+func (d decoder) block(m source.Map, pos diag.Pos, nested bool) model.Block {
 	b := model.Block{Pos: pos}
 	n, ok := source.Get(m, "match")
 	if !ok {
@@ -138,6 +139,13 @@ func (d decoder) block(m source.Map, pos diag.Pos) model.Block {
 		d.matchItems(n, &b)
 		if len(b.Kinds)+len(b.Links) == 0 {
 			d.diag(source.PosOf(d.path, n), d.rules.Match, "match needs at least one item")
+		}
+		if !nested || len(b.Links) > 0 {
+			for _, ki := range b.Kinds {
+				if ki.Unnamed {
+					d.diag(ki.Pos, d.rules.Items, "a kind item needs as:, unless it is in a nested block with no link items")
+				}
+			}
 		}
 	}
 	if fn, ok := source.Get(m, "filter"); ok {
@@ -180,12 +188,21 @@ func (d decoder) kindItem(m source.Map) (model.KindItem, bool) {
 	}
 	allow(km, []string{"name", "as"}, d.rules.Items, d.ds)
 	name, okName := source.GetScalar(km, "name", d.ds)
-	as, okAs := source.GetScalar(km, "as", d.ds)
-	if !okName || !okAs {
-		d.diag(km.Pos, d.rules.Items, "a kind item needs name: and as:")
+	if !okName {
+		d.diag(km.Pos, d.rules.Items, "a kind item needs name:")
 		return model.KindItem{}, false
 	}
-	if !IsVariable(as) {
+	as, okAs := source.GetScalar(km, "as", d.ds)
+	unnamed := !has(km, "as")
+	if unnamed {
+		// No variable: the block only finds or counts the things of the
+		// kind. The name cannot clash, because a variable has no _.
+		as, okAs = fmt.Sprintf("$_%d_%d", km.Pos.Line, km.Pos.Column), true
+	}
+	if !okAs {
+		return model.KindItem{}, false
+	}
+	if !unnamed && !IsVariable(as) {
 		d.diag(km.Pos, d.rules.Items, "as: must be a variable: $, a lowercase letter, then letters and digits; not %q", as)
 		return model.KindItem{}, false
 	}
@@ -193,7 +210,7 @@ func (d decoder) kindItem(m source.Map) (model.KindItem, bool) {
 	if !ok {
 		return model.KindItem{}, false
 	}
-	return model.KindItem{Pos: m.Pos, Var: as, Kind: ref.Q}, true
+	return model.KindItem{Pos: m.Pos, Var: as, Kind: ref.Q, Unnamed: unnamed}, true
 }
 
 func (d decoder) linkItem(m source.Map) (model.LinkItem, bool) {
@@ -294,7 +311,7 @@ func (d decoder) condition(n *yaml.Node) (model.Condition, bool) {
 			return c, false
 		}
 		allow(nm, []string{"match", "filter"}, d.rules.Conds, d.ds)
-		b := d.block(nm, nm.Pos)
+		b := d.block(nm, nm.Pos, true)
 		c.Block = &b
 		if nested != model.CondCount {
 			allow(m, []string{string(nested)}, d.rules.Conds, d.ds)

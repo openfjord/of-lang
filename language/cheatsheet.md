@@ -230,7 +230,7 @@ oneLibrary:                              # a constraint with no match: all the f
   type: constraint
   says: Exactly one library must be defined.
   filter:
-    - count: { match: [ { kind: { name: Library, as: $library } } ] }
+    - count: { match: [ { kind: { name: Library } } ] }
       does not equal: { value: 1 }
   message: Exactly one library must be defined.   # no {$...} placeholders
 ```

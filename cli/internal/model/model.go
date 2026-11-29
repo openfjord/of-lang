@@ -228,6 +228,10 @@ type KindItem struct {
 	Pos  diag.Pos
 	Var  string
 	Kind QName
+	// Unnamed is true when the item has no as:; it is allowed only in a
+	// nested block with no link items, which finds or counts the things
+	// of the kind.
+	Unnamed bool
 }
 
 // End is one end of a link item: a variable, a kind alone for a thing that

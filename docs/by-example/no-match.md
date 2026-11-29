@@ -66,7 +66,7 @@ number is not 1, and then the facts break the rule one time.
   filter:
     - count:
         match:
-          - kind: { name: Library, as: $library }
+          - kind: { name: Library }
       does not equal:
         value: 1
 ```

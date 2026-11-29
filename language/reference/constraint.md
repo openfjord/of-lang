@@ -89,7 +89,7 @@ oneLibrary:
   filter:
     - count:
         match:
-          - kind: { name: Library, as: $library }
+          - kind: { name: Library }
       does not equal:
         value: 1
   message: Exactly one library must be defined.
@@ -98,7 +98,8 @@ oneLibrary:
 The conditions of such a `filter` use nested blocks (`count`, `at least
 one`, `none`, and `any of` with these), because there is no variable for a
 `node` to name. A nested block with only kind items finds or counts the
-things of those kinds. The message has no placeholders: it states the rule.
+things of those kinds, so its kind items need no `as`. The message has no
+placeholders: it states the rule.
 
 Each test holds its own facts, and all the constraints run on them. Thus,
 a constraint with no match applies to each test with facts. A test with no
@@ -344,7 +345,8 @@ the value of a field, or the words "not set" when the field has no value.
   more places, or in a condition or the message. A variable at one link end and nowhere else
   refers to nothing, so that end gives the kind alone. In a nested block
   with no link items, the kind item alone is the use: the block finds or
-  counts the things of that kind.
+  counts the things of that kind, and the kind item MAY leave out `as`.
+  Everywhere else a kind item MUST have `as`.
 - **CN19.** `count` MUST have one comparison word: `equals`, `does not
   equal`, `is above`, `is below`, `is at least` or `is at most`. Its value
   MUST be `value:` with a whole number, 0 or more.
