@@ -370,19 +370,21 @@ A test breaks a constraint rule when it expects the rule under `rejected`.
 It passes a constraint when it expects nothing under `rejected`, and the
 `match` of the constraint, without `filter` and `unless`, finds something in
 its facts. A test covers a derivative when it expects, under `derived` or
-`notDerived`, a fact of the sort that the derivative adds. A pattern under
-`matches` does not count.
+`notDerived`, a fact of the sort that the derivative adds. It also covers a
+derivative when a pattern under `matches` uses, in its `match`, `filter` or
+`unless`, a link, a kind or a field that the derivative adds: the test is
+listed under "matched by". A pattern that expects `are: []` counts too.
 
 ```
 $ of-lang -C platform test --coverage
 backupInAllowedRegion          broken by 1 test, passed by none
 deleteOnAfterMadeOn            no tests
-dataFromTable                  derived by 1 test, not derived by 1 test
-dataFromService                derived by 1 test, not derived by 1 test
+dataFromTable                  derived by 1 test, not derived by 1 test, matched by 1 test
+dataFromService                derived by 1 test, not derived by 1 test, matched by 1 test
 publicServiceDeclaresItsData   broken by 1 test, passed by 3 tests
 sharedServiceFromCalls         derived by 1 test, not derived by 1 test
 serviceHasOneOwner             broken by none, passed by 5 tests
-teamDependsOnTeam              derived by 1 test, not derived by 1 test
+teamDependsOnTeam              derived by 1 test, not derived by 1 test, matched by 1 test
 ```
 
 `test --coverage` always exits with 0.

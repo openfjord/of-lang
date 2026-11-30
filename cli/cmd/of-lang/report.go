@@ -440,6 +440,9 @@ type ruleCoverage struct {
 	// tests that expect it not to be derived.
 	DerivedBy    []string `json:"derivedBy,omitzero"`
 	NotDerivedBy []string `json:"notDerivedBy,omitzero"`
+	// For a derivative: the tests with a pattern under matches that uses
+	// what it derives.
+	MatchedBy []string `json:"matchedBy,omitzero"`
 }
 
 // coverageOf tells, for each rule of the root package, which tests cover
@@ -466,6 +469,9 @@ func coverageOf(w model.World, outcomes []suite.Outcome) []ruleCoverage {
 				}
 				if slices.ContainsFunc(o.NotDerived, func(f engine.Fact) bool { return derives(st, f) }) {
 					c.NotDerivedBy = append(c.NotDerivedBy, o.Name)
+				}
+				if slices.ContainsFunc(o.Patterns, func(p model.Statement) bool { return patternUses(st, p) }) {
+					c.MatchedBy = append(c.MatchedBy, o.Name)
 				}
 			}
 		}
@@ -499,6 +505,53 @@ func derives(st model.Statement, f engine.Fact) bool {
 	})
 }
 
+// patternUses says whether a pattern under matches uses something that a
+// derivative can derive: in its match, its filter or its unless, a link, a
+// kind or a field that one of the derive items adds.
+func patternUses(st model.Statement, p model.Statement) bool {
+	return blockUses(st, p.Match) || condsUse(st, p.Unless)
+}
+
+func blockUses(st model.Statement, b model.Block) bool {
+	for _, k := range b.Kinds {
+		if derivesKind(st, k.Kind) {
+			return true
+		}
+	}
+	for _, l := range b.Links {
+		if slices.ContainsFunc(st.Derive, func(d model.Derivation) bool {
+			return d.Type == model.DeriveLink && d.Link == l.Link
+		}) {
+			return true
+		}
+	}
+	return condsUse(st, b.Filter)
+}
+
+func condsUse(st model.Statement, cs []model.Condition) bool {
+	for _, c := range cs {
+		switch {
+		case c.Type == model.CondIsA && derivesKind(st, c.Kind):
+			return true
+		case c.Field != "" && slices.ContainsFunc(st.Derive, func(d model.Derivation) bool {
+			return d.Type == model.DeriveField && d.Field == c.Field
+		}):
+			return true
+		case c.Block != nil && blockUses(st, *c.Block):
+			return true
+		case condsUse(st, c.Any):
+			return true
+		}
+	}
+	return false
+}
+
+func derivesKind(st model.Statement, k model.QName) bool {
+	return slices.ContainsFunc(st.Derive, func(d model.Derivation) bool {
+		return d.Type == model.DeriveKind && d.Kind == k
+	})
+}
+
 func (r reporter) coverage(w model.World, _ [][]model.QName, outcomes []suite.Outcome) error {
 	cs := coverageOf(w, outcomes)
 	if r.json {
@@ -515,6 +568,11 @@ func (r reporter) coverage(w model.World, _ [][]model.QName, outcomes []suite.Ou
 			text = "broken by " + plural(len(c.BrokenBy), "test", "none") + ", passed by " + plural(len(c.PassedBy), "test", "none")
 		case c.Type == string(model.RuleDerivative) && len(c.DerivedBy)+len(c.NotDerivedBy) > 0:
 			text = "derived by " + plural(len(c.DerivedBy), "test", "none") + ", not derived by " + plural(len(c.NotDerivedBy), "test", "none")
+			if len(c.MatchedBy) > 0 {
+				text += ", matched by " + plural(len(c.MatchedBy), "test", "none")
+			}
+		case c.Type == string(model.RuleDerivative) && len(c.MatchedBy) > 0:
+			text = "matched by " + plural(len(c.MatchedBy), "test", "none")
 		default:
 			text = "no tests"
 		}

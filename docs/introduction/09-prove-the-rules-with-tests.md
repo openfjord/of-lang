@@ -122,7 +122,7 @@ $ of-lang test --coverage
 referenceBookIsNotLent        broken by 1 test, passed by none
 memberHoldsAtMostThreeLoans   broken by none, passed by 1 test
 sequelsDoNotLoop              no tests
-memberHasBorrowedBook         no tests
+memberHasBorrowedBook         matched by 1 test
 ```
 
 Next: [Share the package](10-share-the-package.md).

@@ -120,7 +120,7 @@ Loan: borrowedBy              exactly 1
 		{"09", []string{"test", "--coverage"}, exitOK, `referenceBookIsNotLent        broken by 1 test, passed by none
 memberHoldsAtMostThreeLoans   broken by none, passed by 1 test
 sequelsDoNotLoop              no tests
-memberHasBorrowedBook         no tests
+memberHasBorrowedBook         matched by 1 test
 `},
 		{"10", []string{"exports"}, exitOK, `kinds:       Book, ReferenceBook, Member, PremiumMember, Loan, Borrower
 links:       lentBook, borrowedBy, hasBorrowed, sequelOf
@@ -261,7 +261,7 @@ memberHasBorrowedBook:`},
 anaBorrowsNothing:`})
 	code, out := runTool(t, "-C", dir, "test", "--coverage")
 	want := `loanHasABook            broken by 1 test, passed by 2 tests
-memberHasBorrowedBook   derived by 1 test, not derived by 1 test
+memberHasBorrowedBook   derived by 1 test, not derived by 1 test, matched by 1 test
 `
 	if code != exitOK || out != want {
 		t.Errorf("exit %d, output:\n%s\nwant:\n%s", code, out, want)

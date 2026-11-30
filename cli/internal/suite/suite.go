@@ -39,6 +39,8 @@ type Outcome struct {
 	Terms bool `json:"-"`
 	// Matches counts the patterns under matches.
 	Matches int `json:"-"`
+	// Patterns holds the patterns under matches.
+	Patterns []model.Statement `json:"-"`
 	// Facts holds the facts of a test.
 	Facts *engine.Graph `json:"-"`
 }
@@ -184,6 +186,7 @@ func runMatches(w model.World, f facts.File, t facts.Test, p source.Pair, g engi
 			continue
 		}
 		st := load.Statement(model.QName{Pkg: w.Root, Name: t.Entry.Name}, model.RuleMatches, f.Path, m, f.Scope, ds)
+		o.Patterns = append(o.Patterns, st)
 		vars := engine.BlockVars(st.Match)
 		*ds = append(*ds, check.Statement(w, st, vars)...)
 		for _, id := range endIDs(st.Match) {
