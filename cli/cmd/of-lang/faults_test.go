@@ -82,7 +82,7 @@ func TestUnusedImportDoesNotStopTheRun(t *testing.T) {
 	const problem = "examples/busy-week.of.yaml:3:53: hasBorrowed is imported and not used (FL20)"
 
 	dir := writeLibrary(t, unused)
-	code, out := runTool(t, "-C", dir, "run", ".", "examples/busy-week.of.yaml")
+	code, out := runTool(t, "-C", dir, "run", "examples/busy-week.of.yaml")
 	want := "derived:\n" +
 		"  member/ana has borrowed book/dune  (derivative memberHasBorrowedBook)\n" +
 		"rejected:\n" +
@@ -94,20 +94,23 @@ func TestUnusedImportDoesNotStopTheRun(t *testing.T) {
 	}
 
 	dir = writeLibrary(t, unused, [3]string{"examples/busy-week.of.yaml", "    lentBook: book/dune\n", ""})
-	code, out = runTool(t, "-C", dir, "check", "examples/busy-week.of.yaml")
+	code, out = runTool(t, "-C", dir, "run", "examples/busy-week.of.yaml")
 	// Without its link, lentBook is not used either.
-	want = "✗ examples/busy-week.of.yaml:3:31: lentBook is imported and not used (FL20)\n" +
-		"✗ " + problem + "\n" +
-		"✗ loan/1 must have exactly 1 lentBook, and has 0\n" +
-		"3 problems\n"
+	want = "derived:\n" +
+		"  nothing\n" +
+		"rejected:\n" +
+		"  loan/1 must have exactly 1 lentBook, and has 0\n" +
+		"problems:\n" +
+		"  examples/busy-week.of.yaml:3:31: lentBook is imported and not used (FL20)\n" +
+		"  " + problem + "\n"
 	if code != exitProblems || out != want {
-		t.Errorf("check a file of facts: exit %d, output:\n%s\nwant:\n%s", code, out, want)
+		t.Errorf("run without a link: exit %d, output:\n%s\nwant:\n%s", code, out, want)
 	}
 
-	// diff shows no problems next to the changes, so it stops at one.
+	// run --against shows no problems next to the changes, so it stops at one.
 	dir = writeLibrary(t, unused)
-	code, out = runTool(t, "-C", dir, "diff", ".", "examples/busy-week.of.yaml", "examples/busy-week.of.yaml")
+	code, out = runTool(t, "-C", dir, "run", "examples/busy-week.of.yaml", "--against", "examples/busy-week.of.yaml")
 	if code != exitProblems || out != problem+"\n" {
-		t.Errorf("diff: exit %d, output:\n%s", code, out)
+		t.Errorf("run --against: exit %d, output:\n%s", code, out)
 	}
 }

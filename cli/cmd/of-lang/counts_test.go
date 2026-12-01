@@ -91,7 +91,7 @@ func TestLinkCounts(t *testing.T) {
 		{
 			name: "two teams own one service", file: example,
 			old: "    ownedBy: team/web\n", replacement: "    ownedBy: [team/web, team/data]\n",
-			command: "run", arg: example, wantCode: exitProblems, want: "Service.ownedBy: service/checkout is owned by a Team: a Service needs exactly 1, and service/checkout has 2",
+			command: "run", arg: example, wantCode: exitProblems, want: "service/checkout must have exactly 1 ownedBy, and has 2",
 		},
 		{
 			name: "count that the test does not expect", file: facts,
@@ -115,7 +115,7 @@ func TestLinkCounts(t *testing.T) {
 			dir := copyCounts(t, c.file, c.old, c.replacement)
 			args := []string{c.command, dir}
 			if c.arg != "" {
-				args = append(args, filepath.Join(dir, c.arg))
+				args = []string{c.command, filepath.Join(dir, c.arg)}
 			}
 			code, out := runTool(t, args...)
 			if code != c.wantCode || !strings.Contains(out, c.want) {

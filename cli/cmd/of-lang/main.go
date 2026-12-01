@@ -26,36 +26,38 @@ import (
 
 const usage = `usage: of-lang [flags] <command> <args>
 
-The commands without a <package-dir> work on the package of the current
-folder: the nearest folder, this one or one above it, with a package.yaml.
+The commands work on the package of the current folder: the nearest folder,
+this one or one above it, with a package.yaml. run works on the package that
+holds its file of facts.
 
-commands:
-  init [-y]                                  make a package in the current folder
-  info                                       the name, version and authors of the package, and what it defines
-  kinds [--tree]                             each kind with its definition, or how the kinds extend each other
-  explain <Kind|ValueType>                   one kind or value type
-  validate <ValueType> <value>               whether a value is a value of a value type
-  path <Kind> <Kind>                         the links that connect one kind to another
-  is-a <Kind> <Kind>                         whether one kind is the other kind, and why
-  rules                                      each constraint rule and each link count
-  show <fact-id>                             one fact, with what derivatives add to it
-  why <subject> <link-or-kind> [object]      why one fact holds
-  check [<package-dir>...]                   check definitions, docs and examples
-  check <facts.yaml>                         run the rules over one file of facts
-  test [<package-dir>] [--coverage]          run the package's tests
-  exports                                    what the package exports
-  deps                                       the packages it depends on, and what it uses from them
-  run <package-dir> <facts.yaml>             derive facts and check constraints
-  diff <package-dir> <before.yaml> <after.yaml>
-                                             show what changes between two sets of facts
-  version                                    print the tool's version
+the package:
+  pkg init [-y]                                make a package in the current folder
+  pkg info                                     the package: name, version, authors, what it defines,
+                                               what it exports, and what it uses from each dependency
+  check [<package-dir>...]                     check definitions, docs and the facts in examples/
+  test [<package-dir>] [--coverage]            run the package's tests
+
+its terms:
+  explain [--tree]                             each kind with its definition, or how the kinds extend each other
+  explain --rules                              each constraint rule and each link count
+  explain <Name>                               one kind or value type
+  explain <ValueType> --value <value>          whether a value is a value of a value type
+  explain <Kind> <Kind>                        whether one kind is the other, and the links that connect them
+
+its facts:
+  run <facts.yaml> [--against <before.yaml>]   derive facts and check the rules; with --against,
+                                               what changes from the other file of facts
+  why <thing> [<link-or-kind> [<object>]]      one thing and the facts about it, or why one fact holds
 
 flags:
   -C <dir>              run as if in <dir>
-  --facts <facts.yaml>  for show and why: the file of facts (default: the files in examples/ that the rules accept)
+  --facts <facts.yaml>  for why: the file of facts (default: the files in examples/ that the rules accept)
   --packages <dir>      where to look for dependencies (repeatable; default: the package's parent folder)
   --format text|json    output format (default: text)
-  --                    the arguments after it are not flags, as in: validate Percent -- -5
+  --version             print the tool's version
+  --                    the arguments after it are not flags
+
+pkg can also be written package.
 
 exit codes: 0 everything passes, 1 problems found, 2 the tool could not run
 `
@@ -75,9 +77,13 @@ type options struct {
 	packages []string
 	dir      string
 	facts    string
+	against  string
+	value    string
 	tree     bool
+	rules    bool
 	coverage bool
 	yes      bool
+	version  bool
 	args     []string
 	// set records each flag that the command line gives.
 	set []string
@@ -91,27 +97,21 @@ type command struct {
 }
 
 var commands = map[string]command{
-	"init":     {0, 0, []string{"-y"}},
-	"info":     {0, 0, nil},
-	"kinds":    {0, 0, []string{"--tree"}},
-	"explain":  {1, 1, nil},
-	"validate": {2, 2, nil},
-	"path":     {2, 2, nil},
-	"is-a":     {2, 2, nil},
-	"rules":    {0, 0, nil},
-	"show":     {1, 1, []string{"--facts"}},
-	"why":      {2, 3, []string{"--facts"}},
+	"pkg init": {0, 0, []string{"-y"}},
+	"pkg info": {0, 0, nil},
 	"check":    {0, -1, nil},
 	"test":     {0, 1, []string{"--coverage"}},
-	"exports":  {0, 0, nil},
-	"deps":     {0, 0, nil},
-	"run":      {2, 2, nil},
-	"diff":     {3, 3, nil},
-	"version":  {0, 0, nil},
+	"explain":  {0, 2, []string{"--tree", "--rules", "--value"}},
+	"run":      {1, 1, []string{"--against"}},
+	"why":      {1, 3, []string{"--facts"}},
 }
 
 // commandFlags are the flags that only some commands take.
-var commandFlags = []string{"-y", "--tree", "--facts", "--coverage"}
+var commandFlags = []string{"-y", "--tree", "--rules", "--value", "--facts", "--against", "--coverage"}
+
+// groups are the words that start a command of two words, with the other
+// spellings of each.
+var groups = map[string]string{"pkg": "pkg", "package": "pkg"}
 
 func main() {
 	code, err := run(os.Args[1:], os.Stdin, os.Stdout)
@@ -135,7 +135,7 @@ func parseArgs(args []string) (options, error) {
 			o.args = append(o.args, args[i+1:]...)
 			i = len(args)
 			continue
-		case "--format", "--packages", "-C", "--facts":
+		case "--format", "--packages", "-C", "--facts", "--against", "--value":
 			if i+1 >= len(args) {
 				return o, fmt.Errorf("%s needs a value: %w", a, errUsage)
 			}
@@ -147,11 +147,17 @@ func parseArgs(args []string) (options, error) {
 				o.packages = append(o.packages, args[i])
 			case "-C":
 				o.dir = args[i]
+			case "--against":
+				o.against = args[i]
+			case "--value":
+				o.value = args[i]
 			default:
 				o.facts = args[i]
 			}
 		case "--tree":
 			o.tree = true
+		case "--rules":
+			o.rules = true
 		case "--coverage":
 			o.coverage = true
 		case "-y", "--yes":
@@ -160,7 +166,7 @@ func parseArgs(args []string) (options, error) {
 		case "-h", "--help":
 			return o, errUsage
 		case "--version":
-			o.args = append(o.args, "version")
+			o.version = true
 		default:
 			o.args = append(o.args, a)
 			continue
@@ -180,10 +186,20 @@ func run(args []string, in io.Reader, out io.Writer) (int, error) {
 	if err != nil {
 		return exitBroken, err
 	}
+	if o.version {
+		_, err := fmt.Fprintln(out, "of-lang", toolVersion())
+		return exitOK, err
+	}
 	if len(o.args) == 0 {
 		return exitBroken, fmt.Errorf("no command: %w", errUsage)
 	}
 	name, rest := o.args[0], o.args[1:]
+	if g, ok := groups[name]; ok {
+		if len(rest) == 0 {
+			return exitBroken, fmt.Errorf("%s needs a command, such as %s info: %w", name, name, errUsage)
+		}
+		name, rest = g+" "+rest[0], rest[1:]
+	}
 	c, ok := commands[name]
 	if !ok {
 		return exitBroken, fmt.Errorf("unknown command %q: %w", name, errUsage)
@@ -209,29 +225,30 @@ func run(args []string, in io.Reader, out io.Writer) (int, error) {
 	r := reporter{out: out, json: o.format == "json"}
 	opts := load.Options{SearchDirs: o.packages}
 	switch name {
-	case "version":
-		_, err := fmt.Fprintln(out, "of-lang", toolVersion())
-		return exitOK, err
-	case "init":
+	case "pkg init":
 		return cmdInit(r, in, o.yes)
+	case "pkg info":
+		return cmdModel(r, opts, "pkg info", o, nil)
 	case "check":
 		return cmdCheckArgs(r, opts, rest)
 	case "run":
-		return cmdRun(r, opts, rest[0], rest[1])
-	case "diff":
-		return cmdDiff(r, opts, rest[0], rest[1], rest[2])
+		if o.against != "" {
+			return cmdDiff(r, opts, o.against, rest[0])
+		}
+		return cmdRun(r, opts, rest[0])
 	case "test":
 		dir := ""
 		if len(rest) == 1 {
 			dir = rest[0]
 		}
 		return cmdTest(r, opts, dir, o.coverage)
-	case "show":
-		return cmdShow(r, opts, o.facts, rest[0])
 	case "why":
+		if len(rest) == 1 {
+			return cmdShow(r, opts, o.facts, rest[0])
+		}
 		return cmdWhy(r, opts, o.facts, rest)
 	default:
-		return cmdModel(r, opts, name, rest, o.tree)
+		return cmdModel(r, opts, name, o, rest)
 	}
 }
 
@@ -328,7 +345,16 @@ func runFacts(opts load.Options, dir, path string) (prepared, facts.File, engine
 	return p, f, res, nil, nil
 }
 
-func cmdRun(r reporter, opts load.Options, dir, path string) (int, error) {
+// factsPackage returns the folder of the package that holds a file of facts.
+func factsPackage(path string) (string, error) {
+	return findPackage(filepath.Dir(path))
+}
+
+func cmdRun(r reporter, opts load.Options, path string) (int, error) {
+	dir, err := factsPackage(path)
+	if err != nil {
+		return exitBroken, err
+	}
 	p, _, res, ds, err := runFacts(opts, dir, path)
 	if err != nil {
 		return exitBroken, err
@@ -359,7 +385,13 @@ func packageRef(w model.World, name string) (model.Ref, bool) {
 	}
 }
 
-func cmdDiff(r reporter, opts load.Options, dir, before, after string) (int, error) {
+// cmdDiff runs two files of facts in the package that holds the second, and
+// tells what changes from the first to the second.
+func cmdDiff(r reporter, opts load.Options, before, after string) (int, error) {
+	dir, err := factsPackage(after)
+	if err != nil {
+		return exitBroken, err
+	}
 	p, fa, a, ds, err := runFacts(opts, dir, before)
 	if err != nil {
 		return exitBroken, err
@@ -401,14 +433,14 @@ func findPackage(start string) (string, error) {
 		}
 		up := filepath.Dir(dir)
 		if up == dir {
-			return "", fmt.Errorf("no package.yaml in %s or a folder above it; of-lang init makes one", start)
+			return "", fmt.Errorf("no package.yaml in %s or a folder above it; of-lang pkg init makes one", start)
 		}
 		dir = up
 	}
 }
 
-// cmdCheckArgs checks packages, or runs the rules over one file of facts.
-// With no argument, it checks the package of the current folder.
+// cmdCheckArgs checks packages. With no argument, it checks the package of
+// the current folder. A file of facts is for run.
 func cmdCheckArgs(r reporter, opts load.Options, args []string) (int, error) {
 	if len(args) == 0 {
 		dir, err := findPackage(".")
@@ -417,20 +449,12 @@ func cmdCheckArgs(r reporter, opts load.Options, args []string) (int, error) {
 		}
 		return cmdCheck(r, opts, []string{relPath(dir)})
 	}
-	files := 0
 	for _, a := range args {
 		if info, err := os.Stat(a); err == nil && !info.IsDir() {
-			files++
+			return exitBroken, fmt.Errorf("check takes package folders; of-lang run %s runs the rules over a file of facts: %w", a, errUsage)
 		}
 	}
-	switch {
-	case files == 0:
-		return cmdCheck(r, opts, args)
-	case len(args) > 1:
-		return exitBroken, fmt.Errorf("check takes package folders, or one file of facts: %w", errUsage)
-	default:
-		return cmdCheckFacts(r, opts, args[0])
-	}
+	return cmdCheck(r, opts, args)
 }
 
 // preparedHere loads and checks the package of the current folder. When it

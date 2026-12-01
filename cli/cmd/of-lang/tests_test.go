@@ -458,8 +458,8 @@ aMemberCanBorrow:
 	if code != exitOK || !strings.Contains(out, "✓ noBooks") || !strings.Contains(out, "✓ aMemberCanBorrow") || !strings.HasSuffix(out, "5 passed, 0 failed\n") {
 		t.Errorf("test: exit %d, output:\n%s", code, out)
 	}
-	code, out = runTool(t, "check", filepath.Join(dir, "examples", "busy-week.of.yaml"))
+	code, out = runTool(t, "run", filepath.Join(dir, "examples", "busy-week.of.yaml"))
 	if code != exitOK {
-		t.Errorf("check of a file with a book: exit %d, output:\n%s", code, out)
+		t.Errorf("run of a file with a book: exit %d, output:\n%s", code, out)
 	}
 }

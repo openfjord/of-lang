@@ -96,7 +96,7 @@ func cmdInit(r reporter, in io.Reader, yes bool) (int, error) {
 		}
 	}
 	if qs[2].answer == "" {
-		return exitBroken, errors.New("a package needs one author or more; run of-lang init without -y, and give them")
+		return exitBroken, errors.New("a package needs one author or more; run of-lang pkg init without -y, and give them")
 	}
 	if err := writePackage(dir, qs); err != nil {
 		return exitBroken, err

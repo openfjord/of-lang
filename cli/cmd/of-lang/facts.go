@@ -4,7 +4,6 @@ package main
 
 import (
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -15,88 +14,6 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model"
 	"github.com/openfjord/of-lang/cli/internal/value"
 )
-
-// cmdCheckFacts runs the rules over one file of facts, in the package that
-// holds the file, and lists each problem.
-func cmdCheckFacts(r reporter, opts load.Options, path string) (int, error) {
-	dir, err := findPackage(filepath.Dir(path))
-	if err != nil {
-		return exitBroken, err
-	}
-	p, ds, err := prepare(opts, dir)
-	if err != nil {
-		return exitBroken, err
-	}
-	if len(ds) > 0 {
-		return exitProblems, r.diagnostics(relative(ds))
-	}
-	f, ds, err := facts.Read(p.loaded, path)
-	if err != nil {
-		return exitBroken, err
-	}
-	var res engine.Result
-	if len(facts.Blocking(f, ds)) == 0 {
-		res = engine.Run(p.loaded.World, p.strata, f.Graph)
-	}
-	ds = relative(diag.Sorted(append(ds, res.Problems...)))
-	n := len(ds) + len(res.Violations)
-	if r.json {
-		out := struct {
-			Facts    int               `json:"facts"`
-			Problems []diag.Diagnostic `json:"problems"`
-			Rejected []jsonViolation   `json:"rejected"`
-		}{Facts: f.Facts, Problems: ds, Rejected: []jsonViolation{}}
-		if out.Problems == nil {
-			out.Problems = []diag.Diagnostic{}
-		}
-		for _, v := range res.Violations {
-			out.Rejected = append(out.Rejected, violationJSON(v))
-		}
-		if err := writeJSON(r.out, out); err != nil {
-			return exitBroken, err
-		}
-	} else {
-		var lines []string
-		for _, d := range ds {
-			lines = append(lines, "✗ "+diag.Format(d))
-		}
-		for _, v := range res.Violations {
-			lines = append(lines, violationLines(p.loaded.World, v)...)
-		}
-		if n == 0 {
-			lines = append(lines, plural(f.Facts, "fact", "0 facts")+", 0 problems")
-		} else {
-			lines = append(lines, plural(n, "problem", ""))
-		}
-		if err := writeLines(r.out, lines); err != nil {
-			return exitBroken, err
-		}
-	}
-	if n > 0 {
-		return exitProblems, nil
-	}
-	return exitOK, nil
-}
-
-// violationLines tells what breaks a rule: the constraint and its message,
-// or the thing that has the wrong number of a link.
-func violationLines(w model.World, v engine.Violation) []string {
-	if v.Count == nil {
-		return []string{"✗ " + v.Constraint.Name, "  " + v.Message}
-	}
-	i := slices.IndexFunc(w.Kinds[v.Count.Kind].Links, func(c model.LinkCount) bool {
-		return c.Link == v.Count.Link && c.Inverted == v.Count.Inverted
-	})
-	thing := ""
-	if len(v.Bindings) > 0 {
-		thing = v.Bindings[0].ID
-	}
-	if i < 0 {
-		return []string{"✗ " + thing + ": " + v.Message}
-	}
-	c := w.Kinds[v.Count.Kind].Links[i]
-	return []string{fmt.Sprintf("✗ %s must have %s %s, and has %d", thing, c.Text(), c.Name, len(v.Premises))}
-}
 
 // exampleFacts returns the facts that show and why look at: one file of
 // facts when the command line names one, or else the files in examples/

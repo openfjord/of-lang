@@ -19,35 +19,49 @@ import (
 
 // cmdModel runs a command that tells about the definitions of the package
 // of the current folder, not about facts.
-func cmdModel(r reporter, opts load.Options, name string, args []string, tree bool) (int, error) {
+// cmdModel answers what the package defines: pkg info, and each form of
+// explain.
+func cmdModel(r reporter, opts load.Options, name string, o options, args []string) (int, error) {
+	if name == "explain" {
+		if err := explainForm(o, args); err != nil {
+			return exitBroken, err
+		}
+	}
 	p, code, err := preparedHere(r, opts)
 	if err != nil || code != exitOK {
 		return code, err
 	}
 	m := modelView{l: p.loaded, w: p.loaded.World, r: r}
-	switch name {
-	case "info":
-		return exitOK, m.info()
-	case "kinds":
-		if tree {
-			return exitOK, m.kindTree()
-		}
-		return exitOK, m.kinds()
-	case "explain":
-		return m.explain(args[0])
-	case "validate":
-		return m.validate(args[0], args[1])
-	case "path":
-		return m.path(args[0], args[1])
-	case "is-a":
-		return m.isA(args[0], args[1])
-	case "rules":
+	switch {
+	case name == "pkg info":
+		return m.packageInfo()
+	case o.rules:
 		return exitOK, m.rules()
-	case "exports":
-		return exitOK, m.exports()
+	case len(args) == 0 && o.tree:
+		return exitOK, m.kindTree()
+	case len(args) == 0:
+		return exitOK, m.kinds()
+	case len(args) == 2:
+		return m.relate(args[0], args[1])
+	case slices.Contains(o.set, "--value"):
+		return m.validate(args[0], o.value)
 	default:
-		return m.deps()
+		return m.explain(args[0])
 	}
+}
+
+// explainForm refuses the flags that do not fit the arguments of explain.
+func explainForm(o options, args []string) error {
+	has := func(f string) bool { return slices.Contains(o.set, f) }
+	switch {
+	case has("--rules") && (len(args) > 0 || has("--tree") || has("--value")):
+		return fmt.Errorf("explain --rules takes no name and no other flag: %w", errUsage)
+	case has("--tree") && len(args) > 0:
+		return fmt.Errorf("explain --tree takes no name: %w", errUsage)
+	case has("--value") && len(args) != 1:
+		return fmt.Errorf("explain --value takes the name of one value type: %w", errUsage)
+	}
+	return nil
 }
 
 type modelView struct {
@@ -158,54 +172,6 @@ func authorText(a model.Author) string {
 		s += " (" + a.URL + ")"
 	}
 	return s
-}
-
-func (m modelView) info() error {
-	man := m.root().Manifest
-	var authors []string
-	for _, a := range man.Authors {
-		authors = append(authors, authorText(a))
-	}
-	counts := map[model.Sort]int{}
-	types := map[model.RuleType]int{}
-	for _, r := range m.defined() {
-		counts[r.Sort]++
-		if r.Sort == model.SortRule {
-			types[m.w.Statements[r.Q].Type]++
-		}
-	}
-	var defines []string
-	for _, s := range []struct {
-		n    int
-		word string
-	}{
-		{counts[model.SortKind], "kind"}, {counts[model.SortValueType], "value type"}, {counts[model.SortLink], "link"},
-		{types[model.RuleConstraint], "constraint rule"}, {types[model.RuleDerivative], "derivative rule"}, {counts[model.SortDoc], "doc"},
-	} {
-		if s.n > 0 {
-			defines = append(defines, plural(s.n, s.word, ""))
-		}
-	}
-	var deps []string
-	for _, name := range sortedNames(man.DependsOn) {
-		deps = append(deps, name+" "+man.DependsOn[name])
-	}
-	if m.r.json {
-		return writeJSON(m.r.out, map[string]any{
-			"package": man.Package, "version": man.Version, "authors": authors,
-			"dependsOn": man.DependsOn, "defines": counts,
-		})
-	}
-	rows := [][]string{{"authors:", strings.Join(authors, ", ")}}
-	if len(deps) > 0 {
-		rows = append(rows, []string{"depends on:", strings.Join(deps, ", ")})
-	}
-	text := strings.Join(defines, ", ")
-	if text == "" {
-		text = "nothing yet"
-	}
-	rows = append(rows, []string{"defines:", text})
-	return writeLines(m.r.out, append([]string{man.Package + " " + man.Version}, table(rows, 2)...))
 }
 
 func (m modelView) kinds() error {
@@ -409,8 +375,10 @@ func (m modelView) explainKind(k model.Kind) error {
 			NotExamples []string    `json:"notExamples,omitzero"`
 			Fields      []jsonField `json:"fields"`
 			Links       []jsonCount `json:"links"`
-		}{Name: k.Q.Name, Sort: string(model.SortKind), Definition: strings.TrimSpace(k.Definition),
-			Fields: []jsonField{}, Links: []jsonCount{}}
+		}{
+			Name: k.Q.Name, Sort: string(model.SortKind), Definition: strings.TrimSpace(k.Definition),
+			Fields: []jsonField{}, Links: []jsonCount{},
+		}
 		out.Examples, out.NotExamples = k.Examples, k.NotExamples
 		if k.Extends != nil {
 			out.Extends = k.Extends.Name
@@ -692,19 +660,13 @@ func (m modelView) steps(k model.QName) []step {
 	return out
 }
 
-func (m modelView) path(fromName, toName string) (int, error) {
-	from, err := m.find(fromName, model.SortKind)
-	if err != nil {
-		return exitBroken, err
-	}
-	to, err := m.find(toName, model.SortKind)
-	if err != nil {
-		return exitBroken, err
-	}
-	reached := func(k model.QName) bool { return world.Compatible(m.w, k, to.Q) }
+// paths returns the shortest chains of links that connect one kind to
+// another, each as the kinds and the links in turn.
+func (m modelView) paths(from, to model.QName) [][]string {
+	reached := func(k model.QName) bool { return world.Compatible(m.w, k, to) }
 	// Find the length of the shortest path, then each path of that length.
 	var paths [][]string
-	frontier := [][]step{{{text: "", to: from.Q}}}
+	frontier := [][]step{{{text: "", to: from}}}
 	for depth := 0; depth < len(m.w.Kinds) && len(paths) == 0; depth++ {
 		var next [][]step
 		for _, p := range frontier {
@@ -715,7 +677,7 @@ func (m modelView) path(fromName, toName string) (int, error) {
 				}
 				np := append(slices.Clone(p), s)
 				if reached(s.to) {
-					text := []string{from.Q.Name}
+					text := []string{from.Name}
 					for _, x := range np[1:] {
 						text = append(text, x.text, x.to.Name)
 					}
@@ -727,29 +689,7 @@ func (m modelView) path(fromName, toName string) (int, error) {
 		}
 		frontier = next
 	}
-	if m.r.json {
-		if paths == nil {
-			paths = [][]string{}
-		}
-		if err := writeJSON(m.r.out, map[string]any{"from": from.Q.Name, "to": to.Q.Name, "paths": paths}); err != nil {
-			return exitBroken, err
-		}
-	} else {
-		var lines []string
-		for _, p := range paths {
-			lines = append(lines, strings.Join(p, "  "))
-		}
-		if len(lines) == 0 {
-			lines = []string{"no links connect " + from.Q.Name + " to " + to.Q.Name}
-		}
-		if err := writeLines(m.r.out, lines); err != nil {
-			return exitBroken, err
-		}
-	}
-	if len(paths) == 0 {
-		return exitProblems, nil
-	}
-	return exitOK, nil
+	return paths
 }
 
 // isAReasons returns the steps that make a kind another kind: a kind that it
@@ -785,42 +725,6 @@ func (m modelView) isAReasons(a, b model.QName) []string {
 		}
 	}
 	return nil
-}
-
-func (m modelView) isA(aName, bName string) (int, error) {
-	a, err := m.find(aName, model.SortKind)
-	if err != nil {
-		return exitBroken, err
-	}
-	b, err := m.find(bName, model.SortKind)
-	if err != nil {
-		return exitBroken, err
-	}
-	holds := world.IsA(m.w, a.Q, b.Q)
-	why := m.isAReasons(a.Q, b.Q)
-	if m.r.json {
-		if why == nil {
-			why = []string{}
-		}
-		if err := writeJSON(m.r.out, map[string]any{"kind": a.Q.Name, "isA": b.Q.Name, "holds": holds, "because": why}); err != nil {
-			return exitBroken, err
-		}
-	} else {
-		line := "no: nothing makes " + article(a.Q.Name) + " " + article(b.Q.Name)
-		switch {
-		case holds && a.Q == b.Q:
-			line = "yes: it is the same kind"
-		case holds:
-			line = "yes: " + strings.Join(why, ", and ")
-		}
-		if err := writeLines(m.r.out, []string{line}); err != nil {
-			return exitBroken, err
-		}
-	}
-	if !holds {
-		return exitProblems, nil
-	}
-	return exitOK, nil
 }
 
 func (m modelView) rules() error {
@@ -860,32 +764,6 @@ func (m modelView) rules() error {
 	return writeLines(m.r.out, table(rows, 3))
 }
 
-func (m modelView) exports() error {
-	e := m.root().Manifest.Exports
-	if m.r.json {
-		orEmpty := func(s []string) []string {
-			if s == nil {
-				return []string{}
-			}
-			return s
-		}
-		return writeJSON(m.r.out, map[string]any{"kinds": orEmpty(e.Kinds), "links": orEmpty(e.Links), "valueTypes": orEmpty(e.ValueTypes)})
-	}
-	var rows [][]string
-	for _, g := range []struct {
-		key   string
-		names []string
-	}{{"kinds:", e.Kinds}, {"links:", e.Links}, {"valueTypes:", e.ValueTypes}} {
-		if len(g.names) > 0 {
-			rows = append(rows, []string{g.key, strings.Join(g.names, ", ")})
-		}
-	}
-	if len(rows) == 0 {
-		return writeLines(m.r.out, []string{"exports nothing"})
-	}
-	return writeLines(m.r.out, table(rows, 2))
-}
-
 // uses returns the names that the files of the root package import from
 // another package, in the order of the files.
 func (m modelView) uses(pkg string) ([]string, error) {
@@ -914,37 +792,158 @@ func (m modelView) uses(pkg string) ([]string, error) {
 	return out, nil
 }
 
-func (m modelView) deps() (int, error) {
+// dependency is one package that the package depends on, with the names
+// that its files use from it.
+type dependency struct {
+	Package string   `json:"package"`
+	Range   string   `json:"range"`
+	Uses    []string `json:"uses"`
+}
+
+func (m modelView) dependencies() ([]dependency, error) {
 	man := m.root().Manifest
-	type jsonDep struct {
-		Package string   `json:"package"`
-		Range   string   `json:"range"`
-		Uses    []string `json:"uses"`
-	}
-	deps := []jsonDep{}
+	deps := []dependency{}
 	for _, name := range sortedNames(man.DependsOn) {
 		uses, err := m.uses(name)
 		if err != nil {
-			return exitBroken, err
+			return nil, err
 		}
 		if uses == nil {
 			uses = []string{}
 		}
-		deps = append(deps, jsonDep{Package: name, Range: man.DependsOn[name], Uses: uses})
+		deps = append(deps, dependency{Package: name, Range: man.DependsOn[name], Uses: uses})
+	}
+	return deps, nil
+}
+
+// packageInfo tells about the package as a whole: its name, version and
+// authors, what it defines, what it exports, and what it uses from each
+// package that it depends on.
+func (m modelView) packageInfo() (int, error) {
+	man := m.root().Manifest
+	authors := []string{}
+	for _, a := range man.Authors {
+		authors = append(authors, authorText(a))
+	}
+	counts := map[model.Sort]int{}
+	types := map[model.RuleType]int{}
+	for _, r := range m.defined() {
+		counts[r.Sort]++
+		if r.Sort == model.SortRule {
+			types[m.w.Statements[r.Q].Type]++
+		}
+	}
+	deps, err := m.dependencies()
+	if err != nil {
+		return exitBroken, err
+	}
+	e := man.Exports
+	orEmpty := func(s []string) []string {
+		if s == nil {
+			return []string{}
+		}
+		return s
 	}
 	if m.r.json {
-		return exitOK, writeJSON(m.r.out, map[string]any{"dependsOn": deps})
+		return exitOK, writeJSON(m.r.out, map[string]any{
+			"package": man.Package, "version": man.Version, "authors": authors, "defines": counts,
+			"exports":   map[string]any{"kinds": orEmpty(e.Kinds), "links": orEmpty(e.Links), "valueTypes": orEmpty(e.ValueTypes)},
+			"dependsOn": deps,
+		})
 	}
-	if len(deps) == 0 {
-		return exitOK, writeLines(m.r.out, []string{"depends on no package"})
+	var defines []string
+	for _, s := range []struct {
+		n    int
+		word string
+	}{
+		{counts[model.SortKind], "kind"},
+		{counts[model.SortValueType], "value type"},
+		{counts[model.SortLink], "link"},
+		{types[model.RuleConstraint], "constraint rule"},
+		{types[model.RuleDerivative], "derivative rule"},
+		{counts[model.SortDoc], "doc"},
+	} {
+		if s.n > 0 {
+			defines = append(defines, plural(s.n, s.word, ""))
+		}
 	}
-	rows := make([][]string, 0, len(deps))
+	text := strings.Join(defines, ", ")
+	if text == "" {
+		text = "nothing yet"
+	}
+	rows := [][]string{{"authors:", strings.Join(authors, ", ")}, {"defines:", text}}
+	exported := false
+	for _, g := range []struct {
+		key   string
+		names []string
+	}{{"exports kinds:", e.Kinds}, {"exports links:", e.Links}, {"exports value types:", e.ValueTypes}} {
+		if len(g.names) > 0 {
+			rows = append(rows, []string{g.key, strings.Join(g.names, ", ")})
+			exported = true
+		}
+	}
+	if !exported {
+		rows = append(rows, []string{"exports:", "nothing"})
+	}
 	for _, d := range deps {
 		uses := "uses nothing"
 		if len(d.Uses) > 0 {
 			uses = "uses " + strings.Join(d.Uses, ", ")
 		}
-		rows = append(rows, []string{d.Package + " " + d.Range, uses})
+		rows = append(rows, []string{"depends on:", d.Package + " " + d.Range + ", " + uses})
 	}
-	return exitOK, writeLines(m.r.out, table(rows, 3))
+	return exitOK, writeLines(m.r.out, append([]string{man.Package + " " + man.Version}, table(rows, 2)...))
+}
+
+// relate tells how one kind relates to another: whether it is the other
+// kind, and the shortest chains of links that connect it to the other. The
+// exit code is exitProblems when neither holds, so the kinds are unrelated.
+func (m modelView) relate(aName, bName string) (int, error) {
+	a, err := m.find(aName, model.SortKind)
+	if err != nil {
+		return exitBroken, err
+	}
+	b, err := m.find(bName, model.SortKind)
+	if err != nil {
+		return exitBroken, err
+	}
+	holds := world.IsA(m.w, a.Q, b.Q)
+	why := m.isAReasons(a.Q, b.Q)
+	paths := m.paths(a.Q, b.Q)
+	code := exitOK
+	if !holds && len(paths) == 0 {
+		code = exitProblems
+	}
+	if m.r.json {
+		if why == nil {
+			why = []string{}
+		}
+		if paths == nil {
+			paths = [][]string{}
+		}
+		return code, writeJSON(m.r.out, map[string]any{
+			"kind": a.Q.Name, "other": b.Q.Name,
+			"isA":   map[string]any{"holds": holds, "because": why},
+			"paths": paths,
+		})
+	}
+	isA := "no: nothing makes " + article(a.Q.Name) + " " + article(b.Q.Name)
+	switch {
+	case holds && a.Q == b.Q:
+		isA = "yes: it is the same kind"
+	case holds:
+		isA = "yes: " + strings.Join(why, ", and ")
+	}
+	rows := [][]string{{"is a:", isA}}
+	for i, p := range paths {
+		key := ""
+		if i == 0 {
+			key = "links:"
+		}
+		rows = append(rows, []string{key, strings.Join(p, "  ")})
+	}
+	if len(paths) == 0 {
+		rows = append(rows, []string{"links:", "no links connect " + a.Q.Name + " to " + b.Q.Name})
+	}
+	return code, writeLines(m.r.out, table(rows, 2))
 }

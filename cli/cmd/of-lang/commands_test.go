@@ -25,11 +25,12 @@ func TestTutorialCommands(t *testing.T) {
 		code int
 		want string
 	}{
-		{"01", []string{"info"}, exitOK, `@acme/library 0.1.0
+		{"01", []string{"pkg", "info"}, exitOK, `@acme/library 0.1.0
 authors:  Ana Lima <ana@acme.example>
 defines:  nothing yet
+exports:  nothing
 `},
-		{"02", []string{"kinds"}, exitOK, `Book     A title the library holds. Copies of it may be lent.
+		{"02", []string{"explain"}, exitOK, `Book     A title the library holds. Copies of it may be lent.
 Member   A person with a library card.
 `},
 		{"02", []string{"explain", "Book"}, exitOK, `Book (Kind)
@@ -45,13 +46,13 @@ Member   A person with a library card.
   The shelf section a book is filed under.
   one of:  fiction, history, science, reference
 `},
-		{"03", []string{"validate", "Isbn", "978044101359"}, exitProblems, `✗ "978044101359" is not an Isbn: it must match ^[0-9]{13}$
+		{"03", []string{"explain", "Isbn", "--value", "978044101359"}, exitProblems, `✗ "978044101359" is not an Isbn: it must match ^[0-9]{13}$
 `},
-		{"03", []string{"validate", "Isbn", "9780441013593"}, exitOK, `✓ "9780441013593" is an Isbn
+		{"03", []string{"explain", "Isbn", "--value", "9780441013593"}, exitOK, `✓ "9780441013593" is an Isbn
 `},
-		{"03", []string{"validate", "--", "Genre", "-poetry"}, exitProblems, `✗ "-poetry" is not a Genre: it must be one of fiction, history, science, reference
+		{"03", []string{"explain", "Genre", "--value", "-poetry"}, exitProblems, `✗ "-poetry" is not a Genre: it must be one of fiction, history, science, reference
 `},
-		{"03", []string{"validate", "Genre", "poetry"}, exitProblems, `✗ "poetry" is not a Genre: it must be one of fiction, history, science, reference
+		{"03", []string{"explain", "Genre", "--value", "poetry"}, exitProblems, `✗ "poetry" is not a Genre: it must be one of fiction, history, science, reference
 `},
 		{"04", []string{"explain", "Loan"}, exitOK, `Loan (Kind)
   One book lent to one member until a due date.
@@ -61,12 +62,22 @@ Member   A person with a library card.
     lentBook     exactly 1   a Loan is for a Book
     borrowedBy   exactly 1   a Loan is borrowed by a Member
 `},
-		{"04", []string{"path", "Member", "Book"}, exitOK, "Member  —hasLoan→  Loan  —lentBook→  Book\n"},
-		{"04", []string{"path", "Book", "Member"}, exitOK, "Book  ←lentBook—  Loan  —borrowedBy→  Member\n"},
-		{"05", []string{"is-a", "ReferenceBook", "Book"}, exitOK, "yes: ReferenceBook extends Book\n"},
-		{"05", []string{"is-a", "PremiumMember", "Borrower"}, exitOK, "yes: PremiumMember extends Member, and Borrower lists Member\n"},
-		{"05", []string{"is-a", "Book", "ReferenceBook"}, exitProblems, "no: nothing makes a Book a ReferenceBook\n"},
-		{"05", []string{"kinds", "--tree"}, exitOK, `Book
+		{"04", []string{"explain", "Member", "Book"}, exitOK, `is a:   no: nothing makes a Member a Book
+links:  Member  —hasLoan→  Loan  —lentBook→  Book
+`},
+		{"04", []string{"explain", "Book", "Member"}, exitOK, `is a:   no: nothing makes a Book a Member
+links:  Book  ←lentBook—  Loan  —borrowedBy→  Member
+`},
+		{"05", []string{"explain", "ReferenceBook", "Book"}, exitOK, `is a:   yes: ReferenceBook extends Book
+links:  ReferenceBook  ←lentBook—  Loan  —lentBook→  Book
+`},
+		{"05", []string{"explain", "PremiumMember", "Borrower"}, exitOK, `is a:   yes: PremiumMember extends Member, and Borrower lists Member
+links:  PremiumMember  —hasLoan→  Loan  —borrowedBy→  Borrower
+`},
+		{"05", []string{"explain", "Book", "ReferenceBook"}, exitProblems, `is a:   no: nothing makes a Book a ReferenceBook
+links:  no links connect Book to ReferenceBook
+`},
+		{"05", []string{"explain", "--tree"}, exitOK, `Book
 └─ ReferenceBook
 Member
 └─ PremiumMember
@@ -78,23 +89,28 @@ Borrower = Member | PartnerLibrary
   Anyone who can take a loan.
   one of:  Member, PartnerLibrary
 `},
-		{"06", []string{"check", "examples/busy-week.of.yaml"}, exitOK, "3 facts, 0 problems\n"},
-		{"06", []string{"show", "loan/1"}, exitOK, `loan/1 is a Loan
+		{"06", []string{"run", "examples/busy-week.of.yaml"}, exitOK, `derived:
+  nothing
+rejected:
+  nothing
+`},
+		{"06", []string{"why", "loan/1"}, exitOK, `loan/1 is a Loan
   due: 2026-12-15
   loan/1 is for book/dune
   loan/1 is borrowed by member/ana
 `},
-		{"07", []string{"rules"}, exitOK, `referenceBookIsNotLent        A reference book must not be lent, because it stays in the building.
+		{"07", []string{"explain", "--rules"}, exitOK, `referenceBookIsNotLent        A reference book must not be lent, because it stays in the building.
 memberHoldsAtMostThreeLoans   A member must not hold more than three loans at once, unless they are a premium member.
 sequelsDoNotLoop              A book must not be a sequel of itself, directly or through other books.
 Loan: lentBook                exactly 1
 Loan: borrowedBy              exactly 1
 `},
-		{"07", []string{"check", "examples/atlas-lent.of.yaml"}, exitProblems, `✗ referenceBookIsNotLent
-  book/atlas is a reference book, so loan/2 must not lend it.
-1 problem
+		{"07", []string{"run", "examples/atlas-lent.of.yaml"}, exitProblems, `derived:
+  nothing
+rejected:
+  referenceBookIsNotLent: book/atlas is a reference book, so loan/2 must not lend it.
 `},
-		{"08", []string{"show", "member/ana"}, exitOK, `member/ana is a Member
+		{"08", []string{"why", "member/ana"}, exitOK, `member/ana is a Member
   name: Ana
   member/ana has loan loan/1
   member/ana has borrowed book/dune      (derived)
@@ -122,14 +138,15 @@ memberHoldsAtMostThreeLoans   broken by none, passed by 1 test
 sequelsDoNotLoop              no tests
 memberHasBorrowedBook         matched by 1 test
 `},
-		{"10", []string{"exports"}, exitOK, `kinds:       Book, ReferenceBook, Member, PremiumMember, Loan, Borrower
-links:       lentBook, borrowedBy, hasBorrowed, sequelOf
-valueTypes:  Genre, Isbn
+		{"10", []string{"pkg", "info"}, exitOK, `@acme/library 0.1.0
+authors:              Ana Lima <ana@acme.example>
+defines:              7 kinds, 2 value types, 4 links, 3 constraint rules, 1 derivative rule
+exports kinds:        Book, ReferenceBook, Member, PremiumMember, Loan, Borrower
+exports links:        lentBook, borrowedBy, hasBorrowed, sequelOf
+exports value types:  Genre, Isbn
 `},
-		{"10", []string{"deps"}, exitOK, "depends on no package\n"},
-		{"01", []string{"kinds", "--tree"}, exitOK, "no kinds yet\n"},
-		{"01", []string{"exports"}, exitOK, "exports nothing\n"},
-		{"06", []string{"rules"}, exitOK, "Loan: lentBook     exactly 1\nLoan: borrowedBy   exactly 1\n"},
+		{"01", []string{"explain", "--tree"}, exitOK, "no kinds yet\n"},
+		{"06", []string{"explain", "--rules"}, exitOK, "Loan: lentBook     exactly 1\nLoan: borrowedBy   exactly 1\n"},
 	}
 	for _, c := range cases {
 		args := append([]string{"-C", stepDir(c.step)}, c.args...)
@@ -148,16 +165,25 @@ func TestCommandErrors(t *testing.T) {
 		want string
 	}{
 		{stepDir("02"), []string{"explain", "Shelf"}, "Shelf is not a Kind or a ValueType of the package or its dependencies"},
-		{stepDir("03"), []string{"validate", "Book", "x"}, "Book is not a ValueType of the package or its dependencies"},
-		{stepDir("08"), []string{"show", "book/atlas"}, "book/atlas is only in examples/atlas-lent.of.yaml, which the rules reject; use --facts examples/atlas-lent.of.yaml"},
-		{stepDir("08"), []string{"show", "book/emma"}, "book/emma is not a fact in the files of facts in examples/"},
+		{stepDir("03"), []string{"explain", "Book", "--value", "x"}, "Book is not a ValueType of the package or its dependencies"},
+		{stepDir("08"), []string{"why", "book/atlas"}, "book/atlas is only in examples/atlas-lent.of.yaml, which the rules reject; use --facts examples/atlas-lent.of.yaml"},
+		{stepDir("08"), []string{"why", "book/emma"}, "book/emma is not a fact in the files of facts in examples/"},
 		{stepDir("08"), []string{"why", "member/ana", "hasBorrowed"}, "hasBorrowed is a link, so why needs the object too"},
 		{stepDir("08"), []string{"why", "member/ana", "Genre"}, "Genre is a ValueType; why takes a link or a kind"},
 		{stepDir("09"), []string{"ask", "whoHasBorrowedDune"}, `unknown command "ask"`},
-		{stepDir("02"), []string{"info", "--tree"}, "info does not take --tree"},
-		{stepDir("06"), []string{"check", "examples/busy-week.of.yaml", "."}, "check takes package folders, or one file of facts"},
-		{stepDir("01"), []string{"init", "-y"}, "is already a package: it has package.yaml"},
-		{os.TempDir(), []string{"info"}, "no package.yaml in . or a folder above it; of-lang init makes one"},
+		{stepDir("02"), []string{"pkg", "info", "--tree"}, "pkg info does not take --tree"},
+		{stepDir("06"), []string{"check", "examples/busy-week.of.yaml"}, "check takes package folders; of-lang run examples/busy-week.of.yaml runs the rules over a file of facts"},
+		{stepDir("06"), []string{"run", "examples/busy-week.of.yaml", "."}, "wrong number of arguments for run"},
+		{stepDir("02"), []string{"pkg"}, "pkg needs a command, such as pkg info"},
+		{stepDir("02"), []string{"package", "kinds"}, `unknown command "pkg kinds"`},
+		{stepDir("02"), []string{"info"}, `unknown command "info"`},
+		{stepDir("02"), []string{"version"}, `unknown command "version"`},
+		{stepDir("05"), []string{"explain", "--rules", "Book"}, "explain --rules takes no name and no other flag"},
+		{stepDir("05"), []string{"explain", "--tree", "Book"}, "explain --tree takes no name"},
+		{stepDir("03"), []string{"explain", "--value", "1"}, "explain --value takes the name of one value type"},
+		{stepDir("06"), []string{"why", "loan/1", "--against", "x.yaml"}, "why does not take --against"},
+		{stepDir("01"), []string{"pkg", "init", "-y"}, "is already a package: it has package.yaml"},
+		{os.TempDir(), []string{"pkg", "info"}, "no package.yaml in . or a folder above it; of-lang pkg init makes one"},
 	}
 	for _, c := range cases {
 		var out bytes.Buffer
@@ -168,31 +194,31 @@ func TestCommandErrors(t *testing.T) {
 	}
 }
 
-func TestCheckFactsWithACountProblem(t *testing.T) {
+func TestRunWithACountProblem(t *testing.T) {
 	dir := writeLibrary(t, [3]string{"examples/busy-week.of.yaml", "    lentBook: book/dune\n", ""},
 		[3]string{"examples/busy-week.of.yaml", "use: [Book, Member, Loan, lentBook, borrowedBy]", "use: [Book, Member, Loan, borrowedBy]"})
-	code, out := runTool(t, "-C", dir, "check", "examples/busy-week.of.yaml")
-	want := "✗ loan/1 must have exactly 1 lentBook, and has 0\n1 problem\n"
+	code, out := runTool(t, "-C", dir, "run", "examples/busy-week.of.yaml")
+	want := "derived:\n  nothing\nrejected:\n  loan/1 must have exactly 1 lentBook, and has 0\n"
 	if code != exitProblems || out != want {
 		t.Errorf("exit %d, output:\n%s\nwant:\n%s", code, out, want)
 	}
 	// From another folder, the file finds its package.
-	code, out = runTool(t, "check", filepath.Join(dir, "examples", "busy-week.of.yaml"))
-	if code != exitProblems || !strings.HasSuffix(out, "1 problem\n") {
+	code, out = runTool(t, "run", filepath.Join(dir, "examples", "busy-week.of.yaml"))
+	if code != exitProblems || out != want {
 		t.Errorf("from another folder: exit %d, output:\n%s", code, out)
 	}
 }
 
-func TestCheckFactsWithABrokenFile(t *testing.T) {
+func TestRunWithABrokenFile(t *testing.T) {
 	dir := writeLibrary(t, [3]string{"examples/busy-week.of.yaml", "kind: Member", "kind: Reader"})
-	code, out := runTool(t, "-C", dir, "check", "examples/busy-week.of.yaml")
-	if code != exitProblems || !strings.Contains(out, "✗ examples/busy-week.of.yaml:11:1: Reader is not defined in this file or imported (FL9)\n") || !strings.HasSuffix(out, "\n2 problems\n") {
+	code, out := runTool(t, "-C", dir, "run", "examples/busy-week.of.yaml")
+	if code != exitProblems || !strings.HasSuffix(out, "examples/busy-week.of.yaml:11:1: Reader is not defined in this file or imported (FL9)\n") {
 		t.Errorf("exit %d, output:\n%s", code, out)
 	}
 }
 
 func TestCommandsInASubfolder(t *testing.T) {
-	code, out := runTool(t, "-C", filepath.Join(stepDir("06"), "examples"), "show", "book/dune")
+	code, out := runTool(t, "-C", filepath.Join(stepDir("06"), "examples"), "why", "book/dune")
 	want := `book/dune is a Book
   title: Dune
   isbn: 9780441013593
@@ -274,7 +300,7 @@ func TestInit(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	code, err := run([]string{"-C", dir, "init"}, strings.NewReader("\n\nAna Lima <ana@acme.example>, Ben Okafor\n\n"), &out)
+	code, err := run([]string{"-C", dir, "pkg", "init"}, strings.NewReader("\n\nAna Lima <ana@acme.example>, Ben Okafor\n\n"), &out)
 	if err != nil || code != exitOK {
 		t.Fatalf("init: exit %d, %v, output:\n%s", code, err, out.String())
 	}
@@ -313,7 +339,7 @@ func TestInitWithDefaults(t *testing.T) {
 	t.Setenv("USER", "ana")
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(dir, "no-such-config"))
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	code, out := runTool(t, "-C", dir, "init", "-y")
+	code, out := runTool(t, "-C", dir, "pkg", "init", "-y")
 	if code != exitOK || out != "made package.yaml, defs/, examples/ and tests/\n" {
 		t.Fatalf("init -y: exit %d, output:\n%s", code, out)
 	}
@@ -327,7 +353,7 @@ func TestInitWithDefaults(t *testing.T) {
 	}
 }
 
-func TestDeps(t *testing.T) {
+func TestPackageInfoOfADependentPackage(t *testing.T) {
 	root := t.TempDir()
 	if err := os.CopyFS(filepath.Join(root, "library"), os.DirFS(stepDir("10"))); err != nil {
 		t.Fatal(err)
@@ -371,8 +397,7 @@ keptBy:
 		args []string
 		want string
 	}{
-		{[]string{"deps"}, "@acme/library ^0.1   uses Book, Member\n"},
-		{[]string{"info"}, "@acme/loans 0.1.0\nauthors:     Ben Okafor\ndepends on:  @acme/library ^0.1\ndefines:     1 kind, 2 links\n"},
+		{[]string{"pkg", "info"}, "@acme/loans 0.1.0\nauthors:     Ben Okafor\ndefines:     1 kind, 2 links\nexports:     nothing\ndepends on:  @acme/library ^0.1, uses Book, Member\n"},
 		{[]string{"explain", "Book"}, "Book (Kind)\n  A title the library holds. Copies of it may be lent.\n  examples:      Dune, The Hobbit\n  not examples:  a magazine issue, which the library never lends\n  fields:\n    title    string    required\n    pages    integer   required\n    series   string    optional\n    isbn     Isbn      required\n    genre    Genre     default fiction\n"},
 	} {
 		code, out := runTool(t, append([]string{"-C", loans}, c.args...)...)
@@ -388,21 +413,21 @@ func TestJSONOutput(t *testing.T) {
 		args []string
 		key  string
 	}{
-		{"01", []string{"info"}, "package"},
-		{"05", []string{"kinds", "--tree"}, "unions"},
-		{"05", []string{"kinds"}, "kinds"},
+		{"01", []string{"pkg", "info"}, "package"},
+		{"05", []string{"explain", "--tree"}, "unions"},
+		{"05", []string{"explain"}, "kinds"},
 		{"04", []string{"explain", "Loan"}, "links"},
 		{"03", []string{"explain", "Isbn"}, "allows"},
-		{"03", []string{"validate", "Isbn", "1"}, "reasons"},
-		{"04", []string{"path", "Member", "Book"}, "paths"},
-		{"05", []string{"is-a", "ReferenceBook", "Book"}, "because"},
-		{"07", []string{"rules"}, "rules"},
-		{"07", []string{"check", "examples/atlas-lent.of.yaml"}, "rejected"},
-		{"08", []string{"show", "member/ana"}, "facts"},
+		{"03", []string{"explain", "Isbn", "--value", "1"}, "reasons"},
+		{"04", []string{"explain", "Member", "Book"}, "paths"},
+		{"05", []string{"explain", "ReferenceBook", "Book"}, "isA"},
+		{"07", []string{"explain", "--rules"}, "rules"},
+		{"07", []string{"run", "examples/atlas-lent.of.yaml"}, "rejected"},
+		{"08", []string{"why", "member/ana"}, "facts"},
 		{"08", []string{"why", "member/ana", "hasBorrowed", "book/dune"}, "because"},
 		{"10", []string{"test", "--coverage"}, "rules"},
-		{"10", []string{"exports"}, "valueTypes"},
-		{"10", []string{"deps"}, "dependsOn"},
+		{"10", []string{"pkg", "info"}, "exports"},
+		{"10", []string{"pkg", "info"}, "dependsOn"},
 	} {
 		_, out := runTool(t, append([]string{"-C", stepDir(c.step), "--format", "json"}, c.args...)...)
 		var v map[string]any
@@ -413,5 +438,19 @@ func TestJSONOutput(t *testing.T) {
 		if _, ok := v[c.key]; !ok {
 			t.Errorf("of-lang %s: no %s in\n%s", strings.Join(c.args, " "), c.key, out)
 		}
+	}
+}
+
+// package is the long form of pkg, and --version replaces the version
+// command.
+func TestPackageAliasAndVersion(t *testing.T) {
+	_, short := runTool(t, "-C", stepDir("10"), "pkg", "info")
+	code, long := runTool(t, "-C", stepDir("10"), "package", "info")
+	if code != exitOK || long != short {
+		t.Errorf("package info: exit %d, output:\n%s\nwant:\n%s", code, long, short)
+	}
+	code, out := runTool(t, "--version")
+	if code != exitOK || !strings.HasPrefix(out, "of-lang ") {
+		t.Errorf("--version: exit %d, output %q", code, out)
 	}
 }
