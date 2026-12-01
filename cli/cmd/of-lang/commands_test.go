@@ -198,7 +198,7 @@ func TestRunWithACountProblem(t *testing.T) {
 	dir := writeLibrary(t, [3]string{"examples/busy-week.of.yaml", "    lentBook: book/dune\n", ""},
 		[3]string{"examples/busy-week.of.yaml", "use: [Book, Member, Loan, lentBook, borrowedBy]", "use: [Book, Member, Loan, borrowedBy]"})
 	code, out := runTool(t, "-C", dir, "run", "examples/busy-week.of.yaml")
-	want := "derived:\n  nothing\nrejected:\n  loan/1 must have exactly 1 lentBook, and has 0\n"
+	want := "derived:\n  nothing\nrejected:\n  Loan.lentBook: loan/1 is for a Book: a Loan needs exactly 1, and loan/1 has 0\n"
 	if code != exitProblems || out != want {
 		t.Errorf("exit %d, output:\n%s\nwant:\n%s", code, out, want)
 	}

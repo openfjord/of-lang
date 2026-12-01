@@ -91,7 +91,7 @@ func TestLinkCounts(t *testing.T) {
 		{
 			name: "two teams own one service", file: example,
 			old: "    ownedBy: team/web\n", replacement: "    ownedBy: [team/web, team/data]\n",
-			command: "run", arg: example, wantCode: exitProblems, want: "service/checkout must have exactly 1 ownedBy, and has 2",
+			command: "run", arg: example, wantCode: exitProblems, want: "Service.ownedBy: service/checkout is owned by a Team: a Service needs exactly 1, and service/checkout has 2",
 		},
 		{
 			name: "count that the test does not expect", file: facts,

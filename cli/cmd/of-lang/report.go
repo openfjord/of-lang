@@ -145,7 +145,7 @@ func (r reporter) result(w model.World, res engine.Result) error {
 		lines = append(lines, "  nothing")
 	}
 	for _, v := range res.Violations {
-		lines = append(lines, "  "+violationText(w, v))
+		lines = append(lines, fmt.Sprintf("  %s: %s", v.Constraint.Name, v.Message))
 	}
 	if len(res.Problems) > 0 {
 		lines = append(lines, "problems:")
@@ -582,24 +582,4 @@ func (r reporter) coverage(w model.World, _ [][]model.QName, outcomes []suite.Ou
 		return writeLines(r.out, []string{"no rules"})
 	}
 	return writeLines(r.out, table(rows, 3))
-}
-
-// violationText tells what breaks a rule: the constraint and its message,
-// or the thing that has the wrong number of a link.
-func violationText(w model.World, v engine.Violation) string {
-	if v.Count == nil {
-		return v.Constraint.Name + ": " + v.Message
-	}
-	i := slices.IndexFunc(w.Kinds[v.Count.Kind].Links, func(c model.LinkCount) bool {
-		return c.Link == v.Count.Link && c.Inverted == v.Count.Inverted
-	})
-	thing := ""
-	if len(v.Bindings) > 0 {
-		thing = v.Bindings[0].ID
-	}
-	if i < 0 {
-		return thing + ": " + v.Message
-	}
-	c := w.Kinds[v.Count.Kind].Links[i]
-	return fmt.Sprintf("%s must have %s %s, and has %d", thing, c.Text(), c.Name, len(v.Premises))
 }

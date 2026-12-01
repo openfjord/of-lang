@@ -99,7 +99,7 @@ func TestUnusedImportDoesNotStopTheRun(t *testing.T) {
 	want = "derived:\n" +
 		"  nothing\n" +
 		"rejected:\n" +
-		"  loan/1 must have exactly 1 lentBook, and has 0\n" +
+		"  Loan.lentBook: loan/1 is for a Book: a Loan needs exactly 1, and loan/1 has 0\n" +
 		"problems:\n" +
 		"  examples/busy-week.of.yaml:3:31: lentBook is imported and not used (FL20)\n" +
 		"  " + problem + "\n"
