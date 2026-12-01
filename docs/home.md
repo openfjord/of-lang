@@ -103,7 +103,7 @@ service/checkout:
 **3. The answer.** No fact says that checkout depends on the database.
 
 ```console
-$ of-lang run depends-on depends-on/examples/facts.of.yaml
+$ of-lang run depends-on/examples/facts.of.yaml
 derived:
   service/checkout depends on service/database  (chains)
 rejected:

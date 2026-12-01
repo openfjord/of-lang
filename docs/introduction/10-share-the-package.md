@@ -41,18 +41,25 @@ import:
 **What does this package offer other packages?**
 
 ```console
-$ of-lang exports
-kinds:       Book, ReferenceBook, Member, PremiumMember, Loan, Borrower
-links:       lentBook, borrowedBy, hasBorrowed, sequelOf
-valueTypes:  Genre, Isbn
+$ of-lang pkg info
+@acme/library 0.1.0
+authors:              Ana Lima <ana@acme.example>
+defines:              7 kinds, 2 value types, 4 links, 3 constraint rules, 1 derivative rule
+exports kinds:        Book, ReferenceBook, Member, PremiumMember, Loan, Borrower
+exports links:        lentBook, borrowedBy, hasBorrowed, sequelOf
+exports value types:  Genre, Isbn
 ```
 
 **What does another package use from it?**
 
 <!-- snippet: skip, the output in the other package, which the tutorial does not have -->
 ```console
-$ of-lang deps
-@acme/library ^0.1   uses Book, Member
+$ of-lang pkg info
+@acme/loans 0.1.0
+authors:     Ben Okafor
+defines:     1 kind, 2 links
+exports:     nothing
+depends on:  @acme/library ^0.1, uses Book, Member
 ```
 
 ## What you've built

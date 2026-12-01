@@ -49,14 +49,17 @@ link counts.
 **Are these facts valid?**
 
 ```console
-$ of-lang check examples/busy-week.of.yaml
-3 facts, 0 problems
+$ of-lang run examples/busy-week.of.yaml
+derived:
+  nothing
+rejected:
+  nothing
 ```
 
 **What does this fact say?**
 
 ```console
-$ of-lang show loan/1
+$ of-lang why loan/1
 loan/1 is a Loan
   due: 2026-12-15
   loan/1 is for book/dune
@@ -67,9 +70,11 @@ loan/1 is a Loan
 
 <!-- snippet: skip, the output for a copy of the file where loan/1 has no lentBook, and the file does not import it -->
 ```console
-$ of-lang check examples/busy-week.of.yaml
-✗ loan/1 must have exactly 1 lentBook, and has 0
-1 problem
+$ of-lang run examples/busy-week.of.yaml
+derived:
+  nothing
+rejected:
+  Loan.lentBook: loan/1 is for a Book: a Loan needs exactly 1, and loan/1 has 0
 ```
 
 Next: [Write a Constraint](07-write-a-constraint.md).

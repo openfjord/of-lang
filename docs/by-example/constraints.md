@@ -141,7 +141,7 @@ service/search:
 message:
 
 ```console
-$ of-lang run constraints constraints/examples/search-over-budget.of.yaml
+$ of-lang run constraints/examples/search-over-budget.of.yaml
 derived:
   nothing
 rejected:

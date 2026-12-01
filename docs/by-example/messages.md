@@ -133,7 +133,7 @@ the message with the values of that match. A field with no value gives the
 words "not set":
 
 ```console
-$ of-lang run messages messages/examples/too-few-replicas.of.yaml
+$ of-lang run messages/examples/too-few-replicas.of.yaml
 derived:
   nothing
 rejected:

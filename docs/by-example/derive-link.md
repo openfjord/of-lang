@@ -182,7 +182,7 @@ service/checkout:
 derivative that added it:
 
 ```console
-$ of-lang run derive-link derive-link/examples/checkout.of.yaml
+$ of-lang run derive-link/examples/checkout.of.yaml
 derived:
   service/checkout handles data/personal  (derivative dataFromTable)
 rejected:

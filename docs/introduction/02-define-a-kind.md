@@ -44,7 +44,7 @@ Member:
 **What kinds of thing does the model know about?**
 
 ```console
-$ of-lang kinds
+$ of-lang explain
 Book     A title the library holds. Copies of it may be lent.
 Member   A person with a library card.
 ```

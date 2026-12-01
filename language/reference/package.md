@@ -33,10 +33,10 @@ platform/
     terms/                            # tests with no facts: derived terms
 ```
 
-`of-lang init` makes a new package: it asks for the name, the version, the
-authors and the RDF namespace, writes the manifest, and makes the folders
-`defs/`, `examples/` and `tests/`. `of-lang init -y` accepts the default
-answers ([`init`](../../cli/README.md#init)).
+`of-lang pkg init` makes a new package: it asks for the name, the version,
+the authors and the RDF namespace, writes the manifest, and makes the folders
+`defs/`, `examples/` and `tests/`. `of-lang pkg init -y` accepts the default
+answers ([`pkg init`](../../cli/README.md#pkg-init)).
 
 - **PK1.** The top level of a package MUST hold the manifest. It MAY hold
   the lock file, `defs/`, `docs/`, `examples/` and `tests/`, and MUST NOT

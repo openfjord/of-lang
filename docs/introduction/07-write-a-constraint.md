@@ -138,7 +138,7 @@ directly. With it, the pattern also finds A → B → C → A.
 **Which rules does the model enforce?**
 
 ```console
-$ of-lang rules
+$ of-lang explain --rules
 referenceBookIsNotLent        A reference book must not be lent, because it stays in the building.
 memberHoldsAtMostThreeLoans   A member must not hold more than three loans at once, unless they are a premium member.
 sequelsDoNotLoop              A book must not be a sequel of itself, directly or through other books.
@@ -149,10 +149,11 @@ Loan: borrowedBy              exactly 1
 **What's wrong with a file that lends the atlas?**
 
 ```console
-$ of-lang check examples/atlas-lent.of.yaml
-✗ referenceBookIsNotLent
-  book/atlas is a reference book, so loan/2 must not lend it.
-1 problem
+$ of-lang run examples/atlas-lent.of.yaml
+derived:
+  nothing
+rejected:
+  referenceBookIsNotLent: book/atlas is a reference book, so loan/2 must not lend it.
 ```
 
 The file is [`examples/atlas-lent.of.yaml`](steps/step-07/examples/atlas-lent.of.yaml)

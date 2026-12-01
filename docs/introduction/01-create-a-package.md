@@ -6,11 +6,11 @@ title: Create a package — The of-lang tutorial
 
 > Step 1 of [the tutorial](README.md).
 
-All entries live in a package. Create one with `of-lang init`:
+All entries live in a package. Create one with `of-lang pkg init`:
 
 ```bash
 mkdir library && cd library
-of-lang init
+of-lang pkg init
 ```
 
 It asks a few questions. The default is shown in brackets, and Enter accepts
@@ -65,7 +65,7 @@ library/
   tests/          ← facts that check the model go here
 ```
 
-To skip the questions and accept every default, run `of-lang init -y`.
+To skip the questions and accept every default, run `of-lang pkg init -y`.
 
 Files you add end in `.of.yaml`. Every entry you write from here on has a
 name and an `is:` line saying what sort of entry it is.
@@ -75,10 +75,11 @@ name and an `is:` line saying what sort of entry it is.
 **What is this package?**
 
 ```console
-$ of-lang info
+$ of-lang pkg info
 @acme/library 0.1.0
 authors:  Ana Lima <ana@acme.example>
 defines:  nothing yet
+exports:  nothing
 ```
 
 Next: [Define a Kind](02-define-a-kind.md).

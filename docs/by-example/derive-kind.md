@@ -126,7 +126,7 @@ service/checkout:
 `run` shows the kind that the derivative adds:
 
 ```console
-$ of-lang run derive-kind derive-kind/examples/database.of.yaml
+$ of-lang run derive-kind/examples/database.of.yaml
 derived:
   service/database is a SharedService  (derivative sharedServiceFromUse)
 rejected:

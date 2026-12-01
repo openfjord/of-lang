@@ -198,7 +198,7 @@ kind that states it and the link.
 sentence of the link:
 
 ```console
-$ of-lang run link-counts link-counts/examples/service-without-team.of.yaml
+$ of-lang run link-counts/examples/service-without-team.of.yaml
 derived:
   nothing
 rejected:

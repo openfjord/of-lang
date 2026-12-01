@@ -69,8 +69,9 @@ Loan (Kind)
 **How is a member connected to a book?**
 
 ```console
-$ of-lang path Member Book
-Member  —hasLoan→  Loan  —lentBook→  Book
+$ of-lang explain Member Book
+is a:   no: nothing makes a Member a Book
+links:  Member  —hasLoan→  Loan  —lentBook→  Book
 ```
 
 Next: [Special cases and alternatives](05-special-cases-and-alternatives.md).

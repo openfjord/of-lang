@@ -47,7 +47,7 @@ Genre (ValueType)
 **Is this a valid ISBN?**
 
 ```console
-$ of-lang validate Isbn 978044101359
+$ of-lang explain Isbn --value 978044101359
 ✗ "978044101359" is not an Isbn: it must match ^[0-9]{13}$
 ```
 

@@ -144,7 +144,7 @@ table/customers:
 excuses it:
 
 ```console
-$ of-lang run unless unless/examples/two-old-tables.of.yaml
+$ of-lang run unless/examples/two-old-tables.of.yaml
 derived:
   nothing
 rejected:

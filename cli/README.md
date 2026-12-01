@@ -25,7 +25,7 @@ go install github.com/openfjord/of-lang/cli/cmd/of-lang@latest
 ```
 
 Or download a binary for macOS or Linux from the
-[releases](https://github.com/openfjord/of-lang/releases). `of-lang version`
+[releases](https://github.com/openfjord/of-lang/releases). `of-lang --version`
 prints the installed version, and the [changelog](../CHANGELOG.md) lists what
 each version changed.
 
@@ -39,71 +39,61 @@ cd cli && go build -o of-lang ./cmd/of-lang
 
 ## Commands
 
-The commands that take no `<package-dir>` work on the package of the current
-folder: the nearest folder, this one or one above it, that has a
-`package.yaml`. `-C <dir>` runs a command as if in another folder.
+Seven commands, in three groups: the package, its terms, and its facts. The
+commands work on the package of the current folder: the nearest folder, this
+one or one above it, that has a `package.yaml`. `run` works on the package
+that holds its file of facts. `-C <dir>` runs a command as if in another
+folder.
 
 ```
-of-lang init [-y]
-of-lang info
-of-lang kinds [--tree]
-of-lang explain <Kind|ValueType>
-of-lang validate <ValueType> <value>
-of-lang path <Kind> <Kind>
-of-lang is-a <Kind> <Kind>
-of-lang rules
-of-lang show <fact-id> [--facts <facts-file>]
-of-lang why <subject> <link-or-kind> [object] [--facts <facts-file>]
+of-lang pkg init [-y]
+of-lang pkg info
 of-lang check [<package-dir>...]
-of-lang check <facts-file>
 of-lang test [<package-dir>] [--coverage]
-of-lang exports
-of-lang deps
-of-lang run <package-dir> <facts-file>
-of-lang diff <package-dir> <before-file> <after-file>
-of-lang version
+
+of-lang explain [--tree]
+of-lang explain --rules
+of-lang explain <Kind|ValueType>
+of-lang explain <ValueType> --value <value>
+of-lang explain <Kind> <Kind>
+
+of-lang run <facts-file> [--against <before-file>]
+of-lang why <thing> [<link-or-kind> [<object>]] [--facts <facts-file>]
 ```
+
+`pkg` can also be written `package`, as in `of-lang package info`.
 
 | Command | Does |
 |---|---|
-| `init` | asks for the package name, the version, the authors and the RDF namespace, writes `package.yaml`, and makes `defs/`, `examples/` and `tests/`; `-y` accepts each default |
-| `info` | the name, the version and the authors of the package, its dependencies, and what it defines |
-| `kinds` | each kind with its definition; `--tree` shows which kinds extend which, and the kinds of each union |
-| `explain` | one kind or value type: its definition, examples, fields and link counts, or the values that it allows |
-| `validate` | whether a value is a value of the value type, and why not |
-| `path` | the shortest chains of links that connect one kind to another |
-| `is-a` | whether one kind is the other kind, and why |
-| `rules` | each constraint rule with its `says`, and each link count |
-| `show` | one thing of the facts, as sentences, with the facts that the rules add to it |
-| `why` | why one fact holds: a link (`subject link object`) or a kind (`subject Kind`) |
-| `check` | with packages, or none for the current one: checks the definitions, the docs and the files of facts in `examples/`, but does not run the rules over the facts. With one file of facts: runs the rules over it, and lists each problem |
+| `pkg init` | asks for the package name, the version, the authors and the RDF namespace, writes `package.yaml`, and makes `defs/`, `examples/` and `tests/`; `-y` accepts each default |
+| `pkg info` | the name, the version and the authors of the package, what it defines, what it exports, and each package that it depends on, with the names that its files use from it |
+| `check` | with packages, or none for the current one: checks the definitions, the docs and the files of facts in `examples/`, but does not run the rules over the facts; `run` does |
 | `test` | runs every test in the package's `tests/`, including tests of derived terms and tests of what a pattern finds (`matches`); each test runs with only its own facts. `--coverage` tells, for each rule, which tests cover it |
-| `exports` | the kinds, links and value types that the package exports |
-| `deps` | each package in `dependsOn`, with its range and the names that the files use from it |
-| `run` | derives what follows from a file of facts, then checks constraints and link counts, and lists every derived fact |
-| `diff` | shows what changes between two facts files: stated, derived and rejected |
-| `version` | prints the tool's version (also `--version`) |
+| `explain` | with no name: each kind with its definition; `--tree` shows which kinds extend which, and the kinds of each union. `--rules`: each constraint rule with its `says`, and each link count. With one name: the kind or value type, with its definition, examples, fields and link counts, or the values that it allows; `--value` tells whether a value is a value of the value type, and why not. With two kinds: whether the first is the second, and the shortest chains of links that connect them |
+| `run` | derives what follows from a file of facts, checks the constraint rules and the link counts, and lists every derived fact and every rejection. `--against` names a second file of facts, and shows what changes from that file to this one: stated, derived and rejected |
+| `why` | with only a thing: the thing, as sentences, with the facts that the rules add to it. With a link and an object (`thing link object`), or a kind (`thing Kind`): why that fact holds |
 
 | Flag | Means |
 |---|---|
 | `-C <dir>` | run as if in `<dir>` |
-| `--facts <facts-file>` | for `show` and `why`: the file of facts to look at. By default, they look at the files in `examples/` that the rules accept, together |
+| `--facts <facts-file>` | for `why`: the file of facts to look at. By default, it looks at the files in `examples/` that the rules accept, together |
 | `--packages <dir>` | where to look for dependencies; repeatable; by default the folder that holds the package |
 | `--format text\|json` | the output format; `text` by default |
-| `--` | the arguments after it are not flags, as in `validate Percent -- -5` |
+| `--version` | prints the tool's version |
+| `--` | the arguments after it are not flags |
 
 | Exit code | Means |
 |---|---|
 | 0 | everything passes |
-| 1 | problems found: a check failed, a constraint or a link count rejected something, a test failed, a value is not valid, a kind is not the other kind, no links connect two kinds, or a fact does not hold |
+| 1 | problems found: a check failed, a constraint or a link count rejected something, a test failed, a value is not valid, two kinds are unrelated (neither is the other, and no links connect them), or a fact does not hold |
 | 2 | the tool could not run: a bad command line, a file it cannot read, or a name that the package does not have |
 
 ## Output
 
-The examples below run in `examples/`: the commands that take no
-`<package-dir>` run with `-C`, or in the folder of the package.
+The examples below run in `examples/`: the commands run with `-C`, or in the
+folder of the package.
 
-### `init`
+### `pkg init`
 
 It asks each question in turn. The default is in brackets, and Enter accepts
 it. The default name is the name of the folder, with the name of the folder
@@ -111,7 +101,7 @@ above it as its scope. The default author is the one that git knows.
 
 ```
 $ mkdir library && cd library
-$ of-lang init
+$ of-lang pkg init
 package name: (@acme/library)
 version: (0.1.0)
 authors: Ana Lima <ana@acme.example>
@@ -119,95 +109,20 @@ rdf namespace: (library)
 made package.yaml, defs/, examples/ and tests/
 ```
 
-### `info`
+### `pkg info`
+
+The names after `uses` come from the imports of the files in `defs/`,
+`examples/` and `tests/`.
 
 ```
-$ of-lang -C platform info
+$ of-lang -C platform pkg info
 @acme/platform 0.1.0
-authors:     Platform team <platform@acme.example>
-depends on:  @acme/org ^1.2
-defines:     7 kinds, 6 value types, 12 links, 4 constraints, 4 derivatives, 2 docs
-```
-
-### `kinds`
-
-```
-$ of-lang -C library kinds --tree
-Book
-└─ ReferenceBook
-Member
-└─ PremiumMember
-PartnerLibrary
-Loan
-Borrower = Member | PartnerLibrary
-```
-
-Without `--tree`, each kind and its definition, in the order of the files.
-In the tree, the kinds that a union lists are next to each other.
-
-### `explain`
-
-```
-$ of-lang -C platform explain Service
-Service (Kind)
-  A program that runs in production and answers requests.
-  examples:      the checkout service, the catalog service
-  not examples:  a table, which holds data and answers no requests; a script that a developer runs one time and does not keep
-  fields:
-    name             Name      required
-    repository       URL       required
-    timeoutSeconds   Seconds   optional
-```
-
-```
-$ of-lang -C platform explain Name
-Name (ValueType)
-  A lowercase identifier for services, tables, data classes and regions.
-  type:     string
-  pattern:  ^[a-z][a-z0-9_]*$
-  length:   at most 63 characters
-```
-
-A kind also shows the kind it extends, the kinds of a union, and its link
-counts, each with its link read for one thing of each kind.
-
-### `validate`
-
-```
-$ of-lang -C platform validate Name Checkout
-✗ "Checkout" is not a Name: it must match ^[a-z][a-z0-9_]*$
-```
-
-A value that the value type allows gives a line with `✓`. A value is read as
-YAML, except for a value type of strings, where it is the text as written.
-
-### `path`
-
-```
-$ of-lang -C platform path Team DataClass
-Team  —ownsService→  Service  —handlesData→  DataClass
-```
-
-A link goes `—name→` in its direction, or by its inverse name in the other
-direction. A link with no inverse name goes back as `←name—`.
-
-### `is-a`
-
-```
-$ of-lang -C platform is-a PublicService Service
-yes: PublicService extends Service
-```
-
-### `rules`
-
-```
-$ of-lang -C platform rules
-backupInAllowedRegion          The platform keeps each backup in a region that allows data of its sensitivity.
-deleteOnAfterMadeOn            The day to delete a backup is on or after the day that the platform made it.
-publicServiceDeclaresItsData   The privacy notice must name each data class that an active public service handles.
-serviceHasOneOwner             Exactly one team owns each service.
-Backup: backupOf               exactly 1
-Backup: storedIn               exactly 1
+authors:              Platform team <platform@acme.example>
+defines:              7 kinds, 6 value types, 12 links, 4 constraint rules, 4 derivative rules, 2 docs
+exports kinds:        Service, PublicService, SharedService, Table, DataClass
+exports links:        ownedBy, dependsOn, readsTable, writesTable, holdsData, handlesData, declaresData, dependsOnTeam
+exports value types:  Name, Seconds, Percent, URL
+depends on:           @acme/org ^1.2, uses Team, Region
 ```
 
 ### `check`
@@ -232,113 +147,8 @@ change and without it; a problem that only the version without the change has
 starts with `without the pending change:`. The other commands use the version
 with the change.
 
-With one file of facts, `check` runs the rules over it, in the package that
-holds the file:
-
-```
-$ of-lang -C platform check examples/personal-data-through-a-call.of.yaml
-11 facts, 0 problems
-```
-
-```
-$ of-lang -C platform check examples/service-without-declared-data.of.yaml
-✗ publicServiceDeclaresItsData
-  The privacy notice must tell that service/checkout handles data/personal.
-1 problem
-```
-
-A broken link count reads `✗ loan/1 must have exactly 1 lentBook, and has 0`.
-
-### `show`
-
-Each fact about one thing: its kind, its fields and its links, in both
-directions. A fact that the file does not state is marked `(derived)`, or
-`(default)` for the default of a field.
-
-```
-$ of-lang -C library show member/ana
-member/ana is a Member
-  name: Ana
-  member/ana has loan loan/1
-  member/ana has borrowed book/dune      (derived)
-```
-
-`show` and `why` look at the files of facts in `examples/` together, except
-for a file that the rules reject: such a file describes a case that breaks a
-rule on purpose. `--facts` names one file to look at.
-
-### `why`
-
-The fact, and what made it hold: a derivative, or `under` or `chains` on a
-link, with the facts that it used. A derived fact among them unfolds into its
-own reason, indented below it. A stated fact tells where it is written.
-
-```
-$ of-lang -C platform why --facts examples/personal-data-through-a-call.of.yaml service/checkout handlesData data/personal
-service/checkout handles data/personal
-  by dataFromService, because:
-    service/checkout depends on service/accounts
-    service/accounts handles data/personal
-      by dataFromTable, because:
-        service/accounts reads table/customers
-        table/customers holds data/personal
-```
-
-A fact that does not hold gives `does not hold:` and the fact, and exits
-with 1.
-
-### `run`
-
-Every derived fact as its `reads` sentence, with what derived it: a derivative, or
-`under` or `chains` on a link. Then every rejection, with its message.
-
-```
-$ of-lang run platform platform/examples/personal-data-through-a-call.of.yaml
-derived:
-  service/checkout reads table/payments  (under)
-  service/accounts handles data/personal  (derivative dataFromTable)
-  service/checkout handles data/payment  (derivative dataFromTable)
-  service/checkout handles data/personal  (derivative dataFromService)
-  team/web depends on team/core  (derivative teamDependsOnTeam)
-rejected:
-  nothing
-```
-
-```
-$ of-lang run platform platform/examples/service-without-declared-data.of.yaml
-derived:
-  service/accounts handles data/personal  (derivative dataFromTable)
-  service/checkout handles data/personal  (derivative dataFromService)
-  team/web depends on team/core  (derivative teamDependsOnTeam)
-rejected:
-  publicServiceDeclaresItsData: The privacy notice must tell that service/checkout handles data/personal.
-```
-
-A rejection makes `run` exit with 1.
-
-### `diff`
-
-What changes from one facts file to the other, in three parts: facts stated,
-facts derived, and rejections. `+` is added, `-` is gone. A field value is a
-fact of its own, so a changed value shows as one `-` and one `+`.
-
-In this example, a copy of the file of facts makes the search service depend on the
-accounts service and increases its availability. The file is
-`search-with-accounts.of.yaml`.
-
-```
-$ of-lang diff platform platform/examples/personal-data-through-a-call.of.yaml search-with-accounts.of.yaml
-stated:
-  + service/search depends on service/accounts
-  + service/search has availability 99.9
-  - service/search has availability 99.5
-derived:
-  + service/search handles data/personal
-rejected:
-  + publicServiceDeclaresItsData: The privacy notice must tell that service/search handles data/personal.
-```
-
-`diff` always exits with 0: a difference is not a problem.
+`check` takes package folders only. To run the rules over a file of facts,
+use `run`.
 
 ### `test`
 
@@ -389,24 +199,186 @@ teamDependsOnTeam              derived by 1 test, not derived by 1 test, matched
 
 `test --coverage` always exits with 0.
 
-### `exports`
+### `explain`
+
+With no name, each kind and its definition, in the order of the files. With
+`--tree`, how the kinds extend each other; the kinds that a union lists are
+next to each other:
 
 ```
-$ of-lang -C platform exports
-kinds:       Service, PublicService, SharedService, Table, DataClass
-links:       ownedBy, dependsOn, readsTable, writesTable, holdsData, handlesData, declaresData, dependsOnTeam
-valueTypes:  Name, Seconds, Percent, URL
+$ of-lang -C library explain --tree
+Book
+└─ ReferenceBook
+Member
+└─ PremiumMember
+PartnerLibrary
+Loan
+Borrower = Member | PartnerLibrary
 ```
 
-### `deps`
-
-The names come from the imports of the files in `defs/`, `examples/` and
-`tests/`.
+With `--rules`, each constraint rule with its `says`, then each link count:
 
 ```
-$ of-lang -C platform deps
-@acme/org ^1.2   uses Team, Region
+$ of-lang -C platform explain --rules
+backupInAllowedRegion          The platform keeps each backup in a region that allows data of its sensitivity.
+deleteOnAfterMadeOn            The day to delete a backup is on or after the day that the platform made it.
+publicServiceDeclaresItsData   The privacy notice must name each data class that an active public service handles.
+serviceHasOneOwner             Exactly one team owns each service.
+Backup: backupOf               exactly 1
+Backup: storedIn               exactly 1
 ```
+
+With one name, the kind or the value type:
+
+```
+$ of-lang -C platform explain Service
+Service (Kind)
+  A program that runs in production and answers requests.
+  examples:      the checkout service, the catalog service
+  not examples:  a table, which holds data and answers no requests; a script that a developer runs one time and does not keep
+  fields:
+    name             Name      required
+    repository       URL       required
+    timeoutSeconds   Seconds   optional
+```
+
+```
+$ of-lang -C platform explain Name
+Name (ValueType)
+  A lowercase identifier for services, tables, data classes and regions.
+  type:     string
+  pattern:  ^[a-z][a-z0-9_]*$
+  length:   at most 63 characters
+```
+
+A kind also shows the kind it extends, the kinds of a union, and its link
+counts, each with its link read for one thing of each kind.
+
+With a value type and `--value`, whether the value is a value of the type:
+
+```
+$ of-lang -C platform explain Name --value Checkout
+✗ "Checkout" is not a Name: it must match ^[a-z][a-z0-9_]*$
+```
+
+A value that the value type allows gives a line with `✓`. A value is read as
+YAML, except for a value type of strings, where it is the text as written.
+`--value` takes the next argument as it is, also when it starts with `-`.
+
+With two kinds, whether the first is the second, and the shortest chains of
+links that connect them:
+
+```
+$ of-lang -C platform explain Team DataClass
+is a:   no: nothing makes a Team a DataClass
+links:  Team  —ownsService→  Service  —handlesData→  DataClass
+```
+
+```
+$ of-lang -C platform explain PublicService Service
+is a:   yes: PublicService extends Service
+links:  PublicService  —dependsOn→  Service
+        PublicService  —neededBy→  Service
+```
+
+A link goes `—name→` in its direction, or by its inverse name in the other
+direction. A link with no inverse name goes back as `←name—`. `explain` with
+two kinds exits with 1 only when the kinds are unrelated: the first is not
+the second, and no links connect them.
+
+### `run`
+
+Every derived fact as its `reads` sentence, with what derived it: a derivative, or
+`under` or `chains` on a link. Then every rejection, with its message. The
+file of facts finds its package: the nearest folder above it with a
+`package.yaml`.
+
+```
+$ of-lang run platform/examples/personal-data-through-a-call.of.yaml
+derived:
+  service/checkout reads table/payments  (under)
+  service/accounts handles data/personal  (derivative dataFromTable)
+  service/checkout handles data/payment  (derivative dataFromTable)
+  service/checkout handles data/personal  (derivative dataFromService)
+  team/web depends on team/core  (derivative teamDependsOnTeam)
+rejected:
+  nothing
+```
+
+```
+$ of-lang run platform/examples/service-without-declared-data.of.yaml
+derived:
+  service/accounts handles data/personal  (derivative dataFromTable)
+  service/checkout handles data/personal  (derivative dataFromService)
+  team/web depends on team/core  (derivative teamDependsOnTeam)
+rejected:
+  publicServiceDeclaresItsData: The privacy notice must tell that service/checkout handles data/personal.
+```
+
+A broken link count names the kind and the link, then reads the link for
+the thing: `Loan.lentBook: loan/1 is for a Book: a Loan needs exactly 1, and
+loan/1 has 0`. A problem in the file, such as an import that it does not
+use, is listed under `problems:`. A rejection or a problem makes `run` exit
+with 1.
+
+With `--against`, `run` shows what changes from the other file of facts to
+this one, in three parts: facts stated, facts derived, and rejections. `+` is
+added, `-` is gone. A field value is a fact of its own, so a changed value
+shows as one `-` and one `+`.
+
+In this example, a copy of the file of facts makes the search service depend on the
+accounts service and increases its availability. The copy is
+`platform/examples/search-with-accounts.of.yaml`.
+
+```
+$ of-lang run platform/examples/search-with-accounts.of.yaml --against platform/examples/personal-data-through-a-call.of.yaml
+stated:
+  + service/search depends on service/accounts
+  + service/search has availability 99.9
+  - service/search has availability 99.5
+derived:
+  + service/search handles data/personal
+rejected:
+  + publicServiceDeclaresItsData: The privacy notice must tell that service/search handles data/personal.
+```
+
+`run --against` exits with 0 when both files run: a difference is not a
+problem. A problem in either file stops it, and it exits with 1.
+
+### `why`
+
+With only a thing: each fact about it, its kind, its fields and its links,
+in both directions. A fact that the file does not state is marked
+`(derived)`, or `(default)` for the default of a field.
+
+```
+$ of-lang -C library why member/ana
+member/ana is a Member
+  name: Ana
+  member/ana has loan loan/1
+  member/ana has borrowed book/dune      (derived)
+```
+
+With a link and an object, or with a kind: the fact, and what made it hold:
+a derivative, or `under` or `chains` on a link, with the facts that it used.
+A derived fact among them unfolds into its own reason, indented below it. A
+stated fact tells where it is written.
+
+```
+$ of-lang -C platform why --facts examples/personal-data-through-a-call.of.yaml service/checkout handlesData data/personal
+service/checkout handles data/personal
+  by dataFromService, because:
+    service/checkout depends on service/accounts
+    service/accounts handles data/personal
+      by dataFromTable, because:
+        service/accounts reads table/customers
+        table/customers holds data/personal
+```
+
+`why` looks at the files of facts in `examples/` together, except for a file
+that the rules reject: such a file describes a case that breaks a rule on
+purpose. `--facts` names one file to look at. A fact that does not hold
+gives `does not hold:` and the fact, and exits with 1.
 
 ### JSON
 
@@ -477,7 +449,7 @@ by what it produces.
 
 The [pending change](../language/reference/pending.md) of a package returns
 one report, for the facts in its tests and examples. The report compares the
-package without the change and with the change, so git is not necessary. It joins `diff` and `explain`: what was stated,
+package without the change and with the change, so git is not necessary. It joins `run --against` and `why`: what was stated,
 what newly follows and why, what no longer follows, and what is rejected.
 
 ```

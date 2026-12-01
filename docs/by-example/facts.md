@@ -161,7 +161,7 @@ ends.
 `run` reads the file of facts. The facts break no rule:
 
 ```console
-$ of-lang run facts facts/examples/one-service.of.yaml
+$ of-lang run facts/examples/one-service.of.yaml
 derived:
   nothing
 rejected:

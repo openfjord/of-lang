@@ -38,7 +38,7 @@ Define `hasBorrowed` as a Link like any other. Nobody writes it by hand.
 **What do we know about Ana now?**
 
 ```console
-$ of-lang show member/ana
+$ of-lang why member/ana
 member/ana is a Member
   name: Ana
   member/ana has loan loan/1

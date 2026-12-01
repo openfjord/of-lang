@@ -126,7 +126,7 @@ service/search:
 `run` shows the field value that the derivative sets:
 
 ```console
-$ of-lang run derive-field derive-field/examples/search-is-down.of.yaml
+$ of-lang run derive-field/examples/search-is-down.of.yaml
 derived:
   service/search has available false  (derivative notAvailableFromReplicas)
 rejected:

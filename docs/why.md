@@ -75,10 +75,11 @@ Then a tool can do things that text in a wiki page cannot do:
   gets answers with their steps. The tool checks each change that the agent
   makes, and rejects a change that breaks a rule.
 
-In `of-lang` 0.3.0, `check`, `run`, `show` and `why` check, derive and tell
-why a fact holds, `kinds`, `explain`, `path` and `rules` tell what a model
-says, `test` answers the questions that a package writes as tests,
-and `diff` shows what a change to the facts does. The report for a change to the model, the pages
+In `of-lang`, `pkg info` tells what a package is, `check` checks it, and
+`test` answers the questions that the package writes as tests. `explain`
+tells what a model says. `run` derives what follows from facts and checks
+them, and with `--against` shows what a change to the facts does. `why`
+tells why a fact holds. The report for a change to the model, the pages
 and the export are planned; [the tool's page](../cli/README.md) describes them.
 
 A database schema or a JSON Schema does not do this. A database schema tells

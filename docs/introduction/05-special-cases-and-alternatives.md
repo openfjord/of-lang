@@ -54,14 +54,15 @@ Point `borrowedBy` at `Borrower` instead of `Member`, and it accepts both.
 **Is a reference book a book?**
 
 ```console
-$ of-lang is-a ReferenceBook Book
-yes: ReferenceBook extends Book
+$ of-lang explain ReferenceBook Book
+is a:   yes: ReferenceBook extends Book
+links:  ReferenceBook  ←lentBook—  Loan  —lentBook→  Book
 ```
 
 **How do the kinds fit together?**
 
 ```console
-$ of-lang kinds --tree
+$ of-lang explain --tree
 Book
 └─ ReferenceBook
 Member
