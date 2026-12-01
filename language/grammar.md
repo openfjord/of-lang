@@ -52,11 +52,12 @@ FieldName    ::= Text
 PartName     ::= Text
 Name         ::= UpperName | LowerName
 
-KindRef      ::= UpperName
+KindRef      ::= UpperName                                (* also "Identity", the built-in kind; not built yet *)
 ValueTypeRef ::= UpperName
 DocRef       ::= UpperName
 LinkRef      ::= LinkName                                (* a link, or an inverse name *)
 ConstraintRef ::= LowerName                              (* a rule of type constraint *)
+ActionName   ::= LinkName                                (* lowerCamelCase, two words or more *)
 
 Text         ::= (* a string *)
 Bool         ::= "true" | "false"
@@ -122,6 +123,7 @@ DefsFile     ::= Imports
                & map(UpperName, Kind | ValueType | Doc)
                & map(LinkName, Link)
                & map(LowerName, Rule)
+               & map(ActionName, Action)                 (* not built yet *)
 
 ExamplesFile ::= Imports
                & map(FactId, Fact)
@@ -160,6 +162,7 @@ Kind         ::= { is: "Kind" } & ( KindBody & Pending(KindBody)
 
 KindBody     ::= { definition: Text,
                    extends?: KindRef,
+                   id?: IdForm,                          (* not built yet *)
                    examples?: list(Text),
                    notExamples?: list(Text),
                    fields?: map(FieldName, Field),
@@ -177,6 +180,10 @@ UnionBody    ::= { definition: Text,
 
 Count        ::= ( "exactly" | "at least" | "at most" ) " " Positive
                | "none"
+
+IdForm       ::= ( IdText | "{" IdPart "}" )+           (* one part or more *)
+IdText       ::= (* text with no "{" and no "}" *)
+IdPart       ::= FieldName | LinkName                    (* a field, or a link counted exactly 1 *)
 ```
 
 A union has no `extends` and no `fields` ([KD8](reference/kind.md#unions),
@@ -236,6 +243,22 @@ definitions, and can name one statement:
 ```ebnf
 DocLink      ::= "[" Text "](" Path "#" Name ")"         (* a link to a statement *)
 Embed        ::= "![](" Path ( "#" Name )? ")"           (* a statement, or a full file, embedded *)
+```
+
+### Actions
+
+Not built yet.
+
+```ebnf
+Action       ::= { is: "Action" } & ActionBody & Pending(ActionBody)
+ActionBody   ::= { definition: Text,
+                   actsOn: KindRef,
+                   takes?: list(FieldName | LinkRef),
+                   by: list1(KindRef),                   (* identity kinds, or unions of them *)
+                   examples?: list(Text),
+                   notExamples?: list(Text),
+                   tags?: list(TagName),
+                   docs?: list(DocRef) }
 ```
 
 ### Rules
@@ -346,6 +369,7 @@ Term         ::= { kind: KindRef, "is a": KindRef }
 
 Rejected     ::= ConstraintRef
                | { kind: KindRef, link: LinkRef }        (* a broken link count *)
+               | { kind: KindRef, id: "true" }           (* a wrong id; not built yet *)
 
 Pattern      ::= { match: PatternMatch,
                    filter?: Conditions,

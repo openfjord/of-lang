@@ -52,12 +52,13 @@ PublicService:
 |---|---|---|
 | `is` | yes | `Kind` |
 | `definition` | yes | one sentence that tells what the kind is |
-| `extends` | no | the broader kind; this kind is a narrower sort of it |
+| `extends` | no | the broader kind; this kind is a narrower sort of it, or `Identity` for a kind whose things can do [actions](action.md#identities) |
 | `oneOf` | no | the kinds that together make up this kind, with no overlap ([unions](#unions)) |
 | `examples` | no | a list of things of this kind, in words |
 | `notExamples` | no | a list of things that look like things of this kind, but are not |
 | `fields` | no | the [fields](#fields) of the kind, by name |
 | `links` | no | for a link that has a count, how many of the link each thing of the kind has ([links of a thing](#links-of-a-thing)) |
+| `id` | no | the form of the id of each thing of the kind, made from its fields and links ([ids of things](#ids-of-things)) |
 | `tags` | no | the [tags](tag.md) that the kind belongs to |
 | `docs` | no | the [docs](package.md#docs) that tell more about the kind |
 
@@ -169,6 +170,66 @@ that needs a message of its own.
 
 Every field is required, unless it has `optional: true` or a `default`
 ([FD3](#field-rules)).
+
+## Ids of things
+
+> **Not built yet.** The tool does not read `id` yet.
+
+The id of a fact is its name, such as `service/checkout`. By default, any
+text is an id. A kind can tell the form of the ids of its things with `id`.
+The form is text with parts in braces. Each part names a field or a link of
+the thing:
+
+<!-- snippet: skip, the tool does not read id yet, so the platform example does not have it -->
+```yaml
+# defs/backups.of.yaml
+Backup:
+  is: Kind
+  definition: A copy of one table that the platform made on one day.
+  id: "{backupOf}/backup/{madeOn}"
+  fields:
+    madeOn:
+      type: Day
+  links:
+    backupOf: exactly 1
+```
+
+<!-- snippet: skip, the tool does not read id yet, so the platform example does not have it -->
+```yaml
+# defs/table.of.yaml
+Table:
+  is: Kind
+  definition: A set of rows in a database that all have the same columns.
+  id: "table/{name}"
+  fields:
+    name:
+      type: Name
+```
+
+A field part gives the value of the field. A link part gives the id of the
+thing at the other end of the link. Thus, an id can start with the id of
+the thing that holds it. The backup of the customers table that the
+platform made on 3 March 2026 has the id
+`table/customers/backup/2026-03-03`.
+
+The tool checks the id of each fact against the form. A table with the id
+`tables/customers`, or with the id `table/orders` and the name `customers`,
+is an error. A [test](test.md#examples) expects a wrong id with `kind` and
+`id: true` under `rejected`.
+
+- **KD20.** `id` MUST be text with one part in braces or more. Each part
+  MUST name a field or a link of the kind, or of a kind that it extends.
+  Text outside the parts is fixed.
+- **KD21.** A field part MUST name a field that is required or has a
+  `default`, and whose type is `string` or `integer`, or a value type of
+  one of the two. A link part MUST name a link that the kind, or a kind
+  that it extends, counts as `exactly 1`
+  ([links of a thing](#links-of-a-thing)).
+- **KD22.** A kind that extends a kind with `id` has the same `id`, and
+  MUST NOT state an `id` of its own. A union MUST NOT have `id`.
+- **KD23.** After the derivatives run, the id of each thing of a kind with
+  `id` MUST be the form, with the value of each field part, and the id of
+  the thing at the other end of each link part, in place of the part.
 
 ## Unions
 

@@ -47,7 +47,7 @@ The fact omits `status`, so the service takes the default, `active`. The kind
 
 | Key | Required | Value |
 |---|---|---|
-| the fact's id | — | the name of the statement: any text, usually a path such as `service/checkout` |
+| the fact's id | — | the name of the statement: any text, usually a path such as `service/checkout`; when the kind has `id`, the text that its form gives ([ids of things](kind.md#ids-of-things)) |
 | `is` | yes | `Fact` |
 | `kind` | yes | the kind of the thing |
 | `fields` | as the kind tells | the value of each field, by the name of the field |

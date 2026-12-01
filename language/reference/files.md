@@ -89,6 +89,7 @@ includes keys that a later version of the language adds.
 | `Link` | `defs/` | [Links](link.md) |
 | `ValueType` | `defs/` | [Value types](kind.md#value-types) |
 | `Rule` | `defs/` | [Constraint rules](constraint.md) and [derivative rules](derivative.md) |
+| `Action` | `defs/` | [Actions](action.md) |
 | `Doc` | `defs/` | [Docs](package.md#docs) |
 | `Fact` | `examples/` | [Facts](fact.md) |
 | `Test` | `tests/` | [Tests](test.md) |
@@ -107,7 +108,7 @@ that adds facts.
   The tool does not ignore it.
 - **FL3.** A file MUST NOT repeat a key in the same mapping.
 - **FL4.** Statements in `defs/` MUST be `Kind`, `Link`, `ValueType`,
-  `Rule` or `Doc`. Statements in `examples/` MUST be
+  `Rule`, `Action` or `Doc`. Statements in `examples/` MUST be
   `Fact`. Statements in `tests/` MUST be `Test`. A fact that a
   test uses goes under the `facts` of that test ([tests](test.md#examples)),
   and is not a statement.
@@ -120,6 +121,7 @@ that adds facts.
 | kind, value type, doc | UpperCamelCase | `Service`, `SharedService`, `Seconds`, `PersonalDataCare` |
 | link, link inverse | lowerCamelCase, two words or more | `ownedBy`, `dependsOn`, `ownsService` |
 | rule, test | lowerCamelCase | `publicServiceDeclaresItsData`, `onlyCheckoutHandlesPersonalData` |
+| action | lowerCamelCase, two words or more | `createService`, `retireService` |
 | fact | an id: any text, usually a path | `service/checkout` |
 
 - **FL6.** Each name in a package MUST be unique, also when case is
@@ -127,8 +129,8 @@ that adds facts.
   names of a package are the names of its definitions and the `inverse`
   names of its links. Thus, a link named `ownsService` cannot exist in a
   package where a different link has `inverse: ownsService`.
-- **FL7.** Kind, value type and doc names MUST be UpperCamelCase; rule and
-  test names MUST be lowerCamelCase.
+- **FL7.** Kind, value type and doc names MUST be UpperCamelCase; rule,
+  action and test names MUST be lowerCamelCase.
   [LK1](link.md#rules) gives the rule for link names.
 - **FL8.** The name of a statement in `examples/` or `tests/`, and the
   name of a fact of a test, MUST NOT be the name of a definition in the

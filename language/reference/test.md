@@ -145,7 +145,7 @@ personalDataThroughACall:
 |---|---|
 | `derived` | facts and terms that must hold after the derivative rules run |
 | `notDerived` | facts and terms that must not hold |
-| `rejected` | all constraint rules and link counts that the facts must break |
+| `rejected` | all constraint rules, link counts and id forms that the facts must break |
 | `matches` | patterns, each with the rows that it must find ([matches](#matches)) |
 
 `expect: {}` expects that the facts break no constraint rule and no count.
@@ -191,6 +191,9 @@ with ids in place of variables:
 - **TS18.** A count under `rejected` MUST have `kind` and `link`, and no
   other key. The kind MUST state a count for that link, and `link` MUST name
   the link in the direction that the kind names it.
+- **TS22.** A wrong id under `rejected` MUST have `kind` and `id: true`,
+  and no other key. The kind MUST have `id`, or extend a kind that has it
+  ([ids of things](kind.md#ids-of-things)). Not built yet.
 - **TS15.** A term under `derived` or `notDerived` MUST have one of the
   forms in [derived terms](#derived-terms). A test MAY list only terms. A
   test with no facts MUST list only terms under `expect`, and no
