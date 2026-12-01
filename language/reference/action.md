@@ -167,3 +167,5 @@ before.
   action.
 - **AC7.** The name of an action MUST be lowerCamelCase, with two words or
   more.
+- **AC8.** An action is internal to its package. `exports` does not list
+  it, and a different package cannot import it.

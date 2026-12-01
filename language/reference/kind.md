@@ -206,7 +206,8 @@ Table:
       type: Name
 ```
 
-A field part gives the value of the field. A link part gives the id of the
+A field part gives the value of the field, or its default when the fact
+does not state it. A link part gives the id of the
 thing at the other end of the link. Thus, an id can start with the id of
 the thing that holds it. The backup of the customers table that the
 platform made on 3 March 2026 has the id
@@ -221,12 +222,14 @@ is an error. A [test](test.md#examples) expects a wrong id with `kind` and
   MUST name a field or a link of the kind, or of a kind that it extends.
   Text outside the parts is fixed.
 - **KD21.** A field part MUST name a field that is required or has a
-  `default`, and whose type is `string` or `integer`, or a value type of
-  one of the two. A link part MUST name a link that the kind, or a kind
+  `default`, so that each thing has a value for each part. A part never
+  drops out of an id. The type of the field MUST be `string` or
+  `integer`, or a value type of one of the two. A link part MUST name a link that the kind, or a kind
   that it extends, counts as `exactly 1`
   ([links of a thing](#links-of-a-thing)).
-- **KD22.** A kind that extends a kind with `id` has the same `id`, and
-  MUST NOT state an `id` of its own. A union MUST NOT have `id`.
+- **KD22.** A kind that extends a kind with `id` has the same `id`, unless
+  it states an `id` of its own. Then its own `id` replaces the `id` of the
+  broader kind for its things. A union MUST NOT have `id`.
 - **KD23.** After the derivatives run, the id of each thing of a kind with
   `id` MUST be the form, with the value of each field part, and the id of
   the thing at the other end of each link part, in place of the part.
