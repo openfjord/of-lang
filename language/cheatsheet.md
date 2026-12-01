@@ -191,7 +191,7 @@ filter:
 | `equals` `does not equal` `is above` `is below` `is at least` `is at most` | `value:` or `same as:` |
 | `is one of` | `values: [...]` |
 | `is a` | a kind |
-| `is set` `is not set` | (only a field) |
+| `is set` `is not set` | `true` (only a field) |
 
 A condition on an object field can add `part: variant`, or `part: [a, b]`
 for a part in a part.

@@ -30,6 +30,22 @@ type File struct {
 	Graph engine.Graph
 	Facts int
 	Tests []Test
+	// Unused holds the problems of names that the file imports and does not
+	// use (FL20). They are also among the problems that Read returns, but
+	// they do not change what the facts say, so the rules can still run.
+	Unused []diag.Diagnostic
+}
+
+// Blocking returns the problems of a file that keep the rules from running
+// over its facts: all of them except the imports that it does not use.
+func Blocking(f File, ds []diag.Diagnostic) []diag.Diagnostic {
+	var out []diag.Diagnostic
+	for _, d := range ds {
+		if !slices.Contains(f.Unused, d) {
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 // Test is one Test statement, with the facts that belong to it alone.
@@ -66,13 +82,14 @@ func Read(l load.Loaded, path string) (File, []diag.Diagnostic, error) {
 	if err != nil {
 		return File{}, nil, err
 	}
-	ds = append(ds, source.UnusedImports(raw)...)
+	unused := source.UnusedImports(raw)
+	ds = append(ds, unused...)
 	sf, sds := source.Select(raw, l.Version)
 	ds = append(ds, sds...)
 	pkg := l.World.Packages[l.World.Root]
 	scope, sds := load.Scope(l.World.Packages, pkg, sf)
 	ds = append(ds, sds...)
-	out := File{Path: path, Scope: scope, Graph: engine.NewGraph()}
+	out := File{Path: path, Scope: scope, Graph: engine.NewGraph(), Unused: unused}
 	inTests := InTests(pkg, path)
 	var links []factLink
 	for _, e := range sf.Entries {

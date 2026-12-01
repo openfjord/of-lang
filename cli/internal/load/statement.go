@@ -365,9 +365,15 @@ func (d decoder) condition(n *yaml.Node) (model.Condition, bool) {
 		return c, true
 	}
 	for _, t := range []model.CondType{model.CondIsSet, model.CondIsNotSet} {
-		if _, ok := source.Get(m, string(t)); ok {
+		if vn, ok := source.Get(m, string(t)); ok {
 			if c.Field == "" {
 				d.diag(m.Pos, d.rules.Conds, "%s needs field:", t)
+			}
+			// The word takes only true: is set: false would read as is not
+			// set, so the tool does not let it stand for is set.
+			if vn.Kind != yaml.ScalarNode || vn.Value != "true" {
+				d.diag(source.PosOf(d.path, vn), d.rules.Conds, "%s takes only true, as in %s: true", t, t)
+				return c, false
 			}
 			c.Type = t
 			return c, true

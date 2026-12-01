@@ -35,7 +35,7 @@ func cmdCheckFacts(r reporter, opts load.Options, path string) (int, error) {
 		return exitBroken, err
 	}
 	var res engine.Result
-	if len(ds) == 0 {
+	if len(facts.Blocking(f, ds)) == 0 {
 		res = engine.Run(p.loaded.World, p.strata, f.Graph)
 	}
 	ds = relative(diag.Sorted(append(ds, res.Problems...)))

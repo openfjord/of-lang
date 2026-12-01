@@ -311,17 +311,21 @@ func cmdCheck(r reporter, opts load.Options, dirs []string) (int, error) {
 	return exitOK, nil
 }
 
-// runFacts loads a package and one facts file, then runs it.
+// runFacts loads a package and one facts file, then runs it. An import that
+// the file does not use (FL20) does not keep the rules from running: it is
+// among the problems of the result.
 func runFacts(opts load.Options, dir, path string) (prepared, facts.File, engine.Result, []diag.Diagnostic, error) {
 	p, ds, err := prepare(opts, dir)
 	if err != nil || len(ds) > 0 {
 		return p, facts.File{}, engine.Result{}, ds, err
 	}
 	f, ds, err := facts.Read(p.loaded, path)
-	if err != nil || len(ds) > 0 {
+	if err != nil || len(facts.Blocking(f, ds)) > 0 {
 		return p, f, engine.Result{}, diag.Sorted(ds), err
 	}
-	return p, f, engine.Run(p.loaded.World, p.strata, f.Graph), nil, nil
+	res := engine.Run(p.loaded.World, p.strata, f.Graph)
+	res.Problems = diag.Sorted(append(slices.Clone(f.Unused), res.Problems...))
+	return p, f, res, nil, nil
 }
 
 func cmdRun(r reporter, opts load.Options, dir, path string) (int, error) {
@@ -356,9 +360,14 @@ func packageRef(w model.World, name string) (model.Ref, bool) {
 }
 
 func cmdDiff(r reporter, opts load.Options, dir, before, after string) (int, error) {
-	p, _, a, ds, err := runFacts(opts, dir, before)
+	p, fa, a, ds, err := runFacts(opts, dir, before)
 	if err != nil {
 		return exitBroken, err
+	}
+	// diff shows no problems next to the changes, so an unused import in
+	// either file stops it, as any other problem does.
+	if len(ds) == 0 {
+		ds = fa.Unused
 	}
 	if len(ds) > 0 {
 		return exitProblems, r.diagnostics(relative(ds))

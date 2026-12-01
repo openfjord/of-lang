@@ -163,7 +163,7 @@ first team depends on the second.
 | `is at least`, `is at most` | the first is greater or equal, or smaller or equal |
 | `is one of` | the first equals one of `values` |
 | `is a` | the thing has the named kind (`is a: SharedService`) |
-| `is set`, `is not set` | the field has a value, or has no value |
+| `is set`, `is not set` | the field has a value, or has no value (`is set: true`, `is not set: true`) |
 
 When a condition compares a thing without a field, it compares the id of the
 thing. A field with no value fails all comparisons except `is not set`.
@@ -272,7 +272,7 @@ dataFromService:
   derivative's own `match`, or the `match` of a nested block. A variable of a
   nested block MUST NOT be used outside that block.
 - **DV7.** A condition MUST be one of the forms above. `is set` and `is not
-  set` MUST name a field. `is a` MUST name a kind.
+  set` MUST name a field, and their value MUST be `true`. `is a` MUST name a kind.
 - **DV8.** A comparison MUST compare values of the same type: two fields
   that name the same value type, or two fields that name no value type and
   have the same built-in type. A literal MUST be a value that the field

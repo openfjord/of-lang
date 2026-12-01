@@ -33,10 +33,16 @@ func Format(d Diagnostic) string {
 	if d.Pos.File == "" {
 		return d.Message
 	}
-	if d.Pos.Line == 0 {
-		return fmt.Sprintf("%s: %s", d.Pos.File, d.Message)
+	return FormatPos(d.Pos) + ": " + d.Message
+}
+
+// FormatPos renders a place as file:line:column, or as the file alone when
+// the line is not known. A message that points at a second place uses it.
+func FormatPos(p Pos) string {
+	if p.Line == 0 {
+		return p.File
 	}
-	return fmt.Sprintf("%s:%d:%d: %s", d.Pos.File, d.Pos.Line, d.Pos.Column, d.Message)
+	return fmt.Sprintf("%s:%d:%d", p.File, p.Line, p.Column)
 }
 
 // Sorted returns the diagnostics in file and line order, without duplicates,
