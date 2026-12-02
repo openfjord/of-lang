@@ -18,7 +18,7 @@ import (
 // command that cannot run writes why to errOut, with the usage of the
 // command when the command line is wrong.
 func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer, version string) int {
-	code, err := run(ctx, args, in, out, version)
+	code, err := serve(ctx, args, in, out, version)
 	if err != nil {
 		fmt.Fprintln(errOut, "of-lang:", err)
 		controller.PrintUsage(err, errOut)
@@ -27,7 +27,7 @@ func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	return code
 }
 
-func run(ctx context.Context, args []string, in io.Reader, out io.Writer, version string) (int, error) {
+func serve(ctx context.Context, args []string, in io.Reader, out io.Writer, version string) (int, error) {
 	req, err := controller.Parse(args, out, version)
 	if err != nil {
 		return controller.ExitBroken, err

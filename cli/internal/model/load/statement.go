@@ -206,7 +206,7 @@ func (d decoder) kindItem(m source.Map) (lang.KindItem, bool) {
 		d.diag(km.Pos, d.rules.Items, "as: must be a variable: $, a lowercase letter, then letters and digits; not %q", as)
 		return lang.KindItem{}, false
 	}
-	ref, ok := resolve(d.scope, name, lang.SortKind, km.Pos, d.rules.Items, d.ds)
+	ref, ok := Resolve(d.scope, name, lang.SortKind, km.Pos, d.rules.Items, d.ds)
 	if !ok {
 		return lang.KindItem{}, false
 	}
@@ -220,7 +220,7 @@ func (d decoder) linkItem(m source.Map) (lang.LinkItem, bool) {
 	if !ok {
 		return li, false
 	}
-	ref, ok := resolve(d.scope, name, lang.SortLink, m.Pos, d.rules.Items, d.ds)
+	ref, ok := Resolve(d.scope, name, lang.SortLink, m.Pos, d.rules.Items, d.ds)
 	if !ok {
 		return li, false
 	}
@@ -259,7 +259,7 @@ func (d decoder) end(m source.Map, key string) (lang.End, bool) {
 		// Not a name of the file, so the id of a fact of the test.
 		return lang.End{Pos: pos, ID: s}, true
 	}
-	ref, ok := resolve(d.scope, s, lang.SortKind, pos, d.rules.Ends, d.ds)
+	ref, ok := Resolve(d.scope, s, lang.SortKind, pos, d.rules.Ends, d.ds)
 	if !ok {
 		return lang.End{}, false
 	}
@@ -357,7 +357,7 @@ func (d decoder) condition(n *yaml.Node) (lang.Condition, bool) {
 		if !ok {
 			return c, false
 		}
-		ref, ok := resolve(d.scope, name, lang.SortKind, source.PosOf(d.path, kn), d.rules.Conds, d.ds)
+		ref, ok := Resolve(d.scope, name, lang.SortKind, source.PosOf(d.path, kn), d.rules.Conds, d.ds)
 		if !ok {
 			return c, false
 		}
@@ -513,7 +513,7 @@ func (d decoder) derivations(n *yaml.Node) []lang.Derivation {
 			dv.Type = lang.DeriveLink
 			dv.From, dv.To = d.variable(m, "from"), d.variable(m, "to")
 			name, _ := source.GetScalar(m, "link", d.ds)
-			ref, ok := resolve(d.scope, name, lang.SortLink, m.Pos, "DV13", d.ds)
+			ref, ok := Resolve(d.scope, name, lang.SortLink, m.Pos, "DV13", d.ds)
 			if !ok || dv.From == "" || dv.To == "" {
 				continue
 			}
@@ -523,7 +523,7 @@ func (d decoder) derivations(n *yaml.Node) []lang.Derivation {
 			dv.Type = lang.DeriveKind
 			dv.Node = d.variable(m, "node")
 			name, _ := source.GetScalar(m, "becomes", d.ds)
-			ref, ok := resolve(d.scope, name, lang.SortKind, m.Pos, "DV13", d.ds)
+			ref, ok := Resolve(d.scope, name, lang.SortKind, m.Pos, "DV13", d.ds)
 			if !ok || dv.Node == "" {
 				continue
 			}

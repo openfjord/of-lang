@@ -104,7 +104,7 @@ func decodeKind(q lang.QName, path string, m source.Map, scope map[string]lang.R
 	k.Definition = requiredText(path, m, "definition", q.Name, "KD1", ds)
 	if n, ok := source.Get(m, "extends"); ok {
 		if name, ok := source.Scalar(path, n, ds); ok {
-			if ref, ok := resolve(scope, name, lang.SortKind, source.PosOf(path, n), "KD2", ds); ok {
+			if ref, ok := Resolve(scope, name, lang.SortKind, source.PosOf(path, n), "KD2", ds); ok {
 				k.Extends = &ref.Q
 			}
 		}
@@ -112,7 +112,7 @@ func decodeKind(q lang.QName, path string, m source.Map, scope map[string]lang.R
 	if n, ok := source.Get(m, "oneOf"); ok {
 		names, _ := source.Strings(path, n, ds)
 		for _, name := range names {
-			if ref, ok := resolve(scope, name, lang.SortKind, source.PosOf(path, n), "KD7", ds); ok {
+			if ref, ok := Resolve(scope, name, lang.SortKind, source.PosOf(path, n), "KD7", ds); ok {
 				k.OneOf = append(k.OneOf, ref.Q)
 			}
 		}
@@ -145,7 +145,7 @@ func decodeDocs(path string, m source.Map, q lang.QName, what, rule string, scop
 	var out []lang.QName
 	names, _ := source.Strings(path, n, ds)
 	for _, name := range names {
-		ref, ok := resolve(scope, name, lang.SortDoc, source.PosOf(path, n), rule, ds)
+		ref, ok := Resolve(scope, name, lang.SortDoc, source.PosOf(path, n), rule, ds)
 		switch {
 		case !ok:
 		case ref.Q.Pkg != q.Pkg:
@@ -204,7 +204,7 @@ func decodeAction(q lang.QName, path string, m source.Map, scope map[string]lang
 	if n, ok := source.Get(m, "actsOn"); !ok {
 		*ds = append(*ds, diag.New(m.Pos, "action %s needs actsOn: the kind that it works on (AC2)", q.Name))
 	} else if name, ok := source.Scalar(path, n, ds); ok {
-		if ref, ok := resolve(scope, name, lang.SortKind, source.PosOf(path, n), "AC2", ds); ok {
+		if ref, ok := Resolve(scope, name, lang.SortKind, source.PosOf(path, n), "AC2", ds); ok {
 			a.ActsOn = ref.Q
 		}
 	}
@@ -226,7 +226,7 @@ func decodeAction(q lang.QName, path string, m source.Map, scope map[string]lang
 					continue
 				}
 				pos := source.PosOf(path, item)
-				if ref, ok := resolve(scope, name, lang.SortKind, pos, "AC5", ds); ok {
+				if ref, ok := Resolve(scope, name, lang.SortKind, pos, "AC5", ds); ok {
 					a.By = append(a.By, lang.ActionBy{Pos: pos, Kind: ref.Q})
 				}
 			}
@@ -251,7 +251,7 @@ func decodeLink(q lang.QName, path string, m source.Map, scope map[string]lang.R
 	l.Definition = requiredText(path, m, "definition", q.Name, "LK2", ds)
 	if n, ok := source.Get(m, "under"); ok {
 		if name, ok := source.Scalar(path, n, ds); ok {
-			if ref, ok := resolve(scope, name, lang.SortLink, source.PosOf(path, n), "LK4", ds); ok {
+			if ref, ok := Resolve(scope, name, lang.SortLink, source.PosOf(path, n), "LK4", ds); ok {
 				if ref.Inverted {
 					*ds = append(*ds, diag.New(source.PosOf(path, n), "%s is an inverse name; under: names a declared link (LK4)", name))
 				}
@@ -277,7 +277,7 @@ func kindRef(path string, m source.Map, key, owner string, scope map[string]lang
 	if !ok {
 		return lang.QName{}
 	}
-	ref, ok := resolve(scope, name, lang.SortKind, source.PosOf(path, n), "LK3", ds)
+	ref, ok := Resolve(scope, name, lang.SortKind, source.PosOf(path, n), "LK3", ds)
 	if !ok {
 		return lang.QName{}
 	}
@@ -308,7 +308,7 @@ func decodeLinkCounts(path string, n *yaml.Node, scope map[string]lang.Ref, ds *
 	}
 	var out []lang.LinkCount
 	for _, p := range m.Pairs {
-		ref, ok := resolve(scope, p.Key, lang.SortLink, p.Pos, "KD15", ds)
+		ref, ok := Resolve(scope, p.Key, lang.SortLink, p.Pos, "KD15", ds)
 		if !ok {
 			continue
 		}
@@ -410,7 +410,7 @@ func decodeSchema(path string, m source.Map, scope map[string]lang.Ref, extra []
 		if name, ok := source.Scalar(path, n, ds); ok {
 			if slices.Contains(BuiltinTypes, name) {
 				s.Type = name
-			} else if ref, ok := resolve(scope, name, lang.SortValueType, source.PosOf(path, n), "FD1", ds); ok {
+			} else if ref, ok := Resolve(scope, name, lang.SortValueType, source.PosOf(path, n), "FD1", ds); ok {
 				s.Ref, s.HasRef = ref.Q, true
 			}
 		}
@@ -594,8 +594,8 @@ func sequence(path string, n *yaml.Node, ds *[]diag.Diagnostic) ([]*yaml.Node, b
 	return n.Content, true
 }
 
-// resolve looks a name up in a file's scope. An empty sort accepts any.
-func resolve(scope map[string]lang.Ref, name string, sort lang.Sort, pos diag.Pos, rule string, ds *[]diag.Diagnostic) (lang.Ref, bool) {
+// Resolve looks a name up in a file's scope. An empty sort accepts any.
+func Resolve(scope map[string]lang.Ref, name string, sort lang.Sort, pos diag.Pos, rule string, ds *[]diag.Diagnostic) (lang.Ref, bool) {
 	ref, ok := scope[name]
 	if !ok {
 		*ds = append(*ds, diag.New(pos, "%s is not defined in this file or imported (FL9)", name))
@@ -606,10 +606,4 @@ func resolve(scope map[string]lang.Ref, name string, sort lang.Sort, pos diag.Po
 		return lang.Ref{}, false
 	}
 	return ref, true
-}
-
-// Resolve is resolve for other packages: test files resolve their names the
-// same way definitions do.
-func Resolve(scope map[string]lang.Ref, name string, sort lang.Sort, pos diag.Pos, rule string, ds *[]diag.Diagnostic) (lang.Ref, bool) {
-	return resolve(scope, name, sort, pos, rule, ds)
 }

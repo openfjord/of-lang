@@ -20,21 +20,21 @@ type TestPackageParams struct {
 // TestPackage runs every test of a package, each with only its own facts.
 // Diagnostics mean the tests could not run.
 func TestPackage(_ context.Context, deps Dependencies, p TestPackageParams) (TestRun, []diag.Diagnostic, error) {
-	_, run, ds, err := testPackage(deps, p)
+	_, run, ds, err := runTests(deps, p)
 	return run, ds, err
 }
 
 // TestCoverage runs the tests of a package, and tells for each rule which
 // tests cover it.
 func TestCoverage(_ context.Context, deps Dependencies, p TestPackageParams) ([]suite.RuleCoverage, []diag.Diagnostic, error) {
-	w, run, ds, err := testPackage(deps, p)
+	w, run, ds, err := runTests(deps, p)
 	if err != nil || len(ds) > 0 {
 		return nil, ds, err
 	}
 	return suite.Coverage(w, run.Outcomes), nil, nil
 }
 
-func testPackage(deps Dependencies, p TestPackageParams) (lang.World, TestRun, []diag.Diagnostic, error) {
+func runTests(deps Dependencies, p TestPackageParams) (lang.World, TestRun, []diag.Diagnostic, error) {
 	dir := p.Dir
 	if dir == "" {
 		found, err := findPackage(deps, ".")
