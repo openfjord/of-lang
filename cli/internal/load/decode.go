@@ -39,6 +39,8 @@ func decodeDefinition(w *model.World, pkg model.Package, path string, e source.E
 		w.ValueTypes[q] = decodeValueType(q, path, m, scope, &ds)
 	case model.SortDoc:
 		w.Docs[q] = decodeDoc(q, pkg, path, m, &ds)
+	case model.SortAction:
+		w.Actions[q] = decodeAction(q, path, m, scope, &ds)
 	case model.SortRule:
 		t, ok := RuleType(path, m, e.Name, &ds)
 		if !ok {
@@ -98,7 +100,7 @@ func allow(m source.Map, allowed []string, rule string, ds *[]diag.Diagnostic) {
 }
 
 func decodeKind(q model.QName, path string, m source.Map, scope map[string]model.Ref, ds *[]diag.Diagnostic) model.Kind {
-	allow(m, []string{"is", "definition", "extends", "oneOf", "examples", "notExamples", "fields", "links", "tags", "docs"}, "FL2", ds)
+	allow(m, []string{"is", "definition", "extends", "oneOf", "examples", "notExamples", "fields", "links", "id", "tags", "docs"}, "FL2", ds)
 	k := model.Kind{Q: q, Pos: m.Pos}
 	k.Definition = requiredText(path, m, "definition", q.Name, "KD1", ds)
 	if n, ok := source.Get(m, "extends"); ok {
@@ -124,21 +126,118 @@ func decodeKind(q model.QName, path string, m source.Map, scope map[string]model
 	if n, ok := source.Get(m, "links"); ok {
 		k.Links = decodeLinkCounts(path, n, scope, ds)
 	}
+	if n, ok := source.Get(m, "id"); ok {
+		if text, ok := source.Scalar(path, n, ds); ok {
+			form := parseIDForm(source.PosOf(path, n), text, ds)
+			k.ID = &form
+		}
+	}
 	k.Tags = decodeTags(path, m, ds)
-	if n, ok := source.Get(m, "docs"); ok {
-		names, _ := source.Strings(path, n, ds)
-		for _, name := range names {
-			ref, ok := resolve(scope, name, model.SortDoc, source.PosOf(path, n), "KD14", ds)
-			switch {
-			case !ok:
-			case ref.Q.Pkg != q.Pkg:
-				*ds = append(*ds, diag.New(source.PosOf(path, n), "%s is a doc of package %s; a kind lists the docs of its own package (KD14)", name, ref.Q.Pkg))
-			default:
-				k.Docs = append(k.Docs, ref.Q)
+	k.Docs = decodeDocs(path, m, q, "a kind", "KD14", scope, ds)
+	return k
+}
+
+// decodeDocs reads the docs of a kind or an action: Docs of its own package.
+func decodeDocs(path string, m source.Map, q model.QName, what, rule string, scope map[string]model.Ref, ds *[]diag.Diagnostic) []model.QName {
+	n, ok := source.Get(m, "docs")
+	if !ok {
+		return nil
+	}
+	var out []model.QName
+	names, _ := source.Strings(path, n, ds)
+	for _, name := range names {
+		ref, ok := resolve(scope, name, model.SortDoc, source.PosOf(path, n), rule, ds)
+		switch {
+		case !ok:
+		case ref.Q.Pkg != q.Pkg:
+			*ds = append(*ds, diag.New(source.PosOf(path, n), "%s is a doc of package %s; %s lists the docs of its own package (%s)", name, ref.Q.Pkg, what, rule))
+		default:
+			out = append(out, ref.Q)
+		}
+	}
+	return out
+}
+
+// parseIDForm splits the id of a kind into fixed text and parts in braces
+// (KD20). The checker tells whether each part names a field or a link.
+func parseIDForm(pos diag.Pos, text string, ds *[]diag.Diagnostic) model.IDForm {
+	form := model.IDForm{Pos: pos, Text: text}
+	rest := text
+	for rest != "" {
+		open := strings.IndexAny(rest, "{}")
+		if open < 0 {
+			form.Segments = append(form.Segments, model.IDSegment{Text: rest})
+			break
+		}
+		if rest[open] == '}' {
+			*ds = append(*ds, diag.New(pos, "id %q has a } with no { before it (KD20)", text))
+			return model.IDForm{Pos: pos, Text: text}
+		}
+		if open > 0 {
+			form.Segments = append(form.Segments, model.IDSegment{Text: rest[:open]})
+		}
+		end := strings.IndexAny(rest[open+1:], "{}")
+		if end < 0 || rest[open+1+end] != '}' {
+			*ds = append(*ds, diag.New(pos, "id %q has a { with no } after it (KD20)", text))
+			return model.IDForm{Pos: pos, Text: text}
+		}
+		part := rest[open+1 : open+1+end]
+		if part == "" {
+			*ds = append(*ds, diag.New(pos, "id %q has an empty part {} (KD20)", text))
+			return model.IDForm{Pos: pos, Text: text}
+		}
+		form.Segments = append(form.Segments, model.IDSegment{Part: part})
+		rest = rest[open+1+end+1:]
+	}
+	if !slices.ContainsFunc(form.Segments, func(s model.IDSegment) bool { return s.Part != "" }) {
+		*ds = append(*ds, diag.New(pos, "id %q has no part in braces; an id names one field or link or more (KD20)", text))
+	}
+	return form
+}
+
+// decodeAction reads an action: what it acts on, what it takes and who can
+// do it. Whether each kind in by is an identity, and whether each name in
+// takes fits the kind, the checker tells.
+func decodeAction(q model.QName, path string, m source.Map, scope map[string]model.Ref, ds *[]diag.Diagnostic) model.Action {
+	allow(m, []string{"is", "definition", "actsOn", "takes", "by", "examples", "notExamples", "tags", "docs"}, "FL2", ds)
+	a := model.Action{Q: q, Pos: m.Pos}
+	a.Definition = requiredText(path, m, "definition", q.Name, "AC1", ds)
+	if n, ok := source.Get(m, "actsOn"); !ok {
+		*ds = append(*ds, diag.New(m.Pos, "action %s needs actsOn: the kind that it works on (AC2)", q.Name))
+	} else if name, ok := source.Scalar(path, n, ds); ok {
+		if ref, ok := resolve(scope, name, model.SortKind, source.PosOf(path, n), "AC2", ds); ok {
+			a.ActsOn = ref.Q
+		}
+	}
+	if n, ok := source.Get(m, "takes"); ok {
+		if items, ok := sequence(path, n, ds); ok {
+			for _, item := range items {
+				if name, ok := source.Scalar(path, item, ds); ok {
+					a.Takes = append(a.Takes, model.ActionTake{Pos: source.PosOf(path, item), Name: name})
+				}
 			}
 		}
 	}
-	return k
+	if n, ok := source.Get(m, "by"); ok {
+		a.HasBy = true
+		if items, ok := sequence(path, n, ds); ok {
+			for _, item := range items {
+				name, ok := source.Scalar(path, item, ds)
+				if !ok {
+					continue
+				}
+				pos := source.PosOf(path, item)
+				if ref, ok := resolve(scope, name, model.SortKind, pos, "AC5", ds); ok {
+					a.By = append(a.By, model.ActionBy{Pos: pos, Kind: ref.Q})
+				}
+			}
+		}
+	}
+	a.Examples = optionalStrings(path, m, "examples", ds)
+	a.NotExamples = optionalStrings(path, m, "notExamples", ds)
+	a.Tags = decodeTags(path, m, ds)
+	a.Docs = decodeDocs(path, m, q, "an action", "AC9", scope, ds)
+	return a
 }
 
 func decodeLink(q model.QName, path string, m source.Map, scope map[string]model.Ref, ds *[]diag.Diagnostic) model.Link {

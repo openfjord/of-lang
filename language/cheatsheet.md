@@ -70,7 +70,7 @@ All free-form text (`definition`, `reads`, `examples`, `says`,
 Service:                                 # UpperCamelCase
   is: Kind
   definition: A program that runs in production and answers requests.   # required
-  id: "service/{name}"                   # optional, not built yet: the form of each id; parts are fields or exactly-1 links
+  id: "service/{name}"                   # optional: the form of each id; parts are fields or exactly-1 links
   tags: [privacy]                        # optional; names from package.yaml; on any definition but a Doc
   examples:    [the checkout service]
   notExamples: [a script that a developer runs one time and does not keep]
@@ -137,11 +137,11 @@ URL:
 
 Engineer:
   is: Kind
-  extends: Identity                      # not built yet: Identity is built in; only extends makes an identity
+  extends: Identity                      # Identity is built in; only extends makes an identity
   definition: A person who builds and runs services, with an account of their own.
 
 retireService:                           # lowerCamelCase, two words or more
-  is: Action                             # not built yet: it declares; the tool never runs it
+  is: Action                             # it declares; the tool never runs it
   definition: Stops a service for good, so that no team runs it any more.
   actsOn: Service                        # required: one kind
   takes: [status]                        # optional: fields and links of that kind

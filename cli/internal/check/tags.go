@@ -73,6 +73,16 @@ func checkTags(w model.World) []diag.Diagnostic {
 		}
 		defs = append(defs, tagged{name: q.Name, pos: st.Pos, tags: st.Tags, refs: refs})
 	}
+	for _, a := range sorted(w.Actions, func(a model.Action) diag.Pos { return a.Pos }) {
+		if a.Q.Pkg != w.Root {
+			continue
+		}
+		refs := []model.QName{a.ActsOn}
+		for _, b := range a.By {
+			refs = append(refs, b.Kind)
+		}
+		defs = append(defs, tagged{name: a.Q.Name, pos: a.Pos, tags: a.Tags, refs: refs})
+	}
 	var ds []diag.Diagnostic
 	for _, d := range defs {
 		for _, t := range d.tags {
@@ -81,6 +91,11 @@ func checkTags(w model.World) []diag.Diagnostic {
 				continue
 			}
 			for _, r := range uniq(d.refs) {
+				// What the language gives is in every export, so it
+				// needs no tag.
+				if r.Pkg == model.BuiltinPkg || r == (model.QName{}) {
+					continue
+				}
 				if !slices.ContainsFunc(tagsOf(w, r), func(rt model.Tag) bool { return rt.Name == t.Name }) {
 					ds = append(ds, diag.New(t.Pos, "%s has the tag %s and refers to %s, which does not have it (TG5)", d.name, t.Name, r.Name))
 				}

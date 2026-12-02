@@ -1,0 +1,16 @@
+import:
+  - from: file:../../defs/people.of.yaml
+    use: [Engineer, DeployAgent]
+
+engineersAndAgentsAreIdentities:
+  is: Test
+  says: An engineer and a deploy agent are identities. An identity is not always an engineer.
+  expect:
+    derived:
+      - kind: Engineer
+        is a: Identity
+      - kind: DeployAgent
+        is a: Identity
+    notDerived:
+      - kind: Identity
+        is a: Engineer

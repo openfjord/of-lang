@@ -40,7 +40,7 @@ the package:
 its terms:
   explain [--tree]                             each kind with its definition, or how the kinds extend each other
   explain --rules                              each constraint rule and each link count
-  explain <Name>                               one kind or value type
+  explain <Name>                               one kind, value type or action
   explain <ValueType> --value <value>          whether a value is a value of a value type
   explain <Kind> <Kind>                        whether one kind is the other, and the links that connect them
 

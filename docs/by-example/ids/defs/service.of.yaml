@@ -1,0 +1,30 @@
+Team:
+  is: Kind
+  definition: A group of people who build and run services.
+  id: "team/{name}"
+  fields:
+    name:
+      type: string
+
+Service:
+  is: Kind
+  definition: A program that runs in production and answers requests.
+  id: "{ownedBy}/service/{name}"
+  fields:
+    name:
+      type: string
+  links:
+    ownedBy: exactly 1
+
+ownedBy:
+  is: Link
+  from: Service
+  to: Team
+  reads: "{from} is owned by {to}"
+  definition: The team builds and runs the service.
+
+PublicService:
+  is: Kind
+  extends: Service
+  definition: A service that customers call, with an address of its own.
+  id: "public/{name}"

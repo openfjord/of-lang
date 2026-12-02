@@ -16,8 +16,15 @@ const countsExample = "../../../docs/by-example/link-counts"
 // applies one replacement to one of its files.
 func copyCounts(t *testing.T, file, old, replacement string) string {
 	t.Helper()
+	return copyPackage(t, countsExample, file, old, replacement)
+}
+
+// copyPackage copies a package to a temporary folder and applies one
+// replacement to one of its files.
+func copyPackage(t *testing.T, src, file, old, replacement string) string {
+	t.Helper()
 	dir := t.TempDir()
-	if err := os.CopyFS(dir, os.DirFS(countsExample)); err != nil {
+	if err := os.CopyFS(dir, os.DirFS(src)); err != nil {
 		t.Fatalf("copy package: %v", err)
 	}
 	path := filepath.Join(dir, file)

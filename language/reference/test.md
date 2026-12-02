@@ -193,7 +193,7 @@ with ids in place of variables:
   the link in the direction that the kind names it.
 - **TS22.** A wrong id under `rejected` MUST have `kind` and `id: true`,
   and no other key. The kind MUST have `id`, or extend a kind that has it
-  ([ids of things](kind.md#ids-of-things)). Not built yet.
+  ([ids of things](kind.md#ids-of-things)).
 - **TS15.** A term under `derived` or `notDerived` MUST have one of the
   forms in [derived terms](#derived-terms). A test MAY list only terms. A
   test with no facts MUST list only terms under `expect`, and no

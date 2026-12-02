@@ -65,6 +65,11 @@ func World(w model.World) []diag.Diagnostic {
 			ds = append(ds, Statement(w, w.Statements[q], nil)...)
 		}
 	}
+	for _, a := range sorted(w.Actions, func(a model.Action) diag.Pos { return a.Pos }) {
+		if a.Q.Pkg == root {
+			ds = append(ds, checkAction(w, a)...)
+		}
+	}
 	ds = append(ds, checkFieldWriters(w)...)
 	_, sds := engine.Stratify(w)
 	ds = append(ds, sds...)
@@ -157,7 +162,7 @@ func checkKind(w model.World, k model.Kind) []diag.Diagnostic {
 		case world.IsUnion(w, *k.Extends):
 			add("%s extends %s, which is a union; no kind extends a union (KD9)", k.Q.Name, k.Extends.Name)
 		}
-		if k.Extends.Pkg != k.Q.Pkg && !opens(w, k.Extends.Pkg, func(p model.OpenPoint) bool { return p.Extend == k.Extends.Name }) {
+		if k.Extends.Pkg != k.Q.Pkg && k.Extends.Pkg != model.BuiltinPkg && !opens(w, k.Extends.Pkg, func(p model.OpenPoint) bool { return p.Extend == k.Extends.Name }) {
 			add("%s extends %s, which package %s does not open with openFor: extend (PK12)", k.Q.Name, k.Extends.Name, k.Extends.Pkg)
 		}
 	}
@@ -178,6 +183,12 @@ func checkKind(w model.World, k model.Kind) []diag.Diagnostic {
 		if k.Extends != nil {
 			add("%s is a union, so it extends no kind (KD12)", k.Q.Name)
 		}
+		if slices.Contains(k.OneOf, model.IdentityKind) {
+			add("%s lists Identity; a union lists identity kinds, never Identity itself (ID4)", k.Q.Name)
+		}
+		if k.ID != nil {
+			ds = append(ds, diag.New(k.ID.Pos, "%s is a union, so it has no id; its listed kinds keep their own (KD22)", k.Q.Name))
+		}
 	}
 	var inherited []model.Field
 	if k.Extends != nil {
@@ -190,6 +201,9 @@ func checkKind(w model.World, k model.Kind) []diag.Diagnostic {
 		ds = append(ds, checkSchema(w, f.Schema, k.Q.Name+"."+f.Name)...)
 	}
 	ds = append(ds, checkLinkCounts(w, k)...)
+	if k.ID != nil && len(k.OneOf) == 0 {
+		ds = append(ds, checkIDForm(w, k)...)
+	}
 	return ds
 }
 
@@ -350,6 +364,8 @@ func checkExports(w model.World, pkg model.Package) []diag.Diagnostic {
 			switch {
 			case !ok:
 				ds = append(ds, diag.New(pkg.Manifest.Pos, "exports %s, which the package does not define (PK11)", n))
+			case d.Sort == model.SortAction:
+				ds = append(ds, diag.New(pkg.Manifest.Pos, "exports %s, an action; an action is internal to its package (AC8)", n))
 			case d.InverseOf != "":
 				ds = append(ds, diag.New(pkg.Manifest.Pos, "exports %s, an inverse name; export its link %s, which exports both (PK11)", n, d.InverseOf))
 			case d.Sort != list.sort:

@@ -297,3 +297,27 @@ func Reads(w model.World, l model.QName, from, to string) string {
 func hasAt(s string, i int, sub string) bool {
 	return len(s)-i >= len(sub) && s[i:i+len(sub)] == sub
 }
+
+// IDLink finds the link of an id part: a count of exactly 1 that the kind,
+// or a kind that it extends, states under that name.
+func IDLink(w model.World, k model.QName, name string) (model.LinkCount, bool) {
+	for _, a := range Ancestors(w, k) {
+		for _, c := range w.Kinds[a].Links {
+			if c.Name == name && c.Word == model.CountExactly && c.N == 1 {
+				return c, true
+			}
+		}
+	}
+	return model.LinkCount{}, false
+}
+
+// IDOf returns the form of the ids of a kind's things: its own, or that of
+// the nearest kind that it extends with one (KD22).
+func IDOf(w model.World, k model.QName) (model.IDForm, model.QName, bool) {
+	for _, a := range Ancestors(w, k) {
+		if f := w.Kinds[a].ID; f != nil {
+			return *f, a, true
+		}
+	}
+	return model.IDForm{}, model.QName{}, false
+}

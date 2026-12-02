@@ -9,7 +9,9 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/openfjord/of-lang/cli/internal/check"
 	"github.com/openfjord/of-lang/cli/internal/diag"
+	"github.com/openfjord/of-lang/cli/internal/engine"
 	"github.com/openfjord/of-lang/cli/internal/load"
 	"github.com/openfjord/of-lang/cli/internal/model"
 	"github.com/openfjord/of-lang/cli/internal/source"
@@ -105,6 +107,8 @@ func (m modelView) exists(s model.Sort, q model.QName) bool {
 		_, ok = m.w.ValueTypes[q]
 	case model.SortDoc:
 		_, ok = m.w.Docs[q]
+	case model.SortAction:
+		_, ok = m.w.Actions[q]
 	default:
 		_, ok = m.w.Statements[q]
 	}
@@ -124,6 +128,9 @@ func (m modelView) definedOf(s model.Sort) []model.QName {
 // find resolves a name that the command line gives: a definition of the
 // root package, or else of the one package that defines it.
 func (m modelView) find(name string, sorts ...model.Sort) (model.Ref, error) {
+	if name == model.IdentityKind.Name && slices.Contains(sorts, model.SortKind) {
+		return model.Ref{Sort: model.SortKind, Q: model.IdentityKind}, nil
+	}
 	if ref, ok := packageRef(m.w, name); ok && slices.Contains(sorts, ref.Sort) {
 		return ref, nil
 	}
@@ -302,12 +309,17 @@ func (m modelView) kindTree() error {
 }
 
 func (m modelView) explain(name string) (int, error) {
-	ref, err := m.find(name, model.SortKind, model.SortValueType)
+	ref, err := m.find(name, model.SortKind, model.SortValueType, model.SortAction)
 	if err != nil {
 		return exitBroken, err
 	}
-	if ref.Sort == model.SortKind {
+	switch ref.Sort {
+	case model.SortKind:
 		return exitOK, m.explainKind(m.w.Kinds[ref.Q])
+	case model.SortAction:
+		return exitOK, m.explainAction(m.w.Actions[ref.Q])
+	default:
+		// A value type, below.
 	}
 	return exitOK, m.explainValueType(m.w.ValueTypes[ref.Q])
 }
@@ -375,9 +387,14 @@ func (m modelView) explainKind(k model.Kind) error {
 			NotExamples []string    `json:"notExamples,omitzero"`
 			Fields      []jsonField `json:"fields"`
 			Links       []jsonCount `json:"links"`
+			ID          string      `json:"id,omitzero"`
+			Identity    bool        `json:"identity,omitzero"`
 		}{
 			Name: k.Q.Name, Sort: string(model.SortKind), Definition: strings.TrimSpace(k.Definition),
-			Fields: []jsonField{}, Links: []jsonCount{},
+			Fields: []jsonField{}, Links: []jsonCount{}, Identity: check.IsIdentity(m.w, k.Q),
+		}
+		if form, _, ok := world.IDOf(m.w, k.Q); ok {
+			out.ID = form.Text
 		}
 		out.Examples, out.NotExamples = k.Examples, k.NotExamples
 		if k.Extends != nil {
@@ -412,6 +429,16 @@ func (m modelView) explainKind(k model.Kind) error {
 			names = append(names, l.Name)
 		}
 		about = append(about, []string{"one of:", strings.Join(names, ", ")})
+	}
+	if form, owner, ok := world.IDOf(m.w, k.Q); ok {
+		text := form.Text
+		if owner != k.Q {
+			text += " (from " + owner.Name + ")"
+		}
+		about = append(about, []string{"id:", text})
+	}
+	if k.Q != model.IdentityKind && check.IsIdentity(m.w, k.Q) {
+		about = append(about, []string{"identity:", "yes: its things can do actions"})
 	}
 	if len(k.Examples) > 0 {
 		about = append(about, []string{"examples:", strings.Join(k.Examples, ", ")})
@@ -736,6 +763,7 @@ func (m modelView) rules() error {
 		Kind  string `json:"kind,omitzero"`
 		Link  string `json:"link,omitzero"`
 		Count string `json:"count,omitzero"`
+		ID    string `json:"id,omitzero"`
 	}
 	var js []jsonRule
 	for _, q := range m.definedOf(model.SortRule) {
@@ -750,6 +778,12 @@ func (m modelView) rules() error {
 		for _, c := range m.w.Kinds[q].Links {
 			rows = append(rows, []string{q.Name + ": " + c.Name, c.Text()})
 			js = append(js, jsonRule{Name: q.Name + "." + c.Name, Type: "count", Kind: q.Name, Link: c.Name, Count: c.Text()})
+		}
+	}
+	for _, q := range m.definedOf(model.SortKind) {
+		if f := m.w.Kinds[q].ID; f != nil {
+			rows = append(rows, []string{q.Name + ": id", f.Text})
+			js = append(js, jsonRule{Name: q.Name + engine.IDSuffix, Type: "id", Kind: q.Name, ID: f.Text})
 		}
 	}
 	if m.r.json {
@@ -861,6 +895,7 @@ func (m modelView) packageInfo() (int, error) {
 		{counts[model.SortLink], "link"},
 		{types[model.RuleConstraint], "constraint rule"},
 		{types[model.RuleDerivative], "derivative rule"},
+		{counts[model.SortAction], "action"},
 		{counts[model.SortDoc], "doc"},
 	} {
 		if s.n > 0 {
@@ -946,4 +981,51 @@ func (m modelView) relate(aName, bName string) (int, error) {
 		rows = append(rows, []string{"links:", "no links connect " + a.Q.Name + " to " + b.Q.Name})
 	}
 	return code, writeLines(m.r.out, table(rows, 2))
+}
+
+// explainAction tells what an action works on, what it takes, and which
+// identities can do it.
+func (m modelView) explainAction(a model.Action) error {
+	takes := make([]string, 0, len(a.Takes))
+	for _, t := range a.Takes {
+		takes = append(takes, t.Name)
+	}
+	by := make([]string, 0, len(a.By))
+	for _, b := range a.By {
+		by = append(by, b.Kind.Name)
+	}
+	if m.r.json {
+		return writeJSON(m.r.out, struct {
+			Name        string   `json:"name"`
+			Sort        string   `json:"sort"`
+			Definition  string   `json:"definition"`
+			ActsOn      string   `json:"actsOn"`
+			Takes       []string `json:"takes"`
+			By          []string `json:"by"`
+			Examples    []string `json:"examples,omitzero"`
+			NotExamples []string `json:"notExamples,omitzero"`
+		}{
+			Name: a.Q.Name, Sort: string(model.SortAction), Definition: strings.TrimSpace(a.Definition),
+			ActsOn: a.ActsOn.Name, Takes: takes, By: by, Examples: a.Examples, NotExamples: a.NotExamples,
+		})
+	}
+	lines := []string{a.Q.Name + " (Action)"}
+	if d := strings.TrimSpace(a.Definition); d != "" {
+		lines = append(lines, "  "+d)
+	}
+	about := [][]string{{"acts on:", a.ActsOn.Name}}
+	if len(takes) > 0 {
+		about = append(about, []string{"takes:", strings.Join(takes, ", ")})
+	}
+	about = append(about, []string{"by:", strings.Join(by, ", ")})
+	if len(a.Examples) > 0 {
+		about = append(about, []string{"examples:", strings.Join(a.Examples, ", ")})
+	}
+	if len(a.NotExamples) > 0 {
+		about = append(about, []string{"not examples:", strings.Join(a.NotExamples, "; ")})
+	}
+	for _, l := range table(about, 2) {
+		lines = append(lines, "  "+l)
+	}
+	return writeLines(m.r.out, lines)
 }

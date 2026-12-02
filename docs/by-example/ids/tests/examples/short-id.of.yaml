@@ -1,0 +1,33 @@
+import:
+  - from: file:../../defs/service.of.yaml
+    use: [Team, Service, PublicService, ownedBy]
+
+shortId:
+  is: Test
+  says: The id of the checkout service does not start with the id of its team.
+  facts:
+    - name: team/web
+      kind: Team
+      fields:
+        name: web
+    - name: service/checkout
+      kind: Service
+      fields:
+        name: checkout
+      links:
+        ownedBy: team/web
+    - name: team/web/service/shop
+      kind: Service
+      fields:
+        name: shop
+      links:
+        ownedBy: team/web
+    - name: public/store
+      kind: PublicService
+      fields:
+        name: store
+      links:
+        ownedBy: team/web
+  expect:
+    rejected:
+      - { kind: Service, id: true }

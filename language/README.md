@@ -147,7 +147,7 @@ takes, and the requirements that the tool checks.
 | [Packages](reference/package.md) | the manifest, authors, namespaces, the fixed layout, exports, docs | PK, DC |
 | [Kinds, fields and value types](reference/kind.md) | kinds, `extends`, the form of ids, unions, fields as a JSON Schema subset, value types | KD, FD, VT |
 | [Links](reference/link.md) | links, `under`, `inverse`, `chains` | LK |
-| [Actions and identities](reference/action.md) | the built-in kind `Identity`, and `is: Action`: what an action works on, what it takes, and who can do it (not built yet) | ID, AC |
+| [Actions and identities](reference/action.md) | the built-in kind `Identity`, and `is: Action`: what an action works on, what it takes, and who can do it | ID, AC |
 | [Tags](reference/tag.md) | tags, and the export of a subset to RDF | TG |
 | [Constraint rules](reference/constraint.md) | `is: Rule` with `type: constraint`: `match`, `filter`, `unless`, messages, constraints with no match, how they run | CN |
 | [Derivative rules](reference/derivative.md) | `is: Rule` with `type: derivative`: `match`, `filter`, `derive`, how they run, explanations | DV |

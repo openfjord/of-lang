@@ -1,0 +1,20 @@
+Engineer:
+  is: Kind
+  extends: Identity
+  definition: A person who builds and runs services, with an account of their own.
+  fields:
+    name:
+      type: string
+
+DeployAgent:
+  is: Kind
+  extends: Identity
+  definition: A program that changes services for a team, with an account that the team owns.
+  fields:
+    name:
+      type: string
+
+Operator:
+  is: Kind
+  definition: An engineer or a deploy agent, who can change a running service.
+  oneOf: [Engineer, DeployAgent]

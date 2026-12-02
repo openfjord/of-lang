@@ -33,12 +33,21 @@ const (
 	SortValueType Sort = "ValueType"
 	SortRule      Sort = "Rule"
 	SortDoc       Sort = "Doc"
+	SortAction    Sort = "Action"
 	SortFact      Sort = "Fact"
 	SortTest      Sort = "Test"
 )
 
 // DefinitionSorts are the sorts that may appear in defs/.
-var DefinitionSorts = []Sort{SortKind, SortLink, SortValueType, SortRule, SortDoc}
+var DefinitionSorts = []Sort{SortKind, SortLink, SortValueType, SortRule, SortAction, SortDoc}
+
+// BuiltinPkg is the package of the definitions that the language gives.
+// The parentheses make it a name that no package can have.
+const BuiltinPkg = "(of-lang)"
+
+// IdentityKind is the kind that the language gives for the things that can
+// do actions. A kind is an identity only when it extends it.
+var IdentityKind = QName{Pkg: BuiltinPkg, Name: "Identity"}
 
 // TestSorts are the sorts that may appear in tests/.
 var TestSorts = []Sort{SortFact, SortTest}
@@ -137,6 +146,54 @@ type Kind struct {
 	// Links are the counts the kind states: how many of a link each of its
 	// things has.
 	Links []LinkCount
+	// ID is the form of the ids of the kind's things, when the kind states
+	// one.
+	ID *IDForm
+}
+
+// IDForm is the id of a kind: fixed text and parts in braces, in order.
+type IDForm struct {
+	Pos      diag.Pos
+	Text     string
+	Segments []IDSegment
+}
+
+// IDSegment is one piece of an id form: fixed text, or a part that names a
+// field or a link of the kind.
+type IDSegment struct {
+	Text string
+	// Part is the name in braces; Text is empty when Part is set.
+	Part string
+}
+
+// Action is something that an identity can do to a thing of a kind. It
+// only declares: the tool checks it, but never runs it.
+type Action struct {
+	Q           QName
+	Pos         diag.Pos
+	Definition  string
+	ActsOn      QName
+	Takes       []ActionTake
+	By          []ActionBy
+	HasBy       bool
+	Examples    []string
+	NotExamples []string
+	Tags        []Tag
+	Docs        []QName
+}
+
+// ActionTake is one name under the takes of an action: a field or a link of
+// the thing that the action acts on. The checker resolves it, because a
+// field can come from a kind that the kind extends.
+type ActionTake struct {
+	Pos  diag.Pos
+	Name string
+}
+
+// ActionBy is one kind under the by of an action.
+type ActionBy struct {
+	Pos  diag.Pos
+	Kind QName
 }
 
 // CountWord says how a count limits the number of links.
@@ -435,6 +492,7 @@ type World struct {
 	ValueTypes map[QName]ValueType
 	Docs       map[QName]Doc
 	Statements map[QName]Statement
+	Actions    map[QName]Action
 	// Order is every rule in the order it was read, for
 	// stable output.
 	Order []QName

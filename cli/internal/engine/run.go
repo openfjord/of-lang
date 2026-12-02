@@ -76,6 +76,7 @@ func Run(w model.World, strata [][]model.QName, g Graph) Result {
 		}
 	}
 	res.Violations = append(res.Violations, countViolations(w, g)...)
+	res.Violations = append(res.Violations, idViolations(w, g)...)
 	problems = append(problems, linkProblems(w, g)...)
 	problems = append(problems, fieldProblems(w, g)...)
 	problems = append(problems, unionProblems(w, g)...)

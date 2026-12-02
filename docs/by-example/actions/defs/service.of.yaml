@@ -1,0 +1,27 @@
+import:
+  - from: file:people.of.yaml
+    use: [Engineer, Operator]
+
+Service:
+  is: Kind
+  definition: A program that runs in production and answers requests.
+  fields:
+    name:
+      type: string
+    status:
+      enum: [active, retired]
+      default: active
+
+createService:
+  is: Action
+  definition: Adds a service with its name.
+  actsOn: Service
+  takes: [name]
+  by: [Engineer]
+
+retireService:
+  is: Action
+  definition: Stops a service for good, so that nobody runs it any more.
+  actsOn: Service
+  takes: [status]
+  by: [Operator]

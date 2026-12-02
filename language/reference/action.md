@@ -6,10 +6,6 @@ title: Actions and identities — The OpenFjord modeling language
 
 > Part of [the reference](../README.md#reference).
 
-> **Not built yet.** The tool does not read actions and does not know the
-> kind `Identity` yet. This page tells what the language will accept, so that
-> the design can be judged before it is built.
-
 An action is something that somebody can do to a thing of the product: create
 a service, retire a service, restore a backup. An identity is who can do it:
 a person, an agent, or a program that has an account of its own.
@@ -26,9 +22,14 @@ does not change facts.
 `Identity` is a kind that the language gives. A kind of the package is an
 identity when it extends `Identity`, directly or through other kinds:
 
-<!-- snippet: skip, the tool does not know Identity yet, so the platform example does not have this file -->
 ```yaml
 # defs/people.of.yaml
+import:
+  - from: file:names.of.yaml
+    use: [Name]
+  - from: pkg:@acme/org
+    use: [Team]
+
 Engineer:
   is: Kind
   extends: Identity
@@ -61,22 +62,20 @@ fields and links that its things need, as each narrower kind does
 
 Because `Identity` is a kind, a rule can match it. The rule then applies to
 each thing of each identity kind, also to identity kinds that a package adds
-later:
+later. Such a rule reads no field, because `Identity` has none:
 
-<!-- snippet: skip, the tool does not know Identity yet, so the platform example does not have this rule -->
 ```yaml
 # defs/people.of.yaml
-identityHasAName:
+noIdentityIsRoot:
   is: Rule
   type: constraint
-  says: Each identity must have a name, so that a person can see who did an action.
+  says: No identity has the id root, which the platform keeps for itself.
   match:
     - kind: { name: Identity, as: $who }
   filter:
     - node: $who
-      field: name
-      is not set: true
-  message: "{$who} must have a name."
+      equals: { value: root }
+  message: "{$who} is kept for the platform."
 ```
 
 A kind is an identity only when it extends `Identity`. The tool does not
@@ -100,7 +99,7 @@ of its things is a person.
 
 An action is a statement in `defs/`, with `is: Action`:
 
-<!-- snippet: skip, the tool does not read actions yet, so the platform example does not have this file -->
+<!-- snippet: skip, it imports the kinds of the first snippet, which the platform example does not have; the by-example page on actions checks a package with actions -->
 ```yaml
 # defs/service-actions.of.yaml
 import:
@@ -120,13 +119,12 @@ retireService:
   is: Action
   definition: Stops a service for good, so that no team runs it any more.
   actsOn: Service
-  takes: [status]
   by: [Engineer, DeployAgent]
 ```
 
 Read it as follows. An engineer can create a service, and gives its name,
 its repository and the team that owns it. An engineer or a deploy agent can
-retire a service, and gives its status.
+retire a service, and gives nothing more.
 
 | Key | Required | Value |
 |---|---|---|
@@ -169,3 +167,5 @@ before.
   more.
 - **AC8.** An action is internal to its package. `exports` does not list
   it, and a different package cannot import it.
+- **AC9.** Each name in `docs` MUST be a [doc](package.md#docs) of the same
+  package.

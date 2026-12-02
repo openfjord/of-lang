@@ -164,7 +164,7 @@ func TestCommandErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{stepDir("02"), []string{"explain", "Shelf"}, "Shelf is not a Kind or a ValueType of the package or its dependencies"},
+		{stepDir("02"), []string{"explain", "Shelf"}, "Shelf is not a Kind, a ValueType or an Action of the package or its dependencies"},
 		{stepDir("03"), []string{"explain", "Book", "--value", "x"}, "Book is not a ValueType of the package or its dependencies"},
 		{stepDir("08"), []string{"why", "book/atlas"}, "book/atlas is only in examples/atlas-lent.of.yaml, which the rules reject; use --facts examples/atlas-lent.of.yaml"},
 		{stepDir("08"), []string{"why", "book/emma"}, "book/emma is not a fact in the files of facts in examples/"},

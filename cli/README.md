@@ -53,7 +53,7 @@ of-lang test [<package-dir>] [--coverage]
 
 of-lang explain [--tree]
 of-lang explain --rules
-of-lang explain <Kind|ValueType>
+of-lang explain <Kind|ValueType|Action>
 of-lang explain <ValueType> --value <value>
 of-lang explain <Kind> <Kind>
 
@@ -69,7 +69,7 @@ of-lang why <thing> [<link-or-kind> [<object>]] [--facts <facts-file>]
 | `pkg info` | the name, the version and the authors of the package, what it defines, what it exports, and each package that it depends on, with the names that its files use from it |
 | `check` | with packages, or none for the current one: checks the definitions, the docs and the files of facts in `examples/`, but does not run the rules over the facts; `run` does |
 | `test` | runs every test in the package's `tests/`, including tests of derived terms and tests of what a pattern finds (`matches`); each test runs with only its own facts. `--coverage` tells, for each rule, which tests cover it |
-| `explain` | with no name: each kind with its definition; `--tree` shows which kinds extend which, and the kinds of each union. `--rules`: each constraint rule with its `says`, and each link count. With one name: the kind or value type, with its definition, examples, fields and link counts, or the values that it allows; `--value` tells whether a value is a value of the value type, and why not. With two kinds: whether the first is the second, and the shortest chains of links that connect them |
+| `explain` | with no name: each kind with its definition; `--tree` shows which kinds extend which, and the kinds of each union. `--rules`: each constraint rule with its `says`, and each link count. With one name: the kind, value type or action, with its definition, examples, fields, link counts and id, or the values that it allows, or what the action works on, takes and who can do it; `--value` tells whether a value is a value of the value type, and why not. With two kinds: whether the first is the second, and the shortest chains of links that connect them |
 | `run` | derives what follows from a file of facts, checks the constraint rules and the link counts, and lists every derived fact and every rejection. `--against` names a second file of facts, and shows what changes from that file to this one: stated, derived and rejected |
 | `why` | with only a thing: the thing, as sentences, with the facts that the rules add to it. With a link and an object (`thing link object`), or a kind (`thing Kind`): why that fact holds |
 
@@ -111,7 +111,7 @@ made package.yaml, defs/, examples/ and tests/
 
 ### `pkg info`
 
-The names after `uses` come from the imports of the files in `defs/`,
+`defines` also counts the actions of the package. The names after `uses` come from the imports of the files in `defs/`,
 `examples/` and `tests/`.
 
 ```
@@ -216,7 +216,7 @@ Loan
 Borrower = Member | PartnerLibrary
 ```
 
-With `--rules`, each constraint rule with its `says`, then each link count:
+With `--rules`, each constraint rule with its `says`, then each link count, then the `id` of each kind that states one:
 
 ```
 $ of-lang -C platform explain --rules
@@ -228,7 +228,7 @@ Backup: backupOf               exactly 1
 Backup: storedIn               exactly 1
 ```
 
-With one name, the kind or the value type:
+With one name, the kind, the value type or the action:
 
 ```
 $ of-lang -C platform explain Service
@@ -252,7 +252,43 @@ Name (ValueType)
 ```
 
 A kind also shows the kind it extends, the kinds of a union, and its link
-counts, each with its link read for one thing of each kind.
+counts, each with its link read for one thing of each kind. A kind with an
+`id`, its own or from a kind that it extends, shows it; an `id` from a
+broader kind names that kind:
+
+```
+$ of-lang -C ids explain Service
+Service (Kind)
+  A program that runs in production and answers requests.
+  id:  {ownedBy}/service/{name}
+  fields:
+    name      string    required
+  links:
+    ownedBy   exactly 1   a Service is owned by a Team
+```
+
+A kind that extends `Identity` says so:
+
+```
+$ of-lang -C actions explain Engineer
+Engineer (Kind)
+  A person who builds and runs services, with an account of their own.
+  extends:   Identity
+  identity:  yes: its things can do actions
+  fields:
+    name   string    required
+```
+
+An action shows the kind that it works on, what it takes, and who can do it:
+
+```
+$ of-lang -C actions explain retireService
+retireService (Action)
+  Stops a service for good, so that nobody runs it any more.
+  acts on:  Service
+  takes:    status
+  by:       Operator
+```
 
 With a value type and `--value`, whether the value is a value of the type:
 
@@ -410,7 +446,11 @@ stood for:
 ```
 
 For a link count that a kind states, `constraint` is the kind and the link,
-such as `Backup.storedIn`, and the one variable is `$thing`.
+such as `Backup.storedIn`, and the one variable is `$thing`. For a wrong id,
+`constraint` is the kind whose `id` gives the form, and `id`, such as
+`Service.id`, and the one variable is `$thing`. With `explain`, a kind has
+`id` and `identity`, and an action has `sort: "Action"`, `actsOn`, `takes`
+and `by`.
 
 ### Derived facts
 

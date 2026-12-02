@@ -173,14 +173,12 @@ Every field is required, unless it has `optional: true` or a `default`
 
 ## Ids of things
 
-> **Not built yet.** The tool does not read `id` yet.
-
 The id of a fact is its name, such as `service/checkout`. By default, any
 text is an id. A kind can tell the form of the ids of its things with `id`.
 The form is text with parts in braces. Each part names a field or a link of
 the thing:
 
-<!-- snippet: skip, the tool does not read id yet, so the platform example does not have it -->
+<!-- snippet: skip, the facts of the platform example have ids of other forms; the by-example page on ids checks a package with id -->
 ```yaml
 # defs/backups.of.yaml
 Backup:
@@ -194,7 +192,7 @@ Backup:
     backupOf: exactly 1
 ```
 
-<!-- snippet: skip, the tool does not read id yet, so the platform example does not have it -->
+<!-- snippet: skip, the facts of the platform example have ids of other forms; the by-example page on ids checks a package with id -->
 ```yaml
 # defs/table.of.yaml
 Table:

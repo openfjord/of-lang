@@ -251,6 +251,10 @@ func readFact(w model.World, scope map[string]model.Ref, path string, g *engine.
 		*ds = append(*ds, diag.New(pos, "%s is a union; a fact names one of its listed kinds (KD10)", kindName))
 		return nil
 	}
+	if kref.Q == model.IdentityKind {
+		*ds = append(*ds, diag.New(pos, "fact %s names Identity; a fact names a kind that extends it (ID3)", id))
+		return nil
+	}
 	engine.Add(g, engine.KindFact(id, kref.Q), engine.Reason{Type: engine.ReasonStated, Pos: pos})
 	if n, ok := source.Get(m, "fields"); ok {
 		if fm, ok := source.AsMap(path, n, ds); ok {

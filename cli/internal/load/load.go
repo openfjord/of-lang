@@ -67,8 +67,10 @@ func Package(dir string, opts Options) (Loaded, []diag.Diagnostic, error) {
 		ValueTypes: map[model.QName]model.ValueType{},
 		Docs:       map[model.QName]model.Doc{},
 		Statements: map[model.QName]model.Statement{},
+		Actions:    map[model.QName]model.Action{},
 		Inverses:   map[model.QName]model.QName{},
 	}
+	w.Kinds[model.IdentityKind] = identityKind()
 	for _, name := range sortedKeys(st.packages) {
 		pkg := st.packages[name]
 		for defName, d := range pkg.Defs {
@@ -87,6 +89,15 @@ func Package(dir string, opts Options) (Loaded, []diag.Diagnostic, error) {
 	}
 	l := Loaded{World: w, Files: st.files, Version: opts.Version, HasChange: st.rootChange}
 	return l, diag.Sorted(st.diags), nil
+}
+
+// identityKind is the kind that the language gives for the things that can
+// do actions (ID1).
+func identityKind() model.Kind {
+	return model.Kind{
+		Q:          model.IdentityKind,
+		Definition: "Something that can do actions: a person, an agent, or a program with an account of its own.",
+	}
 }
 
 type state struct {
@@ -322,6 +333,10 @@ func define(st *state, pkg *model.Package, name string, d model.Definition) {
 		st.diags = append(st.diags, diag.New(d.Pos, "import cannot name a statement (FL5)"))
 		return
 	}
+	if strings.EqualFold(name, model.IdentityKind.Name) {
+		st.diags = append(st.diags, diag.New(d.Pos, "%s is the name of a kind that the language gives; choose a different name (ID1)", name))
+		return
+	}
 	if prev, ok := pkg.Defs[name]; ok {
 		st.diags = append(st.diags, diag.New(d.Pos, "%s is already defined at %s (FL6)", name, diag.FormatPos(prev.Pos)))
 		return
@@ -365,7 +380,9 @@ func findPackage(dirs []string, name string) (string, bool) {
 // Scope resolves a file's import block into the names the file may use: its
 // own definitions, and what it imports.
 func Scope(pkgs map[string]model.Package, pkg model.Package, f source.File) (map[string]model.Ref, []diag.Diagnostic) {
-	scope := map[string]model.Ref{}
+	scope := map[string]model.Ref{
+		model.IdentityKind.Name: {Sort: model.SortKind, Q: model.IdentityKind},
+	}
 	var ds []diag.Diagnostic
 	for name, d := range pkg.Defs {
 		if d.File == f.Path {

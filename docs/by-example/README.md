@@ -29,6 +29,11 @@ $ of-lang test docs/by-example/defaults
 - [Variants](variants.md)
 - [Extends](extends.md)
 - [Unions](unions.md)
+- [Ids](ids.md)
+
+## Actions
+
+- [Actions and identities](actions.md)
 
 ## Links
 

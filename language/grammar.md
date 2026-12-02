@@ -52,7 +52,7 @@ FieldName    ::= Text
 PartName     ::= Text
 Name         ::= UpperName | LowerName
 
-KindRef      ::= UpperName                                (* also "Identity", the built-in kind; not built yet *)
+KindRef      ::= UpperName                                (* also "Identity", the built-in kind *)
 ValueTypeRef ::= UpperName
 DocRef       ::= UpperName
 LinkRef      ::= LinkName                                (* a link, or an inverse name *)
@@ -123,7 +123,7 @@ DefsFile     ::= Imports
                & map(UpperName, Kind | ValueType | Doc)
                & map(LinkName, Link)
                & map(LowerName, Rule)
-               & map(ActionName, Action)                 (* not built yet *)
+               & map(ActionName, Action)
 
 ExamplesFile ::= Imports
                & map(FactId, Fact)
@@ -162,7 +162,7 @@ Kind         ::= { is: "Kind" } & ( KindBody & Pending(KindBody)
 
 KindBody     ::= { definition: Text,
                    extends?: KindRef,
-                   id?: IdForm,                          (* not built yet *)
+                   id?: IdForm,
                    examples?: list(Text),
                    notExamples?: list(Text),
                    fields?: map(FieldName, Field),
@@ -246,8 +246,6 @@ Embed        ::= "![](" Path ( "#" Name )? ")"           (* a statement, or a fu
 ```
 
 ### Actions
-
-Not built yet.
 
 ```ebnf
 Action       ::= { is: "Action" } & ActionBody & Pending(ActionBody)
@@ -369,7 +367,7 @@ Term         ::= { kind: KindRef, "is a": KindRef }
 
 Rejected     ::= ConstraintRef
                | { kind: KindRef, link: LinkRef }        (* a broken link count *)
-               | { kind: KindRef, id: "true" }           (* a wrong id; not built yet *)
+               | { kind: KindRef, id: "true" }           (* a wrong id *)
 
 Pattern      ::= { match: PatternMatch,
                    filter?: Conditions,

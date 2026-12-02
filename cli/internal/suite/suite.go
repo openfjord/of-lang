@@ -321,6 +321,12 @@ func rejections(w model.World, f facts.File, p source.Pair, ds *[]diag.Diagnosti
 		if !ok {
 			continue
 		}
+		if _, hasID := source.Get(m, "id"); hasID {
+			if name, ok := idRejection(w, f, m, pos, ds); ok {
+				want = append(want, name)
+			}
+			continue
+		}
 		kn, ok1 := source.GetScalar(m, "kind", ds)
 		ln, ok2 := source.GetScalar(m, "link", ds)
 		if !ok1 || !ok2 || len(m.Pairs) != 2 {
@@ -340,6 +346,28 @@ func rejections(w model.World, f facts.File, p source.Pair, ds *[]diag.Diagnosti
 		want = append(want, k.Q.Name+"."+w.Kinds[k.Q].Links[i].Name)
 	}
 	return want
+}
+
+// idRejection reads a wrong id under rejected: a kind with id: true, and no
+// other key (TS22). The kind must have an id form, its own or one that it
+// gets from a kind that it extends.
+func idRejection(w model.World, f facts.File, m source.Map, pos diag.Pos, ds *[]diag.Diagnostic) (string, bool) {
+	kn, okK := source.GetScalar(m, "kind", ds)
+	idText, okI := source.GetScalar(m, "id", ds)
+	if !okK || !okI || idText != "true" || len(m.Pairs) != 2 {
+		*ds = append(*ds, diag.New(pos, "a wrong id under rejected has kind and id: true (TS22)"))
+		return "", false
+	}
+	k, ok := load.Resolve(f.Scope, kn, model.SortKind, pos, "TS3", ds)
+	if !ok {
+		return "", false
+	}
+	_, owner, ok := world.IDOf(w, k.Q)
+	if !ok {
+		*ds = append(*ds, diag.New(pos, "%s has no id form, and no kind that it extends has one (TS22)", kn))
+		return "", false
+	}
+	return owner.Name + engine.IDSuffix, true
 }
 
 // expectation is one fact or term under derived or notDerived.

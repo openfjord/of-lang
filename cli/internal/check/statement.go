@@ -284,6 +284,10 @@ func (c *stmt) derivation(d model.Derivation, env map[string]model.QName) {
 		}
 	case model.DeriveKind:
 		kind, ok := kindOf(d.Node)
+		if d.Kind == model.IdentityKind {
+			c.add(d.Pos, "ID3", "becomes names Identity; a derivative names a kind that extends it")
+			return
+		}
 		if d.Kind.Pkg != c.st.Q.Pkg {
 			c.add(d.Pos, "PK12", "%s is a kind of package %s; a derivative adds only kinds of its own package", d.Kind.Name, d.Kind.Pkg)
 		}
