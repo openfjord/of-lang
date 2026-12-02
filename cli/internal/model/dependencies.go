@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package model is what the tool does with the language: each use case, as a
+// Package model is what the tool does with of-lang: each use case, as a
 // function that returns data. It does not know how it is called — from the
 // command line, from the API of the web interface, or otherwise — nor where
 // packages live or how they are read. Its caller binds those choices into

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package operator owns the process: its arguments, its input and output,
-// its working folder and its exit code. It knows nothing about the language;
-// the controller does the command.
+// its working folder and its exit code. It knows nothing of of-lang —
+// packages, rules, facts — nor what any command means; it hands the
+// arguments to the controller and exits with the code it gets back.
 package operator
 
 import (
