@@ -12,7 +12,8 @@ import (
 )
 
 // ReadLocalDependency gives the package with a name: the first folder, in
-// one of the search folders, whose manifest names it.
+// one of the search folders, whose manifest names it. The search folders
+// are absolute.
 func ReadLocalDependency(searchDirs []string, name string) (source.Package, error) {
 	for _, dir := range searchDirs {
 		entries, err := os.ReadDir(dir)
@@ -25,7 +26,7 @@ func ReadLocalDependency(searchDirs []string, name string) (source.Package, erro
 			}
 			candidate := filepath.Join(dir, e.Name())
 			if manifestName(candidate) == name {
-				return ReadLocalPackage(candidate)
+				return ReadLocalPackage(candidate), nil
 			}
 		}
 	}

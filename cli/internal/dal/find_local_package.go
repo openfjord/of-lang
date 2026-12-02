@@ -4,7 +4,6 @@ package dal
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 
@@ -15,20 +14,17 @@ import (
 // a package.
 var ErrNoPackage = errors.New("no package.yaml")
 
-// FindLocalPackage returns the nearest folder with a manifest, from start
-// up.
+// FindLocalPackage returns the nearest folder with a manifest, from the
+// absolute folder start up. The caller says where it looked.
 func FindLocalPackage(start string) (string, error) {
-	dir, err := filepath.Abs(start)
-	if err != nil {
-		return "", fmt.Errorf("resolve %s: %w", start, err)
-	}
+	dir := start
 	for {
 		if hasManifest(dir) {
 			return dir, nil
 		}
 		up := filepath.Dir(dir)
 		if up == dir {
-			return "", fmt.Errorf("%w in %s or a folder above it", ErrNoPackage, start)
+			return "", ErrNoPackage
 		}
 		dir = up
 	}

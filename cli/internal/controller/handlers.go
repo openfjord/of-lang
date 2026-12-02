@@ -19,18 +19,20 @@ import (
 )
 
 // IO is what the process gives a command: where to read answers from, where
-// to write, and the working folder.
+// to write, and the working folder, which is absolute.
 type IO struct {
 	In         io.Reader
 	Out        io.Writer
 	WorkingDir string
 }
 
-// env is what every handler gets, whatever its command.
+// env is what every handler gets, whatever its command. Its working folder
+// and its search folders are absolute.
 type env struct {
 	ctx        context.Context
 	r          reporter
 	in         io.Reader
+	wd         string
 	searchDirs []string
 }
 
@@ -66,11 +68,16 @@ func Serve(ctx context.Context, req Request, io IO) (int, error) {
 	if !ok {
 		return ExitBroken, fmt.Errorf("unknown command %q", req.Name)
 	}
+	searchDirs := make([]string, 0, len(c.Packages))
+	for _, d := range c.Packages {
+		searchDirs = append(searchDirs, resolve(io.WorkingDir, d))
+	}
 	return h(env{
 		ctx:        ctx,
 		r:          reporter{out: io.Out, json: c.Format == "json", wd: io.WorkingDir},
 		in:         io.In,
-		searchDirs: c.Packages,
+		wd:         io.WorkingDir,
+		searchDirs: searchDirs,
 	})
 }
 
@@ -101,7 +108,7 @@ type question struct {
 }
 
 func handlePkgInit(e env, c pkgInitCmd) (int, error) {
-	dir := e.r.wd
+	dir := e.wd
 	deps := localPackage(dir, e.searchDirs)
 	d, err := model.InitDefaultsOf(e.ctx, deps, model.InitDefaultsParams{
 		Place: filepath.Base(dir), AroundPlace: filepath.Base(filepath.Dir(dir)),
@@ -167,7 +174,7 @@ func ask(out io.Writer, lines *bufio.Scanner, q *question) error {
 }
 
 func handlePkgInfo(e env, _ pkgInfoCmd) (int, error) {
-	deps, err := packageHere(e.searchDirs)
+	deps, err := packageHere(e)
 	if err != nil {
 		return failed(e.r, err)
 	}
@@ -184,17 +191,20 @@ func handlePkgInfo(e env, _ pkgInfoCmd) (int, error) {
 // handleCheck checks each package it is given, or else the package of the
 // working folder.
 func handleCheck(e env, c checkCmd) (int, error) {
-	dirs := c.Dirs
+	var dirs []string
+	for _, d := range c.Dirs {
+		dirs = append(dirs, resolve(e.wd, d))
+	}
 	if len(dirs) == 0 {
-		found, err := dal.FindLocalPackage(".")
+		found, err := findPackage(e, e.wd)
 		if err != nil {
 			return failed(e.r, err)
 		}
 		dirs = []string{found}
 	}
-	for _, d := range dirs {
+	for i, d := range dirs {
 		if dal.IsFile(d) {
-			return ExitBroken, fmt.Errorf("check takes package folders; of-lang run %s runs the rules over a file of facts", d)
+			return ExitBroken, fmt.Errorf("check takes package folders; of-lang run %s runs the rules over a file of facts", c.Dirs[i])
 		}
 	}
 	var all []diag.Diagnostic
@@ -216,7 +226,7 @@ func handleCheck(e env, c checkCmd) (int, error) {
 }
 
 func handleTest(e env, c testCmd) (int, error) {
-	deps, err := packageAt(c.Dir, e.searchDirs)
+	deps, err := packageAt(e, c.Dir)
 	if err != nil {
 		return failed(e.r, err)
 	}
@@ -271,7 +281,7 @@ func handleExplain(e env, c explainCmd) (int, error) {
 	if err := explainForm(c); err != nil {
 		return ExitBroken, err
 	}
-	deps, err := packageHere(e.searchDirs)
+	deps, err := packageHere(e)
 	if err != nil {
 		return failed(e.r, err)
 	}
@@ -314,16 +324,16 @@ func answer(r reporter, ds []diag.Diagnostic, err error, print func() (int, erro
 // handleRun runs a file of facts in the nearest package from the folder of
 // the file up.
 func handleRun(e env, c runCmd) (int, error) {
-	deps, err := packageAround(filepath.Dir(c.Facts), e.searchDirs)
+	deps, err := packageAround(e, filepath.Dir(c.Facts))
 	if err != nil {
 		return failed(e.r, err)
 	}
-	after, err := readFacts(c.Facts)
+	after, err := readFacts(e, c.Facts)
 	if err != nil {
 		return failed(e.r, err)
 	}
 	if c.Against != "" {
-		before, err := readFacts(c.Against)
+		before, err := readFacts(e, c.Against)
 		if err != nil {
 			return failed(e.r, err)
 		}
@@ -343,13 +353,13 @@ func handleRun(e env, c runCmd) (int, error) {
 }
 
 func handleWhy(e env, c whyCmd) (int, error) {
-	deps, err := packageHere(e.searchDirs)
+	deps, err := packageHere(e)
 	if err != nil {
 		return failed(e.r, err)
 	}
 	var given source.Content
 	if c.Facts != "" {
-		if given, err = readFacts(c.Facts); err != nil {
+		if given, err = readFacts(e, c.Facts); err != nil {
 			return failed(e.r, err)
 		}
 	}

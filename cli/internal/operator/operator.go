@@ -11,46 +11,48 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/openfjord/of-lang/cli/internal/controller"
 )
 
 // Run runs one command line and returns the exit code of the process. A
 // command that cannot run writes why to errOut, with the usage of the
-// command when the command line is wrong.
+// command when the command line is wrong. -C names the working folder that
+// the command gets; the working folder of the process never changes.
 func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer, version string) int {
-	code, err := serve(ctx, args, in, out, version)
-	if err != nil {
+	fail := func(err error) int {
 		fmt.Fprintln(errOut, "of-lang:", err)
 		controller.PrintUsage(err, errOut)
 		return controller.ExitBroken
 	}
-	return code
-}
-
-func serve(ctx context.Context, args []string, in io.Reader, out io.Writer, version string) (int, error) {
 	req, err := controller.Parse(args, out, version)
 	if err != nil {
-		return controller.ExitBroken, err
+		return fail(err)
 	}
 	if req.Done {
-		return controller.ExitOK, nil
-	}
-	// -C changes the working folder of the whole process, which is the
-	// operator's to own; it changes back when the command ends.
-	if req.Dir != "" {
-		back, err := os.Getwd()
-		if err != nil {
-			return controller.ExitBroken, fmt.Errorf("find the current folder: %w", err)
-		}
-		if err := os.Chdir(req.Dir); err != nil {
-			return controller.ExitBroken, fmt.Errorf("-C: %w", err)
-		}
-		defer func() { _ = os.Chdir(back) }()
+		return controller.ExitOK
 	}
 	wd, err := os.Getwd()
 	if err != nil {
-		return controller.ExitBroken, fmt.Errorf("find the current folder: %w", err)
+		return fail(fmt.Errorf("find the current folder: %w", err))
 	}
-	return controller.Serve(ctx, req, controller.IO{In: in, Out: out, WorkingDir: wd})
+	if req.Dir != "" {
+		wd = filepath.Join(wd, req.Dir)
+		if filepath.IsAbs(req.Dir) {
+			wd = filepath.Clean(req.Dir)
+		}
+		info, err := os.Stat(wd)
+		if err != nil {
+			return fail(fmt.Errorf("-C: %w", err))
+		}
+		if !info.IsDir() {
+			return fail(fmt.Errorf("-C: %s is not a folder", req.Dir))
+		}
+	}
+	code, err := controller.Serve(ctx, req, controller.IO{In: in, Out: out, WorkingDir: wd})
+	if err != nil {
+		return fail(err)
+	}
+	return code
 }
