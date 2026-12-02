@@ -60,10 +60,10 @@ func defaultAuthor() string {
 	}
 }
 
-// cmdInit makes a package in the current folder: it asks for the name, the
+// initPackage makes a package in the current folder: it asks for the name, the
 // version, the authors and the RDF namespace, writes package.yaml, and makes
 // defs/, examples/ and tests/. With yes, it takes each default.
-func cmdInit(r reporter, in io.Reader, yes bool) (int, error) {
+func initPackage(r reporter, in io.Reader, yes bool) (int, error) {
 	dir, err := os.Getwd()
 	if err != nil {
 		return exitBroken, fmt.Errorf("find the current folder: %w", err)

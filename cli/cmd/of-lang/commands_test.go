@@ -50,7 +50,7 @@ Member   A person with a library card.
 `},
 		{"03", []string{"explain", "Isbn", "--value", "9780441013593"}, exitOK, `✓ "9780441013593" is an Isbn
 `},
-		{"03", []string{"explain", "Genre", "--value", "-poetry"}, exitProblems, `✗ "-poetry" is not a Genre: it must be one of fiction, history, science, reference
+		{"03", []string{"explain", "Genre", "--value=-poetry"}, exitProblems, `✗ "-poetry" is not a Genre: it must be one of fiction, history, science, reference
 `},
 		{"03", []string{"explain", "Genre", "--value", "poetry"}, exitProblems, `✗ "poetry" is not a Genre: it must be one of fiction, history, science, reference
 `},
@@ -170,18 +170,18 @@ func TestCommandErrors(t *testing.T) {
 		{stepDir("08"), []string{"why", "book/emma"}, "book/emma is not a fact in the files of facts in examples/"},
 		{stepDir("08"), []string{"why", "member/ana", "hasBorrowed"}, "hasBorrowed is a link, so why needs the object too"},
 		{stepDir("08"), []string{"why", "member/ana", "Genre"}, "Genre is a ValueType; why takes a link or a kind"},
-		{stepDir("09"), []string{"ask", "whoHasBorrowedDune"}, `unknown command "ask"`},
-		{stepDir("02"), []string{"pkg", "info", "--tree"}, "pkg info does not take --tree"},
+		{stepDir("09"), []string{"ask", "whoHasBorrowedDune"}, "unexpected argument ask"},
+		{stepDir("02"), []string{"pkg", "info", "--tree"}, "unknown flag --tree"},
 		{stepDir("06"), []string{"check", "examples/busy-week.of.yaml"}, "check takes package folders; of-lang run examples/busy-week.of.yaml runs the rules over a file of facts"},
-		{stepDir("06"), []string{"run", "examples/busy-week.of.yaml", "."}, "wrong number of arguments for run"},
-		{stepDir("02"), []string{"pkg"}, "pkg needs a command, such as pkg info"},
-		{stepDir("02"), []string{"package", "kinds"}, `unknown command "pkg kinds"`},
-		{stepDir("02"), []string{"info"}, `unknown command "info"`},
-		{stepDir("02"), []string{"version"}, `unknown command "version"`},
+		{stepDir("06"), []string{"run", "examples/busy-week.of.yaml", "."}, "unexpected argument ."},
+		{stepDir("02"), []string{"pkg"}, `expected one of "init", "info"`},
+		{stepDir("02"), []string{"package", "kinds"}, "unexpected argument kinds"},
+		{stepDir("02"), []string{"info"}, "unexpected argument info"},
+		{stepDir("02"), []string{"version"}, "unexpected argument version"},
 		{stepDir("05"), []string{"explain", "--rules", "Book"}, "explain --rules takes no name and no other flag"},
 		{stepDir("05"), []string{"explain", "--tree", "Book"}, "explain --tree takes no name"},
 		{stepDir("03"), []string{"explain", "--value", "1"}, "explain --value takes the name of one value type"},
-		{stepDir("06"), []string{"why", "loan/1", "--against", "x.yaml"}, "why does not take --against"},
+		{stepDir("06"), []string{"why", "loan/1", "--against", "x.yaml"}, "unknown flag --against"},
 		{stepDir("01"), []string{"pkg", "init", "-y"}, "is already a package: it has package.yaml"},
 		{os.TempDir(), []string{"pkg", "info"}, "no package.yaml in . or a folder above it; of-lang pkg init makes one"},
 	}

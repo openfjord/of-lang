@@ -19,48 +19,56 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/world"
 )
 
-// cmdModel runs a command that tells about the definitions of the package
-// of the current folder, not about facts.
-// cmdModel answers what the package defines: pkg info, and each form of
-// explain.
-func cmdModel(r reporter, opts load.Options, name string, o options, args []string) (int, error) {
-	if name == "explain" {
-		if err := explainForm(o, args); err != nil {
-			return exitBroken, err
-		}
+// explainTerms answers one form of explain about the package of the
+// current folder: each kind, the tree of kinds, the rules, one name, a value
+// of a value type, or two kinds.
+func explainTerms(r reporter, opts load.Options, c explainCmd) (int, error) {
+	if err := explainForm(c); err != nil {
+		return exitBroken, err
 	}
 	p, code, err := preparedHere(r, opts)
 	if err != nil || code != exitOK {
 		return code, err
 	}
 	m := modelView{l: p.loaded, w: p.loaded.World, r: r}
-	switch {
-	case name == "pkg info":
-		return m.packageInfo()
-	case o.rules:
+	switch names := c.Names; {
+	case c.Rules:
 		return exitOK, m.rules()
-	case len(args) == 0 && o.tree:
+	case len(names) == 0 && c.Tree:
 		return exitOK, m.kindTree()
-	case len(args) == 0:
+	case len(names) == 0:
 		return exitOK, m.kinds()
-	case len(args) == 2:
-		return m.relate(args[0], args[1])
-	case slices.Contains(o.set, "--value"):
-		return m.validate(args[0], o.value)
+	case len(names) == 2:
+		return m.relate(names[0], names[1])
+	case c.Value != nil:
+		return m.validate(names[0], *c.Value)
 	default:
-		return m.explain(args[0])
+		return m.explain(names[0])
 	}
 }
 
+// packageInfo tells about the package of the current folder: its name,
+// version and authors, what it defines and exports, and what it uses from
+// each dependency.
+func packageInfo(r reporter, opts load.Options) (int, error) {
+	p, code, err := preparedHere(r, opts)
+	if err != nil || code != exitOK {
+		return code, err
+	}
+	m := modelView{l: p.loaded, w: p.loaded.World, r: r}
+	return m.packageInfo()
+}
+
 // explainForm refuses the flags that do not fit the arguments of explain.
-func explainForm(o options, args []string) error {
-	has := func(f string) bool { return slices.Contains(o.set, f) }
-	switch {
-	case has("--rules") && (len(args) > 0 || has("--tree") || has("--value")):
+func explainForm(c explainCmd) error {
+	switch args := c.Names; {
+	case len(args) > 2:
+		return fmt.Errorf("explain takes one name or two: %w", errUsage)
+	case c.Rules && (len(args) > 0 || c.Tree || c.Value != nil):
 		return fmt.Errorf("explain --rules takes no name and no other flag: %w", errUsage)
-	case has("--tree") && len(args) > 0:
+	case c.Tree && len(args) > 0:
 		return fmt.Errorf("explain --tree takes no name: %w", errUsage)
-	case has("--value") && len(args) != 1:
+	case c.Value != nil && len(args) != 1:
 		return fmt.Errorf("explain --value takes the name of one value type: %w", errUsage)
 	}
 	return nil

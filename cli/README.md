@@ -75,12 +75,16 @@ of-lang why <thing> [<link-or-kind> [<object>]] [--facts <facts-file>]
 
 | Flag | Means |
 |---|---|
-| `-C <dir>` | run as if in `<dir>` |
+| `-C <dir>`, `--dir <dir>` | run as if in `<dir>` |
+| `-h`, `--help` | the commands; after a command, that command's arguments and flags |
 | `--facts <facts-file>` | for `why`: the file of facts to look at. By default, it looks at the files in `examples/` that the rules accept, together |
 | `--packages <dir>` | where to look for dependencies; repeatable; by default the folder that holds the package |
 | `--format text\|json` | the output format; `text` by default |
 | `--version` | prints the tool's version |
 | `--` | the arguments after it are not flags |
+
+A flag with a value takes it as the next argument or after `=`: `--format
+json` and `--format=json` are the same.
 
 | Exit code | Means |
 |---|---|
@@ -299,7 +303,7 @@ $ of-lang -C platform explain Name --value Checkout
 
 A value that the value type allows gives a line with `✓`. A value is read as
 YAML, except for a value type of strings, where it is the text as written.
-`--value` takes the next argument as it is, also when it starts with `-`.
+A value that starts with `-` is written with `=`, such as `--value=-5`.
 
 With two kinds, whether the first is the second, and the shortest chains of
 links that connect them:

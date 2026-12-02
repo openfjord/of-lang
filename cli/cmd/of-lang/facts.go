@@ -70,7 +70,7 @@ func notFound(p prepared, id, path string, rejected []string) error {
 	return fmt.Errorf("%s is not a fact in the files of facts in examples/", id)
 }
 
-func cmdShow(r reporter, opts load.Options, path, id string) (int, error) {
+func showThing(r reporter, opts load.Options, path, id string) (int, error) {
 	p, code, err := preparedHere(r, opts)
 	if err != nil || code != exitOK {
 		return code, err
@@ -197,7 +197,7 @@ func withMark(text string, reason engine.ReasonType, width int) string {
 	return text + strings.Repeat(" ", width-len(text)+6) + mark
 }
 
-func cmdWhy(r reporter, opts load.Options, path string, args []string) (int, error) {
+func whyFact(r reporter, opts load.Options, path string, args []string) (int, error) {
 	p, code, err := preparedHere(r, opts)
 	if err != nil || code != exitOK {
 		return code, err
