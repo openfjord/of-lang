@@ -1,39 +1,43 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package model is what the tool does with the language: each use case of the
-// command line, as a function that returns data. It reaches the file system
-// only through the ports in Dependencies, and prints nothing.
+// Package model is what the tool does with the language: each use case, as a
+// function that returns data. It does not know how it is called — from the
+// command line, from the API of the web interface, or otherwise — nor where
+// packages live or how they are read. Its caller binds those choices into
+// the ports in Dependencies.
 package model
 
-import "github.com/openfjord/of-lang/cli/internal/model/source"
+import (
+	"context"
 
-// WriteFileFunc writes a whole file, replacing what it held.
-type WriteFileFunc func(path string, data []byte) error
+	"github.com/openfjord/of-lang/cli/internal/model/source"
+)
 
-// MakeDirFunc makes a folder, and the folders above it that are missing.
-type MakeDirFunc func(path string) error
+// ReadPackageFunc reads the package that a use case is about. The caller
+// chose which one it is.
+type ReadPackageFunc func(ctx context.Context) (source.Package, error)
 
-// IsFileFunc says whether a path is a file, not a folder.
-type IsFileFunc func(path string) bool
+// ReadDependencyFunc reads a package that another one depends on, by its
+// name. It returns source.ErrPackageNotFound when there is no such package.
+type ReadDependencyFunc func(ctx context.Context, name string) (source.Package, error)
 
-// DefaultAuthorFunc gives the author that pkg init offers: the one that git
-// knows, or else the user's login.
-type DefaultAuthorFunc func() string
+// WritePackageFileFunc writes a whole file of the package that a use case is
+// about, by its path within the package, replacing what it held.
+type WritePackageFileFunc func(ctx context.Context, file string, data []byte) error
+
+// MakePackageFolderFunc makes a folder of the package that a use case is
+// about, by its path within the package.
+type MakePackageFolderFunc func(ctx context.Context, folder string) error
+
+// DefaultAuthorFunc gives the author that a new package is offered.
+type DefaultAuthorFunc func(ctx context.Context) string
 
 // Dependencies are the ports of the model: every way it reaches outside
 // itself.
 type Dependencies struct {
-	ReadFile      source.ReadFileFunc
-	ReadDir       source.ReadDirFunc
-	Exists        source.ExistsFunc
-	Abs           source.AbsFunc
-	IsFile        IsFileFunc
-	WriteFile     WriteFileFunc
-	MakeDir       MakeDirFunc
-	DefaultAuthor DefaultAuthorFunc
-}
-
-// files gives the packages of the model the ports that read files.
-func files(deps Dependencies) source.Files {
-	return source.Files{ReadFile: deps.ReadFile, ReadDir: deps.ReadDir, Exists: deps.Exists, Abs: deps.Abs}
+	ReadPackage       ReadPackageFunc
+	ReadDependency    ReadDependencyFunc
+	WritePackageFile  WritePackageFileFunc
+	MakePackageFolder MakePackageFolderFunc
+	DefaultAuthor     DefaultAuthorFunc
 }

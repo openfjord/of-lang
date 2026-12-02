@@ -5,7 +5,7 @@ package model
 import (
 	"context"
 	"fmt"
-	"path/filepath"
+	"io/fs"
 	"regexp"
 	"strconv"
 	"strings"
@@ -17,46 +17,48 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/source"
 )
 
-// InitDefaultsParams names the folder of the new package.
+// InitDefaultsParams gives the words that a new package's name is made
+// from: where the package lives, as its caller sees it, and the place around
+// that. For a package in a folder, they are the names of the folder and of
+// the folder above it.
 type InitDefaultsParams struct {
-	Dir string
+	Place       string
+	AroundPlace string
 }
 
-// InitPackageParams are the answers for a new package in Dir.
+// InitPackageParams are the answers for the new package.
 type InitPackageParams struct {
-	Dir        string
-	Name       string
-	Version    string
-	Authors    []string
-	Namespace  string
-	SearchDirs []string
+	Name      string
+	Version   string
+	Authors   []string
+	Namespace string
 }
 
 var notName = regexp.MustCompile(`[^a-z0-9-]+`)
 
-// InitDefaultsOf returns the answers that pkg init offers for a package in a
-// folder: a name from the folder and the folder above it, the first version,
-// the author that the user's tools know, and a namespace from the name. It is
-// an error when the folder is already a package.
-func InitDefaultsOf(_ context.Context, deps Dependencies, p InitDefaultsParams) (InitDefaults, error) {
-	if err := notAPackage(deps, p.Dir); err != nil {
+// InitDefaultsOf returns the answers that a new package is offered: a name
+// from its place and the place around it, the first version, the default
+// author, and a namespace from the name. It is an error when the package
+// exists already.
+func InitDefaultsOf(ctx context.Context, deps Dependencies, p InitDefaultsParams) (InitDefaults, error) {
+	if err := notAPackage(ctx, deps); err != nil {
 		return InitDefaults{}, err
 	}
-	pkg := nameFrom(filepath.Base(p.Dir))
+	pkg := nameFrom(p.Place)
 	if pkg == "" {
 		pkg = "package"
 	}
 	full := pkg
-	if scope := nameFrom(filepath.Base(filepath.Dir(p.Dir))); scope != "" {
+	if scope := nameFrom(p.AroundPlace); scope != "" {
 		full = "@" + scope + "/" + pkg
 	}
-	return InitDefaults{Name: full, Version: "0.1.0", Authors: deps.DefaultAuthor(), Namespace: pkg}, nil
+	return InitDefaults{Name: full, Version: "0.1.0", Authors: deps.DefaultAuthor(ctx), Namespace: pkg}, nil
 }
 
 // InitPackage writes package.yaml, makes defs/, examples/ and tests/, and
 // checks the new package.
-func InitPackage(_ context.Context, deps Dependencies, p InitPackageParams) ([]diag.Diagnostic, error) {
-	if err := notAPackage(deps, p.Dir); err != nil {
+func InitPackage(ctx context.Context, deps Dependencies, p InitPackageParams) ([]diag.Diagnostic, error) {
+	if err := notAPackage(ctx, deps); err != nil {
 		return nil, err
 	}
 	var b strings.Builder
@@ -67,31 +69,35 @@ func InitPackage(_ context.Context, deps Dependencies, p InitPackageParams) ([]d
 		fmt.Fprintf(&b, "  - %s\n", yamlText(a))
 	}
 	fmt.Fprintf(&b, "rdfNamespace: %s\n", yamlText(p.Namespace))
-	if err := deps.WriteFile(filepath.Join(p.Dir, "package.yaml"), []byte(b.String())); err != nil {
+	if err := deps.WritePackageFile(ctx, "package.yaml", []byte(b.String())); err != nil {
 		return nil, fmt.Errorf("write package.yaml: %w", err)
 	}
 	for _, sub := range []string{"defs", "examples", "tests"} {
-		if err := deps.MakeDir(filepath.Join(p.Dir, sub)); err != nil {
+		if err := deps.MakePackageFolder(ctx, sub); err != nil {
 			return nil, fmt.Errorf("make %s/: %w", sub, err)
 		}
 	}
-	_, ds, err := checkVersion(deps, p.Dir, p.SearchDirs, source.WithChange)
+	_, ds, err := checkVersion(ctx, deps, source.WithChange)
 	return ds, err
 }
 
-func notAPackage(deps Dependencies, dir string) error {
+func notAPackage(ctx context.Context, deps Dependencies) error {
+	pkg, err := deps.ReadPackage(ctx)
+	if err != nil {
+		return err
+	}
 	for _, name := range load.ManifestNames {
-		if deps.Exists(filepath.Join(dir, name)) {
-			return fmt.Errorf("%s is already a package: it has %s", dir, name)
+		if _, err := fs.Stat(pkg.Files, name); err == nil {
+			return fmt.Errorf("%s is already a package: it has %s", pkg.Origin, name)
 		}
 	}
 	return nil
 }
 
-// nameFrom makes a package name, or one part of it, from a folder name:
+// nameFrom makes a package name, or one part of it, from a word:
 // lowercase letters, digits and hyphens, with a letter first.
-func nameFrom(folder string) string {
-	s := notName.ReplaceAllString(strings.ToLower(folder), "-")
+func nameFrom(word string) string {
+	s := notName.ReplaceAllString(strings.ToLower(word), "-")
 	s = strings.TrimLeft(s, "-0123456789")
 	return strings.TrimRight(s, "-")
 }

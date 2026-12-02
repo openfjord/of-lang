@@ -6,23 +6,24 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/diag"
 	"github.com/openfjord/of-lang/cli/internal/model/engine"
 	"github.com/openfjord/of-lang/cli/internal/model/facts"
+	"github.com/openfjord/of-lang/cli/internal/model/source"
 )
 
 // exampleFacts returns the facts that ShowThing and WhyFact look at: one
 // file of facts when the user names one, or else the files in examples/ that
 // the rules accept, together. rejected lists the files that the rules
 // reject, which are left out.
-func exampleFacts(p prepared, path string) (g engine.Graph, rejected []string, ds []diag.Diagnostic, err error) {
-	if path != "" {
-		f, ds, err := facts.Read(p.files, p.loaded, path)
-		if err != nil || len(ds) > 0 {
-			return g, nil, ds, err
+func exampleFacts(p prepared, given source.Content) (g engine.Graph, rejected []string, ds []diag.Diagnostic, err error) {
+	if given.Path != "" {
+		f, ds := facts.Parse(p.loaded, given)
+		if len(ds) > 0 {
+			return g, nil, ds, nil
 		}
 		return engine.Run(p.loaded.World, p.strata, f.Graph).Graph, nil, nil, nil
 	}
 	all := engine.NewGraph()
 	for _, file := range p.loaded.World.Packages[p.loaded.World.Root].Examples {
-		f, fds, err := facts.Read(p.files, p.loaded, file)
+		f, fds, err := facts.Read(p.loaded, file)
 		if err != nil {
 			return g, nil, nil, err
 		}
@@ -50,12 +51,12 @@ func exampleFacts(p prepared, path string) (g engine.Graph, rejected []string, d
 
 // notFound is the error when the facts do not have a thing, with a file of
 // examples/ that has it, if one does.
-func notFound(p prepared, id, path string, rejected []string) error {
-	if path != "" {
-		return NotFoundError{ID: id, Path: path}
+func notFound(p prepared, id string, given source.Content, rejected []string) error {
+	if given.Path != "" {
+		return NotFoundError{ID: id, Path: given.Path}
 	}
 	for _, file := range rejected {
-		f, _, err := facts.Read(p.files, p.loaded, file)
+		f, _, err := facts.Read(p.loaded, file)
 		if err == nil && engine.HasNode(f.Graph, id) {
 			return NotFoundError{ID: id, OnlyIn: file}
 		}

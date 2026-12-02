@@ -16,14 +16,13 @@ import (
 
 // ExplainNameParams names one kind, value type or action.
 type ExplainNameParams struct {
-	Name       string
-	SearchDirs []string
+	Name string
 }
 
 // ExplainName tells about one kind, value type or action of the package or
 // its dependencies.
-func ExplainName(_ context.Context, deps Dependencies, p ExplainNameParams) (Explained, []diag.Diagnostic, error) {
-	pr, ds, err := prepareHere(deps, p.SearchDirs)
+func ExplainName(ctx context.Context, deps Dependencies, p ExplainNameParams) (Explained, []diag.Diagnostic, error) {
+	pr, ds, err := prepare(ctx, deps)
 	if err != nil || len(ds) > 0 {
 		return Explained{}, ds, err
 	}

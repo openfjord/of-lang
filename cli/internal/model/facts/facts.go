@@ -7,7 +7,6 @@ package facts
 
 import (
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -57,37 +56,38 @@ type Test struct {
 
 // InTests says whether a path is in the tests/ folder of a package.
 func InTests(pkg lang.Package, path string) bool {
-	return under(filepath.Join(pkg.Dir, "tests"), path)
+	return source.Within(pkg.Dir+"/tests", path)
 }
 
 // InExamples says whether a path is in the examples/ folder of a package.
 func InExamples(pkg lang.Package, path string) bool {
-	return under(filepath.Join(pkg.Dir, "examples"), path)
-}
-
-func under(dir, path string) bool {
-	return strings.HasPrefix(path, dir+string(filepath.Separator))
+	return source.Within(pkg.Dir+"/examples", path)
 }
 
 // Read reads a file against the root package of a loaded world, as the same
 // version of a pending change. A file in tests/ holds tests;
 // any other file holds facts. The error is for a file that cannot be read at
 // all.
-func Read(files source.Files, l load.Loaded, path string) (File, []diag.Diagnostic, error) {
-	path, err := files.Abs(path)
+func Read(l load.Loaded, path string) (File, []diag.Diagnostic, error) {
+	data, err := l.Source.ReadFile(path)
 	if err != nil {
-		return File{}, nil, fmt.Errorf("resolve %s: %w", path, err)
+		return File{}, nil, fmt.Errorf("read %s: %w", path, err)
 	}
-	raw, ds, err := source.ReadFile(files, path)
-	if err != nil {
-		return File{}, nil, err
-	}
+	f, ds := Parse(l, source.Content{Path: path, Data: data})
+	return f, ds, nil
+}
+
+// Parse reads a file of facts or of tests that the caller gives whole, as
+// Read does.
+func Parse(l load.Loaded, c source.Content) (File, []diag.Diagnostic) {
+	path := c.Path
+	raw, ds := source.Parse(path, c.Data)
 	unused := source.UnusedImports(raw)
 	ds = append(ds, unused...)
 	sf, sds := source.Select(raw, l.Version)
 	ds = append(ds, sds...)
 	pkg := l.World.Packages[l.World.Root]
-	scope, sds := load.Scope(files, l.World.Packages, pkg, sf)
+	scope, sds := load.Scope(l.Source, l.World.Packages, pkg, sf)
 	ds = append(ds, sds...)
 	out := File{Path: path, Scope: scope, Graph: engine.NewGraph(), Unused: unused}
 	inTests := InTests(pkg, path)
@@ -122,7 +122,7 @@ func Read(files source.Files, l load.Loaded, path string) (File, []diag.Diagnost
 		}
 	}
 	addLinks(&out.Graph, links, "a fact in this file", &ds)
-	return out, ds, nil
+	return out, ds
 }
 
 // readTest reads the facts that a test holds under facts. Each is a mapping

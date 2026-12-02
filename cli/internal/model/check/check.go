@@ -9,7 +9,6 @@ package check
 
 import (
 	"cmp"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -131,7 +130,7 @@ func docTargets(files source.Files, path string) []string {
 		if file == "" || strings.Contains(file, "://") || strings.HasPrefix(file, "mailto:") {
 			continue
 		}
-		out = append(out, filepath.Join(filepath.Dir(path), file))
+		out = append(out, source.Beside(path, file))
 	}
 	return out
 }
@@ -408,7 +407,7 @@ func checkDoc(files source.Files, path string) []diag.Diagnostic {
 			}
 			pos := diag.Pos{File: path, Line: i + 1, Column: m[2] + 1}
 			file, name, _ := strings.Cut(target, "#")
-			full := filepath.Join(filepath.Dir(path), file)
+			full := source.Beside(path, file)
 			if !files.Exists(full) {
 				ds = append(ds, diag.New(pos, "%s does not exist (DC2)", file))
 				continue

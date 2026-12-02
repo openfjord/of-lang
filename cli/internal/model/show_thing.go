@@ -4,6 +4,7 @@ package model
 
 import (
 	"context"
+	"github.com/openfjord/of-lang/cli/internal/model/source"
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/diag"
@@ -15,25 +16,24 @@ import (
 // ShowThingParams names a thing, and the file of facts to look in; with no
 // file, the files in examples/ that the rules accept.
 type ShowThingParams struct {
-	Thing      string
-	FactsPath  string
-	SearchDirs []string
+	Thing string
+	Facts source.Content
 }
 
 // ShowThing returns the facts about one thing: its kinds, its fields, and
 // its links in both directions, each in the order the run added it.
-func ShowThing(_ context.Context, deps Dependencies, p ShowThingParams) (ThingFacts, []diag.Diagnostic, error) {
-	pr, ds, err := prepareHere(deps, p.SearchDirs)
+func ShowThing(ctx context.Context, deps Dependencies, p ShowThingParams) (ThingFacts, []diag.Diagnostic, error) {
+	pr, ds, err := prepare(ctx, deps)
 	if err != nil || len(ds) > 0 {
 		return ThingFacts{}, ds, err
 	}
-	g, rejected, ds, err := exampleFacts(pr, p.FactsPath)
+	g, rejected, ds, err := exampleFacts(pr, p.Facts)
 	if err != nil || len(ds) > 0 {
 		return ThingFacts{}, ds, err
 	}
 	id := p.Thing
 	if !engine.HasNode(g, id) {
-		return ThingFacts{}, nil, notFound(pr, id, p.FactsPath, rejected)
+		return ThingFacts{}, nil, notFound(pr, id, p.Facts, rejected)
 	}
 	w := pr.loaded.World
 	t := ThingFacts{World: w, ID: id}

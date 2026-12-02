@@ -15,15 +15,14 @@ import (
 
 // RelateKindsParams names two kinds.
 type RelateKindsParams struct {
-	Kind       string
-	Other      string
-	SearchDirs []string
+	Kind  string
+	Other string
 }
 
 // RelateKinds tells how one kind relates to another: whether it is the
 // other kind, and the shortest chains of links that connect it to the other.
-func RelateKinds(_ context.Context, deps Dependencies, p RelateKindsParams) (Relation, []diag.Diagnostic, error) {
-	pr, ds, err := prepareHere(deps, p.SearchDirs)
+func RelateKinds(ctx context.Context, deps Dependencies, p RelateKindsParams) (Relation, []diag.Diagnostic, error) {
+	pr, ds, err := prepare(ctx, deps)
 	if err != nil || len(ds) > 0 {
 		return Relation{}, ds, err
 	}

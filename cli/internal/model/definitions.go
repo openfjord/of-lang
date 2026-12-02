@@ -3,7 +3,6 @@
 package model
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/openfjord/of-lang/cli/internal/model/diag"
@@ -11,20 +10,6 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/lang"
 	"github.com/openfjord/of-lang/cli/internal/model/suite"
 )
-
-// ErrNoPackage is the error when no folder, from the start folder up, holds
-// a package.
-var ErrNoPackage = errors.New("no package.yaml")
-
-// NotAFolderError is the error when check is given a file, not a package
-// folder.
-type NotAFolderError struct {
-	Path string
-}
-
-func (e NotAFolderError) Error() string {
-	return e.Path + " is a file, not a package folder"
-}
 
 // NotFoundError is the error when the facts do not have a thing. OnlyIn names
 // a file of examples/ that has it but that the rules reject.

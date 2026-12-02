@@ -11,9 +11,9 @@ import (
 )
 
 // DefaultAuthor is the author that git knows, or else the user's login.
-func DefaultAuthor() string {
+func DefaultAuthor(ctx context.Context) string {
 	ask := func(key string) string {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
 		out, err := exec.CommandContext(ctx, "git", "config", "--get", key).Output()
 		if err != nil {

@@ -12,8 +12,8 @@ import (
 
 // KindTreeOf tells how the kinds of the package extend each other, and the
 // kinds that each union lists.
-func KindTreeOf(_ context.Context, deps Dependencies, p HereParams) (KindTree, []diag.Diagnostic, error) {
-	pr, ds, err := prepareHere(deps, p.SearchDirs)
+func KindTreeOf(ctx context.Context, deps Dependencies) (KindTree, []diag.Diagnostic, error) {
+	pr, ds, err := prepare(ctx, deps)
 	if err != nil || len(ds) > 0 {
 		return KindTree{}, ds, err
 	}

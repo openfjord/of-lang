@@ -4,7 +4,6 @@ package load
 
 import (
 	"math/big"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -72,12 +71,11 @@ func decodeDoc(files source.Files, q lang.QName, pkg lang.Package, path string, 
 		*ds = append(*ds, diag.New(p.Pos, "path of %s starts with file: (DC3)", q.Name))
 		return d
 	}
-	full := filepath.Join(filepath.Dir(path), rel)
-	inDocs, err := filepath.Rel(filepath.Join(pkg.Dir, "docs"), full)
+	full := source.Beside(path, rel)
 	switch {
-	case err != nil || inDocs == ".." || strings.HasPrefix(inDocs, ".."+string(filepath.Separator)):
+	case !source.Within(pkg.Dir+"/docs", full):
 		*ds = append(*ds, diag.New(p.Pos, "%s is not in the docs/ folder of the package (DC3)", rel))
-	case filepath.Ext(full) != ".md":
+	case !strings.HasSuffix(full, ".md"):
 		*ds = append(*ds, diag.New(p.Pos, "%s is not a Markdown file (.md) (DC3)", rel))
 	default:
 		if !files.Exists(full) {

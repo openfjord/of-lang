@@ -4,32 +4,26 @@ package model
 
 import (
 	"context"
-	"path/filepath"
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/diag"
 	"github.com/openfjord/of-lang/cli/internal/model/engine"
 	"github.com/openfjord/of-lang/cli/internal/model/facts"
 	"github.com/openfjord/of-lang/cli/internal/model/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/source"
 	"github.com/openfjord/of-lang/cli/internal/model/value"
 )
 
-// CompareFactsParams names two files of facts. Both run in the package that
-// holds After.
+// CompareFactsParams gives two files of facts to run in the package.
 type CompareFactsParams struct {
-	Before     string
-	After      string
-	SearchDirs []string
+	Before source.Content
+	After  source.Content
 }
 
 // CompareFacts runs two files of facts and tells what changes from the first
 // to the second: what is stated, what is derived and what is rejected.
-func CompareFacts(_ context.Context, deps Dependencies, p CompareFactsParams) (Comparison, []diag.Diagnostic, error) {
-	dir, err := findPackage(deps, filepath.Dir(p.After))
-	if err != nil {
-		return Comparison{}, nil, err
-	}
-	pr, fa, a, ds, err := runFacts(deps, dir, p.Before, p.SearchDirs)
+func CompareFacts(ctx context.Context, deps Dependencies, p CompareFactsParams) (Comparison, []diag.Diagnostic, error) {
+	pr, fa, a, ds, err := runFacts(ctx, deps, p.Before)
 	if err != nil {
 		return Comparison{}, nil, err
 	}
@@ -41,10 +35,7 @@ func CompareFacts(_ context.Context, deps Dependencies, p CompareFactsParams) (C
 	if len(ds) > 0 {
 		return Comparison{}, ds, nil
 	}
-	f, ds, err := facts.Read(pr.files, pr.loaded, p.After)
-	if err != nil {
-		return Comparison{}, nil, err
-	}
+	f, ds := facts.Parse(pr.loaded, p.After)
 	if len(ds) > 0 {
 		return Comparison{}, diag.Sorted(ds), nil
 	}

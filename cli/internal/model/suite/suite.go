@@ -50,11 +50,11 @@ func Passed(o Outcome) bool { return len(o.Failures) == 0 }
 
 // Run runs every test file of the root package. Diagnostics are problems in
 // the test files themselves.
-func Run(files source.Files, l load.Loaded, strata [][]lang.QName) ([]Outcome, []diag.Diagnostic, error) {
+func Run(l load.Loaded, strata [][]lang.QName) ([]Outcome, []diag.Diagnostic, error) {
 	var outcomes []Outcome
 	var ds []diag.Diagnostic
 	for _, path := range l.World.Packages[l.World.Root].Tests {
-		f, fds, err := facts.Read(files, l, path)
+		f, fds, err := facts.Read(l, path)
 		if err != nil {
 			return nil, nil, err
 		}

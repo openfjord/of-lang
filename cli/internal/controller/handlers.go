@@ -8,10 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path/filepath"
 	"strings"
 
+	"github.com/openfjord/of-lang/cli/internal/dal"
 	"github.com/openfjord/of-lang/cli/internal/model"
 	"github.com/openfjord/of-lang/cli/internal/model/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/source"
 	"github.com/openfjord/of-lang/cli/internal/model/suite"
 )
 
@@ -28,7 +31,6 @@ type env struct {
 	ctx        context.Context
 	r          reporter
 	in         io.Reader
-	deps       model.Dependencies
 	searchDirs []string
 }
 
@@ -68,7 +70,6 @@ func Serve(ctx context.Context, req Request, io IO) (int, error) {
 		ctx:        ctx,
 		r:          reporter{out: io.Out, json: c.Format == "json", wd: io.WorkingDir},
 		in:         io.In,
-		deps:       dependencies(),
 		searchDirs: c.Packages,
 	})
 }
@@ -77,15 +78,12 @@ func Serve(ctx context.Context, req Request, io IO) (int, error) {
 // in the words of the command line.
 func failed(r reporter, err error) (int, error) {
 	var nf model.NotFoundError
-	var nd model.NotAFolderError
 	switch {
-	case errors.Is(err, model.ErrNoPackage):
+	case errors.Is(err, dal.ErrNoPackage):
 		return ExitBroken, fmt.Errorf("%w; of-lang pkg init makes one", err)
 	case errors.As(err, &nf) && nf.OnlyIn != "":
 		rel := r.relPath(nf.OnlyIn)
 		return ExitBroken, fmt.Errorf("%s is only in %s, which the rules reject; use --facts %s", nf.ID, rel, rel)
-	case errors.As(err, &nd):
-		return ExitBroken, fmt.Errorf("check takes package folders; of-lang run %s runs the rules over a file of facts", nd.Path)
 	default:
 		return ExitBroken, err
 	}
@@ -104,7 +102,10 @@ type question struct {
 
 func handlePkgInit(e env, c pkgInitCmd) (int, error) {
 	dir := e.r.wd
-	d, err := model.InitDefaultsOf(e.ctx, e.deps, model.InitDefaultsParams{Dir: dir})
+	deps := localPackage(dir, e.searchDirs)
+	d, err := model.InitDefaultsOf(e.ctx, deps, model.InitDefaultsParams{
+		Place: filepath.Base(dir), AroundPlace: filepath.Base(filepath.Dir(dir)),
+	})
 	if err != nil {
 		return failed(e.r, err)
 	}
@@ -131,9 +132,8 @@ func handlePkgInit(e env, c pkgInitCmd) (int, error) {
 			authors = append(authors, a)
 		}
 	}
-	ds, err := model.InitPackage(e.ctx, e.deps, model.InitPackageParams{
-		Dir: dir, Name: qs[0].answer, Version: qs[1].answer, Authors: authors, Namespace: qs[3].answer,
-		SearchDirs: e.searchDirs,
+	ds, err := model.InitPackage(e.ctx, deps, model.InitPackageParams{
+		Name: qs[0].answer, Version: qs[1].answer, Authors: authors, Namespace: qs[3].answer,
 	})
 	if err != nil {
 		return failed(e.r, err)
@@ -167,7 +167,11 @@ func ask(out io.Writer, lines *bufio.Scanner, q *question) error {
 }
 
 func handlePkgInfo(e env, _ pkgInfoCmd) (int, error) {
-	info, ds, err := model.PackageInfoOf(e.ctx, e.deps, model.HereParams{SearchDirs: e.searchDirs})
+	deps, err := packageHere(e.searchDirs)
+	if err != nil {
+		return failed(e.r, err)
+	}
+	info, ds, err := model.PackageInfoOf(e.ctx, deps)
 	switch {
 	case err != nil:
 		return failed(e.r, err)
@@ -177,11 +181,31 @@ func handlePkgInfo(e env, _ pkgInfoCmd) (int, error) {
 	return ExitOK, e.r.packageInfo(info)
 }
 
+// handleCheck checks each package it is given, or else the package of the
+// working folder.
 func handleCheck(e env, c checkCmd) (int, error) {
-	ds, err := model.CheckPackages(e.ctx, e.deps, model.CheckPackagesParams{Dirs: c.Dirs, SearchDirs: e.searchDirs})
-	if err != nil {
-		return failed(e.r, err)
+	dirs := c.Dirs
+	if len(dirs) == 0 {
+		found, err := dal.FindLocalPackage(".")
+		if err != nil {
+			return failed(e.r, err)
+		}
+		dirs = []string{found}
 	}
+	for _, d := range dirs {
+		if dal.IsFile(d) {
+			return ExitBroken, fmt.Errorf("check takes package folders; of-lang run %s runs the rules over a file of facts", d)
+		}
+	}
+	var all []diag.Diagnostic
+	for _, d := range dirs {
+		ds, err := model.CheckPackage(e.ctx, localPackage(d, e.searchDirs))
+		if err != nil {
+			return failed(e.r, err)
+		}
+		all = append(all, ds...)
+	}
+	ds := diag.Sorted(all)
 	if err := e.r.diagnostics(e.r.relative(ds)); err != nil {
 		return ExitBroken, err
 	}
@@ -192,9 +216,12 @@ func handleCheck(e env, c checkCmd) (int, error) {
 }
 
 func handleTest(e env, c testCmd) (int, error) {
-	p := model.TestPackageParams{Dir: c.Dir, SearchDirs: e.searchDirs}
+	deps, err := packageAt(c.Dir, e.searchDirs)
+	if err != nil {
+		return failed(e.r, err)
+	}
 	if c.Coverage {
-		cs, ds, err := model.TestCoverage(e.ctx, e.deps, p)
+		cs, ds, err := model.TestCoverage(e.ctx, deps)
 		switch {
 		case err != nil:
 			return failed(e.r, err)
@@ -203,7 +230,7 @@ func handleTest(e env, c testCmd) (int, error) {
 		}
 		return ExitOK, e.r.coverage(cs)
 	}
-	run, ds, err := model.TestPackage(e.ctx, e.deps, p)
+	run, ds, err := model.TestPackage(e.ctx, deps)
 	switch {
 	case err != nil:
 		return failed(e.r, err)
@@ -244,26 +271,29 @@ func handleExplain(e env, c explainCmd) (int, error) {
 	if err := explainForm(c); err != nil {
 		return ExitBroken, err
 	}
-	here := model.HereParams{SearchDirs: e.searchDirs}
+	deps, err := packageHere(e.searchDirs)
+	if err != nil {
+		return failed(e.r, err)
+	}
 	names := c.Names
 	switch {
 	case c.Rules:
-		rules, ds, err := model.ListRules(e.ctx, e.deps, here)
+		rules, ds, err := model.ListRules(e.ctx, deps)
 		return answer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.rules(rules) })
 	case len(names) == 0 && c.Tree:
-		tree, ds, err := model.KindTreeOf(e.ctx, e.deps, here)
+		tree, ds, err := model.KindTreeOf(e.ctx, deps)
 		return answer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.kindTree(tree) })
 	case len(names) == 0:
-		kinds, ds, err := model.ListKinds(e.ctx, e.deps, here)
+		kinds, ds, err := model.ListKinds(e.ctx, deps)
 		return answer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.kinds(kinds) })
 	case len(names) == 2:
-		rel, ds, err := model.RelateKinds(e.ctx, e.deps, model.RelateKindsParams{Kind: names[0], Other: names[1], SearchDirs: e.searchDirs})
+		rel, ds, err := model.RelateKinds(e.ctx, deps, model.RelateKindsParams{Kind: names[0], Other: names[1]})
 		return answer(e.r, ds, err, func() (int, error) { return e.r.relation(rel) })
 	case c.Value != nil:
-		vc, ds, err := model.CheckValue(e.ctx, e.deps, model.CheckValueParams{ValueType: names[0], Text: *c.Value, SearchDirs: e.searchDirs})
+		vc, ds, err := model.CheckValue(e.ctx, deps, model.CheckValueParams{ValueType: names[0], Text: *c.Value})
 		return answer(e.r, ds, err, func() (int, error) { return e.r.valueCheck(vc) })
 	default:
-		x, ds, err := model.ExplainName(e.ctx, e.deps, model.ExplainNameParams{Name: names[0], SearchDirs: e.searchDirs})
+		x, ds, err := model.ExplainName(e.ctx, deps, model.ExplainNameParams{Name: names[0]})
 		return answer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.explained(x) })
 	}
 }
@@ -281,12 +311,26 @@ func answer(r reporter, ds []diag.Diagnostic, err error, print func() (int, erro
 	}
 }
 
+// handleRun runs a file of facts in the nearest package from the folder of
+// the file up.
 func handleRun(e env, c runCmd) (int, error) {
+	deps, err := packageAround(filepath.Dir(c.Facts), e.searchDirs)
+	if err != nil {
+		return failed(e.r, err)
+	}
+	after, err := readFacts(c.Facts)
+	if err != nil {
+		return failed(e.r, err)
+	}
 	if c.Against != "" {
-		cmp, ds, err := model.CompareFacts(e.ctx, e.deps, model.CompareFactsParams{Before: c.Against, After: c.Facts, SearchDirs: e.searchDirs})
+		before, err := readFacts(c.Against)
+		if err != nil {
+			return failed(e.r, err)
+		}
+		cmp, ds, err := model.CompareFacts(e.ctx, deps, model.CompareFactsParams{Before: before, After: after})
 		return answer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.comparison(cmp) })
 	}
-	out, ds, err := model.RunFacts(e.ctx, e.deps, model.RunFactsParams{Path: c.Facts, SearchDirs: e.searchDirs})
+	out, ds, err := model.RunFacts(e.ctx, deps, model.RunFactsParams{Facts: after})
 	return answer(e.r, ds, err, func() (int, error) {
 		if err := e.r.result(out.World, out.Result); err != nil {
 			return ExitBroken, err
@@ -299,12 +343,22 @@ func handleRun(e env, c runCmd) (int, error) {
 }
 
 func handleWhy(e env, c whyCmd) (int, error) {
+	deps, err := packageHere(e.searchDirs)
+	if err != nil {
+		return failed(e.r, err)
+	}
+	var given source.Content
+	if c.Facts != "" {
+		if given, err = readFacts(c.Facts); err != nil {
+			return failed(e.r, err)
+		}
+	}
 	if c.LinkOrKind == "" {
-		t, ds, err := model.ShowThing(e.ctx, e.deps, model.ShowThingParams{Thing: c.Thing, FactsPath: c.Facts, SearchDirs: e.searchDirs})
+		t, ds, err := model.ShowThing(e.ctx, deps, model.ShowThingParams{Thing: c.Thing, Facts: given})
 		return answer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.show(t) })
 	}
-	a, ds, err := model.WhyFact(e.ctx, e.deps, model.WhyFactParams{
-		Thing: c.Thing, LinkOrKind: c.LinkOrKind, Object: c.Object, FactsPath: c.Facts, SearchDirs: e.searchDirs,
+	a, ds, err := model.WhyFact(e.ctx, deps, model.WhyFactParams{
+		Thing: c.Thing, LinkOrKind: c.LinkOrKind, Object: c.Object, Facts: given,
 	})
 	return answer(e.r, ds, err, func() (int, error) {
 		if !a.Holds {

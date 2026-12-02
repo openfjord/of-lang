@@ -11,11 +11,11 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/source"
 )
 
-// PackageInfoOf tells about the package of the working folder as a whole:
+// PackageInfoOf tells about the package as a whole:
 // its name, version and authors, what it defines, what it exports, and what
 // it uses from each package that it depends on.
-func PackageInfoOf(_ context.Context, deps Dependencies, p HereParams) (PackageInfo, []diag.Diagnostic, error) {
-	pr, ds, err := prepareHere(deps, p.SearchDirs)
+func PackageInfoOf(ctx context.Context, deps Dependencies) (PackageInfo, []diag.Diagnostic, error) {
+	pr, ds, err := prepare(ctx, deps)
 	if err != nil || len(ds) > 0 {
 		return PackageInfo{}, ds, err
 	}
@@ -68,7 +68,7 @@ func uses(pr prepared, pkg string) ([]string, error) {
 	for _, path := range slices.Concat(root.Files, root.Examples, root.Tests) {
 		f, ok := pr.loaded.Files[path]
 		if !ok {
-			read, _, err := source.ReadFile(pr.files, path)
+			read, _, err := source.ReadFile(pr.loaded.Source, path)
 			if err != nil {
 				return nil, err
 			}

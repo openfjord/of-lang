@@ -5,6 +5,7 @@ package model
 import (
 	"context"
 	"fmt"
+	"github.com/openfjord/of-lang/cli/internal/model/source"
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/diag"
@@ -13,24 +14,22 @@ import (
 )
 
 // WhyFactParams names a fact: a thing and a kind, or a thing, a link and the
-// thing at its other end. FactsPath is the file of facts to look in; with no
-// file, the files in examples/ that the rules accept.
+// thing at its other end. Facts is the file of facts to look in; with none, the files in examples/ that the rules accept.
 type WhyFactParams struct {
 	Thing      string
 	LinkOrKind string
 	Object     string
-	FactsPath  string
-	SearchDirs []string
+	Facts      source.Content
 }
 
 // WhyFact tells whether a fact holds, and why: where it is written, or which
 // rule derived it from which facts.
-func WhyFact(_ context.Context, deps Dependencies, p WhyFactParams) (FactAnswer, []diag.Diagnostic, error) {
-	pr, ds, err := prepareHere(deps, p.SearchDirs)
+func WhyFact(ctx context.Context, deps Dependencies, p WhyFactParams) (FactAnswer, []diag.Diagnostic, error) {
+	pr, ds, err := prepare(ctx, deps)
 	if err != nil || len(ds) > 0 {
 		return FactAnswer{}, ds, err
 	}
-	g, rejected, ds, err := exampleFacts(pr, p.FactsPath)
+	g, rejected, ds, err := exampleFacts(pr, p.Facts)
 	if err != nil || len(ds) > 0 {
 		return FactAnswer{}, ds, err
 	}
@@ -60,7 +59,7 @@ func WhyFact(_ context.Context, deps Dependencies, p WhyFactParams) (FactAnswer,
 		return FactAnswer{}, nil, fmt.Errorf("%s is a %s; why takes a link or a kind", name, ref.Sort)
 	}
 	if !engine.HasNode(g, p.Thing) {
-		return FactAnswer{}, nil, notFound(pr, p.Thing, p.FactsPath, rejected)
+		return FactAnswer{}, nil, notFound(pr, p.Thing, p.Facts, rejected)
 	}
 	if !engine.Has(g, fact) {
 		return FactAnswer{World: w, Fact: fact}, nil, nil

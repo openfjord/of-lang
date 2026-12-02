@@ -13,8 +13,8 @@ import (
 
 // ListRules returns each constraint rule of the package, then each link
 // count of its kinds, then the id of each kind that states one.
-func ListRules(_ context.Context, deps Dependencies, p HereParams) ([]RuleRow, []diag.Diagnostic, error) {
-	pr, ds, err := prepareHere(deps, p.SearchDirs)
+func ListRules(ctx context.Context, deps Dependencies) ([]RuleRow, []diag.Diagnostic, error) {
+	pr, ds, err := prepare(ctx, deps)
 	if err != nil || len(ds) > 0 {
 		return nil, ds, err
 	}

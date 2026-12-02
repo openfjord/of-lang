@@ -18,15 +18,14 @@ import (
 
 // CheckValueParams names a value type, and a value as the user wrote it.
 type CheckValueParams struct {
-	ValueType  string
-	Text       string
-	SearchDirs []string
+	ValueType string
+	Text      string
 }
 
 // CheckValue tells whether a value is a value of a value type, and what it
 // must be when it is not.
-func CheckValue(_ context.Context, deps Dependencies, p CheckValueParams) (ValueCheck, []diag.Diagnostic, error) {
-	pr, ds, err := prepareHere(deps, p.SearchDirs)
+func CheckValue(ctx context.Context, deps Dependencies, p CheckValueParams) (ValueCheck, []diag.Diagnostic, error) {
+	pr, ds, err := prepare(ctx, deps)
 	if err != nil || len(ds) > 0 {
 		return ValueCheck{}, ds, err
 	}
