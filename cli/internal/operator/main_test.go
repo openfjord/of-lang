@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package main
+package operator
 
 import (
 	"bytes"
@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/openfjord/of-lang/cli/internal/controller"
 )
 
 const example = "../../../examples/library"
@@ -15,7 +17,7 @@ const example = "../../../examples/library"
 func runTool(t *testing.T, args ...string) (int, string) {
 	t.Helper()
 	var out bytes.Buffer
-	code, err := run(args, strings.NewReader(""), &out)
+	code, err := run(t.Context(), args, strings.NewReader(""), &out, "dev")
 	if err != nil {
 		t.Fatalf("of-lang %s: %v", strings.Join(args, " "), err)
 	}
@@ -24,11 +26,11 @@ func runTool(t *testing.T, args ...string) (int, string) {
 
 func TestExamplePasses(t *testing.T) {
 	t.Parallel()
-	if code, out := runTool(t, "check", example); code != exitOK || out != "ok\n" {
+	if code, out := runTool(t, "check", example); code != controller.ExitOK || out != "ok\n" {
 		t.Errorf("check: exit %d, output:\n%s", code, out)
 	}
 	code, out := runTool(t, "test", example)
-	if code != exitOK || !strings.HasSuffix(out, " passed, 0 failed\n") {
+	if code != controller.ExitOK || !strings.HasSuffix(out, " passed, 0 failed\n") {
 		t.Errorf("test: exit %d, output:\n%s", code, out)
 	}
 }
@@ -122,7 +124,7 @@ func TestBrokenPackages(t *testing.T) {
 			t.Parallel()
 			dir := copyExample(t, c.file, c.old, c.replacement)
 			code, out := runTool(t, c.command, dir)
-			if code != exitProblems || !strings.Contains(out, c.want) {
+			if code != controller.ExitProblems || !strings.Contains(out, c.want) {
 				t.Errorf("%s: exit %d, want %q in output:\n%s", c.command, code, c.want, out)
 			}
 		})
@@ -154,11 +156,11 @@ func TestPartOfEachChoice(t *testing.T) {
 		return root
 	}
 	second := copyOf("value: fixed", "value: automatic")
-	if code, out := runTool(t, "check", second); code != exitOK {
+	if code, out := runTool(t, "check", second); code != controller.ExitOK {
 		t.Errorf("the value of the second choice: exit %d, output:\n%s", code, out)
 	}
 	none := copyOf("value: fixed", "value: manual")
-	if code, out := runTool(t, "test", none); code != exitProblems || !strings.Contains(out, "(TS8)") {
+	if code, out := runTool(t, "test", none); code != controller.ExitProblems || !strings.Contains(out, "(TS8)") {
 		t.Errorf("a value of no choice: exit %d, want TS8 in output:\n%s", code, out)
 	}
 }

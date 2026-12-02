@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package main
+package operator
 
 import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/openfjord/of-lang/cli/internal/controller"
 )
 
 // A problem that points at a second place writes it as file:line:column,
@@ -33,7 +35,7 @@ func TestProblemThatPointsAtASecondPlace(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			dir := writeLibrary(t, c.change)
 			code, out := runTool(t, "-C", dir, "check")
-			if code != exitProblems || !regexp.MustCompile(c.want).MatchString(out) {
+			if code != controller.ExitProblems || !regexp.MustCompile(c.want).MatchString(out) {
 				t.Errorf("exit %d, output:\n%s\nwant it to match %s", code, out, c.want)
 			}
 		})
@@ -61,13 +63,13 @@ memberHasBorrowedBook:
 `}
 	}
 	for _, word := range []string{"is set", "is not set"} {
-		if code, out := runTool(t, "check", writeLibrary(t, rule(word, "true"))); code != exitOK {
+		if code, out := runTool(t, "check", writeLibrary(t, rule(word, "true"))); code != controller.ExitOK {
 			t.Errorf("%s: true: exit %d, output:\n%s", word, code, out)
 		}
 		for _, value := range []string{"false", "yes", "[true]"} {
 			code, out := runTool(t, "check", writeLibrary(t, rule(word, value)))
 			want := word + " takes only true, as in " + word + ": true (CN7)"
-			if code != exitProblems || !strings.Contains(out, want) {
+			if code != controller.ExitProblems || !strings.Contains(out, want) {
 				t.Errorf("%s: %s: exit %d, want %q in output:\n%s", word, value, code, want, out)
 			}
 		}
@@ -89,7 +91,7 @@ func TestUnusedImportDoesNotStopTheRun(t *testing.T) {
 		"  nothing\n" +
 		"problems:\n" +
 		"  " + problem + "\n"
-	if code != exitProblems || out != want {
+	if code != controller.ExitProblems || out != want {
 		t.Errorf("run: exit %d, output:\n%s\nwant:\n%s", code, out, want)
 	}
 
@@ -103,14 +105,14 @@ func TestUnusedImportDoesNotStopTheRun(t *testing.T) {
 		"problems:\n" +
 		"  examples/busy-week.of.yaml:3:31: lentBook is imported and not used (FL20)\n" +
 		"  " + problem + "\n"
-	if code != exitProblems || out != want {
+	if code != controller.ExitProblems || out != want {
 		t.Errorf("run without a link: exit %d, output:\n%s\nwant:\n%s", code, out, want)
 	}
 
 	// run --against shows no problems next to the changes, so it stops at one.
 	dir = writeLibrary(t, unused)
 	code, out = runTool(t, "-C", dir, "run", "examples/busy-week.of.yaml", "--against", "examples/busy-week.of.yaml")
-	if code != exitProblems || out != problem+"\n" {
+	if code != controller.ExitProblems || out != problem+"\n" {
 		t.Errorf("run --against: exit %d, output:\n%s", code, out)
 	}
 }

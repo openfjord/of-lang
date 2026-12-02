@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package main
+package operator
 
 import (
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/openfjord/of-lang/cli/internal/controller"
 )
 
 // The files of a small package: a book, a member and a loan, as in the
@@ -207,10 +209,10 @@ const noMatch = `atLeastOneBook:
 func TestLibraryPasses(t *testing.T) {
 	t.Parallel()
 	dir := writeLibrary(t)
-	if code, out := runTool(t, "check", dir); code != exitOK || out != "ok\n" {
+	if code, out := runTool(t, "check", dir); code != controller.ExitOK || out != "ok\n" {
 		t.Errorf("check: exit %d, output:\n%s", code, out)
 	}
-	if code, out := runTool(t, "test", dir); code != exitOK || !strings.HasSuffix(out, "3 passed, 0 failed\n") {
+	if code, out := runTool(t, "test", dir); code != controller.ExitOK || !strings.HasSuffix(out, "3 passed, 0 failed\n") {
 		t.Errorf("test: exit %d, output:\n%s", code, out)
 	}
 }
@@ -224,7 +226,7 @@ func TestPackageWithNothingYet(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "package.yaml"), []byte(library["package.yaml"]), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if code, out := runTool(t, "check", dir); code != exitOK || out != "ok\n" {
+	if code, out := runTool(t, "check", dir); code != controller.ExitOK || out != "ok\n" {
 		t.Errorf("a package with only a manifest: exit %d, output:\n%s", code, out)
 	}
 }
@@ -412,9 +414,9 @@ func TestTestsAndExamples(t *testing.T) {
 			t.Parallel()
 			dir := writeLibrary(t, c.change)
 			code, out := runTool(t, c.command, dir)
-			wantCode := exitProblems
+			wantCode := controller.ExitProblems
 			if c.want == "ok" || strings.HasSuffix(c.want, " 0 failed") {
-				wantCode = exitOK
+				wantCode = controller.ExitOK
 			}
 			if code != wantCode || !strings.Contains(out, c.want) {
 				t.Errorf("%s: exit %d, want %d and %q in output:\n%s", c.command, code, wantCode, c.want, out)
@@ -455,11 +457,11 @@ aMemberCanBorrow:
         can have: hasBorrowed
 `})
 	code, out := runTool(t, "test", dir)
-	if code != exitOK || !strings.Contains(out, "✓ noBooks") || !strings.Contains(out, "✓ aMemberCanBorrow") || !strings.HasSuffix(out, "5 passed, 0 failed\n") {
+	if code != controller.ExitOK || !strings.Contains(out, "✓ noBooks") || !strings.Contains(out, "✓ aMemberCanBorrow") || !strings.HasSuffix(out, "5 passed, 0 failed\n") {
 		t.Errorf("test: exit %d, output:\n%s", code, out)
 	}
 	code, out = runTool(t, "run", filepath.Join(dir, "examples", "busy-week.of.yaml"))
-	if code != exitOK {
+	if code != controller.ExitOK {
 		t.Errorf("run of a file with a book: exit %d, output:\n%s", code, out)
 	}
 }

@@ -1,0 +1,434 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package controller
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/openfjord/of-lang/cli/internal/model"
+	"github.com/openfjord/of-lang/cli/internal/model/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/value"
+)
+
+func (r reporter) made(pkg string) error {
+	if r.json {
+		return writeJSON(r.out, map[string]any{"package": pkg, "made": []string{"package.yaml", "defs/", "examples/", "tests/"}})
+	}
+	return writeLines(r.out, []string{"made package.yaml, defs/, examples/ and tests/"})
+}
+
+func (r reporter) kinds(kinds []model.KindSummary) error {
+	if r.json {
+		out := []map[string]string{}
+		for _, k := range kinds {
+			out = append(out, map[string]string{"name": k.Name, "definition": k.Definition})
+		}
+		return writeJSON(r.out, map[string]any{"kinds": out})
+	}
+	if len(kinds) == 0 {
+		return writeLines(r.out, []string{"no kinds yet"})
+	}
+	rows := make([][]string, 0, len(kinds))
+	for _, k := range kinds {
+		rows = append(rows, []string{k.Name, strings.TrimSpace(k.Definition)})
+	}
+	return writeLines(r.out, table(rows, 3))
+}
+
+type jsonKindNode struct {
+	Name     string         `json:"name"`
+	Extended []jsonKindNode `json:"extendedBy,omitzero"`
+}
+
+func kindNodeJSON(n model.KindNode) jsonKindNode {
+	j := jsonKindNode{Name: n.Name}
+	for _, c := range n.ExtendedBy {
+		j.Extended = append(j.Extended, kindNodeJSON(c))
+	}
+	return j
+}
+
+func (r reporter) kindTree(tree model.KindTree) error {
+	if r.json {
+		out := struct {
+			Kinds  []jsonKindNode      `json:"kinds"`
+			Unions map[string][]string `json:"unions"`
+		}{Kinds: []jsonKindNode{}, Unions: map[string][]string{}}
+		for _, n := range tree.Roots {
+			out.Kinds = append(out.Kinds, kindNodeJSON(n))
+		}
+		for _, u := range tree.Unions {
+			out.Unions[u.Name] = u.OneOf
+		}
+		return writeJSON(r.out, out)
+	}
+	var lines []string
+	var walk func(n model.KindNode, pad string)
+	walk = func(n model.KindNode, pad string) {
+		for i, c := range n.ExtendedBy {
+			branch, next := "├─ ", "│  "
+			if i == len(n.ExtendedBy)-1 {
+				branch, next = "└─ ", "   "
+			}
+			lines = append(lines, pad+branch+c.Name)
+			walk(c, pad+next)
+		}
+	}
+	for _, n := range tree.Roots {
+		lines = append(lines, n.Name)
+		walk(n, "")
+	}
+	for _, u := range tree.Unions {
+		lines = append(lines, u.Name+" = "+strings.Join(u.OneOf, " | "))
+	}
+	if len(lines) == 0 {
+		lines = []string{"no kinds yet"}
+	}
+	return writeLines(r.out, lines)
+}
+
+func (r reporter) rules(rules []model.RuleRow) error {
+	type jsonRule struct {
+		Name  string `json:"name"`
+		Type  string `json:"type"`
+		Says  string `json:"says,omitzero"`
+		Kind  string `json:"kind,omitzero"`
+		Link  string `json:"link,omitzero"`
+		Count string `json:"count,omitzero"`
+		ID    string `json:"id,omitzero"`
+	}
+	if r.json {
+		js := []jsonRule{}
+		for _, x := range rules {
+			js = append(js, jsonRule{Name: x.Name, Type: string(x.Type), Says: x.Says, Kind: x.Kind, Link: x.Link, Count: x.Count, ID: x.ID})
+		}
+		return writeJSON(r.out, map[string]any{"rules": js})
+	}
+	if len(rules) == 0 {
+		return writeLines(r.out, []string{"no constraint rules and no link counts"})
+	}
+	rows := make([][]string, 0, len(rules))
+	for _, x := range rules {
+		switch x.Type {
+		case model.RuleCount:
+			rows = append(rows, []string{x.Kind + ": " + x.Link, x.Count})
+		case model.RuleID:
+			rows = append(rows, []string{x.Kind + ": id", x.ID})
+		default:
+			rows = append(rows, []string{x.Name, x.Says})
+		}
+	}
+	return writeLines(r.out, table(rows, 3))
+}
+
+func (r reporter) explained(x model.Explained) error {
+	switch x.Sort {
+	case lang.SortKind:
+		return r.kind(x.Kind)
+	case lang.SortAction:
+		return r.action(x.Action)
+	default:
+		return r.valueType(x.ValueType)
+	}
+}
+
+type jsonField struct {
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	Optional bool   `json:"optional"`
+	Default  any    `json:"default,omitzero"`
+}
+
+type jsonCount struct {
+	Link     string `json:"link"`
+	Count    string `json:"count"`
+	Sentence string `json:"sentence"`
+}
+
+func fieldNeed(f model.FieldInfo) string {
+	switch {
+	case f.Default != nil:
+		return "default " + value.Format(*f.Default)
+	case f.Optional:
+		return "optional"
+	default:
+		return "required"
+	}
+}
+
+func (r reporter) kind(k model.KindInfo) error {
+	if r.json {
+		out := struct {
+			Name        string      `json:"name"`
+			Sort        string      `json:"sort"`
+			Definition  string      `json:"definition"`
+			Extends     string      `json:"extends,omitzero"`
+			OneOf       []string    `json:"oneOf,omitzero"`
+			Examples    []string    `json:"examples,omitzero"`
+			NotExamples []string    `json:"notExamples,omitzero"`
+			Fields      []jsonField `json:"fields"`
+			Links       []jsonCount `json:"links"`
+			ID          string      `json:"id,omitzero"`
+			Identity    bool        `json:"identity,omitzero"`
+		}{
+			Name: k.Name, Sort: string(lang.SortKind), Definition: strings.TrimSpace(k.Definition),
+			Extends: k.Extends, OneOf: k.OneOf, Examples: k.Examples, NotExamples: k.NotExamples,
+			Fields: []jsonField{}, Links: []jsonCount{}, ID: k.ID, Identity: k.Identity,
+		}
+		for _, f := range k.Fields {
+			j := jsonField{Name: f.Name, Type: f.Type, Optional: f.Optional}
+			if f.Default != nil {
+				j.Default = value.Plain(*f.Default)
+			}
+			out.Fields = append(out.Fields, j)
+		}
+		for _, c := range k.Links {
+			out.Links = append(out.Links, jsonCount(c))
+		}
+		return writeJSON(r.out, out)
+	}
+	lines := []string{k.Name + " (Kind)"}
+	if d := strings.TrimSpace(k.Definition); d != "" {
+		lines = append(lines, "  "+d)
+	}
+	var about [][]string
+	if k.Extends != "" {
+		about = append(about, []string{"extends:", k.Extends})
+	}
+	if len(k.OneOf) > 0 {
+		about = append(about, []string{"one of:", strings.Join(k.OneOf, ", ")})
+	}
+	if k.ID != "" {
+		text := k.ID
+		if k.IDFrom != "" {
+			text += " (from " + k.IDFrom + ")"
+		}
+		about = append(about, []string{"id:", text})
+	}
+	if !k.IsIdentity && k.Identity {
+		about = append(about, []string{"identity:", "yes: its things can do actions"})
+	}
+	if len(k.Examples) > 0 {
+		about = append(about, []string{"examples:", strings.Join(k.Examples, ", ")})
+	}
+	if len(k.NotExamples) > 0 {
+		about = append(about, []string{"not examples:", strings.Join(k.NotExamples, "; ")})
+	}
+	for _, l := range table(about, 2) {
+		lines = append(lines, "  "+l)
+	}
+	nameWidth := 0
+	for _, f := range k.Fields {
+		nameWidth = max(nameWidth, len(f.Name))
+	}
+	for _, c := range k.Links {
+		nameWidth = max(nameWidth, len(c.Link))
+	}
+	if len(k.Fields) > 0 {
+		lines = append(lines, "  fields:")
+		rows := make([][]string, 0, len(k.Fields))
+		for _, f := range k.Fields {
+			rows = append(rows, []string{f.Name, f.Type, fieldNeed(f)})
+		}
+		// The type column is at least as wide as the widest built-in type,
+		// integer, so the columns of different kinds line up.
+		for _, l := range table(rows, 3, nameWidth, len("integer")) {
+			lines = append(lines, "    "+l)
+		}
+	}
+	if len(k.Links) > 0 {
+		lines = append(lines, "  links:")
+		rows := make([][]string, 0, len(k.Links))
+		for _, c := range k.Links {
+			rows = append(rows, []string{c.Link, c.Count, c.Sentence})
+		}
+		for _, l := range table(rows, 3, nameWidth) {
+			lines = append(lines, "    "+l)
+		}
+	}
+	return writeLines(r.out, lines)
+}
+
+func (r reporter) valueType(vt model.ValueTypeInfo) error {
+	if r.json {
+		allows := map[string]string{}
+		for _, l := range vt.Limits {
+			allows[l.Key] = l.Text
+		}
+		return writeJSON(r.out, map[string]any{
+			"name": vt.Name, "sort": string(lang.SortValueType),
+			"definition": strings.TrimSpace(vt.Definition), "allows": allows,
+		})
+	}
+	lines := []string{vt.Name + " (ValueType)"}
+	if d := strings.TrimSpace(vt.Definition); d != "" {
+		lines = append(lines, "  "+d)
+	}
+	rows := make([][]string, 0, len(vt.Limits))
+	for _, l := range vt.Limits {
+		rows = append(rows, []string{l.Key + ":", l.Text})
+	}
+	for _, l := range table(rows, 2) {
+		lines = append(lines, "  "+l)
+	}
+	return writeLines(r.out, lines)
+}
+
+func (r reporter) action(a model.ActionInfo) error {
+	if r.json {
+		return writeJSON(r.out, struct {
+			Name        string   `json:"name"`
+			Sort        string   `json:"sort"`
+			Definition  string   `json:"definition"`
+			ActsOn      string   `json:"actsOn"`
+			Takes       []string `json:"takes"`
+			By          []string `json:"by"`
+			Examples    []string `json:"examples,omitzero"`
+			NotExamples []string `json:"notExamples,omitzero"`
+		}{
+			Name: a.Name, Sort: string(lang.SortAction), Definition: strings.TrimSpace(a.Definition),
+			ActsOn: a.ActsOn, Takes: a.Takes, By: a.By, Examples: a.Examples, NotExamples: a.NotExamples,
+		})
+	}
+	lines := []string{a.Name + " (Action)"}
+	if d := strings.TrimSpace(a.Definition); d != "" {
+		lines = append(lines, "  "+d)
+	}
+	about := [][]string{{"acts on:", a.ActsOn}}
+	if len(a.Takes) > 0 {
+		about = append(about, []string{"takes:", strings.Join(a.Takes, ", ")})
+	}
+	about = append(about, []string{"by:", strings.Join(a.By, ", ")})
+	if len(a.Examples) > 0 {
+		about = append(about, []string{"examples:", strings.Join(a.Examples, ", ")})
+	}
+	if len(a.NotExamples) > 0 {
+		about = append(about, []string{"not examples:", strings.Join(a.NotExamples, "; ")})
+	}
+	for _, l := range table(about, 2) {
+		lines = append(lines, "  "+l)
+	}
+	return writeLines(r.out, lines)
+}
+
+// valueCheck prints whether a value is a value of a value type. The exit
+// code is ExitProblems when it is not.
+func (r reporter) valueCheck(c model.ValueCheck) (int, error) {
+	code := ExitOK
+	if len(c.Reasons) > 0 {
+		code = ExitProblems
+	}
+	if r.json {
+		return code, writeJSON(r.out, map[string]any{"valueType": c.ValueType, "value": value.Plain(c.Value), "valid": len(c.Reasons) == 0, "reasons": orEmpty(c.Reasons)})
+	}
+	shown := value.Format(c.Value)
+	if c.Value.Kind == lang.ValueString {
+		shown = fmt.Sprintf("%q", c.Value.Text)
+	}
+	line := "✓ " + shown + " is " + model.Article(c.ValueType)
+	if len(c.Reasons) > 0 {
+		line = "✗ " + shown + " is not " + model.Article(c.ValueType) + ": " + strings.Join(c.Reasons, "; ")
+	}
+	return code, writeLines(r.out, []string{line})
+}
+
+// relation prints how one kind relates to another. The exit code is
+// ExitProblems when the kinds are unrelated: neither is the other, and no
+// links connect them.
+func (r reporter) relation(x model.Relation) (int, error) {
+	code := ExitOK
+	if !x.Holds && len(x.Paths) == 0 {
+		code = ExitProblems
+	}
+	if r.json {
+		return code, writeJSON(r.out, map[string]any{
+			"kind": x.Kind, "other": x.Other,
+			"isA":   map[string]any{"holds": x.Holds, "because": orEmpty(x.Because)},
+			"paths": orEmpty(x.Paths),
+		})
+	}
+	isA := "no: nothing makes " + model.Article(x.Kind) + " " + model.Article(x.Other)
+	switch {
+	case x.Holds && x.Same:
+		isA = "yes: it is the same kind"
+	case x.Holds:
+		isA = "yes: " + strings.Join(x.Because, ", and ")
+	}
+	rows := [][]string{{"is a:", isA}}
+	for i, p := range x.Paths {
+		key := ""
+		if i == 0 {
+			key = "links:"
+		}
+		rows = append(rows, []string{key, strings.Join(p, "  ")})
+	}
+	if len(x.Paths) == 0 {
+		rows = append(rows, []string{"links:", "no links connect " + x.Kind + " to " + x.Other})
+	}
+	return code, writeLines(r.out, table(rows, 2))
+}
+
+type jsonDependency struct {
+	Package string   `json:"package"`
+	Range   string   `json:"range"`
+	Uses    []string `json:"uses"`
+}
+
+func (r reporter) packageInfo(info model.PackageInfo) error {
+	e := info.Exports
+	if r.json {
+		deps := []jsonDependency{}
+		for _, d := range info.DependsOn {
+			deps = append(deps, jsonDependency(d))
+		}
+		return writeJSON(r.out, map[string]any{
+			"package": info.Package, "version": info.Version, "authors": info.Authors, "defines": info.Defines,
+			"exports":   map[string]any{"kinds": orEmpty(e.Kinds), "links": orEmpty(e.Links), "valueTypes": orEmpty(e.ValueTypes)},
+			"dependsOn": deps,
+		})
+	}
+	var defines []string
+	for _, s := range []struct {
+		n    int
+		word string
+	}{
+		{info.Defines[lang.SortKind], "kind"},
+		{info.Defines[lang.SortValueType], "value type"},
+		{info.Defines[lang.SortLink], "link"},
+		{info.RuleTypes[lang.RuleConstraint], "constraint rule"},
+		{info.RuleTypes[lang.RuleDerivative], "derivative rule"},
+		{info.Defines[lang.SortAction], "action"},
+		{info.Defines[lang.SortDoc], "doc"},
+	} {
+		if s.n > 0 {
+			defines = append(defines, plural(s.n, s.word, ""))
+		}
+	}
+	text := strings.Join(defines, ", ")
+	if text == "" {
+		text = "nothing yet"
+	}
+	rows := [][]string{{"authors:", strings.Join(info.Authors, ", ")}, {"defines:", text}}
+	exported := false
+	for _, g := range []struct {
+		key   string
+		names []string
+	}{{"exports kinds:", e.Kinds}, {"exports links:", e.Links}, {"exports value types:", e.ValueTypes}} {
+		if len(g.names) > 0 {
+			rows = append(rows, []string{g.key, strings.Join(g.names, ", ")})
+			exported = true
+		}
+	}
+	if !exported {
+		rows = append(rows, []string{"exports:", "nothing"})
+	}
+	for _, d := range info.DependsOn {
+		uses := "uses nothing"
+		if len(d.Uses) > 0 {
+			uses = "uses " + strings.Join(d.Uses, ", ")
+		}
+		rows = append(rows, []string{"depends on:", d.Package + " " + d.Range + ", " + uses})
+	}
+	return writeLines(r.out, append([]string{info.Package + " " + info.Version}, table(rows, 2)...))
+}
