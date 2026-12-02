@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package operator
+package test
 
 import (
 	"bytes"
@@ -12,7 +12,7 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/controller"
 )
 
-const countsExample = "../../../docs/by-example/link-counts"
+const countsExample = "../../docs/by-example/link-counts"
 
 // copyCounts copies the link-counts package to a temporary folder and
 // applies one replacement to one of its files.

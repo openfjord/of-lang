@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package operator
+package test
 
 import (
 	"bytes"
@@ -11,10 +11,11 @@ import (
 	"testing"
 
 	"github.com/openfjord/of-lang/cli/internal/controller"
+	"github.com/openfjord/of-lang/cli/internal/operator"
 )
 
 // steps is the folder of the packages of the tutorial, one for each step.
-const steps = "../../../docs/introduction/steps"
+const steps = "../../docs/introduction/steps"
 
 func stepDir(n string) string { return filepath.Join(steps, "step-"+n) }
 
@@ -189,9 +190,10 @@ func TestCommandErrors(t *testing.T) {
 	}
 	for _, c := range cases {
 		var out bytes.Buffer
-		code, err := serve(t.Context(), append([]string{"-C", c.dir}, c.args...), strings.NewReader(""), &out, "dev")
-		if code != controller.ExitBroken || err == nil || !strings.Contains(err.Error(), c.want) {
-			t.Errorf("of-lang %s: exit %d, error %v; want %q", strings.Join(c.args, " "), code, err, c.want)
+		var errOut bytes.Buffer
+		code := operator.Run(t.Context(), append([]string{"-C", c.dir}, c.args...), strings.NewReader(""), &out, &errOut, "dev")
+		if code != controller.ExitBroken || !strings.Contains(errOut.String(), c.want) {
+			t.Errorf("of-lang %s: exit %d, error %q; want %q", strings.Join(c.args, " "), code, errOut.String(), c.want)
 		}
 	}
 }
@@ -302,9 +304,10 @@ func TestInit(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	code, err := serve(t.Context(), []string{"-C", dir, "pkg", "init"}, strings.NewReader("\n\nAna Lima <ana@acme.example>, Ben Okafor\n\n"), &out, "dev")
-	if err != nil || code != controller.ExitOK {
-		t.Fatalf("init: exit %d, %v, output:\n%s", code, err, out.String())
+	var errOut bytes.Buffer
+	code := operator.Run(t.Context(), []string{"-C", dir, "pkg", "init"}, strings.NewReader("\n\nAna Lima <ana@acme.example>, Ben Okafor\n\n"), &out, &errOut, "dev")
+	if errOut.Len() > 0 || code != controller.ExitOK {
+		t.Fatalf("init: exit %d, %s, output:\n%s", code, errOut.String(), out.String())
 	}
 	if !strings.HasPrefix(out.String(), "package name: (@acme/library) version: (0.1.0) ") || !strings.HasSuffix(out.String(), "rdf namespace: (library) made package.yaml, defs/, examples/ and tests/\n") {
 		t.Errorf("init asked:\n%s", out.String())

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package operator
+package test
 
 import (
 	"bytes"
@@ -10,16 +10,17 @@ import (
 	"testing"
 
 	"github.com/openfjord/of-lang/cli/internal/controller"
+	"github.com/openfjord/of-lang/cli/internal/operator"
 )
 
-const example = "../../../examples/library"
+const example = "../../examples/library"
 
 func runTool(t *testing.T, args ...string) (int, string) {
 	t.Helper()
-	var out bytes.Buffer
-	code, err := serve(t.Context(), args, strings.NewReader(""), &out, "dev")
-	if err != nil {
-		t.Fatalf("of-lang %s: %v", strings.Join(args, " "), err)
+	var out, errOut bytes.Buffer
+	code := operator.Run(t.Context(), args, strings.NewReader(""), &out, &errOut, "dev")
+	if errOut.Len() > 0 {
+		t.Fatalf("of-lang %s: %s", strings.Join(args, " "), errOut.String())
 	}
 	return code, out.String()
 }
@@ -135,7 +136,7 @@ func TestBrokenPackages(t *testing.T) {
 // rejects a value that no choice allows.
 func TestPartOfEachChoice(t *testing.T) {
 	t.Parallel()
-	const variants = "../../../docs/by-example/variants"
+	const variants = "../../docs/by-example/variants"
 	const pattern = "tests/matches/only-the-database-has-fixed-replicas.of.yaml"
 	copyOf := func(old, replacement string) string {
 		root := t.TempDir()

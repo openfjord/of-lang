@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package operator
+package test
 
 import (
 	"os"
@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	actionsExample = "../../../docs/by-example/actions"
-	idsExample     = "../../../docs/by-example/ids"
+	actionsExample = "../../docs/by-example/actions"
+	idsExample     = "../../docs/by-example/ids"
 )
 
 // edit is one replacement in one file of a package.
