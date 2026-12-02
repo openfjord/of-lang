@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"slices"
 	"strings"
 
@@ -86,8 +85,8 @@ type Map struct {
 
 // ReadFile reads and parses one file. The error is for files that cannot be
 // read at all; problems in the content are diagnostics.
-func ReadFile(path string) (File, []diag.Diagnostic, error) {
-	data, err := os.ReadFile(path)
+func ReadFile(files Files, path string) (File, []diag.Diagnostic, error) {
+	data, err := files.ReadFile(path)
 	if err != nil {
 		return File{}, nil, fmt.Errorf("read %s: %w", path, err)
 	}

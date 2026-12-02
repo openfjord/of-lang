@@ -16,6 +16,7 @@ import (
 
 	"github.com/alecthomas/kong"
 
+	"github.com/openfjord/of-lang/cli/internal/dal"
 	"github.com/openfjord/of-lang/cli/internal/model/check"
 	"github.com/openfjord/of-lang/cli/internal/model/diag"
 	"github.com/openfjord/of-lang/cli/internal/model/engine"
@@ -186,12 +187,18 @@ func run(args []string, in io.Reader, out io.Writer) (code int, err error) {
 	return h(env{
 		r:    reporter{out: out, json: c.Format == "json"},
 		in:   in,
-		opts: load.Options{SearchDirs: c.Packages},
+		opts: load.Options{Files: files(), SearchDirs: c.Packages},
 	})
+}
+
+// files gives the model its access to the file system.
+func files() source.Files {
+	return source.Files{ReadFile: dal.ReadFile, ReadDir: dal.ReadDir, Exists: dal.Exists, Abs: dal.Abs}
 }
 
 // prepared is a loaded package ready to run.
 type prepared struct {
+	files  source.Files
 	loaded load.Loaded
 	strata [][]lang.QName
 }
@@ -202,13 +209,13 @@ func prepare(opts load.Options, dir string) (prepared, []diag.Diagnostic, error)
 	opts.Version = source.WithChange
 	l, ds, err := load.Package(dir, opts)
 	if err != nil || len(ds) > 0 {
-		return prepared{loaded: l}, ds, err
+		return prepared{files: opts.Files, loaded: l}, ds, err
 	}
-	if ds := check.World(l.World); len(ds) > 0 {
-		return prepared{loaded: l}, ds, nil
+	if ds := check.World(opts.Files, l.World); len(ds) > 0 {
+		return prepared{files: opts.Files, loaded: l}, ds, nil
 	}
 	strata, ds := engine.Stratify(l.World)
-	return prepared{loaded: l, strata: strata}, diag.Sorted(ds), nil
+	return prepared{files: opts.Files, loaded: l, strata: strata}, diag.Sorted(ds), nil
 }
 
 // checkVersion loads and checks one version of a package: its definitions,
@@ -220,9 +227,9 @@ func checkVersion(opts load.Options, dir string, v source.Version) (load.Loaded,
 	if err != nil || len(ds) > 0 {
 		return l, ds, err
 	}
-	ds = check.World(l.World)
+	ds = check.World(opts.Files, l.World)
 	for _, path := range l.World.Packages[l.World.Root].Examples {
-		_, fds, err := facts.Read(l, path)
+		_, fds, err := facts.Read(opts.Files, l, path)
 		if err != nil {
 			return l, nil, err
 		}
@@ -274,7 +281,7 @@ func runFacts(opts load.Options, dir, path string) (prepared, facts.File, engine
 	if err != nil || len(ds) > 0 {
 		return p, facts.File{}, engine.Result{}, ds, err
 	}
-	f, ds, err := facts.Read(p.loaded, path)
+	f, ds, err := facts.Read(p.files, p.loaded, path)
 	if err != nil || len(facts.Blocking(f, ds)) > 0 {
 		return p, f, engine.Result{}, diag.Sorted(ds), err
 	}
@@ -342,7 +349,7 @@ func runAgainst(r reporter, opts load.Options, before, after string) (int, error
 	if len(ds) > 0 {
 		return exitProblems, r.diagnostics(relative(ds))
 	}
-	f, ds, err := facts.Read(p.loaded, after)
+	f, ds, err := facts.Read(p.files, p.loaded, after)
 	if err != nil {
 		return exitBroken, err
 	}
@@ -409,7 +416,7 @@ func testPackage(r reporter, opts load.Options, dir string, coverage bool) (int,
 	if len(ds) > 0 {
 		return exitProblems, r.diagnostics(relative(ds))
 	}
-	outcomes, ds, err := suite.Run(p.loaded, p.strata)
+	outcomes, ds, err := suite.Run(p.files, p.loaded, p.strata)
 	if err != nil {
 		return exitBroken, err
 	}

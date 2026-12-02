@@ -4,7 +4,6 @@ package load
 
 import (
 	"math/big"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -23,7 +22,7 @@ var varPattern = regexp.MustCompile(`\$[a-z][A-Za-z0-9]*`)
 // BuiltinTypes are the JSON Schema types a field may name without importing.
 var BuiltinTypes = []string{"string", "integer", "number", "boolean", "array", "object"}
 
-func decodeDefinition(w *lang.World, pkg lang.Package, path string, e source.Entry, scope map[string]lang.Ref) []diag.Diagnostic {
+func decodeDefinition(files source.Files, w *lang.World, pkg lang.Package, path string, e source.Entry, scope map[string]lang.Ref) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	m, ok := source.AsMap(path, e.Node, &ds)
 	if !ok {
@@ -38,7 +37,7 @@ func decodeDefinition(w *lang.World, pkg lang.Package, path string, e source.Ent
 	case lang.SortValueType:
 		w.ValueTypes[q] = decodeValueType(q, path, m, scope, &ds)
 	case lang.SortDoc:
-		w.Docs[q] = decodeDoc(q, pkg, path, m, &ds)
+		w.Docs[q] = decodeDoc(files, q, pkg, path, m, &ds)
 	case lang.SortAction:
 		w.Actions[q] = decodeAction(q, path, m, scope, &ds)
 	case lang.SortRule:
@@ -56,7 +55,7 @@ func decodeDefinition(w *lang.World, pkg lang.Package, path string, e source.Ent
 
 // decodeDoc reads a Doc: the path of a Markdown file in the docs/ folder of
 // its package, relative to the file of the Doc.
-func decodeDoc(q lang.QName, pkg lang.Package, path string, m source.Map, ds *[]diag.Diagnostic) lang.Doc {
+func decodeDoc(files source.Files, q lang.QName, pkg lang.Package, path string, m source.Map, ds *[]diag.Diagnostic) lang.Doc {
 	allow(m, []string{"is", "path"}, "FL2", ds)
 	d := lang.Doc{Q: q, Pos: m.Pos}
 	p, ok := pairOf(m, "path")
@@ -81,7 +80,7 @@ func decodeDoc(q lang.QName, pkg lang.Package, path string, m source.Map, ds *[]
 	case filepath.Ext(full) != ".md":
 		*ds = append(*ds, diag.New(p.Pos, "%s is not a Markdown file (.md) (DC3)", rel))
 	default:
-		if _, err := os.Stat(full); err != nil {
+		if !files.Exists(full) {
 			*ds = append(*ds, diag.New(p.Pos, "%s does not exist (DC3)", rel))
 		} else {
 			d.Path = full

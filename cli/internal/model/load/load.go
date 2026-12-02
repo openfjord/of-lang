@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package load reads a package and its dependencies from disk, resolves every
-// import block, and turns each statement into the model's definitions.
+// Package load reads a package and its dependencies through the file access
+// that its caller gives, resolves every import block, and turns each
+// statement into the model's definitions.
 package load
 
 import (
 	"fmt"
-	"io/fs"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -21,6 +20,7 @@ import (
 // version of the root package to read when it has a pending change. Other
 // packages always read without their change.
 type Options struct {
+	Files      source.Files
 	SearchDirs []string
 	Version    source.Version
 }
@@ -39,7 +39,7 @@ type Loaded struct {
 // all of their definitions. The error is for a package that cannot be read at
 // all; everything else is a diagnostic.
 func Package(dir string, opts Options) (Loaded, []diag.Diagnostic, error) {
-	abs, err := filepath.Abs(dir)
+	abs, err := opts.Files.Abs(dir)
 	if err != nil {
 		return Loaded{}, nil, fmt.Errorf("resolve %s: %w", dir, err)
 	}
@@ -80,10 +80,10 @@ func Package(dir string, opts Options) (Loaded, []diag.Diagnostic, error) {
 		}
 		for _, path := range pkg.Files {
 			f := st.files[path]
-			scope, ds := Scope(st.packages, pkg, f)
+			scope, ds := Scope(st.opts.Files, st.packages, pkg, f)
 			st.diags = append(st.diags, ds...)
 			for _, e := range f.Entries {
-				st.diags = append(st.diags, decodeDefinition(&w, pkg, f.Path, e, scope)...)
+				st.diags = append(st.diags, decodeDefinition(st.opts.Files, &w, pkg, f.Path, e, scope)...)
 			}
 		}
 	}
@@ -115,10 +115,10 @@ var ManifestNames = []string{"package.yaml", "package.yml"}
 var lockNames = []string{"package.lock.yaml", "package.lock.yml"}
 
 // manifestPath finds the manifest of the package in dir.
-func manifestPath(dir string) (string, bool) {
+func manifestPath(files source.Files, dir string) (string, bool) {
 	for _, name := range ManifestNames {
 		p := filepath.Join(dir, name)
-		if _, err := os.Stat(p); err == nil {
+		if files.Exists(p) {
 			return p, true
 		}
 	}
@@ -126,11 +126,11 @@ func manifestPath(dir string) (string, bool) {
 }
 
 func loadPackage(st *state, dir, wantName string, from diag.Pos, version source.Version) (string, error) {
-	path, ok := manifestPath(dir)
+	path, ok := manifestPath(st.opts.Files, dir)
 	if !ok {
 		return "", fmt.Errorf("%s has no package.yaml or package.yml", dir)
 	}
-	data, err := os.ReadFile(path)
+	data, err := st.opts.Files.ReadFile(path)
 	if err != nil {
 		return "", fmt.Errorf("read package manifest: %w", err)
 	}
@@ -160,7 +160,7 @@ func loadPackage(st *state, dir, wantName string, from diag.Pos, version source.
 			st.diags = append(st.diags, diag.New(m.Pos, "packages depend on each other in a circle through %s (PK10)", dep))
 			continue
 		}
-		depDir, ok := findPackage(st.opts.SearchDirs, dep)
+		depDir, ok := findPackage(st.opts.Files, st.opts.SearchDirs, dep)
 		if !ok {
 			st.diags = append(st.diags, diag.New(m.Pos, "dependency %s not found in %v (PK9)", dep, st.opts.SearchDirs))
 			continue
@@ -181,7 +181,7 @@ func loadPackage(st *state, dir, wantName string, from diag.Pos, version source.
 // and lists its examples, tests and docs. Each folder is optional. It reports whether the package has a pending
 // change, in its definitions or its tests.
 func collectFiles(st *state, pkg *lang.Package, version source.Version) (bool, error) {
-	entries, err := os.ReadDir(pkg.Dir)
+	entries, err := st.opts.Files.ReadDir(pkg.Dir)
 	if err != nil {
 		return false, fmt.Errorf("read package %s: %w", pkg.Name, err)
 	}
@@ -224,11 +224,11 @@ func collectFiles(st *state, pkg *lang.Package, version source.Version) (bool, e
 		return true
 	}
 	change := false
-	err = walkFiles(filepath.Join(pkg.Dir, "defs"), func(path string) error {
+	err = walkFiles(st.opts.Files, filepath.Join(pkg.Dir, "defs"), func(path string) error {
 		if !languageFile(path) {
 			return nil
 		}
-		raw, ds, err := source.ReadFile(path)
+		raw, ds, err := source.ReadFile(st.opts.Files, path)
 		if err != nil {
 			return err
 		}
@@ -251,12 +251,12 @@ func collectFiles(st *state, pkg *lang.Package, version source.Version) (bool, e
 		name  string
 		paths *[]string
 	}{{"examples", &pkg.Examples}, {"tests", &pkg.Tests}} {
-		err = walkFiles(filepath.Join(pkg.Dir, folder.name), func(path string) error {
+		err = walkFiles(st.opts.Files, filepath.Join(pkg.Dir, folder.name), func(path string) error {
 			if !languageFile(path) {
 				return nil
 			}
 			*folder.paths = append(*folder.paths, path)
-			raw, _, err := source.ReadFile(path)
+			raw, _, err := source.ReadFile(st.opts.Files, path)
 			if err != nil {
 				return err
 			}
@@ -267,7 +267,7 @@ func collectFiles(st *state, pkg *lang.Package, version source.Version) (bool, e
 			return false, fmt.Errorf("read %s of %s: %w", folder.name, pkg.Name, err)
 		}
 	}
-	err = walkFiles(filepath.Join(pkg.Dir, "docs"), func(path string) error {
+	err = walkFiles(st.opts.Files, filepath.Join(pkg.Dir, "docs"), func(path string) error {
 		if strings.HasSuffix(path, ".md") {
 			pkg.Docs = append(pkg.Docs, path)
 		}
@@ -279,21 +279,31 @@ func collectFiles(st *state, pkg *lang.Package, version source.Version) (bool, e
 	return change, nil
 }
 
-// walkFiles calls fn for every file under dir, in name order. A missing dir
-// has no files.
-func walkFiles(dir string, fn func(path string) error) error {
-	if _, err := os.Stat(dir); err != nil {
+// walkFiles calls fn for every file under dir, in name order, folder by
+// folder. It skips the files whose names start with a dot. A missing dir has
+// no files.
+func walkFiles(files source.Files, dir string, fn func(path string) error) error {
+	if !files.Exists(dir) {
 		return nil
 	}
-	return filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
+	entries, err := files.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		path := filepath.Join(dir, e.Name())
+		switch {
+		case e.IsDir():
+			if err := walkFiles(files, path, fn); err != nil {
+				return err
+			}
+		case !strings.HasPrefix(e.Name(), "."):
+			if err := fn(path); err != nil {
+				return err
+			}
 		}
-		if d.IsDir() || strings.HasPrefix(d.Name(), ".") {
-			return nil
-		}
-		return fn(path)
-	})
+	}
+	return nil
 }
 
 func addDefinition(st *state, pkg *lang.Package, e source.Entry, path string) {
@@ -349,9 +359,9 @@ func define(st *state, pkg *lang.Package, name string, d lang.Definition) {
 	pkg.Defs[name] = d
 }
 
-func findPackage(dirs []string, name string) (string, bool) {
+func findPackage(files source.Files, dirs []string, name string) (string, bool) {
 	for _, dir := range dirs {
-		entries, err := os.ReadDir(dir)
+		entries, err := files.ReadDir(dir)
 		if err != nil {
 			continue
 		}
@@ -360,11 +370,11 @@ func findPackage(dirs []string, name string) (string, bool) {
 				continue
 			}
 			candidate := filepath.Join(dir, e.Name())
-			path, ok := manifestPath(candidate)
+			path, ok := manifestPath(files, candidate)
 			if !ok {
 				continue
 			}
-			data, err := os.ReadFile(path)
+			data, err := files.ReadFile(path)
 			if err != nil {
 				continue
 			}
@@ -379,7 +389,7 @@ func findPackage(dirs []string, name string) (string, bool) {
 
 // Scope resolves a file's import block into the names the file may use: its
 // own definitions, and what it imports.
-func Scope(pkgs map[string]lang.Package, pkg lang.Package, f source.File) (map[string]lang.Ref, []diag.Diagnostic) {
+func Scope(files source.Files, pkgs map[string]lang.Package, pkg lang.Package, f source.File) (map[string]lang.Ref, []diag.Diagnostic) {
 	scope := map[string]lang.Ref{
 		lang.IdentityKind.Name: {Sort: lang.SortKind, Q: lang.IdentityKind},
 	}
@@ -390,7 +400,7 @@ func Scope(pkgs map[string]lang.Package, pkg lang.Package, f source.File) (map[s
 		}
 	}
 	for _, imp := range f.Imports {
-		target, file, ok := importSource(pkgs, pkg, f.Path, imp, &ds)
+		target, file, ok := importSource(files, pkgs, pkg, f.Path, imp, &ds)
 		if !ok {
 			continue
 		}
@@ -420,7 +430,7 @@ func Scope(pkgs map[string]lang.Package, pkg lang.Package, f source.File) (map[s
 	return scope, ds
 }
 
-func importSource(pkgs map[string]lang.Package, pkg lang.Package, path string, imp source.Import, ds *[]diag.Diagnostic) (lang.Package, string, bool) {
+func importSource(files source.Files, pkgs map[string]lang.Package, pkg lang.Package, path string, imp source.Import, ds *[]diag.Diagnostic) (lang.Package, string, bool) {
 	switch {
 	case strings.HasPrefix(imp.From, "file:"):
 		rel := strings.TrimPrefix(imp.From, "file:")
@@ -429,7 +439,7 @@ func importSource(pkgs map[string]lang.Package, pkg lang.Package, path string, i
 			*ds = append(*ds, diag.New(imp.Pos, "%s is outside package %s; import from another package with pkg: (FL10)", imp.From, pkg.Name))
 			return lang.Package{}, "", false
 		}
-		if _, err := os.Stat(target); err != nil {
+		if !files.Exists(target) {
 			*ds = append(*ds, diag.New(imp.Pos, "%s does not exist (FL10)", imp.From))
 			return lang.Package{}, "", false
 		}

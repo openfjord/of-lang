@@ -21,7 +21,7 @@ import (
 // reject, which are left out.
 func exampleFacts(p prepared, path string) (g engine.Graph, rejected []string, ds []diag.Diagnostic, err error) {
 	if path != "" {
-		f, ds, err := facts.Read(p.loaded, path)
+		f, ds, err := facts.Read(p.files, p.loaded, path)
 		if err != nil || len(ds) > 0 {
 			return g, nil, ds, err
 		}
@@ -29,7 +29,7 @@ func exampleFacts(p prepared, path string) (g engine.Graph, rejected []string, d
 	}
 	all := engine.NewGraph()
 	for _, file := range p.loaded.World.Packages[p.loaded.World.Root].Examples {
-		f, fds, err := facts.Read(p.loaded, file)
+		f, fds, err := facts.Read(p.files, p.loaded, file)
 		if err != nil {
 			return g, nil, nil, err
 		}
@@ -61,7 +61,7 @@ func notFound(p prepared, id, path string, rejected []string) error {
 		return fmt.Errorf("%s is not a fact in %s", id, path)
 	}
 	for _, file := range rejected {
-		f, _, err := facts.Read(p.loaded, file)
+		f, _, err := facts.Read(p.files, p.loaded, file)
 		if err == nil && engine.HasNode(f.Graph, id) {
 			rel := relPath(file)
 			return fmt.Errorf("%s is only in %s, which the rules reject; use --facts %s", id, rel, rel)

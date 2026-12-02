@@ -9,7 +9,6 @@ package check
 
 import (
 	"cmp"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -37,7 +36,7 @@ var (
 func LowerCamel(s string) bool { return lowerCamel.MatchString(s) }
 
 // World checks every definition of the root package.
-func World(w lang.World) []diag.Diagnostic {
+func World(files source.Files, w lang.World) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	root := w.Root
 	pkg := w.Packages[root]
@@ -76,16 +75,16 @@ func World(w lang.World) []diag.Diagnostic {
 	ds = append(ds, checkTags(w)...)
 	ds = append(ds, checkExports(w, pkg)...)
 	for _, doc := range pkg.Docs {
-		ds = append(ds, checkDoc(doc)...)
+		ds = append(ds, checkDoc(files, doc)...)
 	}
-	ds = append(ds, checkDocDefinitions(w, pkg)...)
+	ds = append(ds, checkDocDefinitions(files, w, pkg)...)
 	return diag.Sorted(ds)
 }
 
 // checkDocDefinitions reports a Doc with a name that is not UpperCamelCase,
 // two Docs with the same file, and a doc that no Doc names and no other doc
 // refers to.
-func checkDocDefinitions(w lang.World, pkg lang.Package) []diag.Diagnostic {
+func checkDocDefinitions(files source.Files, w lang.World, pkg lang.Package) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	named := map[string]lang.QName{}
 	for _, d := range sorted(w.Docs, func(d lang.Doc) diag.Pos { return d.Pos }) {
@@ -106,7 +105,7 @@ func checkDocDefinitions(w lang.World, pkg lang.Package) []diag.Diagnostic {
 	}
 	referred := map[string]bool{}
 	for _, doc := range pkg.Docs {
-		for _, target := range docTargets(doc) {
+		for _, target := range docTargets(files, doc) {
 			if target != doc {
 				referred[target] = true
 			}
@@ -121,8 +120,8 @@ func checkDocDefinitions(w lang.World, pkg lang.Package) []diag.Diagnostic {
 }
 
 // docTargets lists the files that a doc's links and embeds point at.
-func docTargets(path string) []string {
-	data, err := os.ReadFile(path)
+func docTargets(files source.Files, path string) []string {
+	data, err := files.ReadFile(path)
 	if err != nil {
 		return nil
 	}
@@ -395,8 +394,8 @@ func checkExports(w lang.World, pkg lang.Package) []diag.Diagnostic {
 
 // checkDoc reports links and embeds in a doc that point at a missing file,
 // or at a name its file does not define.
-func checkDoc(path string) []diag.Diagnostic {
-	data, err := os.ReadFile(path)
+func checkDoc(files source.Files, path string) []diag.Diagnostic {
+	data, err := files.ReadFile(path)
 	if err != nil {
 		return []diag.Diagnostic{diag.New(diag.Pos{File: path}, "cannot read: %v", err)}
 	}
@@ -410,14 +409,14 @@ func checkDoc(path string) []diag.Diagnostic {
 			pos := diag.Pos{File: path, Line: i + 1, Column: m[2] + 1}
 			file, name, _ := strings.Cut(target, "#")
 			full := filepath.Join(filepath.Dir(path), file)
-			if _, err := os.Stat(full); err != nil {
+			if !files.Exists(full) {
 				ds = append(ds, diag.New(pos, "%s does not exist (DC2)", file))
 				continue
 			}
 			if _, ok := source.FormOf(file); !ok || name == "" {
 				continue
 			}
-			if !definesName(full, name) {
+			if !definesName(files, full, name) {
 				ds = append(ds, diag.New(pos, "%s has no statement %s (DC2)", file, name))
 			}
 		}
@@ -425,8 +424,8 @@ func checkDoc(path string) []diag.Diagnostic {
 	return ds
 }
 
-func definesName(path, name string) bool {
-	data, err := os.ReadFile(path)
+func definesName(files source.Files, path, name string) bool {
+	data, err := files.ReadFile(path)
 	if err != nil {
 		return false
 	}

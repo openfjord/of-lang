@@ -63,7 +63,7 @@ func defaultAuthor() string {
 // initPackage makes a package in the current folder: it asks for the name, the
 // version, the authors and the RDF namespace, writes package.yaml, and makes
 // defs/, examples/ and tests/. With yes, it takes each default.
-func initPackage(r reporter, in io.Reader, yes bool) (int, error) {
+func initPackage(r reporter, in io.Reader, opts load.Options, yes bool) (int, error) {
 	dir, err := os.Getwd()
 	if err != nil {
 		return exitBroken, fmt.Errorf("find the current folder: %w", err)
@@ -101,7 +101,7 @@ func initPackage(r reporter, in io.Reader, yes bool) (int, error) {
 	if err := writePackage(dir, qs); err != nil {
 		return exitBroken, err
 	}
-	_, ds, err := checkVersion(load.Options{}, dir, source.WithChange)
+	_, ds, err := checkVersion(opts, dir, source.WithChange)
 	if err != nil {
 		return exitBroken, err
 	}

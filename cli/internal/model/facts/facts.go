@@ -73,12 +73,12 @@ func under(dir, path string) bool {
 // version of a pending change. A file in tests/ holds tests;
 // any other file holds facts. The error is for a file that cannot be read at
 // all.
-func Read(l load.Loaded, path string) (File, []diag.Diagnostic, error) {
-	path, err := filepath.Abs(path)
+func Read(files source.Files, l load.Loaded, path string) (File, []diag.Diagnostic, error) {
+	path, err := files.Abs(path)
 	if err != nil {
 		return File{}, nil, fmt.Errorf("resolve %s: %w", path, err)
 	}
-	raw, ds, err := source.ReadFile(path)
+	raw, ds, err := source.ReadFile(files, path)
 	if err != nil {
 		return File{}, nil, err
 	}
@@ -87,7 +87,7 @@ func Read(l load.Loaded, path string) (File, []diag.Diagnostic, error) {
 	sf, sds := source.Select(raw, l.Version)
 	ds = append(ds, sds...)
 	pkg := l.World.Packages[l.World.Root]
-	scope, sds := load.Scope(l.World.Packages, pkg, sf)
+	scope, sds := load.Scope(files, l.World.Packages, pkg, sf)
 	ds = append(ds, sds...)
 	out := File{Path: path, Scope: scope, Graph: engine.NewGraph(), Unused: unused}
 	inTests := InTests(pkg, path)

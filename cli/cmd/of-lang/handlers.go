@@ -45,7 +45,7 @@ func routes(c *cli) map[string]handler {
 
 // handlePkgInit makes a package in the current folder.
 func handlePkgInit(e env, c pkgInitCmd) (int, error) {
-	return initPackage(e.r, e.in, c.Yes)
+	return initPackage(e.r, e.in, e.opts, c.Yes)
 }
 
 // handlePkgInfo tells about the package of the current folder.

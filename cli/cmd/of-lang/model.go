@@ -30,7 +30,7 @@ func explainTerms(r reporter, opts load.Options, c explainCmd) (int, error) {
 	if err != nil || code != exitOK {
 		return code, err
 	}
-	m := modelView{l: p.loaded, w: p.loaded.World, r: r}
+	m := modelView{files: p.files, l: p.loaded, w: p.loaded.World, r: r}
 	switch names := c.Names; {
 	case c.Rules:
 		return exitOK, m.rules()
@@ -55,7 +55,7 @@ func packageInfo(r reporter, opts load.Options) (int, error) {
 	if err != nil || code != exitOK {
 		return code, err
 	}
-	m := modelView{l: p.loaded, w: p.loaded.World, r: r}
+	m := modelView{files: p.files, l: p.loaded, w: p.loaded.World, r: r}
 	return m.packageInfo()
 }
 
@@ -75,9 +75,10 @@ func explainForm(c explainCmd) error {
 }
 
 type modelView struct {
-	l load.Loaded
-	w lang.World
-	r reporter
+	files source.Files
+	l     load.Loaded
+	w     lang.World
+	r     reporter
 }
 
 func (m modelView) root() lang.Package { return m.w.Packages[m.w.Root] }
@@ -814,7 +815,7 @@ func (m modelView) uses(pkg string) ([]string, error) {
 	for _, path := range slices.Concat(root.Files, root.Examples, root.Tests) {
 		f, ok := m.l.Files[path]
 		if !ok {
-			read, _, err := source.ReadFile(path)
+			read, _, err := source.ReadFile(m.files, path)
 			if err != nil {
 				return nil, err
 			}
