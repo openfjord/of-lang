@@ -6,11 +6,11 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/openfjord/of-lang/cli/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/engine"
-	"github.com/openfjord/of-lang/cli/internal/model"
-	"github.com/openfjord/of-lang/cli/internal/value"
-	"github.com/openfjord/of-lang/cli/internal/world"
+	"github.com/openfjord/of-lang/cli/internal/model/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/value"
+	"github.com/openfjord/of-lang/cli/internal/model/world"
 )
 
 // use counts where a variable occurs outside its kind item.
@@ -22,9 +22,9 @@ type use struct {
 
 // stmt holds what checking one statement has found so far.
 type stmt struct {
-	w     model.World
-	st    model.Statement
-	rules model.Rules
+	w     lang.World
+	st    lang.Statement
+	rules lang.Rules
 	// declared holds every variable of the statement, in any block.
 	declared map[string]*use
 	ds       []diag.Diagnostic
@@ -36,9 +36,9 @@ func (c *stmt) add(pos diag.Pos, rule, format string, args ...any) {
 
 // Statement checks a rule, or a pattern of a test. expect lists the
 // variables that the rows of a pattern give, which count as uses.
-func Statement(w model.World, st model.Statement, expect []string) []diag.Diagnostic {
-	c := &stmt{w: w, st: st, rules: model.RulesFor(st.Type), declared: map[string]*use{}}
-	if st.Type != model.RuleMatches && !lowerCamel.MatchString(st.Q.Name) {
+func Statement(w lang.World, st lang.Statement, expect []string) []diag.Diagnostic {
+	c := &stmt{w: w, st: st, rules: lang.RulesFor(st.Type), declared: map[string]*use{}}
+	if st.Type != lang.RuleMatches && !lowerCamel.MatchString(st.Q.Name) {
 		c.add(st.Pos, "FL7", "%s must be lowerCamelCase", st.Q.Name)
 	}
 	env := c.block(st.Match, nil)
@@ -80,7 +80,7 @@ func Statement(w model.World, st model.Statement, expect []string) []diag.Diagno
 }
 
 // lookup finds the kind of a variable in scope, and counts the use.
-func (c *stmt) lookup(pos diag.Pos, v string, env map[string]model.QName, rule string) (model.QName, bool) {
+func (c *stmt) lookup(pos diag.Pos, v string, env map[string]lang.QName, rule string) (lang.QName, bool) {
 	kind, ok := env[v]
 	switch {
 	case ok:
@@ -91,15 +91,15 @@ func (c *stmt) lookup(pos diag.Pos, v string, env map[string]model.QName, rule s
 	default:
 		c.add(pos, rule, "%s has no kind item", v)
 	}
-	return model.QName{}, false
+	return lang.QName{}, false
 }
 
 // block checks a match and its filter, and returns the variables in scope
 // inside it: the enclosing ones and its own.
-func (c *stmt) block(b model.Block, outer map[string]model.QName) map[string]model.QName {
+func (c *stmt) block(b lang.Block, outer map[string]lang.QName) map[string]lang.QName {
 	env := maps.Clone(outer)
 	if env == nil {
-		env = map[string]model.QName{}
+		env = map[string]lang.QName{}
 	}
 	for _, ki := range b.Kinds {
 		if c.declared[ki.Var] != nil {
@@ -112,9 +112,9 @@ func (c *stmt) block(b model.Block, outer map[string]model.QName) map[string]mod
 		env[ki.Var] = ki.Kind
 	}
 	for _, li := range b.Links {
-		var want [2]model.QName
+		var want [2]lang.QName
 		want[0], want[1] = world.LinkEnds(c.w, li.Link, li.Inverted)
-		for i, e := range []model.End{li.From, li.To} {
+		for i, e := range []lang.End{li.From, li.To} {
 			if e.ID != "" {
 				// The id of a fact; the tool finds it in the facts of the test.
 				continue
@@ -142,18 +142,18 @@ func (c *stmt) block(b model.Block, outer map[string]model.QName) map[string]mod
 	return env
 }
 
-func (c *stmt) conditions(conds []model.Condition, env map[string]model.QName) {
+func (c *stmt) conditions(conds []lang.Condition, env map[string]lang.QName) {
 	for _, cond := range conds {
 		c.condition(cond, env)
 	}
 }
 
-func (c *stmt) condition(cond model.Condition, env map[string]model.QName) {
+func (c *stmt) condition(cond lang.Condition, env map[string]lang.QName) {
 	switch cond.Type {
-	case model.CondAnyOf:
+	case lang.CondAnyOf:
 		c.conditions(cond.Any, env)
 		return
-	case model.CondAtLeastOne, model.CondNone, model.CondCount:
+	case lang.CondAtLeastOne, lang.CondNone, lang.CondCount:
 		c.block(*cond.Block, env)
 		return
 	default:
@@ -163,8 +163,8 @@ func (c *stmt) condition(cond model.Condition, env map[string]model.QName) {
 	if !ok {
 		return
 	}
-	var schema *model.Schema
-	var choices []model.Schema
+	var schema *lang.Schema
+	var choices []lang.Schema
 	if cond.Field != "" {
 		f, _, ok := world.Field(c.w, kind, cond.Field)
 		if !ok {
@@ -183,7 +183,7 @@ func (c *stmt) condition(cond model.Condition, env map[string]model.QName) {
 		}
 		schema = &s
 	}
-	if cond.Type != model.CondCompare {
+	if cond.Type != lang.CondCompare {
 		return
 	}
 	c.compared(cond, kind, schema, choices, env)
@@ -192,7 +192,7 @@ func (c *stmt) condition(cond model.Condition, env map[string]model.QName) {
 // allowed tells why a schema does not allow a value. A part that several
 // choices of a oneOf define allows each value that one of those choices
 // allows.
-func (c *stmt) allowed(schema model.Schema, choices []model.Schema, v model.Value) []string {
+func (c *stmt) allowed(schema lang.Schema, choices []lang.Schema, v lang.Value) []string {
 	if len(choices) < 2 {
 		return value.Validate(c.w, schema, v)
 	}
@@ -206,7 +206,7 @@ func (c *stmt) allowed(schema model.Schema, choices []model.Schema, v model.Valu
 
 // compared checks what a comparison compares with. choices holds each schema
 // that the part can have, when the condition names a part.
-func (c *stmt) compared(cond model.Condition, kind model.QName, schema *model.Schema, choices []model.Schema, env map[string]model.QName) {
+func (c *stmt) compared(cond lang.Condition, kind lang.QName, schema *lang.Schema, choices []lang.Schema, env map[string]lang.QName) {
 	than := cond.Than
 	literals := than.Values
 	if than.Value != nil {
@@ -218,7 +218,7 @@ func (c *stmt) compared(cond model.Condition, kind model.QName, schema *model.Sc
 			for _, msg := range c.allowed(*schema, choices, v) {
 				c.add(than.Pos, c.rules.Types, "%s does not allow %s: %s", cond.Field, value.Format(v), msg)
 			}
-		case v.Kind != model.ValueString:
+		case v.Kind != lang.ValueString:
 			c.add(than.Pos, c.rules.Types, "%s without a field is compared by its id, so the value must be the id of a fact, not %s", cond.Node, value.Format(v))
 		}
 	}
@@ -229,7 +229,7 @@ func (c *stmt) compared(cond model.Condition, kind model.QName, schema *model.Sc
 	if !ok {
 		return
 	}
-	var other *model.Schema
+	var other *lang.Schema
 	if than.Field != "" {
 		f, _, ok := world.Field(c.w, otherKind, than.Field)
 		if !ok {
@@ -254,8 +254,8 @@ func (c *stmt) compared(cond model.Condition, kind model.QName, schema *model.Sc
 	}
 }
 
-func (c *stmt) derivation(d model.Derivation, env map[string]model.QName) {
-	kindOf := func(v string) (model.QName, bool) {
+func (c *stmt) derivation(d lang.Derivation, env map[string]lang.QName) {
+	kindOf := func(v string) (lang.QName, bool) {
 		k, ok := env[v]
 		switch {
 		case ok:
@@ -266,10 +266,10 @@ func (c *stmt) derivation(d model.Derivation, env map[string]model.QName) {
 		default:
 			c.add(d.Pos, "DV5", "%s has no kind item", v)
 		}
-		return model.QName{}, false
+		return lang.QName{}, false
 	}
 	switch d.Type {
-	case model.DeriveLink:
+	case lang.DeriveLink:
 		from, okF := kindOf(d.From)
 		to, okT := kindOf(d.To)
 		if d.Link.Pkg != c.st.Q.Pkg {
@@ -282,9 +282,9 @@ func (c *stmt) derivation(d model.Derivation, env map[string]model.QName) {
 		if !world.IsA(c.w, from, wantFrom) || !world.IsA(c.w, to, wantTo) {
 			c.add(d.Pos, "DV13", "%s joins a %s to a %s, not a %s to a %s", d.Name, wantFrom.Name, wantTo.Name, from.Name, to.Name)
 		}
-	case model.DeriveKind:
+	case lang.DeriveKind:
 		kind, ok := kindOf(d.Node)
-		if d.Kind == model.IdentityKind {
+		if d.Kind == lang.IdentityKind {
 			c.add(d.Pos, "ID3", "becomes names Identity; a derivative names a kind that extends it")
 			return
 		}
@@ -298,7 +298,7 @@ func (c *stmt) derivation(d model.Derivation, env map[string]model.QName) {
 		if ok && (d.Kind == kind || !slices.Contains(world.Ancestors(c.w, d.Kind), kind)) {
 			c.add(d.Pos, "DV13", "%s does not extend %s, the kind of %s", d.Kind.Name, kind.Name, d.Node)
 		}
-	case model.DeriveField:
+	case lang.DeriveField:
 		kind, ok := kindOf(d.Node)
 		if !ok {
 			return
@@ -340,24 +340,24 @@ func (c *stmt) derivation(d model.Derivation, env map[string]model.QName) {
 
 // checkFieldWriters reports two derivatives that can give different values
 // to the same field of the same kind.
-func checkFieldWriters(w model.World) []diag.Diagnostic {
+func checkFieldWriters(w lang.World) []diag.Diagnostic {
 	type writer struct {
-		deriv model.QName
-		value *model.Value
+		deriv lang.QName
+		value *lang.Value
 	}
 	writers := map[string][]writer{}
 	var ds []diag.Diagnostic
 	for _, q := range w.Order {
 		st := w.Statements[q]
-		if st.Type != model.RuleDerivative || q.Pkg != w.Root {
+		if st.Type != lang.RuleDerivative || q.Pkg != w.Root {
 			continue
 		}
-		env := map[string]model.QName{}
+		env := map[string]lang.QName{}
 		for _, ki := range st.Match.Kinds {
 			env[ki.Var] = ki.Kind
 		}
 		for _, d := range st.Derive {
-			if d.Type != model.DeriveField {
+			if d.Type != lang.DeriveField {
 				continue
 			}
 			_, owner, ok := world.Field(w, env[d.Node], d.Field)

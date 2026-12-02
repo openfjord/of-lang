@@ -11,14 +11,14 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/openfjord/of-lang/cli/internal/check"
-	"github.com/openfjord/of-lang/cli/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/engine"
-	"github.com/openfjord/of-lang/cli/internal/facts"
-	"github.com/openfjord/of-lang/cli/internal/load"
-	"github.com/openfjord/of-lang/cli/internal/model"
-	"github.com/openfjord/of-lang/cli/internal/source"
-	"github.com/openfjord/of-lang/cli/internal/world"
+	"github.com/openfjord/of-lang/cli/internal/model/check"
+	"github.com/openfjord/of-lang/cli/internal/model/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/facts"
+	"github.com/openfjord/of-lang/cli/internal/model/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/load"
+	"github.com/openfjord/of-lang/cli/internal/model/source"
+	"github.com/openfjord/of-lang/cli/internal/model/world"
 )
 
 // Outcome is the result of one test.
@@ -40,7 +40,7 @@ type Outcome struct {
 	// Matches counts the patterns under matches.
 	Matches int `json:"-"`
 	// Patterns holds the patterns under matches.
-	Patterns []model.Statement `json:"-"`
+	Patterns []lang.Statement `json:"-"`
 	// Facts holds the facts of a test.
 	Facts *engine.Graph `json:"-"`
 }
@@ -50,7 +50,7 @@ func Passed(o Outcome) bool { return len(o.Failures) == 0 }
 
 // Run runs every test file of the root package. Diagnostics are problems in
 // the test files themselves.
-func Run(l load.Loaded, strata [][]model.QName) ([]Outcome, []diag.Diagnostic, error) {
+func Run(l load.Loaded, strata [][]lang.QName) ([]Outcome, []diag.Diagnostic, error) {
 	var outcomes []Outcome
 	var ds []diag.Diagnostic
 	for _, path := range l.World.Packages[l.World.Root].Tests {
@@ -76,9 +76,9 @@ func Run(l load.Loaded, strata [][]model.QName) ([]Outcome, []diag.Diagnostic, e
 	return outcomes, diag.Sorted(ds), nil
 }
 
-func runTest(w model.World, f facts.File, t facts.Test, res engine.Result, ds *[]diag.Diagnostic) Outcome {
+func runTest(w lang.World, f facts.File, t facts.Test, res engine.Result, ds *[]diag.Diagnostic) Outcome {
 	e := t.Entry
-	o := Outcome{Name: e.Name, Sort: string(model.SortTest), File: f.Path, Failures: []string{}, Facts: &t.Graph}
+	o := Outcome{Name: e.Name, Sort: string(lang.SortTest), File: f.Path, Failures: []string{}, Facts: &t.Graph}
 	m, ok := source.AsMap(f.Path, e.Node, ds)
 	if !ok {
 		return o
@@ -174,7 +174,7 @@ func runTest(w model.World, f facts.File, t facts.Test, res engine.Result, ds *[
 // runMatches runs each pattern under matches on the facts of a test, after
 // its derivatives, and compares the rows that it finds with the rows under
 // are. It returns the number of patterns.
-func runMatches(w model.World, f facts.File, t facts.Test, p source.Pair, g engine.Graph, o *Outcome, ds *[]diag.Diagnostic) int {
+func runMatches(w lang.World, f facts.File, t facts.Test, p source.Pair, g engine.Graph, o *Outcome, ds *[]diag.Diagnostic) int {
 	if p.Value.Kind != yaml.SequenceNode {
 		*ds = append(*ds, diag.New(p.Pos, "matches is a list of patterns, each with match and are (TS21)"))
 		return 0
@@ -185,7 +185,7 @@ func runMatches(w model.World, f facts.File, t facts.Test, p source.Pair, g engi
 		if !ok {
 			continue
 		}
-		st := load.Statement(model.QName{Pkg: w.Root, Name: t.Entry.Name}, model.RuleMatches, f.Path, m, f.Scope, ds)
+		st := load.Statement(lang.QName{Pkg: w.Root, Name: t.Entry.Name}, lang.RuleMatches, f.Path, m, f.Scope, ds)
 		o.Patterns = append(o.Patterns, st)
 		vars := engine.BlockVars(st.Match)
 		*ds = append(*ds, check.Statement(w, st, vars)...)
@@ -274,7 +274,7 @@ func expectedRows(f facts.File, p source.Pair, vars []string, ds *[]diag.Diagnos
 // Rows returns the distinct rows that a pattern finds in a set of facts,
 // sorted, each as rowText writes it. A match that its unless holds for is
 // left out.
-func Rows(w model.World, g engine.Graph, st model.Statement, vars []string) []string {
+func Rows(w lang.World, g engine.Graph, st lang.Statement, vars []string) []string {
 	var out []string
 	for _, env := range engine.Rows(w, g, st) {
 		if r := rowText(env, vars); !slices.Contains(out, r) {
@@ -297,7 +297,7 @@ func rowText(ids map[string]string, vars []string) string {
 
 // rejections reads the items under rejected: the name of a constraint rule, or a
 // kind and a link for a count that the kind states.
-func rejections(w model.World, f facts.File, p source.Pair, ds *[]diag.Diagnostic) []string {
+func rejections(w lang.World, f facts.File, p source.Pair, ds *[]diag.Diagnostic) []string {
 	if p.Value.Kind != yaml.SequenceNode {
 		*ds = append(*ds, diag.New(p.Pos, "rejected is a list of constraints and counts (TS18)"))
 		return nil
@@ -306,11 +306,11 @@ func rejections(w model.World, f facts.File, p source.Pair, ds *[]diag.Diagnosti
 	for _, item := range p.Value.Content {
 		pos := source.PosOf(f.Path, item)
 		if item.Kind == yaml.ScalarNode {
-			ref, ok := load.Resolve(f.Scope, item.Value, model.SortRule, pos, "TS3", ds)
+			ref, ok := load.Resolve(f.Scope, item.Value, lang.SortRule, pos, "TS3", ds)
 			if !ok {
 				continue
 			}
-			if st, decoded := w.Statements[ref.Q]; decoded && st.Type != model.RuleConstraint {
+			if st, decoded := w.Statements[ref.Q]; decoded && st.Type != lang.RuleConstraint {
 				*ds = append(*ds, diag.New(pos, "%s is a %s rule; rejected names constraint rules and counts (TS3)", item.Value, st.Type))
 				continue
 			}
@@ -333,12 +333,12 @@ func rejections(w model.World, f facts.File, p source.Pair, ds *[]diag.Diagnosti
 			*ds = append(*ds, diag.New(pos, "a count under rejected has kind and link (TS18)"))
 			continue
 		}
-		k, ok1 := load.Resolve(f.Scope, kn, model.SortKind, pos, "TS3", ds)
-		l, ok2 := load.Resolve(f.Scope, ln, model.SortLink, pos, "TS3", ds)
+		k, ok1 := load.Resolve(f.Scope, kn, lang.SortKind, pos, "TS3", ds)
+		l, ok2 := load.Resolve(f.Scope, ln, lang.SortLink, pos, "TS3", ds)
 		if !ok1 || !ok2 {
 			continue
 		}
-		i := slices.IndexFunc(w.Kinds[k.Q].Links, func(c model.LinkCount) bool { return c.Link == l.Q && c.Inverted == l.Inverted })
+		i := slices.IndexFunc(w.Kinds[k.Q].Links, func(c lang.LinkCount) bool { return c.Link == l.Q && c.Inverted == l.Inverted })
 		if i < 0 {
 			*ds = append(*ds, diag.New(pos, "%s states no count for %s (TS18)", kn, ln))
 			continue
@@ -351,14 +351,14 @@ func rejections(w model.World, f facts.File, p source.Pair, ds *[]diag.Diagnosti
 // idRejection reads a wrong id under rejected: a kind with id: true, and no
 // other key (TS22). The kind must have an id form, its own or one that it
 // gets from a kind that it extends.
-func idRejection(w model.World, f facts.File, m source.Map, pos diag.Pos, ds *[]diag.Diagnostic) (string, bool) {
+func idRejection(w lang.World, f facts.File, m source.Map, pos diag.Pos, ds *[]diag.Diagnostic) (string, bool) {
 	kn, okK := source.GetScalar(m, "kind", ds)
 	idText, okI := source.GetScalar(m, "id", ds)
 	if !okK || !okI || idText != "true" || len(m.Pairs) != 2 {
 		*ds = append(*ds, diag.New(pos, "a wrong id under rejected has kind and id: true (TS22)"))
 		return "", false
 	}
-	k, ok := load.Resolve(f.Scope, kn, model.SortKind, pos, "TS3", ds)
+	k, ok := load.Resolve(f.Scope, kn, lang.SortKind, pos, "TS3", ds)
 	if !ok {
 		return "", false
 	}
@@ -384,7 +384,7 @@ func (x expectation) holds(g engine.Graph) bool {
 	return x.term()
 }
 
-func expected(w model.World, f facts.File, n *yaml.Node, noFacts bool, ds *[]diag.Diagnostic) []expectation {
+func expected(w lang.World, f facts.File, n *yaml.Node, noFacts bool, ds *[]diag.Diagnostic) []expectation {
 	if n.Kind != yaml.SequenceNode {
 		*ds = append(*ds, diag.New(source.PosOf(f.Path, n), "expected a list of facts and terms (TS15)"))
 		return nil
@@ -410,7 +410,7 @@ func expected(w model.World, f facts.File, n *yaml.Node, noFacts bool, ds *[]dia
 
 // expectationOf reads one item by the keys it has, and says whether it is a
 // fact rather than a term.
-func expectationOf(w model.World, f facts.File, m source.Map, ds *[]diag.Diagnostic) (expectation, bool, bool) {
+func expectationOf(w lang.World, f facts.File, m source.Map, ds *[]diag.Diagnostic) (expectation, bool, bool) {
 	keys := make([]string, 0, len(m.Pairs))
 	for _, p := range m.Pairs {
 		keys = append(keys, p.Key)
@@ -421,12 +421,12 @@ func expectationOf(w model.World, f facts.File, m source.Map, ds *[]diag.Diagnos
 		s, _ := source.GetScalar(m, key, ds)
 		return s
 	}
-	ref := func(key string, sort model.Sort) (model.Ref, bool) {
+	ref := func(key string, sort lang.Sort) (lang.Ref, bool) {
 		return load.Resolve(f.Scope, text(key), sort, m.Pos, "TS3", ds)
 	}
 	switch shape {
 	case "from,link,to":
-		l, ok := ref("link", model.SortLink)
+		l, ok := ref("link", lang.SortLink)
 		if !ok {
 			return expectation{}, true, false
 		}
@@ -436,7 +436,7 @@ func expectationOf(w model.World, f facts.File, m source.Map, ds *[]diag.Diagnos
 		}
 		return factExpectation(w, engine.LinkFact(from, l.Q, to)), true, true
 	case "becomes,node":
-		k, ok := ref("becomes", model.SortKind)
+		k, ok := ref("becomes", lang.SortKind)
 		if !ok {
 			return expectation{}, true, false
 		}
@@ -462,8 +462,8 @@ func expectationOf(w model.World, f facts.File, m source.Map, ds *[]diag.Diagnos
 		if shape == "kind,never is" {
 			key = "never is"
 		}
-		a, ok1 := ref("kind", model.SortKind)
-		b, ok2 := ref(key, model.SortKind)
+		a, ok1 := ref("kind", lang.SortKind)
+		b, ok2 := ref(key, lang.SortKind)
 		if !ok1 || !ok2 {
 			return expectation{}, false, false
 		}
@@ -473,8 +473,8 @@ func expectationOf(w model.World, f facts.File, m source.Map, ds *[]diag.Diagnos
 		}
 		return expectation{term: term, text: a.Q.Name + " " + key + " " + b.Q.Name}, false, true
 	case "can have,kind":
-		k, ok1 := ref("kind", model.SortKind)
-		l, ok2 := ref("can have", model.SortLink)
+		k, ok1 := ref("kind", lang.SortKind)
+		l, ok2 := ref("can have", lang.SortLink)
 		if !ok1 || !ok2 {
 			return expectation{}, false, false
 		}
@@ -485,8 +485,8 @@ func expectationOf(w model.World, f facts.File, m source.Map, ds *[]diag.Diagnos
 		return expectation{term: term, text: k.Q.Name + " can have " + text("can have")}, false, true
 	case "implies,link", "inverse of,link":
 		key := strings.TrimSuffix(shape, ",link")
-		a, ok1 := ref("link", model.SortLink)
-		b, ok2 := ref(key, model.SortLink)
+		a, ok1 := ref("link", lang.SortLink)
+		b, ok2 := ref(key, lang.SortLink)
 		if !ok1 || !ok2 {
 			return expectation{}, false, false
 		}
@@ -498,7 +498,7 @@ func expectationOf(w model.World, f facts.File, m source.Map, ds *[]diag.Diagnos
 		}
 		return expectation{term: term, text: text("link") + " " + key + " " + text(key)}, false, true
 	case "chains,link":
-		l, ok := ref("link", model.SortLink)
+		l, ok := ref("link", lang.SortLink)
 		if !ok {
 			return expectation{}, false, false
 		}
@@ -515,13 +515,13 @@ func expectationOf(w model.World, f facts.File, m source.Map, ds *[]diag.Diagnos
 	}
 }
 
-func factExpectation(w model.World, f engine.Fact) expectation {
+func factExpectation(w lang.World, f engine.Fact) expectation {
 	return expectation{fact: &f, text: engine.Sentence(w, f)}
 }
 
 // neverShare says whether a union keeps two kinds apart: each is, or
 // extends, a different kind that the union lists.
-func neverShare(w model.World, a, b model.QName) bool {
+func neverShare(w lang.World, a, b lang.QName) bool {
 	if world.IsA(w, a, b) || world.IsA(w, b, a) {
 		return false
 	}
@@ -539,10 +539,10 @@ func neverShare(w model.World, a, b model.QName) bool {
 
 // endIDs returns the link ends of a block, and of its nested blocks, that
 // name a fact by its id.
-func endIDs(b model.Block) []model.End {
-	var out []model.End
+func endIDs(b lang.Block) []lang.End {
+	var out []lang.End
 	for _, li := range b.Links {
-		for _, e := range []model.End{li.From, li.To} {
+		for _, e := range []lang.End{li.From, li.To} {
 			if e.ID != "" {
 				out = append(out, e)
 			}
@@ -554,8 +554,8 @@ func endIDs(b model.Block) []model.End {
 	return out
 }
 
-func condIDs(c model.Condition) []model.End {
-	var out []model.End
+func condIDs(c lang.Condition) []lang.End {
+	var out []lang.End
 	if c.Block != nil {
 		out = append(out, endIDs(*c.Block)...)
 	}

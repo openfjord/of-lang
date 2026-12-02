@@ -18,8 +18,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/openfjord/of-lang/cli/internal/load"
-	"github.com/openfjord/of-lang/cli/internal/source"
+	"github.com/openfjord/of-lang/cli/internal/model/load"
+	"github.com/openfjord/of-lang/cli/internal/model/source"
 )
 
 // question is one thing that init asks, with the answer that Enter gives.

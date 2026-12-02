@@ -8,10 +8,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/openfjord/of-lang/cli/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model"
-	"github.com/openfjord/of-lang/cli/internal/value"
-	"github.com/openfjord/of-lang/cli/internal/world"
+	"github.com/openfjord/of-lang/cli/internal/model/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/value"
+	"github.com/openfjord/of-lang/cli/internal/model/world"
 )
 
 // MessageVar finds the variables a message quotes: {$var}, or {$var: field}.
@@ -21,7 +21,7 @@ var MessageVar = regexp.MustCompile(`\{(\$[a-z][A-Za-z0-9]*)(?:\s*:\s*([^}\s]+)\
 type Violation struct {
 	// Constraint names the constraint. For a count that a kind states, it is
 	// the kind's package with the name Kind.link, and Count is set.
-	Constraint model.QName
+	Constraint lang.QName
 	Count      *CountRef
 	Pos        diag.Pos
 	Bindings   []Binding
@@ -31,8 +31,8 @@ type Violation struct {
 
 // CountRef names a count that a kind states for a link.
 type CountRef struct {
-	Kind     model.QName
-	Link     model.QName
+	Kind     lang.QName
+	Link     lang.QName
 	Inverted bool
 }
 
@@ -49,7 +49,7 @@ type Result struct {
 // Run adds what links imply and what the derivatives derive, stratum by
 // stratum, until nothing new appears; then it checks the constraints and
 // what the kinds require.
-func Run(w model.World, strata [][]model.QName, g Graph) Result {
+func Run(w lang.World, strata [][]lang.QName, g Graph) Result {
 	var problems []diag.Diagnostic
 	builtins(w, &g)
 	for _, stratum := range strata {
@@ -71,7 +71,7 @@ func Run(w model.World, strata [][]model.QName, g Graph) Result {
 	res := Result{Graph: g}
 	for _, q := range w.Order {
 		st := w.Statements[q]
-		if st.Type == model.RuleConstraint {
+		if st.Type == lang.RuleConstraint {
 			res.Violations = append(res.Violations, violations(w, g, st)...)
 		}
 	}
@@ -86,7 +86,7 @@ func Run(w model.World, strata [][]model.QName, g Graph) Result {
 
 // builtins adds what under and chains imply, and the defaults of fields
 // that a derived kind brings, until nothing new appears.
-func builtins(w model.World, g *Graph) bool {
+func builtins(w lang.World, g *Graph) bool {
 	grew := false
 	for {
 		changed := false
@@ -123,7 +123,7 @@ func builtins(w model.World, g *Graph) bool {
 
 // AddDefaults gives a thing the default of each field of a kind that it has
 // no value for.
-func AddDefaults(w model.World, g *Graph, id string, kind model.QName, r Reason) bool {
+func AddDefaults(w lang.World, g *Graph, id string, kind lang.QName, r Reason) bool {
 	added := false
 	for _, f := range world.Fields(w, kind) {
 		if f.Schema.Default == nil {
@@ -139,7 +139,7 @@ func AddDefaults(w model.World, g *Graph, id string, kind model.QName, r Reason)
 	return added
 }
 
-func applyDerivative(w model.World, g *Graph, st model.Statement) (bool, []diag.Diagnostic) {
+func applyDerivative(w lang.World, g *Graph, st lang.Statement) (bool, []diag.Diagnostic) {
 	added := false
 	var problems []diag.Diagnostic
 	vars := BlockVars(st.Match)
@@ -171,17 +171,17 @@ func applyDerivative(w model.World, g *Graph, st model.Statement) (bool, []diag.
 	return added, problems
 }
 
-func derived(g Graph, d model.Derivation, env map[string]string) (Fact, bool) {
+func derived(g Graph, d lang.Derivation, env map[string]string) (Fact, bool) {
 	switch d.Type {
-	case model.DeriveLink:
+	case lang.DeriveLink:
 		from, to := env[d.From], env[d.To]
 		if d.Inv {
 			from, to = to, from
 		}
 		return LinkFact(from, d.Link, to), from != "" && to != ""
-	case model.DeriveKind:
+	case lang.DeriveKind:
 		return KindFact(env[d.Node], d.Kind), env[d.Node] != ""
-	case model.DeriveField:
+	case lang.DeriveField:
 		vs, _, ok := operandValues(g, env, d.SetTo)
 		if !ok || len(vs) != 1 {
 			return Fact{}, false
@@ -194,7 +194,7 @@ func derived(g Graph, d model.Derivation, env map[string]string) (Fact, bool) {
 
 // Rows returns what a pattern of a test binds to its variables: each match
 // of its match and filter, except those that its unless holds for.
-func Rows(w model.World, g Graph, st model.Statement) []map[string]string {
+func Rows(w lang.World, g Graph, st lang.Statement) []map[string]string {
 	var out []map[string]string
 	for _, m := range Find(w, g, st.Match, nil, false) {
 		if len(st.Unless) > 0 {
@@ -207,7 +207,7 @@ func Rows(w model.World, g Graph, st model.Statement) []map[string]string {
 	return out
 }
 
-func violations(w model.World, g Graph, st model.Statement) []Violation {
+func violations(w lang.World, g Graph, st lang.Statement) []Violation {
 	var out []Violation
 	vars := BlockVars(st.Match)
 	for _, m := range Find(w, g, st.Match, nil, false) {
@@ -230,10 +230,10 @@ func violations(w model.World, g Graph, st model.Statement) []Violation {
 // countViolations reports each thing that has more or fewer of a link than a
 // count of one of its kinds allows (KD17). It counts the different things at
 // the other end of the link, stated and derived together.
-func countViolations(w model.World, g Graph) []Violation {
+func countViolations(w lang.World, g Graph) []Violation {
 	var out []Violation
 	for _, id := range g.Nodes {
-		var seen []model.QName
+		var seen []lang.QName
 		for _, k := range g.Kinds[id] {
 			for _, s := range world.Supers(w, k) {
 				if slices.Contains(seen, s) {
@@ -257,7 +257,7 @@ func countViolations(w model.World, g Graph) []Violation {
 						from, to = to, from
 					}
 					v := Violation{
-						Constraint: model.QName{Pkg: s.Pkg, Name: s.Name + "." + c.Name},
+						Constraint: lang.QName{Pkg: s.Pkg, Name: s.Name + "." + c.Name},
 						Count:      &CountRef{Kind: s, Link: c.Link, Inverted: c.Inverted},
 						Pos:        c.Pos,
 						Bindings:   []Binding{{Var: "$thing", ID: id}},
@@ -308,7 +308,7 @@ func Render(g Graph, msg string, env map[string]string) string {
 
 // linkProblems reports links whose ends are not things of the kinds the link
 // joins.
-func linkProblems(w model.World, g Graph) []diag.Diagnostic {
+func linkProblems(w lang.World, g Graph) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	for _, f := range g.Order {
 		if f.Type != FactLink {
@@ -318,7 +318,7 @@ func linkProblems(w model.World, g Graph) []diag.Diagnostic {
 		link := w.Links[e.Link]
 		for _, end := range []struct {
 			id   string
-			want model.QName
+			want lang.QName
 		}{{e.From, link.From}, {e.To, link.To}} {
 			if !thingIsA(w, g, end.id, end.want) {
 				out = append(out, diag.New(g.Pos[end.id], "%s links %s to %s, but %s is not a %s (FC5)", e.Link.Name, e.From, e.To, end.id, end.want.Name))
@@ -331,7 +331,7 @@ func linkProblems(w model.World, g Graph) []diag.Diagnostic {
 // fieldProblems reports, for each thing, a field that one of its kinds
 // requires and it has no value for, and a value of a field that none of its
 // kinds lists.
-func fieldProblems(w model.World, g Graph) []diag.Diagnostic {
+func fieldProblems(w lang.World, g Graph) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	for _, id := range g.Nodes {
 		listed := map[string]bool{}
@@ -356,7 +356,7 @@ func fieldProblems(w model.World, g Graph) []diag.Diagnostic {
 }
 
 // unionProblems reports a thing that is two kinds that one union lists.
-func unionProblems(w model.World, g Graph) []diag.Diagnostic {
+func unionProblems(w lang.World, g Graph) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	for _, u := range world.Unions(w) {
 		for _, id := range g.Nodes {
@@ -375,7 +375,7 @@ func unionProblems(w model.World, g Graph) []diag.Diagnostic {
 }
 
 // Sentence renders a fact in plain words, using links' reads sentences.
-func Sentence(w model.World, f Fact) string {
+func Sentence(w lang.World, f Fact) string {
 	switch f.Type {
 	case FactLink:
 		return world.Reads(w, f.Edge.Link, f.Edge.From, f.Edge.To)

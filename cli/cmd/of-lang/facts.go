@@ -7,12 +7,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/openfjord/of-lang/cli/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/engine"
-	"github.com/openfjord/of-lang/cli/internal/facts"
-	"github.com/openfjord/of-lang/cli/internal/load"
-	"github.com/openfjord/of-lang/cli/internal/model"
-	"github.com/openfjord/of-lang/cli/internal/value"
+	"github.com/openfjord/of-lang/cli/internal/model/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/facts"
+	"github.com/openfjord/of-lang/cli/internal/model/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/load"
+	"github.com/openfjord/of-lang/cli/internal/model/value"
 )
 
 // exampleFacts returns the facts that show and why look at: one file of
@@ -97,7 +97,7 @@ type factLine struct {
 
 // aboutThing returns the facts about one thing: its kinds, its fields, and
 // its links in both directions, each in the order the run added it.
-func aboutThing(w model.World, g engine.Graph, id string) (kinds, fields, links []factLine) {
+func aboutThing(w lang.World, g engine.Graph, id string) (kinds, fields, links []factLine) {
 	for _, f := range g.Order {
 		reason := g.Reasons[engine.Key(f)].Type
 		switch {
@@ -116,7 +116,7 @@ func aboutThing(w model.World, g engine.Graph, id string) (kinds, fields, links 
 
 // inverseSentence renders a link from the side of the thing at its end: with
 // the inverse name when the link has one, or else its reads sentence.
-func inverseSentence(w model.World, f engine.Fact) string {
+func inverseSentence(w lang.World, f engine.Fact) string {
 	link := w.Links[f.Edge.Link]
 	if link.Inverse == "" {
 		return engine.Sentence(w, f)
@@ -157,7 +157,7 @@ type jsonShown struct {
 	Reason string `json:"reason"`
 }
 
-func (r reporter) show(w model.World, g engine.Graph, id string) error {
+func (r reporter) show(w lang.World, g engine.Graph, id string) error {
 	kinds, fields, links := aboutThing(w, g, id)
 	if r.json {
 		out := struct {
@@ -216,7 +216,7 @@ func whyFact(r reporter, opts load.Options, path string, args []string) (int, er
 	}
 	var fact engine.Fact
 	switch ref.Sort {
-	case model.SortLink:
+	case lang.SortLink:
 		if len(args) < 3 {
 			return exitBroken, fmt.Errorf("%s is a link, so why needs the object too: %w", name, errUsage)
 		}
@@ -225,7 +225,7 @@ func whyFact(r reporter, opts load.Options, path string, args []string) (int, er
 			from, to = to, from
 		}
 		fact = engine.LinkFact(from, ref.Q, to)
-	case model.SortKind:
+	case lang.SortKind:
 		if len(args) > 2 {
 			return exitBroken, fmt.Errorf("%s is a kind, so why takes no object: %w", name, errUsage)
 		}

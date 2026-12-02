@@ -10,9 +10,9 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/openfjord/of-lang/cli/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model"
-	"github.com/openfjord/of-lang/cli/internal/source"
+	"github.com/openfjord/of-lang/cli/internal/model/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/source"
 )
 
 var (
@@ -25,18 +25,18 @@ var (
 	emailPattern  = regexp.MustCompile(`^[^@\s<>()]+@[^@\s<>()]+$`)
 )
 
-func parseManifest(path string, data []byte) (model.Manifest, []diag.Diagnostic) {
+func parseManifest(path string, data []byte) (lang.Manifest, []diag.Diagnostic) {
 	root, ds := source.Document(path, data)
 	if root == nil {
-		return model.Manifest{}, append(ds, diag.New(diag.Pos{File: path}, "the manifest is empty (PK4)"))
+		return lang.Manifest{}, append(ds, diag.New(diag.Pos{File: path}, "the manifest is empty (PK4)"))
 	}
 	mm, ok := source.AsMap(path, root, &ds)
 	if !ok {
-		return model.Manifest{}, ds
+		return lang.Manifest{}, ds
 	}
 	keys := []string{"package", "version", "authors", "rdfNamespace", "dependsOn", "exports", "openFor", "tags"}
 	allow(mm, keys, "PK4", &ds)
-	m := model.Manifest{Pos: mm.Pos, DependsOn: map[string]string{}}
+	m := lang.Manifest{Pos: mm.Pos, DependsOn: map[string]string{}}
 	m.Package = manifestText(mm, "package", &ds)
 	m.Version = manifestText(mm, "version", &ds)
 	m.Authors = parseAuthors(path, mm, &ds)
@@ -83,7 +83,7 @@ func parseManifest(path string, data []byte) (model.Manifest, []diag.Diagnostic)
 
 // parseAuthors reads authors: a list where each item is the text
 // "Name <email> (url)", or a mapping with name, email and url.
-func parseAuthors(path string, m source.Map, ds *[]diag.Diagnostic) []model.Author {
+func parseAuthors(path string, m source.Map, ds *[]diag.Diagnostic) []lang.Author {
 	n, ok := source.Get(m, "authors")
 	if !ok {
 		*ds = append(*ds, diag.New(m.Pos, "the manifest needs authors: (PK4)"))
@@ -96,7 +96,7 @@ func parseAuthors(path string, m source.Map, ds *[]diag.Diagnostic) []model.Auth
 	if len(items) == 0 {
 		*ds = append(*ds, diag.New(source.PosOf(path, n), "authors lists one author or more (PK17)"))
 	}
-	var out []model.Author
+	var out []lang.Author
 	for _, item := range items {
 		a, ok := parseAuthor(path, item, ds)
 		if ok {
@@ -106,8 +106,8 @@ func parseAuthors(path string, m source.Map, ds *[]diag.Diagnostic) []model.Auth
 	return out
 }
 
-func parseAuthor(path string, n *yaml.Node, ds *[]diag.Diagnostic) (model.Author, bool) {
-	a := model.Author{Pos: source.PosOf(path, n)}
+func parseAuthor(path string, n *yaml.Node, ds *[]diag.Diagnostic) (lang.Author, bool) {
+	a := lang.Author{Pos: source.PosOf(path, n)}
 	if n.Kind == yaml.ScalarNode {
 		parts := authorPattern.FindStringSubmatch(n.Value)
 		if parts == nil || parts[1] == "" {
@@ -152,19 +152,19 @@ func manifestText(m source.Map, key string, ds *[]diag.Diagnostic) string {
 	return s
 }
 
-func parseOpenFor(path string, n *yaml.Node, ds *[]diag.Diagnostic) []model.OpenPoint {
+func parseOpenFor(path string, n *yaml.Node, ds *[]diag.Diagnostic) []lang.OpenPoint {
 	items, ok := sequence(path, n, ds)
 	if !ok {
 		return nil
 	}
-	var out []model.OpenPoint
+	var out []lang.OpenPoint
 	for _, item := range items {
 		om, ok := source.AsMap(path, item, ds)
 		if !ok {
 			continue
 		}
 		allow(om, []string{"extend", "under"}, "PK13", ds)
-		p := model.OpenPoint{Pos: om.Pos}
+		p := lang.OpenPoint{Pos: om.Pos}
 		p.Extend, _ = source.GetScalar(om, "extend", ds)
 		p.Under, _ = source.GetScalar(om, "under", ds)
 		if (p.Extend == "") == (p.Under == "") {
@@ -176,12 +176,12 @@ func parseOpenFor(path string, n *yaml.Node, ds *[]diag.Diagnostic) []model.Open
 	return out
 }
 
-func parseTags(path string, n *yaml.Node, ds *[]diag.Diagnostic) []model.TagDecl {
+func parseTags(path string, n *yaml.Node, ds *[]diag.Diagnostic) []lang.TagDecl {
 	items, ok := sequence(path, n, ds)
 	if !ok {
 		return nil
 	}
-	var out []model.TagDecl
+	var out []lang.TagDecl
 	seen := map[string]bool{}
 	for _, item := range items {
 		tm, ok := source.AsMap(path, item, ds)
@@ -189,7 +189,7 @@ func parseTags(path string, n *yaml.Node, ds *[]diag.Diagnostic) []model.TagDecl
 			continue
 		}
 		allow(tm, []string{"name", "description"}, "PK15", ds)
-		t := model.TagDecl{Pos: tm.Pos}
+		t := lang.TagDecl{Pos: tm.Pos}
 		t.Name, _ = source.GetScalar(tm, "name", ds)
 		t.Description, _ = source.GetScalar(tm, "description", ds)
 		switch {

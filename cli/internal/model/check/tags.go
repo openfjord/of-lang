@@ -5,8 +5,8 @@ package check
 import (
 	"slices"
 
-	"github.com/openfjord/of-lang/cli/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model"
+	"github.com/openfjord/of-lang/cli/internal/model/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/lang"
 )
 
 // tagged is a definition of the root package with its tags and the
@@ -14,16 +14,16 @@ import (
 type tagged struct {
 	name string
 	pos  diag.Pos
-	tags []model.Tag
-	refs []model.QName
+	tags []lang.Tag
+	refs []lang.QName
 }
 
 // checkTags reports a tag the manifest does not declare (TG3), and a tagged
 // definition that refers to a definition without the same tag (TG5).
-func checkTags(w model.World) []diag.Diagnostic {
+func checkTags(w lang.World) []diag.Diagnostic {
 	root := w.Packages[w.Root]
 	var defs []tagged
-	for _, k := range sorted(w.Kinds, func(k model.Kind) diag.Pos { return k.Pos }) {
+	for _, k := range sorted(w.Kinds, func(k lang.Kind) diag.Pos { return k.Pos }) {
 		if k.Q.Pkg != w.Root {
 			continue
 		}
@@ -39,17 +39,17 @@ func checkTags(w model.World) []diag.Diagnostic {
 		}
 		defs = append(defs, tagged{name: k.Q.Name, pos: k.Pos, tags: k.Tags, refs: refs})
 	}
-	for _, l := range sorted(w.Links, func(l model.Link) diag.Pos { return l.Pos }) {
+	for _, l := range sorted(w.Links, func(l lang.Link) diag.Pos { return l.Pos }) {
 		if l.Q.Pkg != w.Root {
 			continue
 		}
-		refs := []model.QName{l.From, l.To}
+		refs := []lang.QName{l.From, l.To}
 		if l.Under != nil {
 			refs = append(refs, *l.Under)
 		}
 		defs = append(defs, tagged{name: l.Q.Name, pos: l.Pos, tags: l.Tags, refs: refs})
 	}
-	for _, vt := range sorted(w.ValueTypes, func(v model.ValueType) diag.Pos { return v.Pos }) {
+	for _, vt := range sorted(w.ValueTypes, func(v lang.ValueType) diag.Pos { return v.Pos }) {
 		if vt.Q.Pkg == w.Root {
 			defs = append(defs, tagged{name: vt.Q.Name, pos: vt.Pos, tags: vt.Tags, refs: schemaRefs(vt.Schema)})
 		}
@@ -63,9 +63,9 @@ func checkTags(w model.World) []diag.Diagnostic {
 		refs = append(refs, conditionRefs(st.Unless)...)
 		for _, d := range st.Derive {
 			switch d.Type {
-			case model.DeriveLink:
+			case lang.DeriveLink:
 				refs = append(refs, d.Link)
-			case model.DeriveKind:
+			case lang.DeriveKind:
 				refs = append(refs, d.Kind)
 			default:
 				// A field belongs to its kind, which the match names.
@@ -73,11 +73,11 @@ func checkTags(w model.World) []diag.Diagnostic {
 		}
 		defs = append(defs, tagged{name: q.Name, pos: st.Pos, tags: st.Tags, refs: refs})
 	}
-	for _, a := range sorted(w.Actions, func(a model.Action) diag.Pos { return a.Pos }) {
+	for _, a := range sorted(w.Actions, func(a lang.Action) diag.Pos { return a.Pos }) {
 		if a.Q.Pkg != w.Root {
 			continue
 		}
-		refs := []model.QName{a.ActsOn}
+		refs := []lang.QName{a.ActsOn}
 		for _, b := range a.By {
 			refs = append(refs, b.Kind)
 		}
@@ -86,17 +86,17 @@ func checkTags(w model.World) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	for _, d := range defs {
 		for _, t := range d.tags {
-			if !slices.ContainsFunc(root.Manifest.Tags, func(td model.TagDecl) bool { return td.Name == t.Name }) {
+			if !slices.ContainsFunc(root.Manifest.Tags, func(td lang.TagDecl) bool { return td.Name == t.Name }) {
 				ds = append(ds, diag.New(t.Pos, "the tag %s is not in the tags of the manifest (TG3)", t.Name))
 				continue
 			}
 			for _, r := range uniq(d.refs) {
 				// What the language gives is in every export, so it
 				// needs no tag.
-				if r.Pkg == model.BuiltinPkg || r == (model.QName{}) {
+				if r.Pkg == lang.BuiltinPkg || r == (lang.QName{}) {
 					continue
 				}
-				if !slices.ContainsFunc(tagsOf(w, r), func(rt model.Tag) bool { return rt.Name == t.Name }) {
+				if !slices.ContainsFunc(tagsOf(w, r), func(rt lang.Tag) bool { return rt.Name == t.Name }) {
 					ds = append(ds, diag.New(t.Pos, "%s has the tag %s and refers to %s, which does not have it (TG5)", d.name, t.Name, r.Name))
 				}
 			}
@@ -105,8 +105,8 @@ func checkTags(w model.World) []diag.Diagnostic {
 	return ds
 }
 
-func uniq(qs []model.QName) []model.QName {
-	var out []model.QName
+func uniq(qs []lang.QName) []lang.QName {
+	var out []lang.QName
 	for _, q := range qs {
 		if q.Name != "" && !slices.Contains(out, q) {
 			out = append(out, q)
@@ -116,7 +116,7 @@ func uniq(qs []model.QName) []model.QName {
 }
 
 // tagsOf returns the tags of any definition.
-func tagsOf(w model.World, q model.QName) []model.Tag {
+func tagsOf(w lang.World, q lang.QName) []lang.Tag {
 	if k, ok := w.Kinds[q]; ok {
 		return k.Tags
 	}
@@ -129,8 +129,8 @@ func tagsOf(w model.World, q model.QName) []model.Tag {
 	return w.Statements[q].Tags
 }
 
-func schemaRefs(s model.Schema) []model.QName {
-	var out []model.QName
+func schemaRefs(s lang.Schema) []lang.QName {
+	var out []lang.QName
 	if s.HasRef {
 		out = append(out, s.Ref)
 	}
@@ -146,14 +146,14 @@ func schemaRefs(s model.Schema) []model.QName {
 	return out
 }
 
-func blockRefs(b model.Block) []model.QName {
-	var out []model.QName
+func blockRefs(b lang.Block) []lang.QName {
+	var out []lang.QName
 	for _, ki := range b.Kinds {
 		out = append(out, ki.Kind)
 	}
 	for _, li := range b.Links {
 		out = append(out, li.Link)
-		for _, e := range []model.End{li.From, li.To} {
+		for _, e := range []lang.End{li.From, li.To} {
 			if e.Var == "" && e.ID == "" {
 				out = append(out, e.Kind)
 			}
@@ -162,15 +162,15 @@ func blockRefs(b model.Block) []model.QName {
 	return append(out, conditionRefs(b.Filter)...)
 }
 
-func conditionRefs(conds []model.Condition) []model.QName {
-	var out []model.QName
+func conditionRefs(conds []lang.Condition) []lang.QName {
+	var out []lang.QName
 	for _, c := range conds {
 		switch c.Type {
-		case model.CondIsA:
+		case lang.CondIsA:
 			out = append(out, c.Kind)
-		case model.CondAtLeastOne, model.CondNone, model.CondCount:
+		case lang.CondAtLeastOne, lang.CondNone, lang.CondCount:
 			out = append(out, blockRefs(*c.Block)...)
-		case model.CondAnyOf:
+		case lang.CondAnyOf:
 			out = append(out, conditionRefs(c.Any)...)
 		default:
 			// A comparison names fields of kinds the match already names.

@@ -15,7 +15,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/openfjord/of-lang/cli/internal/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/diag"
 )
 
 // Use is one name an import block brings in, possibly renamed.

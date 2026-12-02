@@ -9,13 +9,13 @@ import (
 	"cmp"
 	"slices"
 
-	"github.com/openfjord/of-lang/cli/internal/model"
+	"github.com/openfjord/of-lang/cli/internal/model/lang"
 )
 
 // Ancestors returns a kind and every kind it extends, nearest first. A cycle
 // stops the walk; the checker reports it.
-func Ancestors(w model.World, k model.QName) []model.QName {
-	var out []model.QName
+func Ancestors(w lang.World, k lang.QName) []lang.QName {
+	var out []lang.QName
 	for cur := &k; cur != nil; {
 		if slices.Contains(out, *cur) {
 			break
@@ -31,14 +31,14 @@ func Ancestors(w model.World, k model.QName) []model.QName {
 }
 
 // Unions returns every union kind, in a stable order.
-func Unions(w model.World) []model.Kind {
-	var out []model.Kind
+func Unions(w lang.World) []lang.Kind {
+	var out []lang.Kind
 	for _, k := range w.Kinds {
 		if len(k.OneOf) > 0 {
 			out = append(out, k)
 		}
 	}
-	slices.SortFunc(out, func(a, b model.Kind) int {
+	slices.SortFunc(out, func(a, b lang.Kind) int {
 		return cmp.Or(cmp.Compare(a.Q.Pkg, b.Q.Pkg), cmp.Compare(a.Q.Name, b.Q.Name))
 	})
 	return out
@@ -46,7 +46,7 @@ func Unions(w model.World) []model.Kind {
 
 // Supers returns every kind that a thing of kind k is: k, the kinds it
 // extends, and the unions that list any of them.
-func Supers(w model.World, k model.QName) []model.QName {
+func Supers(w lang.World, k lang.QName) []lang.QName {
 	out := Ancestors(w, k)
 	unions := Unions(w)
 	for grew := true; grew; {
@@ -55,7 +55,7 @@ func Supers(w model.World, k model.QName) []model.QName {
 			if slices.Contains(out, u.Q) {
 				continue
 			}
-			if slices.ContainsFunc(u.OneOf, func(l model.QName) bool { return slices.Contains(out, l) }) {
+			if slices.ContainsFunc(u.OneOf, func(l lang.QName) bool { return slices.Contains(out, l) }) {
 				out = append(out, u.Q)
 				grew = true
 			}
@@ -66,26 +66,26 @@ func Supers(w model.World, k model.QName) []model.QName {
 
 // IsA says whether a thing of kind k is also a thing of kind want: through
 // extends, or through a union that lists it.
-func IsA(w model.World, k, want model.QName) bool {
+func IsA(w lang.World, k, want lang.QName) bool {
 	return slices.Contains(Supers(w, k), want)
 }
 
 // Compatible says whether two kinds can name the same thing: one is the
 // other, or extends it.
-func Compatible(w model.World, a, b model.QName) bool {
+func Compatible(w lang.World, a, b lang.QName) bool {
 	return IsA(w, a, b) || IsA(w, b, a)
 }
 
 // IsUnion says whether a kind is a union.
-func IsUnion(w model.World, k model.QName) bool {
+func IsUnion(w lang.World, k lang.QName) bool {
 	return len(w.Kinds[k].OneOf) > 0
 }
 
 // Fields returns a kind's fields with those it inherits, the furthest
 // ancestor's first.
-func Fields(w model.World, k model.QName) []model.Field {
+func Fields(w lang.World, k lang.QName) []lang.Field {
 	anc := Ancestors(w, k)
-	var out []model.Field
+	var out []lang.Field
 	for i := len(anc) - 1; i >= 0; i-- {
 		out = append(out, w.Kinds[anc[i]].Fields...)
 	}
@@ -94,7 +94,7 @@ func Fields(w model.World, k model.QName) []model.Field {
 
 // Field finds one field of a kind, inherited or its own, and the kind that
 // declares it.
-func Field(w model.World, k model.QName, name string) (model.Field, model.QName, bool) {
+func Field(w lang.World, k lang.QName, name string) (lang.Field, lang.QName, bool) {
 	for _, a := range Ancestors(w, k) {
 		for _, f := range w.Kinds[a].Fields {
 			if f.Name == name {
@@ -102,13 +102,13 @@ func Field(w model.World, k model.QName, name string) (model.Field, model.QName,
 			}
 		}
 	}
-	return model.Field{}, model.QName{}, false
+	return lang.Field{}, lang.QName{}, false
 }
 
 // SuperLinks returns the links a link sits under, nearest first, not
 // including the link itself.
-func SuperLinks(w model.World, l model.QName) []model.QName {
-	var out []model.QName
+func SuperLinks(w lang.World, l lang.QName) []lang.QName {
+	var out []lang.QName
 	cur := w.Links[l].Under
 	for cur != nil && *cur != l && !slices.Contains(out, *cur) {
 		out = append(out, *cur)
@@ -119,7 +119,7 @@ func SuperLinks(w model.World, l model.QName) []model.QName {
 
 // LinkEnds returns the kinds a link item joins, read in the direction its name
 // goes: an inverse name swaps them.
-func LinkEnds(w model.World, l model.QName, inverted bool) (from, to model.QName) {
+func LinkEnds(w lang.World, l lang.QName, inverted bool) (from, to lang.QName) {
 	link := w.Links[l]
 	if inverted {
 		return link.To, link.From
@@ -130,7 +130,7 @@ func LinkEnds(w model.World, l model.QName, inverted bool) (from, to model.QName
 // Resolved returns a schema with the value type it names folded in: the value
 // type's keywords, then the field's own on top. A field only narrows its value
 // type, so the stricter field keywords win.
-func Resolved(w model.World, s model.Schema) model.Schema {
+func Resolved(w lang.World, s lang.Schema) lang.Schema {
 	if !s.HasRef {
 		return s
 	}
@@ -180,14 +180,14 @@ func Resolved(w model.World, s model.Schema) model.Schema {
 // type for a field that names none. Two fields compare only when their types
 // are equal.
 type Type struct {
-	ValueType model.QName
+	ValueType lang.QName
 	Builtin   string
 }
 
 // TypeOf returns the type of a schema. A schema with only enum or const takes
 // the type of its values; integer and number compare with each other. ok is
 // false when nothing says the type.
-func TypeOf(s model.Schema) (Type, bool) {
+func TypeOf(s lang.Schema) (Type, bool) {
 	if s.HasRef {
 		return Type{ValueType: s.Ref}, true
 	}
@@ -205,8 +205,8 @@ func TypeOf(s model.Schema) (Type, bool) {
 		return Type{}, false
 	}
 	k := vals[0].Kind
-	if k == model.ValueInteger {
-		k = model.ValueNumber
+	if k == lang.ValueInteger {
+		k = lang.ValueNumber
 	}
 	return Type{Builtin: string(k)}, true
 }
@@ -223,22 +223,22 @@ func TypeText(t Type) string {
 // part names from the outer part to the inner one. For a oneOf, a part that
 // one or more choices define counts. The schema it returns keeps the value
 // type it names, so its type can be compared.
-func Part(w model.World, s model.Schema, path []string) (model.Schema, bool) {
+func Part(w lang.World, s lang.Schema, path []string) (lang.Schema, bool) {
 	cur := s
 	for _, name := range path {
 		next, ok := partOf(w, Resolved(w, cur), name)
 		if !ok {
-			return model.Schema{}, false
+			return lang.Schema{}, false
 		}
 		cur = next
 	}
 	return cur, true
 }
 
-func partOf(w model.World, s model.Schema, name string) (model.Schema, bool) {
+func partOf(w lang.World, s lang.Schema, name string) (lang.Schema, bool) {
 	all := partsOf(w, s, name)
 	if len(all) == 0 {
-		return model.Schema{}, false
+		return lang.Schema{}, false
 	}
 	return all[0], true
 }
@@ -246,10 +246,10 @@ func partOf(w model.World, s model.Schema, name string) (model.Schema, bool) {
 // Parts finds each schema that a part of an object field can have, following
 // a path of part names like Part. A part that several choices of a oneOf
 // define has one schema for each of those choices.
-func Parts(w model.World, s model.Schema, path []string) []model.Schema {
-	cur := []model.Schema{s}
+func Parts(w lang.World, s lang.Schema, path []string) []lang.Schema {
+	cur := []lang.Schema{s}
 	for _, name := range path {
-		var next []model.Schema
+		var next []lang.Schema
 		for _, c := range cur {
 			next = append(next, partsOf(w, Resolved(w, c), name)...)
 		}
@@ -258,8 +258,8 @@ func Parts(w model.World, s model.Schema, path []string) []model.Schema {
 	return cur
 }
 
-func partsOf(w model.World, s model.Schema, name string) []model.Schema {
-	var out []model.Schema
+func partsOf(w lang.World, s lang.Schema, name string) []lang.Schema {
+	var out []lang.Schema
 	for _, p := range s.Properties {
 		if p.Name == name {
 			out = append(out, p.Schema)
@@ -272,7 +272,7 @@ func partsOf(w model.World, s model.Schema, name string) []model.Schema {
 }
 
 // Reads renders a link's reads sentence for two things.
-func Reads(w model.World, l model.QName, from, to string) string {
+func Reads(w lang.World, l lang.QName, from, to string) string {
 	link, ok := w.Links[l]
 	if !ok || link.Reads == "" {
 		return from + " " + l.Name + " " + to
@@ -300,24 +300,24 @@ func hasAt(s string, i int, sub string) bool {
 
 // IDLink finds the link of an id part: a count of exactly 1 that the kind,
 // or a kind that it extends, states under that name.
-func IDLink(w model.World, k model.QName, name string) (model.LinkCount, bool) {
+func IDLink(w lang.World, k lang.QName, name string) (lang.LinkCount, bool) {
 	for _, a := range Ancestors(w, k) {
 		for _, c := range w.Kinds[a].Links {
-			if c.Name == name && c.Word == model.CountExactly && c.N == 1 {
+			if c.Name == name && c.Word == lang.CountExactly && c.N == 1 {
 				return c, true
 			}
 		}
 	}
-	return model.LinkCount{}, false
+	return lang.LinkCount{}, false
 }
 
 // IDOf returns the form of the ids of a kind's things: its own, or that of
 // the nearest kind that it extends with one (KD22).
-func IDOf(w model.World, k model.QName) (model.IDForm, model.QName, bool) {
+func IDOf(w lang.World, k lang.QName) (lang.IDForm, lang.QName, bool) {
 	for _, a := range Ancestors(w, k) {
 		if f := w.Kinds[a].ID; f != nil {
 			return *f, a, true
 		}
 	}
-	return model.IDForm{}, model.QName{}, false
+	return lang.IDForm{}, lang.QName{}, false
 }

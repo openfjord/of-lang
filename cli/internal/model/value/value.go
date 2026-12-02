@@ -14,25 +14,25 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/openfjord/of-lang/cli/internal/model"
+	"github.com/openfjord/of-lang/cli/internal/model/lang"
 )
 
 // Text makes a string value, which is how a thing's id is compared.
-func Text(s string) model.Value {
-	return model.Value{Kind: model.ValueString, Text: s}
+func Text(s string) lang.Value {
+	return lang.Value{Kind: lang.ValueString, Text: s}
 }
 
 // Integer makes an integer value.
-func Integer(n int) model.Value {
-	return model.Value{Kind: model.ValueInteger, Num: big.NewRat(int64(n), 1), Text: fmt.Sprint(n)}
+func Integer(n int) lang.Value {
+	return lang.Value{Kind: lang.ValueInteger, Num: big.NewRat(int64(n), 1), Text: fmt.Sprint(n)}
 }
 
 // Format renders a value the way it would be written in YAML.
-func Format(v model.Value) string {
+func Format(v lang.Value) string {
 	switch v.Kind {
-	case model.ValueString:
+	case lang.ValueString:
 		return v.Text
-	case model.ValueInteger, model.ValueNumber:
+	case lang.ValueInteger, lang.ValueNumber:
 		if v.Text != "" {
 			return v.Text
 		}
@@ -40,15 +40,15 @@ func Format(v model.Value) string {
 			return v.Num.Num().String()
 		}
 		return strings.TrimRight(v.Num.FloatString(20), "0")
-	case model.ValueBoolean:
+	case lang.ValueBoolean:
 		return fmt.Sprint(v.Bool)
-	case model.ValueArray:
+	case lang.ValueArray:
 		parts := make([]string, 0, len(v.Items))
 		for _, it := range v.Items {
 			parts = append(parts, Format(it))
 		}
 		return "[" + strings.Join(parts, ", ") + "]"
-	case model.ValueObject:
+	case lang.ValueObject:
 		keys := make([]string, 0, len(v.Props))
 		for k := range v.Props {
 			keys = append(keys, k)
@@ -65,21 +65,21 @@ func Format(v model.Value) string {
 }
 
 // Plain turns a value into plain Go data for JSON output.
-func Plain(v model.Value) any {
+func Plain(v lang.Value) any {
 	switch v.Kind {
-	case model.ValueString:
+	case lang.ValueString:
 		return v.Text
-	case model.ValueInteger, model.ValueNumber:
+	case lang.ValueInteger, lang.ValueNumber:
 		return Format(v)
-	case model.ValueBoolean:
+	case lang.ValueBoolean:
 		return v.Bool
-	case model.ValueArray:
+	case lang.ValueArray:
 		out := make([]any, 0, len(v.Items))
 		for _, it := range v.Items {
 			out = append(out, Plain(it))
 		}
 		return out
-	case model.ValueObject:
+	case lang.ValueObject:
 		out := make(map[string]any, len(v.Props))
 		for k, p := range v.Props {
 			out[k] = Plain(p)
@@ -90,13 +90,13 @@ func Plain(v model.Value) any {
 	}
 }
 
-func isNumber(v model.Value) bool {
-	return v.Kind == model.ValueInteger || v.Kind == model.ValueNumber
+func isNumber(v lang.Value) bool {
+	return v.Kind == lang.ValueInteger || v.Kind == lang.ValueNumber
 }
 
 // Equal says whether two values are the same. Integers and numbers compare by
 // their value.
-func Equal(a, b model.Value) bool {
+func Equal(a, b lang.Value) bool {
 	if isNumber(a) && isNumber(b) {
 		return a.Num.Cmp(b.Num) == 0
 	}
@@ -104,13 +104,13 @@ func Equal(a, b model.Value) bool {
 		return false
 	}
 	switch a.Kind {
-	case model.ValueString:
+	case lang.ValueString:
 		return a.Text == b.Text
-	case model.ValueBoolean:
+	case lang.ValueBoolean:
 		return a.Bool == b.Bool
-	case model.ValueArray:
+	case lang.ValueArray:
 		return slices.EqualFunc(a.Items, b.Items, Equal)
-	case model.ValueObject:
+	case lang.ValueObject:
 		if len(a.Props) != len(b.Props) {
 			return false
 		}
@@ -128,17 +128,17 @@ func Equal(a, b model.Value) bool {
 
 // SameType says whether two values have the same type, so that a comparison
 // between them can hold. Integers and numbers are one type.
-func SameType(a, b model.Value) bool {
+func SameType(a, b lang.Value) bool {
 	return isNumber(a) && isNumber(b) || a.Kind == b.Kind
 }
 
 // Compare orders two numbers, or two strings, which is how dates in ISO form
 // compare too. ok is false for values with no order.
-func Compare(a, b model.Value) (int, bool) {
+func Compare(a, b lang.Value) (int, bool) {
 	switch {
 	case isNumber(a) && isNumber(b):
 		return a.Num.Cmp(b.Num), true
-	case a.Kind == model.ValueString && b.Kind == model.ValueString:
+	case a.Kind == lang.ValueString && b.Kind == lang.ValueString:
 		return strings.Compare(a.Text, b.Text), true
 	default:
 		return 0, false
@@ -148,7 +148,7 @@ func Compare(a, b model.Value) (int, bool) {
 var durationPattern = regexp.MustCompile(`^P(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$`)
 
 // Validate checks a value against a schema and returns what is wrong with it.
-func Validate(w model.World, s model.Schema, v model.Value) []string {
+func Validate(w lang.World, s lang.Schema, v lang.Value) []string {
 	var errs []string
 	if s.HasRef {
 		if vt, ok := w.ValueTypes[s.Ref]; ok {
@@ -160,7 +160,7 @@ func Validate(w model.World, s model.Schema, v model.Value) []string {
 	if s.Type != "" && !hasType(s.Type, v) {
 		return append(errs, fmt.Sprintf("%s is not of type %s", Format(v), s.Type))
 	}
-	if len(s.Enum) > 0 && !slices.ContainsFunc(s.Enum, func(e model.Value) bool { return Equal(e, v) }) {
+	if len(s.Enum) > 0 && !slices.ContainsFunc(s.Enum, func(e lang.Value) bool { return Equal(e, v) }) {
 		allowed := make([]string, 0, len(s.Enum))
 		for _, e := range s.Enum {
 			allowed = append(allowed, Format(e))
@@ -170,7 +170,7 @@ func Validate(w model.World, s model.Schema, v model.Value) []string {
 	if s.Const != nil && !Equal(*s.Const, v) {
 		errs = append(errs, fmt.Sprintf("%s must be %s", Format(v), Format(*s.Const)))
 	}
-	if v.Kind == model.ValueString {
+	if v.Kind == lang.ValueString {
 		errs = append(errs, validateString(s, v.Text)...)
 	}
 	if isNumber(v) {
@@ -181,14 +181,14 @@ func Validate(w model.World, s model.Schema, v model.Value) []string {
 			errs = append(errs, fmt.Sprintf("%s is above the maximum %s", Format(v), s.Maximum.RatString()))
 		}
 	}
-	if v.Kind == model.ValueArray && s.Items != nil {
+	if v.Kind == lang.ValueArray && s.Items != nil {
 		for i, it := range v.Items {
 			for _, e := range Validate(w, *s.Items, it) {
 				errs = append(errs, fmt.Sprintf("item %d: %s", i+1, e))
 			}
 		}
 	}
-	if v.Kind == model.ValueObject && len(s.Properties) > 0 {
+	if v.Kind == lang.ValueObject && len(s.Properties) > 0 {
 		errs = append(errs, validateObject(w, s.Properties, v)...)
 	}
 	if len(s.OneOf) > 0 {
@@ -205,7 +205,7 @@ func Validate(w model.World, s model.Schema, v model.Value) []string {
 	return errs
 }
 
-func validateString(s model.Schema, text string) []string {
+func validateString(s lang.Schema, text string) []string {
 	var errs []string
 	n := utf8.RuneCountInString(text)
 	if s.MinLength != nil && n < *s.MinLength {
@@ -225,7 +225,7 @@ func validateString(s model.Schema, text string) []string {
 	return errs
 }
 
-func validateObject(w model.World, props []model.Field, v model.Value) []string {
+func validateObject(w lang.World, props []lang.Field, v lang.Value) []string {
 	var errs []string
 	for _, p := range props {
 		pv, ok := v.Props[p.Name]
@@ -240,7 +240,7 @@ func validateObject(w model.World, props []model.Field, v model.Value) []string 
 		}
 	}
 	for k := range v.Props {
-		if !slices.ContainsFunc(props, func(f model.Field) bool { return f.Name == k }) {
+		if !slices.ContainsFunc(props, func(f lang.Field) bool { return f.Name == k }) {
 			errs = append(errs, fmt.Sprintf("%s is not a listed part", k))
 		}
 	}
@@ -248,20 +248,20 @@ func validateObject(w model.World, props []model.Field, v model.Value) []string 
 	return errs
 }
 
-func hasType(t string, v model.Value) bool {
+func hasType(t string, v lang.Value) bool {
 	switch t {
 	case "string":
-		return v.Kind == model.ValueString
+		return v.Kind == lang.ValueString
 	case "integer":
 		return isNumber(v) && v.Num.IsInt()
 	case "number":
 		return isNumber(v)
 	case "boolean":
-		return v.Kind == model.ValueBoolean
+		return v.Kind == lang.ValueBoolean
 	case "array":
-		return v.Kind == model.ValueArray
+		return v.Kind == lang.ValueArray
 	case "object":
-		return v.Kind == model.ValueObject
+		return v.Kind == lang.ValueObject
 	default:
 		return false
 	}

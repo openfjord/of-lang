@@ -7,7 +7,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/openfjord/of-lang/cli/internal/load"
+	"github.com/openfjord/of-lang/cli/internal/model/load"
 )
 
 // env is what every handler gets, whatever its command: where to write,

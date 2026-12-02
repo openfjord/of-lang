@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/openfjord/of-lang/cli/internal/model"
-	"github.com/openfjord/of-lang/cli/internal/value"
-	"github.com/openfjord/of-lang/cli/internal/world"
+	"github.com/openfjord/of-lang/cli/internal/model/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/value"
+	"github.com/openfjord/of-lang/cli/internal/model/world"
 )
 
 // Match is one row of a match: what each variable stands for, and the facts
@@ -24,7 +24,7 @@ type Match struct {
 // gets a variable of its own, starting with #, that no one else can name.
 type item struct {
 	from, to string
-	link     model.QName
+	link     lang.QName
 	inverted bool
 	repeated bool
 }
@@ -37,8 +37,8 @@ func anonymous(v string) bool { return strings.HasPrefix(v, "#") }
 // already bound. Rows that give the same things to the same variables are one
 // row; withAnonymous counts the ends with a kind alone as variables too, as a
 // nested block does.
-func Find(w model.World, g Graph, b model.Block, start map[string]string, withAnonymous bool) []Match {
-	kinds := map[string]model.QName{}
+func Find(w lang.World, g Graph, b lang.Block, start map[string]string, withAnonymous bool) []Match {
+	kinds := map[string]lang.QName{}
 	for _, ki := range b.Kinds {
 		kinds[ki.Var] = ki.Kind
 	}
@@ -74,7 +74,7 @@ func Find(w model.World, g Graph, b model.Block, start map[string]string, withAn
 
 // endVar returns the variable of an end. An end with the id of a fact gets
 // a variable of its own that already stands for that fact.
-func endVar(e model.End, anon string, kinds map[string]model.QName, env map[string]string) string {
+func endVar(e lang.End, anon string, kinds map[string]lang.QName, env map[string]string) string {
 	switch {
 	case e.Var != "":
 		return e.Var
@@ -99,12 +99,12 @@ func rowKey(env map[string]string, withAnonymous bool) string {
 
 // thingIsA says whether a thing has a kind, stated or derived, that is the
 // wanted kind.
-func thingIsA(w model.World, g Graph, id string, want model.QName) bool {
-	return slices.ContainsFunc(g.Kinds[id], func(k model.QName) bool { return world.IsA(w, k, want) })
+func thingIsA(w lang.World, g Graph, id string, want lang.QName) bool {
+	return slices.ContainsFunc(g.Kinds[id], func(k lang.QName) bool { return world.IsA(w, k, want) })
 }
 
 // kindPremise returns the kind fact that makes a thing a thing of a kind.
-func kindPremise(w model.World, g Graph, id string, want model.QName) Fact {
+func kindPremise(w lang.World, g Graph, id string, want lang.QName) Fact {
 	for _, k := range g.Kinds[id] {
 		if world.IsA(w, k, want) {
 			return KindFact(id, k)
@@ -113,7 +113,7 @@ func kindPremise(w model.World, g Graph, id string, want model.QName) Fact {
 	return KindFact(id, want)
 }
 
-func bindRest(w model.World, g Graph, m Match, kis []model.KindItem) []Match {
+func bindRest(w lang.World, g Graph, m Match, kis []lang.KindItem) []Match {
 	for _, ki := range kis {
 		if _, ok := m.Env[ki.Var]; ok {
 			continue
@@ -131,7 +131,7 @@ func bindRest(w model.World, g Graph, m Match, kis []model.KindItem) []Match {
 	return []Match{m}
 }
 
-func allHold(w model.World, g Graph, conds []model.Condition, m Match) (Match, bool) {
+func allHold(w lang.World, g Graph, conds []lang.Condition, m Match) (Match, bool) {
 	premises := slices.Clone(m.Premises)
 	for _, c := range conds {
 		ok, ps := holds(w, g, c, m.Env)
@@ -143,7 +143,7 @@ func allHold(w model.World, g Graph, conds []model.Condition, m Match) (Match, b
 	return Match{Env: m.Env, Premises: premises}, true
 }
 
-func matchItems(w model.World, g Graph, items []item, kinds map[string]model.QName, m Match) []Match {
+func matchItems(w lang.World, g Graph, items []item, kinds map[string]lang.QName, m Match) []Match {
 	if len(items) == 0 {
 		return []Match{m}
 	}
@@ -174,7 +174,7 @@ func mostBound(items []item, env map[string]string) int {
 }
 
 // stepMatches extends a row by one link item.
-func stepMatches(w model.World, g Graph, it item, kinds map[string]model.QName, m Match) []Match {
+func stepMatches(w lang.World, g Graph, it item, kinds map[string]lang.QName, m Match) []Match {
 	fromVar, toVar := it.from, it.to
 	if it.inverted {
 		fromVar, toVar = toVar, fromVar
@@ -227,7 +227,7 @@ func stepMatches(w model.World, g Graph, it item, kinds map[string]model.QName, 
 
 // fits says whether a thing can stand for a variable: it has the kind of the
 // variable's kind item, or of the end's kind alone.
-func fits(w model.World, g Graph, kinds map[string]model.QName, v, id string) bool {
+func fits(w lang.World, g Graph, kinds map[string]lang.QName, v, id string) bool {
 	k, ok := kinds[v]
 	return !ok || thingIsA(w, g, id, k)
 }
@@ -245,7 +245,7 @@ func bind(env map[string]string, v, id string) (map[string]string, bool) {
 }
 
 // repeatedPaths finds paths of one or more steps along a link.
-func repeatedPaths(g Graph, link model.QName, from string, fromBound bool, to string, toBound bool) [][]Edge {
+func repeatedPaths(g Graph, link lang.QName, from string, fromBound bool, to string, toBound bool) [][]Edge {
 	var starts []string
 	switch {
 	case fromBound:
@@ -272,7 +272,7 @@ func repeatedPaths(g Graph, link model.QName, from string, fromBound bool, to st
 
 // walk returns a shortest path from start to every thing reachable along a
 // link, following the given index.
-func walk(index map[string]map[model.QName][]string, link model.QName, start string) [][]Edge {
+func walk(index map[string]map[lang.QName][]string, link lang.QName, start string) [][]Edge {
 	paths := map[string][]Edge{}
 	queue := []string{start}
 	var order []string
@@ -308,9 +308,9 @@ func reversePaths(paths [][]Edge) [][]Edge {
 }
 
 // holds evaluates one condition and returns the facts it relied on.
-func holds(w model.World, g Graph, c model.Condition, env map[string]string) (bool, []Fact) {
+func holds(w lang.World, g Graph, c lang.Condition, env map[string]string) (bool, []Fact) {
 	switch c.Type {
-	case model.CondCompare:
+	case lang.CondCompare:
 		left, lp, ok := nodeValue(g, env, c.Node, c.Field, c.Part)
 		if !ok {
 			return false, nil
@@ -320,31 +320,31 @@ func holds(w model.World, g Graph, c model.Condition, env map[string]string) (bo
 			return false, nil
 		}
 		return true, append(lp, rp...)
-	case model.CondIsA:
+	case lang.CondIsA:
 		id := env[c.Node]
 		if !thingIsA(w, g, id, c.Kind) {
 			return false, nil
 		}
 		return true, []Fact{kindPremise(w, g, id, c.Kind)}
-	case model.CondIsSet:
+	case lang.CondIsSet:
 		_, ps, ok := nodeValue(g, env, c.Node, c.Field, c.Part)
 		return ok, ps
-	case model.CondIsNotSet:
+	case lang.CondIsNotSet:
 		_, _, ok := nodeValue(g, env, c.Node, c.Field, c.Part)
 		return !ok, nil
-	case model.CondAtLeastOne:
+	case lang.CondAtLeastOne:
 		ms := Find(w, g, *c.Block, env, true)
 		if len(ms) == 0 {
 			return false, nil
 		}
 		return true, ms[0].Premises
-	case model.CondNone:
+	case lang.CondNone:
 		return len(Find(w, g, *c.Block, env, true)) == 0, nil
-	case model.CondCount:
+	case lang.CondCount:
 		n := len(Find(w, g, *c.Block, env, true))
 		rights, _, ok := operandValues(g, env, c.Than)
 		return ok && compare(c.Op, value.Integer(n), rights), nil
-	case model.CondAnyOf:
+	case lang.CondAnyOf:
 		for _, a := range c.Any {
 			if ok, ps := holds(w, g, a, env); ok {
 				return true, ps
@@ -359,36 +359,36 @@ func holds(w model.World, g Graph, c model.Condition, env map[string]string) (bo
 // nodeValue returns the value a condition reads: the id of a thing, or the
 // value of one of its fields, or of a part of that value. ok is false when
 // the field or the part has no value.
-func nodeValue(g Graph, env map[string]string, node, field string, part []string) (model.Value, []Fact, bool) {
+func nodeValue(g Graph, env map[string]string, node, field string, part []string) (lang.Value, []Fact, bool) {
 	id, ok := env[node]
 	if !ok {
-		return model.Value{}, nil, false
+		return lang.Value{}, nil, false
 	}
 	if field == "" {
 		return value.Text(id), nil, true
 	}
 	v, ok := g.Fields[id][field]
 	if !ok {
-		return model.Value{}, nil, false
+		return lang.Value{}, nil, false
 	}
 	premise := FieldFact(id, field, v)
 	for _, p := range part {
 		next, ok := v.Props[p]
-		if v.Kind != model.ValueObject || !ok {
-			return model.Value{}, nil, false
+		if v.Kind != lang.ValueObject || !ok {
+			return lang.Value{}, nil, false
 		}
 		v = next
 	}
 	return v, []Fact{premise}, true
 }
 
-func operandValues(g Graph, env map[string]string, o model.Operand) ([]model.Value, []Fact, bool) {
+func operandValues(g Graph, env map[string]string, o lang.Operand) ([]lang.Value, []Fact, bool) {
 	switch {
 	case o.Value != nil:
-		return []model.Value{*o.Value}, nil, true
+		return []lang.Value{*o.Value}, nil, true
 	case o.Node != "":
 		v, ps, ok := nodeValue(g, env, o.Node, o.Field, nil)
-		return []model.Value{v}, ps, ok
+		return []lang.Value{v}, ps, ok
 	default:
 		return o.Values, nil, true
 	}
@@ -396,18 +396,18 @@ func operandValues(g Graph, env map[string]string, o model.Operand) ([]model.Val
 
 // compare applies a comparison word. A comparison holds only when the two
 // values have the same type.
-func compare(op model.Op, left model.Value, rights []model.Value) bool {
-	if op == model.OpIsOneOf {
-		return slices.ContainsFunc(rights, func(r model.Value) bool { return value.Equal(left, r) })
+func compare(op lang.Op, left lang.Value, rights []lang.Value) bool {
+	if op == lang.OpIsOneOf {
+		return slices.ContainsFunc(rights, func(r lang.Value) bool { return value.Equal(left, r) })
 	}
 	if len(rights) != 1 || !value.SameType(left, rights[0]) {
 		return false
 	}
 	right := rights[0]
 	switch op {
-	case model.OpEquals:
+	case lang.OpEquals:
 		return value.Equal(left, right)
-	case model.OpDoesNotEqual:
+	case lang.OpDoesNotEqual:
 		return !value.Equal(left, right)
 	default:
 		c, ok := value.Compare(left, right)
@@ -415,13 +415,13 @@ func compare(op model.Op, left model.Value, rights []model.Value) bool {
 			return false
 		}
 		switch op {
-		case model.OpIsAbove:
+		case lang.OpIsAbove:
 			return c > 0
-		case model.OpIsBelow:
+		case lang.OpIsBelow:
 			return c < 0
-		case model.OpIsAtLeast:
+		case lang.OpIsAtLeast:
 			return c >= 0
-		case model.OpIsAtMost:
+		case lang.OpIsAtMost:
 			return c <= 0
 		default:
 			return false
@@ -430,7 +430,7 @@ func compare(op model.Op, left model.Value, rights []model.Value) bool {
 }
 
 // BlockVars lists the variables of a block's own kind items.
-func BlockVars(b model.Block) []string {
+func BlockVars(b lang.Block) []string {
 	out := make([]string, 0, len(b.Kinds))
 	for _, ki := range b.Kinds {
 		out = append(out, ki.Var)

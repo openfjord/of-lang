@@ -10,11 +10,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/openfjord/of-lang/cli/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/engine"
-	"github.com/openfjord/of-lang/cli/internal/model"
-	"github.com/openfjord/of-lang/cli/internal/suite"
-	"github.com/openfjord/of-lang/cli/internal/value"
+	"github.com/openfjord/of-lang/cli/internal/model/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/suite"
+	"github.com/openfjord/of-lang/cli/internal/model/value"
 )
 
 // reporter writes results as text for people or JSON for tools.
@@ -71,7 +71,7 @@ type jsonFact struct {
 	Value    any    `json:"value,omitzero"`
 }
 
-func factJSON(w model.World, f engine.Fact) jsonFact {
+func factJSON(w lang.World, f engine.Fact) jsonFact {
 	j := jsonFact{Type: string(f.Type), Sentence: engine.Sentence(w, f)}
 	switch f.Type {
 	case engine.FactLink:
@@ -113,7 +113,7 @@ func violationJSON(v engine.Violation) jsonViolation {
 	return jsonViolation{Constraint: v.Constraint.Name, Message: v.Message, Bindings: v.Bindings}
 }
 
-func (r reporter) result(w model.World, res engine.Result) error {
+func (r reporter) result(w lang.World, res engine.Result) error {
 	derived := derivedFacts(res.Graph)
 	if r.json {
 		out := struct {
@@ -156,7 +156,7 @@ func (r reporter) result(w model.World, res engine.Result) error {
 	return writeLines(r.out, lines)
 }
 
-func (r reporter) notHeld(w model.World, f engine.Fact) error {
+func (r reporter) notHeld(w lang.World, f engine.Fact) error {
 	if r.json {
 		return writeJSON(r.out, map[string]any{"fact": factJSON(w, f), "holds": false})
 	}
@@ -173,7 +173,7 @@ type jsonExplanation struct {
 	Because    []jsonExplanation `json:"because,omitzero"`
 }
 
-func explain(w model.World, g engine.Graph, f engine.Fact, seen []string) jsonExplanation {
+func explain(w lang.World, g engine.Graph, f engine.Fact, seen []string) jsonExplanation {
 	k := engine.Key(f)
 	r := g.Reasons[k]
 	j := jsonExplanation{Fact: factJSON(w, f), Reason: string(r.Type)}
@@ -193,7 +193,7 @@ func explain(w model.World, g engine.Graph, f engine.Fact, seen []string) jsonEx
 	return j
 }
 
-func (r reporter) explanation(w model.World, g engine.Graph, f engine.Fact) error {
+func (r reporter) explanation(w lang.World, g engine.Graph, f engine.Fact) error {
 	e := explain(w, g, f, nil)
 	if r.json {
 		return writeJSON(r.out, e)
@@ -234,7 +234,7 @@ func violationKey(v engine.Violation) string {
 	return v.Constraint.Name + "\x00" + engine.BindingsText(v.Bindings)
 }
 
-func (r reporter) diff(w model.World, a, b engine.Result) error {
+func (r reporter) diff(w lang.World, a, b engine.Result) error {
 	type change struct {
 		Added   []string `json:"added"`
 		Removed []string `json:"removed"`
@@ -447,7 +447,7 @@ type ruleCoverage struct {
 
 // coverageOf tells, for each rule of the root package, which tests cover
 // it.
-func coverageOf(w model.World, outcomes []suite.Outcome) []ruleCoverage {
+func coverageOf(w lang.World, outcomes []suite.Outcome) []ruleCoverage {
 	var out []ruleCoverage
 	for _, q := range w.Order {
 		if q.Pkg != w.Root {
@@ -457,7 +457,7 @@ func coverageOf(w model.World, outcomes []suite.Outcome) []ruleCoverage {
 		c := ruleCoverage{Rule: q.Name, Type: string(st.Type)}
 		for _, o := range outcomes {
 			switch {
-			case st.Type == model.RuleConstraint:
+			case st.Type == lang.RuleConstraint:
 				if slices.Contains(o.Rejected, q.Name) {
 					c.BrokenBy = append(c.BrokenBy, o.Name)
 				} else if len(o.Rejected) == 0 && o.Facts != nil && looksAt(w, *o.Facts, st) {
@@ -470,7 +470,7 @@ func coverageOf(w model.World, outcomes []suite.Outcome) []ruleCoverage {
 				if slices.ContainsFunc(o.NotDerived, func(f engine.Fact) bool { return derives(st, f) }) {
 					c.NotDerivedBy = append(c.NotDerivedBy, o.Name)
 				}
-				if slices.ContainsFunc(o.Patterns, func(p model.Statement) bool { return patternUses(st, p) }) {
+				if slices.ContainsFunc(o.Patterns, func(p lang.Statement) bool { return patternUses(st, p) }) {
 					c.MatchedBy = append(c.MatchedBy, o.Name)
 				}
 			}
@@ -482,7 +482,7 @@ func coverageOf(w model.World, outcomes []suite.Outcome) []ruleCoverage {
 
 // looksAt says whether the match of a constraint, without its filter and
 // unless, finds something in a set of facts: the constraint looks at them.
-func looksAt(w model.World, g engine.Graph, st model.Statement) bool {
+func looksAt(w lang.World, g engine.Graph, st lang.Statement) bool {
 	b := st.Match
 	b.Filter = nil
 	return len(engine.Find(w, g, b, nil, false)) > 0
@@ -490,14 +490,14 @@ func looksAt(w model.World, g engine.Graph, st model.Statement) bool {
 
 // derives says whether a derivative can derive a fact: one of its derive
 // items adds that link, that kind or that field.
-func derives(st model.Statement, f engine.Fact) bool {
-	return slices.ContainsFunc(st.Derive, func(d model.Derivation) bool {
+func derives(st lang.Statement, f engine.Fact) bool {
+	return slices.ContainsFunc(st.Derive, func(d lang.Derivation) bool {
 		switch {
-		case d.Type == model.DeriveLink && f.Type == engine.FactLink:
+		case d.Type == lang.DeriveLink && f.Type == engine.FactLink:
 			return d.Link == f.Edge.Link
-		case d.Type == model.DeriveKind && f.Type == engine.FactKind:
+		case d.Type == lang.DeriveKind && f.Type == engine.FactKind:
 			return d.Kind == f.Kind
-		case d.Type == model.DeriveField && f.Type == engine.FactField:
+		case d.Type == lang.DeriveField && f.Type == engine.FactField:
 			return d.Field == f.Field
 		default:
 			return false
@@ -508,19 +508,19 @@ func derives(st model.Statement, f engine.Fact) bool {
 // patternUses says whether a pattern under matches uses something that a
 // derivative can derive: in its match, its filter or its unless, a link, a
 // kind or a field that one of the derive items adds.
-func patternUses(st model.Statement, p model.Statement) bool {
+func patternUses(st lang.Statement, p lang.Statement) bool {
 	return blockUses(st, p.Match) || condsUse(st, p.Unless)
 }
 
-func blockUses(st model.Statement, b model.Block) bool {
+func blockUses(st lang.Statement, b lang.Block) bool {
 	for _, k := range b.Kinds {
 		if derivesKind(st, k.Kind) {
 			return true
 		}
 	}
 	for _, l := range b.Links {
-		if slices.ContainsFunc(st.Derive, func(d model.Derivation) bool {
-			return d.Type == model.DeriveLink && d.Link == l.Link
+		if slices.ContainsFunc(st.Derive, func(d lang.Derivation) bool {
+			return d.Type == lang.DeriveLink && d.Link == l.Link
 		}) {
 			return true
 		}
@@ -528,13 +528,13 @@ func blockUses(st model.Statement, b model.Block) bool {
 	return condsUse(st, b.Filter)
 }
 
-func condsUse(st model.Statement, cs []model.Condition) bool {
+func condsUse(st lang.Statement, cs []lang.Condition) bool {
 	for _, c := range cs {
 		switch {
-		case c.Type == model.CondIsA && derivesKind(st, c.Kind):
+		case c.Type == lang.CondIsA && derivesKind(st, c.Kind):
 			return true
-		case c.Field != "" && slices.ContainsFunc(st.Derive, func(d model.Derivation) bool {
-			return d.Type == model.DeriveField && d.Field == c.Field
+		case c.Field != "" && slices.ContainsFunc(st.Derive, func(d lang.Derivation) bool {
+			return d.Type == lang.DeriveField && d.Field == c.Field
 		}):
 			return true
 		case c.Block != nil && blockUses(st, *c.Block):
@@ -546,13 +546,13 @@ func condsUse(st model.Statement, cs []model.Condition) bool {
 	return false
 }
 
-func derivesKind(st model.Statement, k model.QName) bool {
-	return slices.ContainsFunc(st.Derive, func(d model.Derivation) bool {
-		return d.Type == model.DeriveKind && d.Kind == k
+func derivesKind(st lang.Statement, k lang.QName) bool {
+	return slices.ContainsFunc(st.Derive, func(d lang.Derivation) bool {
+		return d.Type == lang.DeriveKind && d.Kind == k
 	})
 }
 
-func (r reporter) coverage(w model.World, _ [][]model.QName, outcomes []suite.Outcome) error {
+func (r reporter) coverage(w lang.World, _ [][]lang.QName, outcomes []suite.Outcome) error {
 	cs := coverageOf(w, outcomes)
 	if r.json {
 		if cs == nil {
@@ -564,14 +564,14 @@ func (r reporter) coverage(w model.World, _ [][]model.QName, outcomes []suite.Ou
 	for _, c := range cs {
 		var text string
 		switch {
-		case c.Type == string(model.RuleConstraint) && len(c.BrokenBy)+len(c.PassedBy) > 0:
+		case c.Type == string(lang.RuleConstraint) && len(c.BrokenBy)+len(c.PassedBy) > 0:
 			text = "broken by " + plural(len(c.BrokenBy), "test", "none") + ", passed by " + plural(len(c.PassedBy), "test", "none")
-		case c.Type == string(model.RuleDerivative) && len(c.DerivedBy)+len(c.NotDerivedBy) > 0:
+		case c.Type == string(lang.RuleDerivative) && len(c.DerivedBy)+len(c.NotDerivedBy) > 0:
 			text = "derived by " + plural(len(c.DerivedBy), "test", "none") + ", not derived by " + plural(len(c.NotDerivedBy), "test", "none")
 			if len(c.MatchedBy) > 0 {
 				text += ", matched by " + plural(len(c.MatchedBy), "test", "none")
 			}
-		case c.Type == string(model.RuleDerivative) && len(c.MatchedBy) > 0:
+		case c.Type == string(lang.RuleDerivative) && len(c.MatchedBy) > 0:
 			text = "matched by " + plural(len(c.MatchedBy), "test", "none")
 		default:
 			text = "no tests"

@@ -13,9 +13,9 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/openfjord/of-lang/cli/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model"
-	"github.com/openfjord/of-lang/cli/internal/source"
+	"github.com/openfjord/of-lang/cli/internal/model/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/source"
 )
 
 var varPattern = regexp.MustCompile(`\$[a-z][A-Za-z0-9]*`)
@@ -23,25 +23,25 @@ var varPattern = regexp.MustCompile(`\$[a-z][A-Za-z0-9]*`)
 // BuiltinTypes are the JSON Schema types a field may name without importing.
 var BuiltinTypes = []string{"string", "integer", "number", "boolean", "array", "object"}
 
-func decodeDefinition(w *model.World, pkg model.Package, path string, e source.Entry, scope map[string]model.Ref) []diag.Diagnostic {
+func decodeDefinition(w *lang.World, pkg lang.Package, path string, e source.Entry, scope map[string]lang.Ref) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	m, ok := source.AsMap(path, e.Node, &ds)
 	if !ok {
 		return ds
 	}
-	q := model.QName{Pkg: pkg.Name, Name: e.Name}
-	switch model.Sort(e.Is) {
-	case model.SortKind:
+	q := lang.QName{Pkg: pkg.Name, Name: e.Name}
+	switch lang.Sort(e.Is) {
+	case lang.SortKind:
 		w.Kinds[q] = decodeKind(q, path, m, scope, &ds)
-	case model.SortLink:
+	case lang.SortLink:
 		w.Links[q] = decodeLink(q, path, m, scope, &ds)
-	case model.SortValueType:
+	case lang.SortValueType:
 		w.ValueTypes[q] = decodeValueType(q, path, m, scope, &ds)
-	case model.SortDoc:
+	case lang.SortDoc:
 		w.Docs[q] = decodeDoc(q, pkg, path, m, &ds)
-	case model.SortAction:
+	case lang.SortAction:
 		w.Actions[q] = decodeAction(q, path, m, scope, &ds)
-	case model.SortRule:
+	case lang.SortRule:
 		t, ok := RuleType(path, m, e.Name, &ds)
 		if !ok {
 			return ds
@@ -56,9 +56,9 @@ func decodeDefinition(w *model.World, pkg model.Package, path string, e source.E
 
 // decodeDoc reads a Doc: the path of a Markdown file in the docs/ folder of
 // its package, relative to the file of the Doc.
-func decodeDoc(q model.QName, pkg model.Package, path string, m source.Map, ds *[]diag.Diagnostic) model.Doc {
+func decodeDoc(q lang.QName, pkg lang.Package, path string, m source.Map, ds *[]diag.Diagnostic) lang.Doc {
 	allow(m, []string{"is", "path"}, "FL2", ds)
-	d := model.Doc{Q: q, Pos: m.Pos}
+	d := lang.Doc{Q: q, Pos: m.Pos}
 	p, ok := pairOf(m, "path")
 	if !ok {
 		*ds = append(*ds, diag.New(m.Pos, "doc %s needs path: (DC3)", q.Name))
@@ -99,13 +99,13 @@ func allow(m source.Map, allowed []string, rule string, ds *[]diag.Diagnostic) {
 	}
 }
 
-func decodeKind(q model.QName, path string, m source.Map, scope map[string]model.Ref, ds *[]diag.Diagnostic) model.Kind {
+func decodeKind(q lang.QName, path string, m source.Map, scope map[string]lang.Ref, ds *[]diag.Diagnostic) lang.Kind {
 	allow(m, []string{"is", "definition", "extends", "oneOf", "examples", "notExamples", "fields", "links", "id", "tags", "docs"}, "FL2", ds)
-	k := model.Kind{Q: q, Pos: m.Pos}
+	k := lang.Kind{Q: q, Pos: m.Pos}
 	k.Definition = requiredText(path, m, "definition", q.Name, "KD1", ds)
 	if n, ok := source.Get(m, "extends"); ok {
 		if name, ok := source.Scalar(path, n, ds); ok {
-			if ref, ok := resolve(scope, name, model.SortKind, source.PosOf(path, n), "KD2", ds); ok {
+			if ref, ok := resolve(scope, name, lang.SortKind, source.PosOf(path, n), "KD2", ds); ok {
 				k.Extends = &ref.Q
 			}
 		}
@@ -113,7 +113,7 @@ func decodeKind(q model.QName, path string, m source.Map, scope map[string]model
 	if n, ok := source.Get(m, "oneOf"); ok {
 		names, _ := source.Strings(path, n, ds)
 		for _, name := range names {
-			if ref, ok := resolve(scope, name, model.SortKind, source.PosOf(path, n), "KD7", ds); ok {
+			if ref, ok := resolve(scope, name, lang.SortKind, source.PosOf(path, n), "KD7", ds); ok {
 				k.OneOf = append(k.OneOf, ref.Q)
 			}
 		}
@@ -138,15 +138,15 @@ func decodeKind(q model.QName, path string, m source.Map, scope map[string]model
 }
 
 // decodeDocs reads the docs of a kind or an action: Docs of its own package.
-func decodeDocs(path string, m source.Map, q model.QName, what, rule string, scope map[string]model.Ref, ds *[]diag.Diagnostic) []model.QName {
+func decodeDocs(path string, m source.Map, q lang.QName, what, rule string, scope map[string]lang.Ref, ds *[]diag.Diagnostic) []lang.QName {
 	n, ok := source.Get(m, "docs")
 	if !ok {
 		return nil
 	}
-	var out []model.QName
+	var out []lang.QName
 	names, _ := source.Strings(path, n, ds)
 	for _, name := range names {
-		ref, ok := resolve(scope, name, model.SortDoc, source.PosOf(path, n), rule, ds)
+		ref, ok := resolve(scope, name, lang.SortDoc, source.PosOf(path, n), rule, ds)
 		switch {
 		case !ok:
 		case ref.Q.Pkg != q.Pkg:
@@ -160,36 +160,36 @@ func decodeDocs(path string, m source.Map, q model.QName, what, rule string, sco
 
 // parseIDForm splits the id of a kind into fixed text and parts in braces
 // (KD20). The checker tells whether each part names a field or a link.
-func parseIDForm(pos diag.Pos, text string, ds *[]diag.Diagnostic) model.IDForm {
-	form := model.IDForm{Pos: pos, Text: text}
+func parseIDForm(pos diag.Pos, text string, ds *[]diag.Diagnostic) lang.IDForm {
+	form := lang.IDForm{Pos: pos, Text: text}
 	rest := text
 	for rest != "" {
 		open := strings.IndexAny(rest, "{}")
 		if open < 0 {
-			form.Segments = append(form.Segments, model.IDSegment{Text: rest})
+			form.Segments = append(form.Segments, lang.IDSegment{Text: rest})
 			break
 		}
 		if rest[open] == '}' {
 			*ds = append(*ds, diag.New(pos, "id %q has a } with no { before it (KD20)", text))
-			return model.IDForm{Pos: pos, Text: text}
+			return lang.IDForm{Pos: pos, Text: text}
 		}
 		if open > 0 {
-			form.Segments = append(form.Segments, model.IDSegment{Text: rest[:open]})
+			form.Segments = append(form.Segments, lang.IDSegment{Text: rest[:open]})
 		}
 		end := strings.IndexAny(rest[open+1:], "{}")
 		if end < 0 || rest[open+1+end] != '}' {
 			*ds = append(*ds, diag.New(pos, "id %q has a { with no } after it (KD20)", text))
-			return model.IDForm{Pos: pos, Text: text}
+			return lang.IDForm{Pos: pos, Text: text}
 		}
 		part := rest[open+1 : open+1+end]
 		if part == "" {
 			*ds = append(*ds, diag.New(pos, "id %q has an empty part {} (KD20)", text))
-			return model.IDForm{Pos: pos, Text: text}
+			return lang.IDForm{Pos: pos, Text: text}
 		}
-		form.Segments = append(form.Segments, model.IDSegment{Part: part})
+		form.Segments = append(form.Segments, lang.IDSegment{Part: part})
 		rest = rest[open+1+end+1:]
 	}
-	if !slices.ContainsFunc(form.Segments, func(s model.IDSegment) bool { return s.Part != "" }) {
+	if !slices.ContainsFunc(form.Segments, func(s lang.IDSegment) bool { return s.Part != "" }) {
 		*ds = append(*ds, diag.New(pos, "id %q has no part in braces; an id names one field or link or more (KD20)", text))
 	}
 	return form
@@ -198,14 +198,14 @@ func parseIDForm(pos diag.Pos, text string, ds *[]diag.Diagnostic) model.IDForm 
 // decodeAction reads an action: what it acts on, what it takes and who can
 // do it. Whether each kind in by is an identity, and whether each name in
 // takes fits the kind, the checker tells.
-func decodeAction(q model.QName, path string, m source.Map, scope map[string]model.Ref, ds *[]diag.Diagnostic) model.Action {
+func decodeAction(q lang.QName, path string, m source.Map, scope map[string]lang.Ref, ds *[]diag.Diagnostic) lang.Action {
 	allow(m, []string{"is", "definition", "actsOn", "takes", "by", "examples", "notExamples", "tags", "docs"}, "FL2", ds)
-	a := model.Action{Q: q, Pos: m.Pos}
+	a := lang.Action{Q: q, Pos: m.Pos}
 	a.Definition = requiredText(path, m, "definition", q.Name, "AC1", ds)
 	if n, ok := source.Get(m, "actsOn"); !ok {
 		*ds = append(*ds, diag.New(m.Pos, "action %s needs actsOn: the kind that it works on (AC2)", q.Name))
 	} else if name, ok := source.Scalar(path, n, ds); ok {
-		if ref, ok := resolve(scope, name, model.SortKind, source.PosOf(path, n), "AC2", ds); ok {
+		if ref, ok := resolve(scope, name, lang.SortKind, source.PosOf(path, n), "AC2", ds); ok {
 			a.ActsOn = ref.Q
 		}
 	}
@@ -213,7 +213,7 @@ func decodeAction(q model.QName, path string, m source.Map, scope map[string]mod
 		if items, ok := sequence(path, n, ds); ok {
 			for _, item := range items {
 				if name, ok := source.Scalar(path, item, ds); ok {
-					a.Takes = append(a.Takes, model.ActionTake{Pos: source.PosOf(path, item), Name: name})
+					a.Takes = append(a.Takes, lang.ActionTake{Pos: source.PosOf(path, item), Name: name})
 				}
 			}
 		}
@@ -227,8 +227,8 @@ func decodeAction(q model.QName, path string, m source.Map, scope map[string]mod
 					continue
 				}
 				pos := source.PosOf(path, item)
-				if ref, ok := resolve(scope, name, model.SortKind, pos, "AC5", ds); ok {
-					a.By = append(a.By, model.ActionBy{Pos: pos, Kind: ref.Q})
+				if ref, ok := resolve(scope, name, lang.SortKind, pos, "AC5", ds); ok {
+					a.By = append(a.By, lang.ActionBy{Pos: pos, Kind: ref.Q})
 				}
 			}
 		}
@@ -240,9 +240,9 @@ func decodeAction(q model.QName, path string, m source.Map, scope map[string]mod
 	return a
 }
 
-func decodeLink(q model.QName, path string, m source.Map, scope map[string]model.Ref, ds *[]diag.Diagnostic) model.Link {
+func decodeLink(q lang.QName, path string, m source.Map, scope map[string]lang.Ref, ds *[]diag.Diagnostic) lang.Link {
 	allow(m, []string{"is", "from", "to", "reads", "definition", "under", "inverse", "chains", "tags"}, "FL2", ds)
-	l := model.Link{Q: q, Pos: m.Pos}
+	l := lang.Link{Q: q, Pos: m.Pos}
 	l.From = kindRef(path, m, "from", q.Name, scope, ds)
 	l.To = kindRef(path, m, "to", q.Name, scope, ds)
 	l.Reads = requiredText(path, m, "reads", q.Name, "LK2", ds)
@@ -252,7 +252,7 @@ func decodeLink(q model.QName, path string, m source.Map, scope map[string]model
 	l.Definition = requiredText(path, m, "definition", q.Name, "LK2", ds)
 	if n, ok := source.Get(m, "under"); ok {
 		if name, ok := source.Scalar(path, n, ds); ok {
-			if ref, ok := resolve(scope, name, model.SortLink, source.PosOf(path, n), "LK4", ds); ok {
+			if ref, ok := resolve(scope, name, lang.SortLink, source.PosOf(path, n), "LK4", ds); ok {
 				if ref.Inverted {
 					*ds = append(*ds, diag.New(source.PosOf(path, n), "%s is an inverse name; under: names a declared link (LK4)", name))
 				}
@@ -268,28 +268,28 @@ func decodeLink(q model.QName, path string, m source.Map, scope map[string]model
 	return l
 }
 
-func kindRef(path string, m source.Map, key, owner string, scope map[string]model.Ref, ds *[]diag.Diagnostic) model.QName {
+func kindRef(path string, m source.Map, key, owner string, scope map[string]lang.Ref, ds *[]diag.Diagnostic) lang.QName {
 	n, ok := source.Get(m, key)
 	if !ok {
 		*ds = append(*ds, diag.New(m.Pos, "%s needs %s: (LK3)", owner, key))
-		return model.QName{}
+		return lang.QName{}
 	}
 	name, ok := source.Scalar(path, n, ds)
 	if !ok {
-		return model.QName{}
+		return lang.QName{}
 	}
-	ref, ok := resolve(scope, name, model.SortKind, source.PosOf(path, n), "LK3", ds)
+	ref, ok := resolve(scope, name, lang.SortKind, source.PosOf(path, n), "LK3", ds)
 	if !ok {
-		return model.QName{}
+		return lang.QName{}
 	}
 	return ref.Q
 }
 
-func decodeValueType(q model.QName, path string, m source.Map, scope map[string]model.Ref, ds *[]diag.Diagnostic) model.ValueType {
+func decodeValueType(q lang.QName, path string, m source.Map, scope map[string]lang.Ref, ds *[]diag.Diagnostic) lang.ValueType {
 	if slices.Contains(BuiltinTypes, q.Name) {
 		*ds = append(*ds, diag.New(m.Pos, "%s is a built-in type and cannot name a value type (VT2)", q.Name))
 	}
-	vt := model.ValueType{Q: q, Pos: m.Pos}
+	vt := lang.ValueType{Q: q, Pos: m.Pos}
 	vt.Definition = requiredText(path, m, "definition", q.Name, "VT1", ds)
 	vt.Schema = decodeSchema(path, m, scope, []string{"is", "definition", "tags"}, ds)
 	vt.Tags = decodeTags(path, m, ds)
@@ -302,14 +302,14 @@ var countPattern = regexp.MustCompile(`^(?:(exactly|at least|at most) ([1-9][0-9
 
 // decodeLinkCounts reads the links of a kind: for each link or inverse name,
 // how many of it each thing of the kind has.
-func decodeLinkCounts(path string, n *yaml.Node, scope map[string]model.Ref, ds *[]diag.Diagnostic) []model.LinkCount {
+func decodeLinkCounts(path string, n *yaml.Node, scope map[string]lang.Ref, ds *[]diag.Diagnostic) []lang.LinkCount {
 	m, ok := source.AsMap(path, n, ds)
 	if !ok {
 		return nil
 	}
-	var out []model.LinkCount
+	var out []lang.LinkCount
 	for _, p := range m.Pairs {
-		ref, ok := resolve(scope, p.Key, model.SortLink, p.Pos, "KD15", ds)
+		ref, ok := resolve(scope, p.Key, lang.SortLink, p.Pos, "KD15", ds)
 		if !ok {
 			continue
 		}
@@ -322,9 +322,9 @@ func decodeLinkCounts(path string, n *yaml.Node, scope map[string]model.Ref, ds 
 			*ds = append(*ds, diag.New(source.PosOf(path, p.Value), "the count of %s is %q; a count is exactly N, at least N, at most N or none, where N is 1 or more (KD16)", p.Key, text))
 			continue
 		}
-		c := model.LinkCount{Pos: p.Pos, Name: p.Key, Link: ref.Q, Inverted: ref.Inverted, Word: model.CountNone}
+		c := lang.LinkCount{Pos: p.Pos, Name: p.Key, Link: ref.Q, Inverted: ref.Inverted, Word: lang.CountNone}
 		if sub[1] != "" {
-			c.Word = model.CountWord(sub[1])
+			c.Word = lang.CountWord(sub[1])
 			c.N, _ = strconv.Atoi(sub[2])
 		}
 		out = append(out, c)
@@ -332,7 +332,7 @@ func decodeLinkCounts(path string, n *yaml.Node, scope map[string]model.Ref, ds 
 	return out
 }
 
-func decodeTags(path string, m source.Map, ds *[]diag.Diagnostic) []model.Tag {
+func decodeTags(path string, m source.Map, ds *[]diag.Diagnostic) []lang.Tag {
 	n, ok := source.Get(m, "tags")
 	if !ok {
 		return nil
@@ -341,33 +341,33 @@ func decodeTags(path string, m source.Map, ds *[]diag.Diagnostic) []model.Tag {
 		*ds = append(*ds, diag.New(source.PosOf(path, n), "tags is a list of tag names (TG3)"))
 		return nil
 	}
-	var out []model.Tag
+	var out []lang.Tag
 	for _, item := range n.Content {
 		name, ok := source.Scalar(path, item, ds)
 		if !ok {
 			continue
 		}
-		if slices.ContainsFunc(out, func(t model.Tag) bool { return t.Name == name }) {
+		if slices.ContainsFunc(out, func(t lang.Tag) bool { return t.Name == name }) {
 			*ds = append(*ds, diag.New(source.PosOf(path, item), "the tag %s is listed twice (TG4)", name))
 			continue
 		}
-		out = append(out, model.Tag{Name: name, Pos: source.PosOf(path, item)})
+		out = append(out, lang.Tag{Name: name, Pos: source.PosOf(path, item)})
 	}
 	return out
 }
 
-func decodeFields(path string, n *yaml.Node, scope map[string]model.Ref, ds *[]diag.Diagnostic) []model.Field {
+func decodeFields(path string, n *yaml.Node, scope map[string]lang.Ref, ds *[]diag.Diagnostic) []lang.Field {
 	fm, ok := source.AsMap(path, n, ds)
 	if !ok {
 		return nil
 	}
-	var out []model.Field
+	var out []lang.Field
 	for _, p := range fm.Pairs {
 		sm, ok := source.AsMap(path, p.Value, ds)
 		if !ok {
 			continue
 		}
-		f := model.Field{Name: p.Key, Pos: p.Pos}
+		f := lang.Field{Name: p.Key, Pos: p.Pos}
 		if on, ok := source.Get(sm, "optional"); ok {
 			f.Optional, _ = source.Bool(path, on, ds)
 		}
@@ -392,8 +392,8 @@ var droppedKeys = map[string]string{
 	"additionalProperties": "parts that are not listed are always rejected",
 }
 
-func decodeSchema(path string, m source.Map, scope map[string]model.Ref, extra []string, ds *[]diag.Diagnostic) model.Schema {
-	s := model.Schema{Pos: m.Pos}
+func decodeSchema(path string, m source.Map, scope map[string]lang.Ref, extra []string, ds *[]diag.Diagnostic) lang.Schema {
+	s := lang.Schema{Pos: m.Pos}
 	for _, p := range m.Pairs {
 		if why, ok := droppedKeys[p.Key]; ok {
 			*ds = append(*ds, diag.New(p.Pos, "%s is not part of the language: %s (FD2)", p.Key, why))
@@ -411,7 +411,7 @@ func decodeSchema(path string, m source.Map, scope map[string]model.Ref, extra [
 		if name, ok := source.Scalar(path, n, ds); ok {
 			if slices.Contains(BuiltinTypes, name) {
 				s.Type = name
-			} else if ref, ok := resolve(scope, name, model.SortValueType, source.PosOf(path, n), "FD1", ds); ok {
+			} else if ref, ok := resolve(scope, name, lang.SortValueType, source.PosOf(path, n), "FD1", ds); ok {
 				s.Ref, s.HasRef = ref.Q, true
 			}
 		}
@@ -460,12 +460,12 @@ func decodeSchema(path string, m source.Map, scope map[string]model.Ref, extra [
 
 // decodeChoices reads the choices of a oneOf: each a schema without optional
 // or default.
-func decodeChoices(path string, n *yaml.Node, scope map[string]model.Ref, ds *[]diag.Diagnostic) []model.Schema {
+func decodeChoices(path string, n *yaml.Node, scope map[string]lang.Ref, ds *[]diag.Diagnostic) []lang.Schema {
 	items, ok := sequence(path, n, ds)
 	if !ok {
 		return nil
 	}
-	var out []model.Schema
+	var out []lang.Schema
 	for _, item := range items {
 		cm, ok := source.AsMap(path, item, ds)
 		if !ok {
@@ -482,39 +482,39 @@ func decodeChoices(path string, n *yaml.Node, scope map[string]model.Ref, ds *[]
 }
 
 // Value reads a literal value. There is no null: a value is always something.
-func Value(path string, n *yaml.Node, ds *[]diag.Diagnostic) (model.Value, bool) {
+func Value(path string, n *yaml.Node, ds *[]diag.Diagnostic) (lang.Value, bool) {
 	pos := source.PosOf(path, n)
 	switch n.Kind {
 	case yaml.ScalarNode:
 		switch n.ShortTag() {
 		case "!!null":
 			*ds = append(*ds, diag.New(pos, "there is no null; leave the value out instead (FD6)"))
-			return model.Value{}, false
+			return lang.Value{}, false
 		case "!!bool":
-			return model.Value{Kind: model.ValueBoolean, Bool: n.Value == "true"}, true
+			return lang.Value{Kind: lang.ValueBoolean, Bool: n.Value == "true"}, true
 		case "!!int":
 			r, ok := new(big.Rat).SetString(n.Value)
 			if !ok {
 				*ds = append(*ds, diag.New(pos, "%s is not a number", n.Value))
-				return model.Value{}, false
+				return lang.Value{}, false
 			}
-			return model.Value{Kind: model.ValueInteger, Num: r, Text: n.Value}, true
+			return lang.Value{Kind: lang.ValueInteger, Num: r, Text: n.Value}, true
 		case "!!float":
 			r, ok := new(big.Rat).SetString(n.Value)
 			if !ok {
 				*ds = append(*ds, diag.New(pos, "%s is not an exact number", n.Value))
-				return model.Value{}, false
+				return lang.Value{}, false
 			}
-			return model.Value{Kind: model.ValueNumber, Num: r, Text: n.Value}, true
+			return lang.Value{Kind: lang.ValueNumber, Num: r, Text: n.Value}, true
 		default:
-			return model.Value{Kind: model.ValueString, Text: n.Value}, true
+			return lang.Value{Kind: lang.ValueString, Text: n.Value}, true
 		}
 	case yaml.SequenceNode:
-		v := model.Value{Kind: model.ValueArray}
+		v := lang.Value{Kind: lang.ValueArray}
 		for _, item := range n.Content {
 			iv, ok := Value(path, item, ds)
 			if !ok {
-				return model.Value{}, false
+				return lang.Value{}, false
 			}
 			v.Items = append(v.Items, iv)
 		}
@@ -522,24 +522,24 @@ func Value(path string, n *yaml.Node, ds *[]diag.Diagnostic) (model.Value, bool)
 	case yaml.MappingNode:
 		m, ok := source.AsMap(path, n, ds)
 		if !ok {
-			return model.Value{}, false
+			return lang.Value{}, false
 		}
-		v := model.Value{Kind: model.ValueObject, Props: map[string]model.Value{}}
+		v := lang.Value{Kind: lang.ValueObject, Props: map[string]lang.Value{}}
 		for _, p := range m.Pairs {
 			pv, ok := Value(path, p.Value, ds)
 			if !ok {
-				return model.Value{}, false
+				return lang.Value{}, false
 			}
 			v.Props[p.Key] = pv
 		}
 		return v, true
 	default:
 		*ds = append(*ds, diag.New(pos, "expected a value"))
-		return model.Value{}, false
+		return lang.Value{}, false
 	}
 }
 
-func optionalValue(path string, m source.Map, key string, ds *[]diag.Diagnostic) *model.Value {
+func optionalValue(path string, m source.Map, key string, ds *[]diag.Diagnostic) *lang.Value {
 	n, ok := source.Get(m, key)
 	if !ok {
 		return nil
@@ -596,21 +596,21 @@ func sequence(path string, n *yaml.Node, ds *[]diag.Diagnostic) ([]*yaml.Node, b
 }
 
 // resolve looks a name up in a file's scope. An empty sort accepts any.
-func resolve(scope map[string]model.Ref, name string, sort model.Sort, pos diag.Pos, rule string, ds *[]diag.Diagnostic) (model.Ref, bool) {
+func resolve(scope map[string]lang.Ref, name string, sort lang.Sort, pos diag.Pos, rule string, ds *[]diag.Diagnostic) (lang.Ref, bool) {
 	ref, ok := scope[name]
 	if !ok {
 		*ds = append(*ds, diag.New(pos, "%s is not defined in this file or imported (FL9)", name))
-		return model.Ref{}, false
+		return lang.Ref{}, false
 	}
 	if sort != "" && ref.Sort != sort {
 		*ds = append(*ds, diag.New(pos, "%s is a %s, not a %s (%s)", name, ref.Sort, sort, rule))
-		return model.Ref{}, false
+		return lang.Ref{}, false
 	}
 	return ref, true
 }
 
 // Resolve is resolve for other packages: test files resolve their names the
 // same way definitions do.
-func Resolve(scope map[string]model.Ref, name string, sort model.Sort, pos diag.Pos, rule string, ds *[]diag.Diagnostic) (model.Ref, bool) {
+func Resolve(scope map[string]lang.Ref, name string, sort lang.Sort, pos diag.Pos, rule string, ds *[]diag.Diagnostic) (lang.Ref, bool) {
 	return resolve(scope, name, sort, pos, rule, ds)
 }

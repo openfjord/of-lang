@@ -17,12 +17,12 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/openfjord/of-lang/cli/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/engine"
-	"github.com/openfjord/of-lang/cli/internal/model"
-	"github.com/openfjord/of-lang/cli/internal/source"
-	"github.com/openfjord/of-lang/cli/internal/value"
-	"github.com/openfjord/of-lang/cli/internal/world"
+	"github.com/openfjord/of-lang/cli/internal/model/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/source"
+	"github.com/openfjord/of-lang/cli/internal/model/value"
+	"github.com/openfjord/of-lang/cli/internal/model/world"
 )
 
 var (
@@ -37,21 +37,21 @@ var (
 func LowerCamel(s string) bool { return lowerCamel.MatchString(s) }
 
 // World checks every definition of the root package.
-func World(w model.World) []diag.Diagnostic {
+func World(w lang.World) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	root := w.Root
 	pkg := w.Packages[root]
-	for _, k := range sorted(w.Kinds, func(k model.Kind) diag.Pos { return k.Pos }) {
+	for _, k := range sorted(w.Kinds, func(k lang.Kind) diag.Pos { return k.Pos }) {
 		if k.Q.Pkg == root {
 			ds = append(ds, checkKind(w, k)...)
 		}
 	}
-	for _, l := range sorted(w.Links, func(l model.Link) diag.Pos { return l.Pos }) {
+	for _, l := range sorted(w.Links, func(l lang.Link) diag.Pos { return l.Pos }) {
 		if l.Q.Pkg == root {
 			ds = append(ds, checkLink(w, l)...)
 		}
 	}
-	for _, vt := range sorted(w.ValueTypes, func(v model.ValueType) diag.Pos { return v.Pos }) {
+	for _, vt := range sorted(w.ValueTypes, func(v lang.ValueType) diag.Pos { return v.Pos }) {
 		if vt.Q.Pkg != root {
 			continue
 		}
@@ -65,7 +65,7 @@ func World(w model.World) []diag.Diagnostic {
 			ds = append(ds, Statement(w, w.Statements[q], nil)...)
 		}
 	}
-	for _, a := range sorted(w.Actions, func(a model.Action) diag.Pos { return a.Pos }) {
+	for _, a := range sorted(w.Actions, func(a lang.Action) diag.Pos { return a.Pos }) {
 		if a.Q.Pkg == root {
 			ds = append(ds, checkAction(w, a)...)
 		}
@@ -85,10 +85,10 @@ func World(w model.World) []diag.Diagnostic {
 // checkDocDefinitions reports a Doc with a name that is not UpperCamelCase,
 // two Docs with the same file, and a doc that no Doc names and no other doc
 // refers to.
-func checkDocDefinitions(w model.World, pkg model.Package) []diag.Diagnostic {
+func checkDocDefinitions(w lang.World, pkg lang.Package) []diag.Diagnostic {
 	var ds []diag.Diagnostic
-	named := map[string]model.QName{}
-	for _, d := range sorted(w.Docs, func(d model.Doc) diag.Pos { return d.Pos }) {
+	named := map[string]lang.QName{}
+	for _, d := range sorted(w.Docs, func(d lang.Doc) diag.Pos { return d.Pos }) {
 		if d.Q.Pkg != pkg.Name {
 			continue
 		}
@@ -137,7 +137,7 @@ func docTargets(path string) []string {
 	return out
 }
 
-func sorted[V any](m map[model.QName]V, pos func(V) diag.Pos) []V {
+func sorted[V any](m map[lang.QName]V, pos func(V) diag.Pos) []V {
 	out := make([]V, 0, len(m))
 	for _, v := range m {
 		out = append(out, v)
@@ -149,7 +149,7 @@ func sorted[V any](m map[model.QName]V, pos func(V) diag.Pos) []V {
 	return out
 }
 
-func checkKind(w model.World, k model.Kind) []diag.Diagnostic {
+func checkKind(w lang.World, k lang.Kind) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	add := func(format string, args ...any) { ds = append(ds, diag.New(k.Pos, format, args...)) }
 	if !upperCamel.MatchString(k.Q.Name) {
@@ -162,7 +162,7 @@ func checkKind(w model.World, k model.Kind) []diag.Diagnostic {
 		case world.IsUnion(w, *k.Extends):
 			add("%s extends %s, which is a union; no kind extends a union (KD9)", k.Q.Name, k.Extends.Name)
 		}
-		if k.Extends.Pkg != k.Q.Pkg && k.Extends.Pkg != model.BuiltinPkg && !opens(w, k.Extends.Pkg, func(p model.OpenPoint) bool { return p.Extend == k.Extends.Name }) {
+		if k.Extends.Pkg != k.Q.Pkg && k.Extends.Pkg != lang.BuiltinPkg && !opens(w, k.Extends.Pkg, func(p lang.OpenPoint) bool { return p.Extend == k.Extends.Name }) {
 			add("%s extends %s, which package %s does not open with openFor: extend (PK12)", k.Q.Name, k.Extends.Name, k.Extends.Pkg)
 		}
 	}
@@ -183,19 +183,19 @@ func checkKind(w model.World, k model.Kind) []diag.Diagnostic {
 		if k.Extends != nil {
 			add("%s is a union, so it extends no kind (KD12)", k.Q.Name)
 		}
-		if slices.Contains(k.OneOf, model.IdentityKind) {
+		if slices.Contains(k.OneOf, lang.IdentityKind) {
 			add("%s lists Identity; a union lists identity kinds, never Identity itself (ID4)", k.Q.Name)
 		}
 		if k.ID != nil {
 			ds = append(ds, diag.New(k.ID.Pos, "%s is a union, so it has no id; its listed kinds keep their own (KD22)", k.Q.Name))
 		}
 	}
-	var inherited []model.Field
+	var inherited []lang.Field
 	if k.Extends != nil {
 		inherited = world.Fields(w, *k.Extends)
 	}
 	for _, f := range k.Fields {
-		if slices.ContainsFunc(inherited, func(i model.Field) bool { return i.Name == f.Name }) {
+		if slices.ContainsFunc(inherited, func(i lang.Field) bool { return i.Name == f.Name }) {
 			ds = append(ds, diag.New(f.Pos, "%s declares %s, which it already has from a kind it extends; put a stricter rule in a constraint (KD13)", k.Q.Name, f.Name))
 		}
 		ds = append(ds, checkSchema(w, f.Schema, k.Q.Name+"."+f.Name)...)
@@ -210,11 +210,11 @@ func checkKind(w model.World, k model.Kind) []diag.Diagnostic {
 // checkLinkCounts reports a count on a link that does not start at the kind
 // (KD15), a link that the kind counts twice (KD15), and a count that allows a
 // number that a count of a broader kind does not allow (KD18).
-func checkLinkCounts(w model.World, k model.Kind) []diag.Diagnostic {
+func checkLinkCounts(w lang.World, k lang.Kind) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	for i, c := range k.Links {
 		start, _ := world.LinkEnds(w, c.Link, c.Inverted)
-		starts := []model.QName{k.Q}
+		starts := []lang.QName{k.Q}
 		if len(k.OneOf) > 0 {
 			starts = k.OneOf
 		}
@@ -227,7 +227,7 @@ func checkLinkCounts(w model.World, k model.Kind) []diag.Diagnostic {
 				ds = append(ds, diag.New(c.Pos, "%s counts %s, which %s at %s, and %s is not a %s (KD15)", k.Q.Name, c.Name, end, start.Name, s.Name, start.Name))
 			}
 		}
-		if slices.ContainsFunc(k.Links[:i], func(o model.LinkCount) bool { return o.Link == c.Link && o.Inverted == c.Inverted }) {
+		if slices.ContainsFunc(k.Links[:i], func(o lang.LinkCount) bool { return o.Link == c.Link && o.Inverted == c.Inverted }) {
 			ds = append(ds, diag.New(c.Pos, "%s counts %s twice (KD15)", k.Q.Name, c.Name))
 		}
 		for _, s := range world.Supers(w, k.Q) {
@@ -250,11 +250,11 @@ func checkLinkCounts(w model.World, k model.Kind) []diag.Diagnostic {
 }
 
 // opens says whether a package opens an extension point.
-func opens(w model.World, pkg string, match func(model.OpenPoint) bool) bool {
+func opens(w lang.World, pkg string, match func(lang.OpenPoint) bool) bool {
 	return slices.ContainsFunc(w.Packages[pkg].Manifest.OpenFor, match)
 }
 
-func checkLink(w model.World, l model.Link) []diag.Diagnostic {
+func checkLink(w lang.World, l lang.Link) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	add := func(format string, args ...any) { ds = append(ds, diag.New(l.Pos, format, args...)) }
 	if !linkName.MatchString(l.Q.Name) {
@@ -271,7 +271,7 @@ func checkLink(w model.World, l model.Link) []diag.Diagnostic {
 				add("%s joins %s to %s, which does not fit under %s, which joins %s to %s (LK4)", l.Q.Name, l.From.Name, l.To.Name, super.Q.Name, super.From.Name, super.To.Name)
 			}
 		}
-		if l.Under.Pkg != l.Q.Pkg && !opens(w, l.Under.Pkg, func(p model.OpenPoint) bool { return p.Under == l.Under.Name }) {
+		if l.Under.Pkg != l.Q.Pkg && !opens(w, l.Under.Pkg, func(p lang.OpenPoint) bool { return p.Under == l.Under.Name }) {
 			add("%s is under %s, which package %s does not open with openFor: under (PK12)", l.Q.Name, l.Under.Name, l.Under.Pkg)
 		}
 	}
@@ -281,10 +281,10 @@ func checkLink(w model.World, l model.Link) []diag.Diagnostic {
 	return ds
 }
 
-func checkSchema(w model.World, s model.Schema, owner string) []diag.Diagnostic {
+func checkSchema(w lang.World, s lang.Schema, owner string) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	full := world.Resolved(w, s)
-	base := model.Schema{Type: full.Type, Ref: s.Ref, HasRef: s.HasRef}
+	base := lang.Schema{Type: full.Type, Ref: s.Ref, HasRef: s.HasRef}
 	for _, e := range s.Enum {
 		for _, msg := range value.Validate(w, base, e) {
 			ds = append(ds, diag.New(s.Pos, "%s: enum value %s (FD5)", owner, msg))
@@ -292,7 +292,7 @@ func checkSchema(w model.World, s model.Schema, owner string) []diag.Diagnostic 
 	}
 	for _, kv := range []struct {
 		name string
-		v    *model.Value
+		v    *lang.Value
 	}{{"default", s.Default}, {"const", s.Const}} {
 		if kv.v == nil {
 			continue
@@ -324,7 +324,7 @@ func checkSchema(w model.World, s model.Schema, owner string) []diag.Diagnostic 
 }
 
 // checkNarrowing reports a field that widens the value type it names.
-func checkNarrowing(w model.World, s model.Schema, owner string) []diag.Diagnostic {
+func checkNarrowing(w lang.World, s lang.Schema, owner string) []diag.Diagnostic {
 	vt, ok := w.ValueTypes[s.Ref]
 	if !ok {
 		return nil
@@ -352,19 +352,19 @@ func checkNarrowing(w model.World, s model.Schema, owner string) []diag.Diagnost
 	return ds
 }
 
-func checkExports(w model.World, pkg model.Package) []diag.Diagnostic {
+func checkExports(w lang.World, pkg lang.Package) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	ex := pkg.Manifest.Exports
 	for _, list := range []struct {
-		sort  model.Sort
+		sort  lang.Sort
 		names []string
-	}{{model.SortKind, ex.Kinds}, {model.SortLink, ex.Links}, {model.SortValueType, ex.ValueTypes}} {
+	}{{lang.SortKind, ex.Kinds}, {lang.SortLink, ex.Links}, {lang.SortValueType, ex.ValueTypes}} {
 		for _, n := range list.names {
 			d, ok := pkg.Defs[n]
 			switch {
 			case !ok:
 				ds = append(ds, diag.New(pkg.Manifest.Pos, "exports %s, which the package does not define (PK11)", n))
-			case d.Sort == model.SortAction:
+			case d.Sort == lang.SortAction:
 				ds = append(ds, diag.New(pkg.Manifest.Pos, "exports %s, an action; an action is internal to its package (AC8)", n))
 			case d.InverseOf != "":
 				ds = append(ds, diag.New(pkg.Manifest.Pos, "exports %s, an inverse name; export its link %s, which exports both (PK11)", n, d.InverseOf))
@@ -378,14 +378,14 @@ func checkExports(w model.World, pkg model.Package) []diag.Diagnostic {
 		case p.Extend != "":
 			d, ok := pkg.Defs[p.Extend]
 			switch {
-			case !ok || d.Sort != model.SortKind:
+			case !ok || d.Sort != lang.SortKind:
 				ds = append(ds, diag.New(p.Pos, "openFor: extend names %s, which is not a kind of the package (PK13)", p.Extend))
-			case world.IsUnion(w, model.QName{Pkg: pkg.Name, Name: p.Extend}):
+			case world.IsUnion(w, lang.QName{Pkg: pkg.Name, Name: p.Extend}):
 				ds = append(ds, diag.New(p.Pos, "openFor: extend names %s, which is a union; no kind extends a union (PK13)", p.Extend))
 			}
 		default:
 			d, ok := pkg.Defs[p.Under]
-			if !ok || d.Sort != model.SortLink || d.InverseOf != "" {
+			if !ok || d.Sort != lang.SortLink || d.InverseOf != "" {
 				ds = append(ds, diag.New(p.Pos, "openFor: under names %s, which is not a link of the package (PK13)", p.Under))
 			}
 		}

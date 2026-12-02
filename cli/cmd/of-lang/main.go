@@ -16,14 +16,14 @@ import (
 
 	"github.com/alecthomas/kong"
 
-	"github.com/openfjord/of-lang/cli/internal/check"
-	"github.com/openfjord/of-lang/cli/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/engine"
-	"github.com/openfjord/of-lang/cli/internal/facts"
-	"github.com/openfjord/of-lang/cli/internal/load"
-	"github.com/openfjord/of-lang/cli/internal/model"
-	"github.com/openfjord/of-lang/cli/internal/source"
-	"github.com/openfjord/of-lang/cli/internal/suite"
+	"github.com/openfjord/of-lang/cli/internal/model/check"
+	"github.com/openfjord/of-lang/cli/internal/model/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/facts"
+	"github.com/openfjord/of-lang/cli/internal/model/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/load"
+	"github.com/openfjord/of-lang/cli/internal/model/source"
+	"github.com/openfjord/of-lang/cli/internal/model/suite"
 )
 
 // description comes before the commands in the help.
@@ -193,7 +193,7 @@ func run(args []string, in io.Reader, out io.Writer) (code int, err error) {
 // prepared is a loaded package ready to run.
 type prepared struct {
 	loaded load.Loaded
-	strata [][]model.QName
+	strata [][]lang.QName
 }
 
 // prepare loads and checks a package, as the version with its pending
@@ -311,15 +311,15 @@ func runFile(r reporter, opts load.Options, path string) (int, error) {
 
 // packageRef finds a name among the definitions of the root package, for a
 // derived link or kind that the file of facts does not need to import.
-func packageRef(w model.World, name string) (model.Ref, bool) {
+func packageRef(w lang.World, name string) (lang.Ref, bool) {
 	d, ok := w.Packages[w.Root].Defs[name]
 	switch {
 	case !ok:
-		return model.Ref{}, false
+		return lang.Ref{}, false
 	case d.InverseOf != "":
-		return model.Ref{Sort: model.SortLink, Q: model.QName{Pkg: w.Root, Name: d.InverseOf}, Inverted: true}, true
+		return lang.Ref{Sort: lang.SortLink, Q: lang.QName{Pkg: w.Root, Name: d.InverseOf}, Inverted: true}, true
 	default:
-		return model.Ref{Sort: d.Sort, Q: model.QName{Pkg: w.Root, Name: name}}, true
+		return lang.Ref{Sort: d.Sort, Q: lang.QName{Pkg: w.Root, Name: name}}, true
 	}
 }
 

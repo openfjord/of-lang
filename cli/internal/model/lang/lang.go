@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package model holds what the language's files mean once their names are
+// Package lang holds what the language's files mean once their names are
 // resolved: kinds, links, value types, and rules, which are constraints and
 // derivatives.
 // It is inert data; loading, checking and running live in other packages.
-package model
+package lang
 
 import (
 	"fmt"
 	"math/big"
 
-	"github.com/openfjord/of-lang/cli/internal/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/diag"
 )
 
 // QName names a definition by its package and its name, so names from

@@ -5,7 +5,7 @@ package source
 import (
 	"go.yaml.in/yaml/v3"
 
-	"github.com/openfjord/of-lang/cli/internal/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/diag"
 )
 
 // UnusedImports reports each name that a file imports and does not use

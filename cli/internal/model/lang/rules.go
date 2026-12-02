@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package model
+package lang
 
 // Rules names the rules of the specification that a constraint, a
 // derivative and a pattern of a test share. Each numbers its own copy of a

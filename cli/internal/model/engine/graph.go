@@ -9,17 +9,17 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/openfjord/of-lang/cli/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model"
-	"github.com/openfjord/of-lang/cli/internal/value"
+	"github.com/openfjord/of-lang/cli/internal/model/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/value"
 )
 
 // Edge is one link between two things, always stored in the link's declared
 // direction; an inverse name only reads it the other way.
 type Edge struct {
-	From string      `json:"from"`
-	Link model.QName `json:"link"`
-	To   string      `json:"to"`
+	From string     `json:"from"`
+	Link lang.QName `json:"link"`
+	To   string     `json:"to"`
 }
 
 // FactType says what a fact states.
@@ -38,9 +38,9 @@ type Fact struct {
 	Type  FactType
 	Edge  Edge
 	Node  string
-	Kind  model.QName
+	Kind  lang.QName
 	Field string
-	Value model.Value
+	Value lang.Value
 }
 
 // ReasonType says why a fact holds.
@@ -72,7 +72,7 @@ type Binding struct {
 type Reason struct {
 	Type       ReasonType
 	Pos        diag.Pos
-	Derivative model.QName
+	Derivative lang.QName
 	Bindings   []Binding
 	Premises   []Fact
 }
@@ -81,12 +81,12 @@ type Reason struct {
 type Graph struct {
 	Nodes   []string
 	Pos     map[string]diag.Pos
-	Kinds   map[string][]model.QName
-	Fields  map[string]map[string]model.Value
+	Kinds   map[string][]lang.QName
+	Fields  map[string]map[string]lang.Value
 	Edges   map[Edge]bool
-	byLink  map[model.QName][]Edge
-	out     map[string]map[model.QName][]string
-	in      map[string]map[model.QName][]string
+	byLink  map[lang.QName][]Edge
+	out     map[string]map[lang.QName][]string
+	in      map[string]map[lang.QName][]string
 	Reasons map[string]Reason
 	Order   []Fact
 }
@@ -95,12 +95,12 @@ type Graph struct {
 func NewGraph() Graph {
 	return Graph{
 		Pos:     map[string]diag.Pos{},
-		Kinds:   map[string][]model.QName{},
-		Fields:  map[string]map[string]model.Value{},
+		Kinds:   map[string][]lang.QName{},
+		Fields:  map[string]map[string]lang.Value{},
 		Edges:   map[Edge]bool{},
-		byLink:  map[model.QName][]Edge{},
-		out:     map[string]map[model.QName][]string{},
-		in:      map[string]map[model.QName][]string{},
+		byLink:  map[lang.QName][]Edge{},
+		out:     map[string]map[lang.QName][]string{},
+		in:      map[string]map[lang.QName][]string{},
 		Reasons: map[string]Reason{},
 	}
 }
@@ -145,18 +145,18 @@ func Add(g *Graph, f Fact, r Reason) bool {
 		g.Edges[e] = true
 		g.byLink[e.Link] = append(g.byLink[e.Link], e)
 		if g.out[e.From] == nil {
-			g.out[e.From] = map[model.QName][]string{}
+			g.out[e.From] = map[lang.QName][]string{}
 		}
 		g.out[e.From][e.Link] = append(g.out[e.From][e.Link], e.To)
 		if g.in[e.To] == nil {
-			g.in[e.To] = map[model.QName][]string{}
+			g.in[e.To] = map[lang.QName][]string{}
 		}
 		g.in[e.To][e.Link] = append(g.in[e.To][e.Link], e.From)
 	case FactKind:
 		g.Kinds[f.Node] = append(g.Kinds[f.Node], f.Kind)
 	case FactField:
 		if g.Fields[f.Node] == nil {
-			g.Fields[f.Node] = map[string]model.Value{}
+			g.Fields[f.Node] = map[string]lang.Value{}
 		}
 		g.Fields[f.Node][f.Field] = f.Value
 	}
@@ -195,17 +195,17 @@ func Has(g Graph, f Fact) bool {
 }
 
 // LinkFact makes a link fact.
-func LinkFact(from string, link model.QName, to string) Fact {
+func LinkFact(from string, link lang.QName, to string) Fact {
 	return Fact{Type: FactLink, Edge: Edge{From: from, Link: link, To: to}}
 }
 
 // KindFact makes a kind fact.
-func KindFact(node string, kind model.QName) Fact {
+func KindFact(node string, kind lang.QName) Fact {
 	return Fact{Type: FactKind, Node: node, Kind: kind}
 }
 
 // FieldFact makes a field fact.
-func FieldFact(node, field string, v model.Value) Fact {
+func FieldFact(node, field string, v lang.Value) Fact {
 	return Fact{Type: FactField, Node: node, Field: field, Value: v}
 }
 

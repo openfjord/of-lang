@@ -9,14 +9,14 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/openfjord/of-lang/cli/internal/check"
-	"github.com/openfjord/of-lang/cli/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/engine"
-	"github.com/openfjord/of-lang/cli/internal/load"
-	"github.com/openfjord/of-lang/cli/internal/model"
-	"github.com/openfjord/of-lang/cli/internal/source"
-	"github.com/openfjord/of-lang/cli/internal/value"
-	"github.com/openfjord/of-lang/cli/internal/world"
+	"github.com/openfjord/of-lang/cli/internal/model/check"
+	"github.com/openfjord/of-lang/cli/internal/model/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/load"
+	"github.com/openfjord/of-lang/cli/internal/model/source"
+	"github.com/openfjord/of-lang/cli/internal/model/value"
+	"github.com/openfjord/of-lang/cli/internal/model/world"
 )
 
 // explainTerms answers one form of explain about the package of the
@@ -76,27 +76,27 @@ func explainForm(c explainCmd) error {
 
 type modelView struct {
 	l load.Loaded
-	w model.World
+	w lang.World
 	r reporter
 }
 
-func (m modelView) root() model.Package { return m.w.Packages[m.w.Root] }
+func (m modelView) root() lang.Package { return m.w.Packages[m.w.Root] }
 
 // defined returns the names that the root package defines, in the order of
 // its files, with what each one is.
-func (m modelView) defined() []model.Ref {
-	var out []model.Ref
+func (m modelView) defined() []lang.Ref {
+	var out []lang.Ref
 	for _, path := range m.root().Files {
 		for _, e := range m.l.Files[path].Entries {
 			d, ok := m.root().Defs[e.Name]
-			if !ok || d.InverseOf != "" || slices.ContainsFunc(out, func(r model.Ref) bool { return r.Q.Name == e.Name }) {
+			if !ok || d.InverseOf != "" || slices.ContainsFunc(out, func(r lang.Ref) bool { return r.Q.Name == e.Name }) {
 				continue
 			}
-			q := model.QName{Pkg: m.w.Root, Name: e.Name}
+			q := lang.QName{Pkg: m.w.Root, Name: e.Name}
 			if !m.exists(d.Sort, q) {
 				continue
 			}
-			out = append(out, model.Ref{Sort: d.Sort, Q: q})
+			out = append(out, lang.Ref{Sort: d.Sort, Q: q})
 		}
 	}
 	return out
@@ -104,18 +104,18 @@ func (m modelView) defined() []model.Ref {
 
 // exists says whether a definition is in the world: a pending change can
 // remove one that a file still names.
-func (m modelView) exists(s model.Sort, q model.QName) bool {
+func (m modelView) exists(s lang.Sort, q lang.QName) bool {
 	var ok bool
 	switch s {
-	case model.SortKind:
+	case lang.SortKind:
 		_, ok = m.w.Kinds[q]
-	case model.SortLink:
+	case lang.SortLink:
 		_, ok = m.w.Links[q]
-	case model.SortValueType:
+	case lang.SortValueType:
 		_, ok = m.w.ValueTypes[q]
-	case model.SortDoc:
+	case lang.SortDoc:
 		_, ok = m.w.Docs[q]
-	case model.SortAction:
+	case lang.SortAction:
 		_, ok = m.w.Actions[q]
 	default:
 		_, ok = m.w.Statements[q]
@@ -123,8 +123,8 @@ func (m modelView) exists(s model.Sort, q model.QName) bool {
 	return ok
 }
 
-func (m modelView) definedOf(s model.Sort) []model.QName {
-	var out []model.QName
+func (m modelView) definedOf(s lang.Sort) []lang.QName {
+	var out []lang.QName
 	for _, r := range m.defined() {
 		if r.Sort == s {
 			out = append(out, r.Q)
@@ -135,23 +135,23 @@ func (m modelView) definedOf(s model.Sort) []model.QName {
 
 // find resolves a name that the command line gives: a definition of the
 // root package, or else of the one package that defines it.
-func (m modelView) find(name string, sorts ...model.Sort) (model.Ref, error) {
-	if name == model.IdentityKind.Name && slices.Contains(sorts, model.SortKind) {
-		return model.Ref{Sort: model.SortKind, Q: model.IdentityKind}, nil
+func (m modelView) find(name string, sorts ...lang.Sort) (lang.Ref, error) {
+	if name == lang.IdentityKind.Name && slices.Contains(sorts, lang.SortKind) {
+		return lang.Ref{Sort: lang.SortKind, Q: lang.IdentityKind}, nil
 	}
 	if ref, ok := packageRef(m.w, name); ok && slices.Contains(sorts, ref.Sort) {
 		return ref, nil
 	}
 	for _, pkg := range sortedNames(m.w.Packages) {
 		if d, ok := m.w.Packages[pkg].Defs[name]; ok && d.InverseOf == "" && slices.Contains(sorts, d.Sort) {
-			return model.Ref{Sort: d.Sort, Q: model.QName{Pkg: pkg, Name: name}}, nil
+			return lang.Ref{Sort: d.Sort, Q: lang.QName{Pkg: pkg, Name: name}}, nil
 		}
 	}
 	words := make([]string, 0, len(sorts))
 	for _, s := range sorts {
 		words = append(words, article(string(s)))
 	}
-	return model.Ref{}, fmt.Errorf("%s is not %s of the package or its dependencies", name, joinOr(words))
+	return lang.Ref{}, fmt.Errorf("%s is not %s of the package or its dependencies", name, joinOr(words))
 }
 
 func sortedNames[V any](m map[string]V) []string {
@@ -178,7 +178,7 @@ func article(word string) string {
 	return "a " + word
 }
 
-func authorText(a model.Author) string {
+func authorText(a lang.Author) string {
 	s := a.Name
 	if a.Email != "" {
 		s += " <" + a.Email + ">"
@@ -190,7 +190,7 @@ func authorText(a model.Author) string {
 }
 
 func (m modelView) kinds() error {
-	kinds := m.definedOf(model.SortKind)
+	kinds := m.definedOf(lang.SortKind)
 	if m.r.json {
 		out := []map[string]string{}
 		for _, q := range kinds {
@@ -211,8 +211,8 @@ func (m modelView) kinds() error {
 // treeRoots returns the kinds at the top of the tree: each kind that is not
 // a union and extends no kind of the package, in the order of the files.
 // The kinds that a union lists stay together, after the first of them.
-func (m modelView) treeRoots(kinds []model.QName) []model.QName {
-	var roots []model.QName
+func (m modelView) treeRoots(kinds []lang.QName) []lang.QName {
+	var roots []lang.QName
 	for _, q := range kinds {
 		k := m.w.Kinds[q]
 		if len(k.OneOf) == 0 && (k.Extends == nil || !slices.Contains(kinds, *k.Extends)) {
@@ -246,9 +246,9 @@ type jsonKindNode struct {
 }
 
 func (m modelView) kindTree() error {
-	kinds := m.definedOf(model.SortKind)
-	children := func(q model.QName) []model.QName {
-		var out []model.QName
+	kinds := m.definedOf(lang.SortKind)
+	children := func(q lang.QName) []lang.QName {
+		var out []lang.QName
 		for _, c := range kinds {
 			if e := m.w.Kinds[c].Extends; e != nil && *e == q {
 				out = append(out, c)
@@ -257,15 +257,15 @@ func (m modelView) kindTree() error {
 		return out
 	}
 	roots := m.treeRoots(kinds)
-	var unions []model.QName
+	var unions []lang.QName
 	for _, q := range kinds {
 		if len(m.w.Kinds[q].OneOf) > 0 {
 			unions = append(unions, q)
 		}
 	}
 	if m.r.json {
-		var node func(q model.QName) jsonKindNode
-		node = func(q model.QName) jsonKindNode {
+		var node func(q lang.QName) jsonKindNode
+		node = func(q lang.QName) jsonKindNode {
 			n := jsonKindNode{Name: q.Name}
 			for _, c := range children(q) {
 				n.Extended = append(n.Extended, node(c))
@@ -287,8 +287,8 @@ func (m modelView) kindTree() error {
 		return writeJSON(m.r.out, out)
 	}
 	var lines []string
-	var walk func(q model.QName, pad string)
-	walk = func(q model.QName, pad string) {
+	var walk func(q lang.QName, pad string)
+	walk = func(q lang.QName, pad string) {
 		cs := children(q)
 		for i, c := range cs {
 			branch, next := "├─ ", "│  "
@@ -317,14 +317,14 @@ func (m modelView) kindTree() error {
 }
 
 func (m modelView) explain(name string) (int, error) {
-	ref, err := m.find(name, model.SortKind, model.SortValueType, model.SortAction)
+	ref, err := m.find(name, lang.SortKind, lang.SortValueType, lang.SortAction)
 	if err != nil {
 		return exitBroken, err
 	}
 	switch ref.Sort {
-	case model.SortKind:
+	case lang.SortKind:
 		return exitOK, m.explainKind(m.w.Kinds[ref.Q])
-	case model.SortAction:
+	case lang.SortAction:
 		return exitOK, m.explainAction(m.w.Actions[ref.Q])
 	default:
 		// A value type, below.
@@ -334,7 +334,7 @@ func (m modelView) explain(name string) (int, error) {
 
 // fieldType is how explain names the type of a field: its value type, its
 // built-in type, or the type of the values that it lists.
-func fieldType(s model.Schema) string {
+func fieldType(s lang.Schema) string {
 	switch {
 	case s.HasRef:
 		return s.Ref.Name
@@ -347,7 +347,7 @@ func fieldType(s model.Schema) string {
 	return "any"
 }
 
-func fieldNeed(f model.Field) string {
+func fieldNeed(f lang.Field) string {
 	switch {
 	case f.Schema.Default != nil:
 		return "default " + value.Format(*f.Schema.Default)
@@ -373,7 +373,7 @@ type jsonCount struct {
 
 // countSentence reads a count's link with a thing of each kind: "a Loan is
 // borrowed by a Member".
-func (m modelView) countSentence(k model.Kind, c model.LinkCount) string {
+func (m modelView) countSentence(k lang.Kind, c lang.LinkCount) string {
 	_, far := world.LinkEnds(m.w, c.Link, c.Inverted)
 	from, to := article(k.Q.Name), article(far.Name)
 	if c.Inverted {
@@ -382,7 +382,7 @@ func (m modelView) countSentence(k model.Kind, c model.LinkCount) string {
 	return world.Reads(m.w, c.Link, from, to)
 }
 
-func (m modelView) explainKind(k model.Kind) error {
+func (m modelView) explainKind(k lang.Kind) error {
 	fields := world.Fields(m.w, k.Q)
 	if m.r.json {
 		out := struct {
@@ -398,7 +398,7 @@ func (m modelView) explainKind(k model.Kind) error {
 			ID          string      `json:"id,omitzero"`
 			Identity    bool        `json:"identity,omitzero"`
 		}{
-			Name: k.Q.Name, Sort: string(model.SortKind), Definition: strings.TrimSpace(k.Definition),
+			Name: k.Q.Name, Sort: string(lang.SortKind), Definition: strings.TrimSpace(k.Definition),
 			Fields: []jsonField{}, Links: []jsonCount{}, Identity: check.IsIdentity(m.w, k.Q),
 		}
 		if form, _, ok := world.IDOf(m.w, k.Q); ok {
@@ -445,7 +445,7 @@ func (m modelView) explainKind(k model.Kind) error {
 		}
 		about = append(about, []string{"id:", text})
 	}
-	if k.Q != model.IdentityKind && check.IsIdentity(m.w, k.Q) {
+	if k.Q != lang.IdentityKind && check.IsIdentity(m.w, k.Q) {
 		about = append(about, []string{"identity:", "yes: its things can do actions"})
 	}
 	if len(k.Examples) > 0 {
@@ -491,7 +491,7 @@ func (m modelView) explainKind(k model.Kind) error {
 
 // schemaRows tells what a schema allows, one row for each keyword that
 // limits it.
-func schemaRows(s model.Schema) [][]string {
+func schemaRows(s lang.Schema) [][]string {
 	var rows [][]string
 	if s.Type != "" && len(s.Enum) == 0 && s.Const == nil {
 		rows = append(rows, []string{"type:", s.Type})
@@ -530,7 +530,7 @@ func schemaRows(s model.Schema) [][]string {
 	return rows
 }
 
-func (m modelView) explainValueType(vt model.ValueType) error {
+func (m modelView) explainValueType(vt lang.ValueType) error {
 	s := world.Resolved(m.w, vt.Schema)
 	rows := schemaRows(s)
 	if m.r.json {
@@ -539,7 +539,7 @@ func (m modelView) explainValueType(vt model.ValueType) error {
 			allows[strings.TrimSuffix(r[0], ":")] = r[1]
 		}
 		return writeJSON(m.r.out, map[string]any{
-			"name": vt.Q.Name, "sort": string(model.SortValueType),
+			"name": vt.Q.Name, "sort": string(lang.SortValueType),
 			"definition": strings.TrimSpace(vt.Definition), "allows": allows,
 		})
 	}
@@ -555,7 +555,7 @@ func (m modelView) explainValueType(vt model.ValueType) error {
 
 // parseValue reads a value from the command line. For a value type of
 // strings, the text is the string, even when YAML reads it as a number.
-func parseValue(s model.Schema, text string) (model.Value, error) {
+func parseValue(s lang.Schema, text string) (lang.Value, error) {
 	if t, ok := world.TypeOf(s); ok && t.Builtin == "string" {
 		return value.Text(text), nil
 	}
@@ -566,45 +566,45 @@ func parseValue(s model.Schema, text string) (model.Value, error) {
 	var ds []diag.Diagnostic
 	v, ok := load.Value("command line", n.Content[0], &ds)
 	if !ok {
-		return model.Value{}, fmt.Errorf("%s is not a value", text)
+		return lang.Value{}, fmt.Errorf("%s is not a value", text)
 	}
 	return v, nil
 }
 
 // mustText tells, for each keyword of a schema that a value breaks, what the
 // value must be.
-func mustText(w model.World, s model.Schema, v model.Value) []string {
-	breaks := func(one model.Schema) bool { return len(value.Validate(w, one, v)) > 0 }
+func mustText(w lang.World, s lang.Schema, v lang.Value) []string {
+	breaks := func(one lang.Schema) bool { return len(value.Validate(w, one, v)) > 0 }
 	var out []string
-	if s.Type != "" && breaks(model.Schema{Type: s.Type}) {
+	if s.Type != "" && breaks(lang.Schema{Type: s.Type}) {
 		return []string{"it must be " + article(s.Type)}
 	}
-	if len(s.Enum) > 0 && breaks(model.Schema{Enum: s.Enum}) {
+	if len(s.Enum) > 0 && breaks(lang.Schema{Enum: s.Enum}) {
 		vals := make([]string, 0, len(s.Enum))
 		for _, e := range s.Enum {
 			vals = append(vals, value.Format(e))
 		}
 		out = append(out, "it must be one of "+strings.Join(vals, ", "))
 	}
-	if s.Const != nil && breaks(model.Schema{Const: s.Const}) {
+	if s.Const != nil && breaks(lang.Schema{Const: s.Const}) {
 		out = append(out, "it must be "+value.Format(*s.Const))
 	}
-	if s.Pattern != "" && breaks(model.Schema{Pattern: s.Pattern}) {
+	if s.Pattern != "" && breaks(lang.Schema{Pattern: s.Pattern}) {
 		out = append(out, "it must match "+s.Pattern)
 	}
-	if s.Format != "" && breaks(model.Schema{Format: s.Format}) {
+	if s.Format != "" && breaks(lang.Schema{Format: s.Format}) {
 		out = append(out, "it must be "+article(s.Format))
 	}
-	if s.MinLength != nil && breaks(model.Schema{MinLength: s.MinLength}) {
+	if s.MinLength != nil && breaks(lang.Schema{MinLength: s.MinLength}) {
 		out = append(out, fmt.Sprintf("it must have at least %d characters", *s.MinLength))
 	}
-	if s.MaxLength != nil && breaks(model.Schema{MaxLength: s.MaxLength}) {
+	if s.MaxLength != nil && breaks(lang.Schema{MaxLength: s.MaxLength}) {
 		out = append(out, fmt.Sprintf("it must have at most %d characters", *s.MaxLength))
 	}
-	if s.Minimum != nil && breaks(model.Schema{Minimum: s.Minimum}) {
+	if s.Minimum != nil && breaks(lang.Schema{Minimum: s.Minimum}) {
 		out = append(out, "it must be at least "+s.Minimum.RatString())
 	}
-	if s.Maximum != nil && breaks(model.Schema{Maximum: s.Maximum}) {
+	if s.Maximum != nil && breaks(lang.Schema{Maximum: s.Maximum}) {
 		out = append(out, "it must be at most "+s.Maximum.RatString())
 	}
 	if len(out) == 0 {
@@ -615,7 +615,7 @@ func mustText(w model.World, s model.Schema, v model.Value) []string {
 }
 
 func (m modelView) validate(name, text string) (int, error) {
-	ref, err := m.find(name, model.SortValueType)
+	ref, err := m.find(name, lang.SortValueType)
 	if err != nil {
 		return exitBroken, err
 	}
@@ -625,7 +625,7 @@ func (m modelView) validate(name, text string) (int, error) {
 		return exitBroken, err
 	}
 	shown := value.Format(v)
-	if v.Kind == model.ValueString {
+	if v.Kind == lang.ValueString {
 		shown = fmt.Sprintf("%q", v.Text)
 	}
 	var why []string
@@ -657,27 +657,27 @@ func (m modelView) validate(name, text string) (int, error) {
 // step is one link from one kind to another, as path shows it.
 type step struct {
 	text string
-	to   model.QName
+	to   lang.QName
 }
 
 // allLinks returns the links of the root package in the order of its files,
 // then those of the other packages.
-func (m modelView) allLinks() []model.QName {
-	out := m.definedOf(model.SortLink)
-	var rest []model.QName
+func (m modelView) allLinks() []lang.QName {
+	out := m.definedOf(lang.SortLink)
+	var rest []lang.QName
 	for q := range m.w.Links {
 		if !slices.Contains(out, q) {
 			rest = append(rest, q)
 		}
 	}
-	slices.SortFunc(rest, func(a, b model.QName) int { return strings.Compare(a.Pkg+"\x00"+a.Name, b.Pkg+"\x00"+b.Name) })
+	slices.SortFunc(rest, func(a, b lang.QName) int { return strings.Compare(a.Pkg+"\x00"+a.Name, b.Pkg+"\x00"+b.Name) })
 	return append(out, rest...)
 }
 
 // steps returns the links that a thing of a kind can have: in the
 // direction of the link, by its inverse name, or back against a link that
 // has no inverse name.
-func (m modelView) steps(k model.QName) []step {
+func (m modelView) steps(k lang.QName) []step {
 	var out []step
 	for _, q := range m.allLinks() {
 		l := m.w.Links[q]
@@ -697,8 +697,8 @@ func (m modelView) steps(k model.QName) []step {
 
 // paths returns the shortest chains of links that connect one kind to
 // another, each as the kinds and the links in turn.
-func (m modelView) paths(from, to model.QName) [][]string {
-	reached := func(k model.QName) bool { return world.Compatible(m.w, k, to) }
+func (m modelView) paths(from, to lang.QName) [][]string {
+	reached := func(k lang.QName) bool { return world.Compatible(m.w, k, to) }
 	// Find the length of the shortest path, then each path of that length.
 	var paths [][]string
 	frontier := [][]step{{{text: "", to: from}}}
@@ -730,13 +730,13 @@ func (m modelView) paths(from, to model.QName) [][]string {
 // isAReasons returns the steps that make a kind another kind: a kind that it
 // extends, or a union that lists it. It is nil when the kind is not the
 // other kind.
-func (m modelView) isAReasons(a, b model.QName) []string {
+func (m modelView) isAReasons(a, b lang.QName) []string {
 	type node struct {
-		q   model.QName
+		q   lang.QName
 		why []string
 	}
 	queue := []node{{q: a}}
-	seen := []model.QName{a}
+	seen := []lang.QName{a}
 	for len(queue) > 0 {
 		n := queue[0]
 		queue = queue[1:]
@@ -774,21 +774,21 @@ func (m modelView) rules() error {
 		ID    string `json:"id,omitzero"`
 	}
 	var js []jsonRule
-	for _, q := range m.definedOf(model.SortRule) {
-		if m.w.Statements[q].Type != model.RuleConstraint {
+	for _, q := range m.definedOf(lang.SortRule) {
+		if m.w.Statements[q].Type != lang.RuleConstraint {
 			continue
 		}
 		says := strings.TrimSpace(m.w.Statements[q].Says)
 		rows = append(rows, []string{q.Name, says})
-		js = append(js, jsonRule{Name: q.Name, Type: string(model.RuleConstraint), Says: says})
+		js = append(js, jsonRule{Name: q.Name, Type: string(lang.RuleConstraint), Says: says})
 	}
-	for _, q := range m.definedOf(model.SortKind) {
+	for _, q := range m.definedOf(lang.SortKind) {
 		for _, c := range m.w.Kinds[q].Links {
 			rows = append(rows, []string{q.Name + ": " + c.Name, c.Text()})
 			js = append(js, jsonRule{Name: q.Name + "." + c.Name, Type: "count", Kind: q.Name, Link: c.Name, Count: c.Text()})
 		}
 	}
-	for _, q := range m.definedOf(model.SortKind) {
+	for _, q := range m.definedOf(lang.SortKind) {
 		if f := m.w.Kinds[q].ID; f != nil {
 			rows = append(rows, []string{q.Name + ": id", f.Text})
 			js = append(js, jsonRule{Name: q.Name + engine.IDSuffix, Type: "id", Kind: q.Name, ID: f.Text})
@@ -867,11 +867,11 @@ func (m modelView) packageInfo() (int, error) {
 	for _, a := range man.Authors {
 		authors = append(authors, authorText(a))
 	}
-	counts := map[model.Sort]int{}
-	types := map[model.RuleType]int{}
+	counts := map[lang.Sort]int{}
+	types := map[lang.RuleType]int{}
 	for _, r := range m.defined() {
 		counts[r.Sort]++
-		if r.Sort == model.SortRule {
+		if r.Sort == lang.SortRule {
 			types[m.w.Statements[r.Q].Type]++
 		}
 	}
@@ -898,13 +898,13 @@ func (m modelView) packageInfo() (int, error) {
 		n    int
 		word string
 	}{
-		{counts[model.SortKind], "kind"},
-		{counts[model.SortValueType], "value type"},
-		{counts[model.SortLink], "link"},
-		{types[model.RuleConstraint], "constraint rule"},
-		{types[model.RuleDerivative], "derivative rule"},
-		{counts[model.SortAction], "action"},
-		{counts[model.SortDoc], "doc"},
+		{counts[lang.SortKind], "kind"},
+		{counts[lang.SortValueType], "value type"},
+		{counts[lang.SortLink], "link"},
+		{types[lang.RuleConstraint], "constraint rule"},
+		{types[lang.RuleDerivative], "derivative rule"},
+		{counts[lang.SortAction], "action"},
+		{counts[lang.SortDoc], "doc"},
 	} {
 		if s.n > 0 {
 			defines = append(defines, plural(s.n, s.word, ""))
@@ -942,11 +942,11 @@ func (m modelView) packageInfo() (int, error) {
 // kind, and the shortest chains of links that connect it to the other. The
 // exit code is exitProblems when neither holds, so the kinds are unrelated.
 func (m modelView) relate(aName, bName string) (int, error) {
-	a, err := m.find(aName, model.SortKind)
+	a, err := m.find(aName, lang.SortKind)
 	if err != nil {
 		return exitBroken, err
 	}
-	b, err := m.find(bName, model.SortKind)
+	b, err := m.find(bName, lang.SortKind)
 	if err != nil {
 		return exitBroken, err
 	}
@@ -993,7 +993,7 @@ func (m modelView) relate(aName, bName string) (int, error) {
 
 // explainAction tells what an action works on, what it takes, and which
 // identities can do it.
-func (m modelView) explainAction(a model.Action) error {
+func (m modelView) explainAction(a lang.Action) error {
 	takes := make([]string, 0, len(a.Takes))
 	for _, t := range a.Takes {
 		takes = append(takes, t.Name)
@@ -1013,7 +1013,7 @@ func (m modelView) explainAction(a model.Action) error {
 			Examples    []string `json:"examples,omitzero"`
 			NotExamples []string `json:"notExamples,omitzero"`
 		}{
-			Name: a.Q.Name, Sort: string(model.SortAction), Definition: strings.TrimSpace(a.Definition),
+			Name: a.Q.Name, Sort: string(lang.SortAction), Definition: strings.TrimSpace(a.Definition),
 			ActsOn: a.ActsOn.Name, Takes: takes, By: by, Examples: a.Examples, NotExamples: a.NotExamples,
 		})
 	}

@@ -12,9 +12,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/openfjord/of-lang/cli/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model"
-	"github.com/openfjord/of-lang/cli/internal/source"
+	"github.com/openfjord/of-lang/cli/internal/model/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/source"
 )
 
 // Options says where to look for packages named in pkg: imports, and which
@@ -28,7 +28,7 @@ type Options struct {
 // Loaded is a world together with the parsed files it came from, which test
 // files need to resolve their own imports.
 type Loaded struct {
-	World   model.World
+	World   lang.World
 	Files   map[string]source.File
 	Version source.Version
 	// HasChange says whether the root package has a pending change.
@@ -51,7 +51,7 @@ func Package(dir string, opts Options) (Loaded, []diag.Diagnostic, error) {
 	}
 	st := state{
 		opts:     opts,
-		packages: map[string]model.Package{},
+		packages: map[string]lang.Package{},
 		files:    map[string]source.File{},
 		loading:  map[string]bool{},
 	}
@@ -59,23 +59,23 @@ func Package(dir string, opts Options) (Loaded, []diag.Diagnostic, error) {
 	if err != nil {
 		return Loaded{}, nil, err
 	}
-	w := model.World{
+	w := lang.World{
 		Root:       root,
 		Packages:   st.packages,
-		Kinds:      map[model.QName]model.Kind{},
-		Links:      map[model.QName]model.Link{},
-		ValueTypes: map[model.QName]model.ValueType{},
-		Docs:       map[model.QName]model.Doc{},
-		Statements: map[model.QName]model.Statement{},
-		Actions:    map[model.QName]model.Action{},
-		Inverses:   map[model.QName]model.QName{},
+		Kinds:      map[lang.QName]lang.Kind{},
+		Links:      map[lang.QName]lang.Link{},
+		ValueTypes: map[lang.QName]lang.ValueType{},
+		Docs:       map[lang.QName]lang.Doc{},
+		Statements: map[lang.QName]lang.Statement{},
+		Actions:    map[lang.QName]lang.Action{},
+		Inverses:   map[lang.QName]lang.QName{},
 	}
-	w.Kinds[model.IdentityKind] = identityKind()
+	w.Kinds[lang.IdentityKind] = identityKind()
 	for _, name := range sortedKeys(st.packages) {
 		pkg := st.packages[name]
 		for defName, d := range pkg.Defs {
 			if d.InverseOf != "" {
-				w.Inverses[model.QName{Pkg: name, Name: defName}] = model.QName{Pkg: name, Name: d.InverseOf}
+				w.Inverses[lang.QName{Pkg: name, Name: defName}] = lang.QName{Pkg: name, Name: d.InverseOf}
 			}
 		}
 		for _, path := range pkg.Files {
@@ -93,16 +93,16 @@ func Package(dir string, opts Options) (Loaded, []diag.Diagnostic, error) {
 
 // identityKind is the kind that the language gives for the things that can
 // do actions (ID1).
-func identityKind() model.Kind {
-	return model.Kind{
-		Q:          model.IdentityKind,
+func identityKind() lang.Kind {
+	return lang.Kind{
+		Q:          lang.IdentityKind,
 		Definition: "Something that can do actions: a person, an agent, or a program with an account of its own.",
 	}
 }
 
 type state struct {
 	opts       Options
-	packages   map[string]model.Package
+	packages   map[string]lang.Package
 	files      map[string]source.File
 	loading    map[string]bool
 	diags      []diag.Diagnostic
@@ -146,7 +146,7 @@ func loadPackage(st *state, dir, wantName string, from diag.Pos, version source.
 		return m.Package, nil
 	}
 	st.loading[m.Package] = true
-	pkg := model.Package{Name: m.Package, Dir: dir, Manifest: m, Defs: map[string]model.Definition{}}
+	pkg := lang.Package{Name: m.Package, Dir: dir, Manifest: m, Defs: map[string]lang.Definition{}}
 	change, err := collectFiles(st, &pkg, version)
 	if err != nil {
 		return "", err
@@ -180,7 +180,7 @@ func loadPackage(st *state, dir, wantName string, from diag.Pos, version source.
 // collectFiles checks the layout of a package, reads every file in its defs/,
 // and lists its examples, tests and docs. Each folder is optional. It reports whether the package has a pending
 // change, in its definitions or its tests.
-func collectFiles(st *state, pkg *model.Package, version source.Version) (bool, error) {
+func collectFiles(st *state, pkg *lang.Package, version source.Version) (bool, error) {
 	entries, err := os.ReadDir(pkg.Dir)
 	if err != nil {
 		return false, fmt.Errorf("read package %s: %w", pkg.Name, err)
@@ -296,12 +296,12 @@ func walkFiles(dir string, fn func(path string) error) error {
 	})
 }
 
-func addDefinition(st *state, pkg *model.Package, e source.Entry, path string) {
-	sort := model.Sort(e.Is)
-	if !slices.Contains(model.DefinitionSorts, sort) {
-		if slices.Contains(model.TestSorts, sort) {
+func addDefinition(st *state, pkg *lang.Package, e source.Entry, path string) {
+	sort := lang.Sort(e.Is)
+	if !slices.Contains(lang.DefinitionSorts, sort) {
+		if slices.Contains(lang.TestSorts, sort) {
 			where := "tests/"
-			if sort == model.SortFact {
+			if sort == lang.SortFact {
 				where = "examples/"
 			}
 			st.diags = append(st.diags, diag.New(e.Pos, "%s is a %s; those belong in %s (FL4)", e.Name, sort, where))
@@ -311,11 +311,11 @@ func addDefinition(st *state, pkg *model.Package, e source.Entry, path string) {
 			st.diags = append(st.diags, diag.New(e.Pos, "%s says is: %s; a constraint or a derivative is a Rule, with is: Rule and type: %s (FL1)", e.Name, e.Is, strings.ToLower(e.Is)))
 			return
 		}
-		st.diags = append(st.diags, diag.New(e.Pos, "%s says is: %s; a statement in defs/ is one of %v (FL1)", e.Name, e.Is, model.DefinitionSorts))
+		st.diags = append(st.diags, diag.New(e.Pos, "%s says is: %s; a statement in defs/ is one of %v (FL1)", e.Name, e.Is, lang.DefinitionSorts))
 		return
 	}
-	define(st, pkg, e.Name, model.Definition{Sort: sort, Pos: e.Pos, File: path})
-	if sort != model.SortLink {
+	define(st, pkg, e.Name, lang.Definition{Sort: sort, Pos: e.Pos, File: path})
+	if sort != lang.SortLink {
 		return
 	}
 	m, ok := source.AsMap(path, e.Node, &st.diags)
@@ -324,16 +324,16 @@ func addDefinition(st *state, pkg *model.Package, e source.Entry, path string) {
 	}
 	var ignored []diag.Diagnostic
 	if inv, ok := source.GetScalar(m, "inverse", &ignored); ok {
-		define(st, pkg, inv, model.Definition{Sort: model.SortLink, Pos: e.Pos, File: path, InverseOf: e.Name})
+		define(st, pkg, inv, lang.Definition{Sort: lang.SortLink, Pos: e.Pos, File: path, InverseOf: e.Name})
 	}
 }
 
-func define(st *state, pkg *model.Package, name string, d model.Definition) {
+func define(st *state, pkg *lang.Package, name string, d lang.Definition) {
 	if name == "import" {
 		st.diags = append(st.diags, diag.New(d.Pos, "import cannot name a statement (FL5)"))
 		return
 	}
-	if strings.EqualFold(name, model.IdentityKind.Name) {
+	if strings.EqualFold(name, lang.IdentityKind.Name) {
 		st.diags = append(st.diags, diag.New(d.Pos, "%s is the name of a kind that the language gives; choose a different name (ID1)", name))
 		return
 	}
@@ -379,9 +379,9 @@ func findPackage(dirs []string, name string) (string, bool) {
 
 // Scope resolves a file's import block into the names the file may use: its
 // own definitions, and what it imports.
-func Scope(pkgs map[string]model.Package, pkg model.Package, f source.File) (map[string]model.Ref, []diag.Diagnostic) {
-	scope := map[string]model.Ref{
-		model.IdentityKind.Name: {Sort: model.SortKind, Q: model.IdentityKind},
+func Scope(pkgs map[string]lang.Package, pkg lang.Package, f source.File) (map[string]lang.Ref, []diag.Diagnostic) {
+	scope := map[string]lang.Ref{
+		lang.IdentityKind.Name: {Sort: lang.SortKind, Q: lang.IdentityKind},
 	}
 	var ds []diag.Diagnostic
 	for name, d := range pkg.Defs {
@@ -410,7 +410,7 @@ func Scope(pkgs map[string]model.Package, pkg model.Package, f source.File) (map
 				ds = append(ds, diag.New(u.Pos, "%s is not exported by package %s (FL11)", u.Name, target.Name))
 				continue
 			}
-			if prev, ok := scope[u.As]; ok && prev.Q != (model.QName{Pkg: target.Name, Name: u.Name}) {
+			if prev, ok := scope[u.As]; ok && prev.Q != (lang.QName{Pkg: target.Name, Name: u.Name}) {
 				ds = append(ds, diag.New(u.Pos, "%s is already a name in this file; rename one with as: (FL12)", u.As))
 				continue
 			}
@@ -420,39 +420,39 @@ func Scope(pkgs map[string]model.Package, pkg model.Package, f source.File) (map
 	return scope, ds
 }
 
-func importSource(pkgs map[string]model.Package, pkg model.Package, path string, imp source.Import, ds *[]diag.Diagnostic) (model.Package, string, bool) {
+func importSource(pkgs map[string]lang.Package, pkg lang.Package, path string, imp source.Import, ds *[]diag.Diagnostic) (lang.Package, string, bool) {
 	switch {
 	case strings.HasPrefix(imp.From, "file:"):
 		rel := strings.TrimPrefix(imp.From, "file:")
 		target := filepath.Clean(filepath.Join(filepath.Dir(path), rel))
 		if !strings.HasPrefix(target, pkg.Dir+string(filepath.Separator)) {
 			*ds = append(*ds, diag.New(imp.Pos, "%s is outside package %s; import from another package with pkg: (FL10)", imp.From, pkg.Name))
-			return model.Package{}, "", false
+			return lang.Package{}, "", false
 		}
 		if _, err := os.Stat(target); err != nil {
 			*ds = append(*ds, diag.New(imp.Pos, "%s does not exist (FL10)", imp.From))
-			return model.Package{}, "", false
+			return lang.Package{}, "", false
 		}
 		return pkg, target, true
 	case strings.HasPrefix(imp.From, "pkg:"):
 		name := strings.TrimPrefix(imp.From, "pkg:")
 		if _, ok := pkg.Manifest.DependsOn[name]; !ok {
 			*ds = append(*ds, diag.New(imp.Pos, "package %s is not in dependsOn (FL11)", name))
-			return model.Package{}, "", false
+			return lang.Package{}, "", false
 		}
 		target, ok := pkgs[name]
 		if !ok {
 			*ds = append(*ds, diag.New(imp.Pos, "package %s was not found (PK9)", name))
-			return model.Package{}, "", false
+			return lang.Package{}, "", false
 		}
 		return target, "", true
 	default:
 		*ds = append(*ds, diag.New(imp.Pos, "%s must start with a scheme: file: or pkg: (FL17)", imp.From))
-		return model.Package{}, "", false
+		return lang.Package{}, "", false
 	}
 }
 
-func exported(pkg model.Package, name string, d model.Definition) bool {
+func exported(pkg lang.Package, name string, d lang.Definition) bool {
 	ex := pkg.Manifest.Exports
 	if d.InverseOf != "" {
 		return slices.Contains(ex.Links, d.InverseOf)
@@ -460,11 +460,11 @@ func exported(pkg model.Package, name string, d model.Definition) bool {
 	return slices.Contains(ex.Kinds, name) || slices.Contains(ex.Links, name) || slices.Contains(ex.ValueTypes, name)
 }
 
-func refOf(pkg, name string, d model.Definition) model.Ref {
+func refOf(pkg, name string, d lang.Definition) lang.Ref {
 	if d.InverseOf != "" {
-		return model.Ref{Sort: model.SortLink, Q: model.QName{Pkg: pkg, Name: d.InverseOf}, Inverted: true}
+		return lang.Ref{Sort: lang.SortLink, Q: lang.QName{Pkg: pkg, Name: d.InverseOf}, Inverted: true}
 	}
-	return model.Ref{Sort: d.Sort, Q: model.QName{Pkg: pkg, Name: name}}
+	return lang.Ref{Sort: d.Sort, Q: lang.QName{Pkg: pkg, Name: name}}
 }
 
 func relPath(base, path string) string {

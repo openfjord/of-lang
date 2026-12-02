@@ -13,20 +13,20 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/openfjord/of-lang/cli/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/engine"
-	"github.com/openfjord/of-lang/cli/internal/load"
-	"github.com/openfjord/of-lang/cli/internal/model"
-	"github.com/openfjord/of-lang/cli/internal/source"
-	"github.com/openfjord/of-lang/cli/internal/value"
-	"github.com/openfjord/of-lang/cli/internal/world"
+	"github.com/openfjord/of-lang/cli/internal/model/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/load"
+	"github.com/openfjord/of-lang/cli/internal/model/source"
+	"github.com/openfjord/of-lang/cli/internal/model/value"
+	"github.com/openfjord/of-lang/cli/internal/model/world"
 )
 
 // File is one file once read. A file of facts has Graph and Facts; a test
 // file has Tests.
 type File struct {
 	Path  string
-	Scope map[string]model.Ref
+	Scope map[string]lang.Ref
 	Graph engine.Graph
 	Facts int
 	Tests []Test
@@ -56,12 +56,12 @@ type Test struct {
 }
 
 // InTests says whether a path is in the tests/ folder of a package.
-func InTests(pkg model.Package, path string) bool {
+func InTests(pkg lang.Package, path string) bool {
 	return under(filepath.Join(pkg.Dir, "tests"), path)
 }
 
 // InExamples says whether a path is in the examples/ folder of a package.
-func InExamples(pkg model.Package, path string) bool {
+func InExamples(pkg lang.Package, path string) bool {
 	return under(filepath.Join(pkg.Dir, "examples"), path)
 }
 
@@ -97,11 +97,11 @@ func Read(l load.Loaded, path string) (File, []diag.Diagnostic, error) {
 			ds = append(ds, diag.New(e.Pos, "%s is the name of the definition %s in package %s, also when case is ignored; statements in a test file or a file of facts need their own names (FL8)", e.Name, other, pkg.Name))
 			continue
 		}
-		sort := model.Sort(e.Is)
+		sort := lang.Sort(e.Is)
 		switch {
-		case sort == model.SortFact && inTests:
+		case sort == lang.SortFact && inTests:
 			ds = append(ds, diag.New(e.Pos, "%s is a Fact; in tests/, a fact goes under facts: of the test that uses it, and a file of facts goes in examples/ (FL4)", e.Name))
-		case sort == model.SortFact:
+		case sort == lang.SortFact:
 			m, ok := source.AsMap(path, e.Node, &ds)
 			if !ok {
 				continue
@@ -109,9 +109,9 @@ func Read(l load.Loaded, path string) (File, []diag.Diagnostic, error) {
 			allow(m, []string{"is", "kind", "fields", "links"}, "a fact has is, kind, fields and links", "FL2", &ds)
 			out.Facts++
 			links = append(links, readFact(l.World, scope, path, &out.Graph, e.Name, e.Pos, m, &ds)...)
-		case sort == model.SortTest && !inTests:
+		case sort == lang.SortTest && !inTests:
 			ds = append(ds, diag.New(e.Pos, "%s is a %s; those belong in tests/, and a file of facts holds only facts (FL4)", e.Name, sort))
-		case sort == model.SortTest:
+		case sort == lang.SortTest:
 			out.Tests = append(out.Tests, readTest(l.World, pkg, scope, path, e, &ds))
 		case inTests && e.Is == "Question":
 			ds = append(ds, diag.New(e.Pos, "%s says is: Question; a statement in tests/ is a Test, and a test pins what a pattern finds with expect: matches: (FL4)", e.Name))
@@ -127,7 +127,7 @@ func Read(l load.Loaded, path string) (File, []diag.Diagnostic, error) {
 
 // readTest reads the facts that a test holds under facts. Each is a mapping
 // with a name, and needs no is.
-func readTest(w model.World, pkg model.Package, scope map[string]model.Ref, path string, e source.Entry, ds *[]diag.Diagnostic) Test {
+func readTest(w lang.World, pkg lang.Package, scope map[string]lang.Ref, path string, e source.Entry, ds *[]diag.Diagnostic) Test {
 	t := Test{Entry: e, Graph: engine.NewGraph()}
 	m, ok := source.AsMap(path, e.Node, ds)
 	if !ok {
@@ -141,7 +141,7 @@ func readTest(w model.World, pkg model.Package, scope map[string]model.Ref, path
 	return t
 }
 
-func readList(w model.World, pkg model.Package, scope map[string]model.Ref, path, owner, key string, n *yaml.Node, ds *[]diag.Diagnostic) (engine.Graph, int) {
+func readList(w lang.World, pkg lang.Package, scope map[string]lang.Ref, path, owner, key string, n *yaml.Node, ds *[]diag.Diagnostic) (engine.Graph, int) {
 	g := engine.NewGraph()
 	count := 0
 	pos := source.PosOf(path, n)
@@ -216,7 +216,7 @@ func addLinks(g *engine.Graph, links []factLink, where string, ds *[]diag.Diagno
 
 // definitionNamed finds a definition of the package with a name, ignoring
 // case.
-func definitionNamed(pkg model.Package, name string) (string, bool) {
+func definitionNamed(pkg lang.Package, name string) (string, bool) {
 	for other := range pkg.Defs {
 		if strings.EqualFold(other, name) {
 			return other, true
@@ -227,14 +227,14 @@ func definitionNamed(pkg model.Package, name string) (string, bool) {
 
 type factLink struct {
 	from string
-	ref  model.Ref
+	ref  lang.Ref
 	to   string
 	pos  diag.Pos
 }
 
 // readFact records a fact's kind and fields in a graph, and returns its links
 // to add once every fact of the same set is known.
-func readFact(w model.World, scope map[string]model.Ref, path string, g *engine.Graph, id string, pos diag.Pos, m source.Map, ds *[]diag.Diagnostic) []factLink {
+func readFact(w lang.World, scope map[string]lang.Ref, path string, g *engine.Graph, id string, pos diag.Pos, m source.Map, ds *[]diag.Diagnostic) []factLink {
 	// The id is known even when the kind is not, so links to it report
 	// nothing more.
 	engine.AddNode(g, id, pos)
@@ -243,7 +243,7 @@ func readFact(w model.World, scope map[string]model.Ref, path string, g *engine.
 		*ds = append(*ds, diag.New(pos, "fact %s needs kind: (FC1)", id))
 		return nil
 	}
-	kref, ok := load.Resolve(scope, kindName, model.SortKind, pos, "FC1", ds)
+	kref, ok := load.Resolve(scope, kindName, lang.SortKind, pos, "FC1", ds)
 	if !ok {
 		return nil
 	}
@@ -251,7 +251,7 @@ func readFact(w model.World, scope map[string]model.Ref, path string, g *engine.
 		*ds = append(*ds, diag.New(pos, "%s is a union; a fact names one of its listed kinds (KD10)", kindName))
 		return nil
 	}
-	if kref.Q == model.IdentityKind {
+	if kref.Q == lang.IdentityKind {
 		*ds = append(*ds, diag.New(pos, "fact %s names Identity; a fact names a kind that extends it (ID3)", id))
 		return nil
 	}
@@ -287,7 +287,7 @@ func readFact(w model.World, scope map[string]model.Ref, path string, g *engine.
 	var links []factLink
 	for _, p := range lm.Pairs {
 		ref, ok := scope[p.Key]
-		if !ok || ref.Sort != model.SortLink {
+		if !ok || ref.Sort != lang.SortLink {
 			*ds = append(*ds, diag.New(p.Pos, "%s is not a link that this file imports (FC2)", p.Key))
 			continue
 		}
