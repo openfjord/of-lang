@@ -5,13 +5,12 @@ package usecases
 import (
 	"context"
 	"fmt"
-	"io/fs"
 	"strconv"
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/load"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/source"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/setup"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/source"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -34,7 +33,7 @@ type InitPackageResult struct {
 // InitPackage writes package.yaml, creates the defs/, examples/ and tests/
 // folders, and checks the new package.
 func InitPackage(ctx context.Context, deps definitions.Dependencies, args InitPackageArgs) (InitPackageResult, error) {
-	if err := reportNotAPackage(args.Package); err != nil {
+	if err := setup.ReportNotAPackage(args.Package); err != nil {
 		return InitPackageResult{}, err
 	}
 	var b strings.Builder
@@ -53,17 +52,8 @@ func InitPackage(ctx context.Context, deps definitions.Dependencies, args InitPa
 			return InitPackageResult{}, fmt.Errorf("make %s/: %w", sub, err)
 		}
 	}
-	_, ds, err := checkVersion(ctx, deps, args.Package, source.WithChange)
+	_, ds, err := setup.CheckVersion(ctx, deps, args.Package, source.WithChange)
 	return InitPackageResult{Diagnostics: ds}, err
-}
-
-func reportNotAPackage(pkg definitions.Package) error {
-	for _, name := range load.ManifestNames {
-		if _, err := fs.Stat(pkg.Files, name); err == nil {
-			return fmt.Errorf("%s is already a package: it has %s", pkg.Origin, name)
-		}
-	}
-	return nil
 }
 
 // quoteYAML writes a string as a YAML scalar, with quotes only when YAML

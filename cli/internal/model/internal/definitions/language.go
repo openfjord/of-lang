@@ -2,7 +2,12 @@
 
 package definitions
 
-import "math/big"
+import (
+	"fmt"
+	"math/big"
+	"slices"
+	"strings"
+)
 
 // QName names a definition by its package and its name, so names from
 // different packages never collide once imports are resolved.
@@ -61,6 +66,71 @@ type Value struct {
 	Bool  bool             `json:"bool,omitzero"`
 	Items []Value          `json:"items,omitzero"`
 	Props map[string]Value `json:"props,omitzero"`
+}
+
+// String returns the value as text: a string as it is, a number exactly as
+// written, a list in brackets, and an object's fields in order of their names.
+func (v Value) String() string {
+	switch v.Kind {
+	case ValueString:
+		return v.Text
+	case ValueInteger, ValueNumber:
+		if v.Text != "" {
+			return v.Text
+		}
+		if v.Num.IsInt() {
+			return v.Num.Num().String()
+		}
+		return strings.TrimRight(v.Num.FloatString(20), "0")
+	case ValueBoolean:
+		return fmt.Sprint(v.Bool)
+	case ValueArray:
+		parts := make([]string, 0, len(v.Items))
+		for _, it := range v.Items {
+			parts = append(parts, it.String())
+		}
+		return "[" + strings.Join(parts, ", ") + "]"
+	case ValueObject:
+		keys := make([]string, 0, len(v.Props))
+		for k := range v.Props {
+			keys = append(keys, k)
+		}
+		slices.Sort(keys)
+		parts := make([]string, 0, len(keys))
+		for _, k := range keys {
+			parts = append(parts, k+": "+v.Props[k].String())
+		}
+		return "{" + strings.Join(parts, ", ") + "}"
+	default:
+		return ""
+	}
+}
+
+// ConvertToPlain returns the value as plain Go data, for JSON output. Numbers
+// become their exact text, so no precision is lost.
+func (v Value) ConvertToPlain() any {
+	switch v.Kind {
+	case ValueString:
+		return v.Text
+	case ValueInteger, ValueNumber:
+		return v.String()
+	case ValueBoolean:
+		return v.Bool
+	case ValueArray:
+		out := make([]any, 0, len(v.Items))
+		for _, it := range v.Items {
+			out = append(out, it.ConvertToPlain())
+		}
+		return out
+	case ValueObject:
+		out := make(map[string]any, len(v.Props))
+		for k, p := range v.Props {
+			out[k] = p.ConvertToPlain()
+		}
+		return out
+	default:
+		return nil
+	}
 }
 
 // Schema describes a field's value with a subset of JSON Schema.

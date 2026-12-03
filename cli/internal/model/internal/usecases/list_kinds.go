@@ -6,6 +6,8 @@ import (
 	"context"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/names"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/setup"
 )
 
 // ListKindsArgs gives the package whose kinds to list.
@@ -24,13 +26,13 @@ type ListKindsResult struct {
 // ListKinds returns every kind in the package, in the order its files define
 // them.
 func ListKinds(ctx context.Context, deps definitions.Dependencies, args ListKindsArgs) (ListKindsResult, error) {
-	pr, ds, err := prepare(ctx, deps, args.Package)
+	pr, ds, err := setup.Prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return ListKindsResult{Diagnostics: ds}, err
 	}
-	w := pr.loaded.World
+	w := pr.Loaded.World
 	var out []definitions.KindSummary
-	for _, q := range listDefinedOfSort(pr.loaded, definitions.SortKind) {
+	for _, q := range names.ListDefinedOfSort(pr.Loaded, definitions.SortKind) {
 		out = append(out, definitions.KindSummary{Name: q.Name, Definition: w.Kinds[q].Definition})
 	}
 	return ListKindsResult{Kinds: out}, nil

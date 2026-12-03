@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/setup"
 )
 
 // SuggestInitDefaultsArgs gives the new package, the words its name is built
@@ -36,7 +37,7 @@ type SuggestInitDefaultsResult struct {
 // version, the author the caller gives, and a namespace built from the name. It
 // returns an error if the package already has a manifest.
 func SuggestInitDefaults(_ context.Context, _ definitions.Dependencies, args SuggestInitDefaultsArgs) (SuggestInitDefaultsResult, error) {
-	if err := reportNotAPackage(args.Package); err != nil {
+	if err := setup.ReportNotAPackage(args.Package); err != nil {
 		return SuggestInitDefaultsResult{}, err
 	}
 	pkg := makePackageName(args.Place)

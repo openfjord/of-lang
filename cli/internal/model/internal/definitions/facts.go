@@ -2,6 +2,10 @@
 
 package definitions
 
+import (
+	"strings"
+)
+
 // Edge is one link between two things. It is always stored in the link's
 // declared direction; an inverse name only reads it the other way.
 type Edge struct {
@@ -31,6 +35,19 @@ type Fact struct {
 	Value Value
 }
 
+// Identify returns a string that identifies the fact, so facts can be looked
+// up and compared across runs.
+func (f Fact) Identify() string {
+	switch f.Type {
+	case FactLink:
+		return strings.Join([]string{"link", f.Edge.From, f.Edge.Link.Pkg, f.Edge.Link.Name, f.Edge.To}, "\x00")
+	case FactKind:
+		return strings.Join([]string{"kind", f.Node, f.Kind.Pkg, f.Kind.Name}, "\x00")
+	default:
+		return strings.Join([]string{"field", f.Node, f.Field}, "\x00")
+	}
+}
+
 // ReasonType says why a fact holds.
 type ReasonType string
 
@@ -57,6 +74,12 @@ type Reason struct {
 	Derivative QName
 	Bindings   []Binding
 	Premises   []Fact
+}
+
+// IsStated reports whether the fact holds because the facts state it, or
+// because a field takes its default, rather than because a rule derived it.
+func (r Reason) IsStated() bool {
+	return r.Type == ReasonStated || r.Type == ReasonDefault
 }
 
 // Graph is a set of facts with the reason each one holds.

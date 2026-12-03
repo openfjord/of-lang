@@ -6,8 +6,8 @@
 // facts and how they were reached (facts.go), diagnostics (diagnostics.go),
 // the packages the caller passes in (packages.go), and test results
 // (tests.go). What each use case takes and returns lives beside the use case.
-// Each type is plain data, apart from error types, which carry the method Go
-// requires.
+// Each type is plain data. Its only methods compute a value from its own
+// fields, such as its text, and error types carry the method Go requires.
 package definitions
 
 import "fmt"

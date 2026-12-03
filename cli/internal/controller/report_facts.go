@@ -30,7 +30,7 @@ func encodeFact(w model.World, f model.Fact) jsonFact {
 	case model.FactKind:
 		j.Node, j.Kind = f.Node, f.Kind.Name
 	default:
-		j.Node, j.Field, j.Value = f.Node, f.Field, model.ConvertValueToPlain(f.Value)
+		j.Node, j.Field, j.Value = f.Node, f.Field, f.Value.ConvertToPlain()
 	}
 	return j
 }
@@ -47,7 +47,7 @@ func describeReason(r model.Reason) string {
 func listDerivedFacts(g model.Graph) []model.Fact {
 	var out []model.Fact
 	for _, f := range g.Order {
-		if !model.IsStated(g.Reasons[model.IdentifyFact(f)]) {
+		if !g.Reasons[f.Identify()].IsStated() {
 			out = append(out, f)
 		}
 	}
@@ -81,7 +81,7 @@ func (r reporter) printResult(w model.World, res model.Result) error {
 		lines = append(lines, "  nothing")
 	}
 	for _, f := range derived {
-		lines = append(lines, fmt.Sprintf("  %s  (%s)", model.DescribeFact(w, f), describeReason(res.Graph.Reasons[model.IdentifyFact(f)])))
+		lines = append(lines, fmt.Sprintf("  %s  (%s)", model.DescribeFact(w, f), describeReason(res.Graph.Reasons[f.Identify()])))
 	}
 	lines = append(lines, "rejected:")
 	if len(res.Violations) == 0 {

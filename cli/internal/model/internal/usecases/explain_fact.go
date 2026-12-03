@@ -8,7 +8,9 @@ import (
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/names"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/setup"
 )
 
 // ExplainFactArgs names a fact: a thing and a kind, or a thing, a link and the
@@ -35,17 +37,17 @@ type ExplainFactResult struct {
 // ExplainFact reports whether a fact holds and why: where it is written, or
 // which rule derived it and from which facts.
 func ExplainFact(ctx context.Context, deps definitions.Dependencies, args ExplainFactArgs) (ExplainFactResult, error) {
-	pr, ds, err := prepare(ctx, deps, args.Package)
+	pr, ds, err := setup.Prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return ExplainFactResult{Diagnostics: ds}, err
 	}
-	g, rejected, ds, err := loadExampleFacts(pr, args.Facts)
+	g, rejected, ds, err := setup.LoadExampleFacts(pr, args.Facts)
 	if err != nil || len(ds) > 0 {
 		return ExplainFactResult{Diagnostics: ds}, err
 	}
-	w := pr.loaded.World
+	w := pr.Loaded.World
 	name := args.LinkOrKind
-	ref, ok := findPackageRef(w, name)
+	ref, ok := names.FindPackageRef(w, name)
 	if !ok {
 		return ExplainFactResult{}, fmt.Errorf("%s is not a link or a kind of the package", name)
 	}
@@ -69,7 +71,7 @@ func ExplainFact(ctx context.Context, deps definitions.Dependencies, args Explai
 		return ExplainFactResult{}, fmt.Errorf("%s is a %s; why takes a link or a kind", name, ref.Sort)
 	}
 	if !engine.HasNode(g, args.Thing) {
-		return ExplainFactResult{}, reportNotFound(pr, args.Thing, args.Facts, rejected)
+		return ExplainFactResult{}, setup.ReportNotFound(pr, args.Thing, args.Facts, rejected)
 	}
 	if !engine.Has(g, fact) {
 		return ExplainFactResult{World: w, Fact: fact}, nil
@@ -80,10 +82,10 @@ func ExplainFact(ctx context.Context, deps definitions.Dependencies, args Explai
 // traceFact explains why a fact holds, down to the stated facts. seen
 // stops the recursion at a fact that a cycle of rules derives from itself.
 func traceFact(w definitions.World, g definitions.Graph, f definitions.Fact, seen []string) definitions.Explanation {
-	k := engine.IdentifyFact(f)
+	k := f.Identify()
 	r := g.Reasons[k]
 	e := definitions.Explanation{Fact: f, Reason: r.Type}
-	if engine.IsStated(r) && r.Pos.File != "" {
+	if r.IsStated() && r.Pos.File != "" {
 		e.At = r.Pos
 	}
 	if r.Type == definitions.ReasonDerivative {

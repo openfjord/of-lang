@@ -7,8 +7,9 @@ import (
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/source"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/setup"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/source"
 )
 
 // CheckPackageArgs gives the package to check.
@@ -27,14 +28,14 @@ type CheckPackageResult struct {
 // checked twice, once with the change and once without, and a problem that
 // appears only without the change is marked as such.
 func CheckPackage(ctx context.Context, deps definitions.Dependencies, args CheckPackageArgs) (CheckPackageResult, error) {
-	l, ds, err := checkVersion(ctx, deps, args.Package, source.WithChange)
+	l, ds, err := setup.CheckVersion(ctx, deps, args.Package, source.WithChange)
 	if err != nil {
 		return CheckPackageResult{}, err
 	}
 	if !l.HasChange {
 		return CheckPackageResult{Diagnostics: ds}, nil
 	}
-	_, without, err := checkVersion(ctx, deps, args.Package, source.WithoutChange)
+	_, without, err := setup.CheckVersion(ctx, deps, args.Package, source.WithoutChange)
 	if err != nil {
 		return CheckPackageResult{}, err
 	}

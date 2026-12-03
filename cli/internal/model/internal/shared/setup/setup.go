@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: Apache-2.0
+
+// Package setup gets a package ready for the use cases: it loads and checks
+// the package, runs its rules or its tests, and gathers the facts in its
+// examples/ folder.
+package setup
+
+import (
+	"context"
+	"fmt"
+	"io/fs"
+	"slices"
+
+	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/check"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/facts"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/load"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/source"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/suite"
+)
+
+// Prepared is a loaded package ready to run.
+type Prepared struct {
+	// Loaded is the package and every package it depends on.
+	Loaded load.Loaded
+	// Strata are the package's rules, in the order they run.
+	Strata [][]definitions.QName
+}
+
+// loadPackage reads the use case's package and every package it depends on,
+// in one version: with or without the pending change.
+func loadPackage(ctx context.Context, deps definitions.Dependencies, pkg definitions.Package, v source.Version) (load.Loaded, []definitions.Diagnostic, error) {
+	return load.Read(pkg, load.Options{
+		ReadDependency: func(name string) (definitions.Package, error) { return deps.ReadDependency(ctx, name) },
+		Version:        v,
+	})
+}
+
+// Prepare loads and checks the package, with its pending change applied.
+// Diagnostics mean the package cannot be run.
+func Prepare(ctx context.Context, deps definitions.Dependencies, pkg definitions.Package) (Prepared, []definitions.Diagnostic, error) {
+	l, ds, err := loadPackage(ctx, deps, pkg, source.WithChange)
+	if err != nil || len(ds) > 0 {
+		return Prepared{Loaded: l}, ds, err
+	}
+	if ds := check.Examine(l.Source, l.World); len(ds) > 0 {
+		return Prepared{Loaded: l}, ds, nil
+	}
+	strata, ds := engine.Stratify(l.World)
+	return Prepared{Loaded: l, Strata: strata}, diag.Sort(ds), nil
+}
+
+// CheckVersion loads and checks one version of the package: its definitions
+// and each file of facts in its examples/ folder. It does not run the rules
+// over the facts; RunRules does that.
+func CheckVersion(ctx context.Context, deps definitions.Dependencies, pkg definitions.Package, v source.Version) (load.Loaded, []definitions.Diagnostic, error) {
+	l, ds, err := loadPackage(ctx, deps, pkg, v)
+	if err != nil || len(ds) > 0 {
+		return l, ds, err
+	}
+	ds = check.Examine(l.Source, l.World)
+	for _, path := range l.World.Packages[l.World.Root].Examples {
+		_, fds, err := facts.Read(l, path)
+		if err != nil {
+			return l, nil, err
+		}
+		ds = append(ds, fds...)
+	}
+	return l, diag.Sort(ds), nil
+}
+
+// RunRules prepares the package and runs the rules over one file of facts.
+// An unused import in the file (FL20) does not stop the rules from running;
+// it is reported among the result's problems.
+func RunRules(ctx context.Context, deps definitions.Dependencies, pkg definitions.Package, c definitions.Content) (Prepared, facts.File, definitions.Result, []definitions.Diagnostic, error) {
+	p, ds, err := Prepare(ctx, deps, pkg)
+	if err != nil || len(ds) > 0 {
+		return p, facts.File{}, definitions.Result{}, ds, err
+	}
+	f, ds := facts.Parse(p.Loaded, c)
+	if len(facts.FilterBlocking(f, ds)) > 0 {
+		return p, f, definitions.Result{}, diag.Sort(ds), nil
+	}
+	res := engine.Run(p.Loaded.World, p.Strata, f.Graph)
+	res.Problems = diag.Sort(append(slices.Clone(f.Unused), res.Problems...))
+	return p, f, res, nil, nil
+}
+
+// RunTests runs every test in the package and returns the package's world
+// with the outcome of each test.
+func RunTests(ctx context.Context, deps definitions.Dependencies, pkg definitions.Package) (definitions.World, []definitions.Outcome, []definitions.Diagnostic, error) {
+	pr, ds, err := Prepare(ctx, deps, pkg)
+	if err != nil || len(ds) > 0 {
+		return definitions.World{}, nil, ds, err
+	}
+	outcomes, ds, err := suite.Run(pr.Loaded, pr.Strata)
+	if err != nil || len(ds) > 0 {
+		return definitions.World{}, nil, ds, err
+	}
+	return pr.Loaded.World, outcomes, nil, nil
+}
+
+// LoadExampleFacts returns the facts that ShowThing and ExplainFact look in:
+// the file of facts the user names, if any, or else all the files in examples/
+// that the rules accept, merged. rejected lists the files the rules reject,
+// which are left out.
+func LoadExampleFacts(p Prepared, given definitions.Content) (g definitions.Graph, rejected []string, ds []definitions.Diagnostic, err error) {
+	if given.Path != "" {
+		f, ds := facts.Parse(p.Loaded, given)
+		if len(ds) > 0 {
+			return g, nil, ds, nil
+		}
+		return engine.Run(p.Loaded.World, p.Strata, f.Graph).Graph, nil, nil, nil
+	}
+	all := engine.MakeGraph()
+	for _, file := range p.Loaded.World.Packages[p.Loaded.World.Root].Examples {
+		f, fds, err := facts.Read(p.Loaded, file)
+		if err != nil {
+			return g, nil, nil, err
+		}
+		if len(fds) > 0 {
+			ds = append(ds, fds...)
+			continue
+		}
+		res := engine.Run(p.Loaded.World, p.Strata, f.Graph)
+		if len(res.Violations) > 0 || len(res.Problems) > 0 {
+			rejected = append(rejected, file)
+			continue
+		}
+		for _, id := range f.Graph.Nodes {
+			engine.AddNode(&all, id, f.Graph.Pos[id])
+		}
+		for _, fact := range f.Graph.Order {
+			engine.Add(&all, fact, f.Graph.Reasons[fact.Identify()])
+		}
+	}
+	if len(ds) > 0 {
+		return g, nil, diag.Sort(ds), nil
+	}
+	return engine.Run(p.Loaded.World, p.Strata, all).Graph, rejected, nil, nil
+}
+
+// ReportNotFound returns the error for a thing the facts do not have, naming a
+// rejected file in examples/ that has it, if there is one.
+func ReportNotFound(p Prepared, id string, given definitions.Content, rejected []string) error {
+	if given.Path != "" {
+		return definitions.NotFoundError{ID: id, Path: given.Path}
+	}
+	for _, file := range rejected {
+		f, _, err := facts.Read(p.Loaded, file)
+		if err == nil && engine.HasNode(f.Graph, id) {
+			return definitions.NotFoundError{ID: id, OnlyIn: file}
+		}
+	}
+	return definitions.NotFoundError{ID: id}
+}
+
+// ReportNotAPackage returns an error if the package already has a manifest,
+// naming the manifest it has.
+func ReportNotAPackage(pkg definitions.Package) error {
+	for _, name := range load.ManifestNames {
+		if _, err := fs.Stat(pkg.Files, name); err == nil {
+			return fmt.Errorf("%s is already a package: it has %s", pkg.Origin, name)
+		}
+	}
+	return nil
+}

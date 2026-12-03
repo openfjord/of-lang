@@ -26,6 +26,11 @@ type Outcome struct {
 	Facts *Graph `json:"-"`
 }
 
+// HasPassed reports whether the test passed: it passed when nothing failed.
+func (o Outcome) HasPassed() bool {
+	return len(o.Failures) == 0
+}
+
 // RuleCoverage describes how the tests cover one rule.
 type RuleCoverage struct {
 	Rule string `json:"rule"`

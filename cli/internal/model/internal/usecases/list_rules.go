@@ -7,8 +7,10 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/engine"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/names"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/setup"
 )
 
 // ListRulesArgs gives the package whose rules to list.
@@ -27,19 +29,19 @@ type ListRulesResult struct {
 // ListRules returns the package's constraint rules, then the link counts of its
 // kinds, then the id of each kind that declares one.
 func ListRules(ctx context.Context, deps definitions.Dependencies, args ListRulesArgs) (ListRulesResult, error) {
-	pr, ds, err := prepare(ctx, deps, args.Package)
+	pr, ds, err := setup.Prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return ListRulesResult{Diagnostics: ds}, err
 	}
-	w := pr.loaded.World
+	w := pr.Loaded.World
 	var out []definitions.RuleRow
-	for _, q := range listDefinedOfSort(pr.loaded, definitions.SortRule) {
+	for _, q := range names.ListDefinedOfSort(pr.Loaded, definitions.SortRule) {
 		if w.Statements[q].Type != definitions.RuleConstraint {
 			continue
 		}
 		out = append(out, definitions.RuleRow{Type: definitions.RuleRowConstraint, Name: q.Name, Says: strings.TrimSpace(w.Statements[q].Says)})
 	}
-	kinds := listDefinedOfSort(pr.loaded, definitions.SortKind)
+	kinds := names.ListDefinedOfSort(pr.Loaded, definitions.SortKind)
 	for _, q := range kinds {
 		for _, c := range w.Kinds[q].Links {
 			out = append(out, definitions.RuleRow{Type: definitions.RuleRowCount, Name: q.Name + "." + c.Name, Kind: q.Name, Link: c.Name, Count: lang.CountText(c)})

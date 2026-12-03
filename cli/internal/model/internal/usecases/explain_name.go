@@ -8,10 +8,11 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/check"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/lang"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/value"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/world"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/check"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/names"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/setup"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/world"
 )
 
 // ExplainNameArgs names one kind, value type or action.
@@ -34,12 +35,12 @@ type ExplainNameResult struct {
 // ExplainName describes one kind, value type or action, defined in the package
 // or in one of its dependencies.
 func ExplainName(ctx context.Context, deps definitions.Dependencies, args ExplainNameArgs) (ExplainNameResult, error) {
-	pr, ds, err := prepare(ctx, deps, args.Package)
+	pr, ds, err := setup.Prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return ExplainNameResult{Diagnostics: ds}, err
 	}
-	w := pr.loaded.World
-	ref, err := find(w, args.Name, definitions.SortKind, definitions.SortValueType, definitions.SortAction)
+	w := pr.Loaded.World
+	ref, err := names.Find(w, args.Name, definitions.SortKind, definitions.SortValueType, definitions.SortAction)
 	if err != nil {
 		return ExplainNameResult{}, err
 	}
@@ -98,7 +99,7 @@ func describeFieldType(s definitions.Schema) string {
 // kind: "a Loan is borrowed by a Member".
 func describeCount(w definitions.World, k definitions.Kind, c definitions.LinkCount) string {
 	_, far := world.FindLinkEnds(w, c.Link, c.Inverted)
-	from, to := addArticle(k.Q.Name), addArticle(far.Name)
+	from, to := names.AddArticle(k.Q.Name), names.AddArticle(far.Name)
 	if c.Inverted {
 		from, to = to, from
 	}
@@ -119,12 +120,12 @@ func listLimits(s definitions.Schema) []definitions.Limit {
 	if len(s.Enum) > 0 {
 		vals := make([]string, 0, len(s.Enum))
 		for _, v := range s.Enum {
-			vals = append(vals, value.Format(v))
+			vals = append(vals, v.String())
 		}
 		out = append(out, definitions.Limit{Key: "one of", Text: strings.Join(vals, ", ")})
 	}
 	if s.Const != nil {
-		out = append(out, definitions.Limit{Key: "is", Text: value.Format(*s.Const)})
+		out = append(out, definitions.Limit{Key: "is", Text: s.Const.String()})
 	}
 	if s.Pattern != "" {
 		out = append(out, definitions.Limit{Key: "pattern", Text: s.Pattern})
@@ -145,7 +146,7 @@ func listLimits(s definitions.Schema) []definitions.Limit {
 		out = append(out, definitions.Limit{Key: "maximum", Text: s.Maximum.RatString()})
 	}
 	if s.Default != nil {
-		out = append(out, definitions.Limit{Key: "default", Text: value.Format(*s.Default)})
+		out = append(out, definitions.Limit{Key: "default", Text: s.Default.String()})
 	}
 	return out
 }

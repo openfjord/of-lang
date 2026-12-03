@@ -39,7 +39,7 @@ func (r reporter) printTests(outcomes []model.Outcome) error {
 	var more [][]string
 	failed := 0
 	for _, o := range outcomes {
-		if model.HasPassed(o) {
+		if o.HasPassed() {
 			rows = append(rows, []string{"✓ " + o.Name, describePass(o)})
 			more = append(more, nil)
 			continue

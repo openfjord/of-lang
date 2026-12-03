@@ -246,7 +246,7 @@ func handleTest(e env, c testCmd) (int, error) {
 		return ExitBroken, err
 	}
 	for _, o := range outcomes {
-		if !model.HasPassed(o) {
+		if !o.HasPassed() {
 			return ExitProblems, nil
 		}
 	}

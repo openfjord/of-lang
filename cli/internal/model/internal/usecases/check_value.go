@@ -8,9 +8,11 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/load"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/value"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/world"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/load"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/names"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/setup"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/value"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/world"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -34,12 +36,12 @@ type CheckValueResult struct {
 // CheckValue reports whether a value belongs to a value type and, if it does
 // not, what the value type requires.
 func CheckValue(ctx context.Context, deps definitions.Dependencies, args CheckValueArgs) (CheckValueResult, error) {
-	pr, ds, err := prepare(ctx, deps, args.Package)
+	pr, ds, err := setup.Prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return CheckValueResult{Diagnostics: ds}, err
 	}
-	w := pr.loaded.World
-	ref, err := find(w, args.ValueType, definitions.SortValueType)
+	w := pr.Loaded.World
+	ref, err := names.Find(w, args.ValueType, definitions.SortValueType)
 	if err != nil {
 		return CheckValueResult{}, err
 	}
@@ -79,23 +81,23 @@ func listRequirements(w definitions.World, s definitions.Schema, v definitions.V
 	breaks := func(one definitions.Schema) bool { return len(value.Validate(w, one, v)) > 0 }
 	var out []string
 	if s.Type != "" && breaks(definitions.Schema{Type: s.Type}) {
-		return []string{"it must be " + addArticle(s.Type)}
+		return []string{"it must be " + names.AddArticle(s.Type)}
 	}
 	if len(s.Enum) > 0 && breaks(definitions.Schema{Enum: s.Enum}) {
 		vals := make([]string, 0, len(s.Enum))
 		for _, e := range s.Enum {
-			vals = append(vals, value.Format(e))
+			vals = append(vals, e.String())
 		}
 		out = append(out, "it must be one of "+strings.Join(vals, ", "))
 	}
 	if s.Const != nil && breaks(definitions.Schema{Const: s.Const}) {
-		out = append(out, "it must be "+value.Format(*s.Const))
+		out = append(out, "it must be "+s.Const.String())
 	}
 	if s.Pattern != "" && breaks(definitions.Schema{Pattern: s.Pattern}) {
 		out = append(out, "it must match "+s.Pattern)
 	}
 	if s.Format != "" && breaks(definitions.Schema{Format: s.Format}) {
-		out = append(out, "it must be "+addArticle(s.Format))
+		out = append(out, "it must be "+names.AddArticle(s.Format))
 	}
 	if s.MinLength != nil && breaks(definitions.Schema{MinLength: s.MinLength}) {
 		out = append(out, fmt.Sprintf("it must have at least %d characters", *s.MinLength))

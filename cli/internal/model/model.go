@@ -9,8 +9,12 @@ package model
 
 import (
 	"context"
+	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/load"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases"
 )
 
@@ -239,46 +243,21 @@ var ErrPackageNotFound = definitions.ErrPackageNotFound
 
 // ListManifestNames returns the file names a package manifest may have.
 func ListManifestNames() []string {
-	return usecases.ListManifestNames()
+	return slices.Clone(load.ManifestNames)
 }
 
 // ReadPackageName returns the name a manifest gives its package, or an empty
 // string if it gives none.
 func ReadPackageName(file string, data []byte) string {
-	return usecases.ReadPackageName(file, data)
+	return load.ReadPackageName(file, data)
 }
 
 // SortDiagnostics returns diagnostics in the order they are shown.
 func SortDiagnostics(ds []Diagnostic) []Diagnostic {
-	return usecases.SortDiagnostics(ds)
-}
-
-// FormatValue returns a value as text.
-func FormatValue(v definitions.Value) string {
-	return usecases.FormatValue(v)
-}
-
-// ConvertValueToPlain returns a value as plain Go data, for JSON output.
-func ConvertValueToPlain(v definitions.Value) any {
-	return usecases.ConvertValueToPlain(v)
+	return diag.Sort(ds)
 }
 
 // DescribeFact returns a fact as an English sentence.
 func DescribeFact(w World, f Fact) string {
-	return usecases.DescribeFact(w, f)
-}
-
-// IdentifyFact returns a key that identifies a fact uniquely.
-func IdentifyFact(f Fact) string {
-	return usecases.IdentifyFact(f)
-}
-
-// IsStated reports whether a fact holds because the facts state it.
-func IsStated(r Reason) bool {
-	return usecases.IsStated(r)
-}
-
-// HasPassed reports whether a test passed.
-func HasPassed(o Outcome) bool {
-	return usecases.HasPassed(o)
+	return engine.DescribeFact(w, f)
 }

@@ -6,6 +6,7 @@ import (
 	"context"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/setup"
 )
 
 // RunFactsArgs gives a file of facts to run in the package.
@@ -25,9 +26,9 @@ type RunFactsResult struct {
 // RunFacts derives everything that follows from a file of facts, then checks
 // the rules and the link counts. Diagnostics mean the rules could not run.
 func RunFacts(ctx context.Context, deps definitions.Dependencies, args RunFactsArgs) (RunFactsResult, error) {
-	pr, _, res, ds, err := runRulesOver(ctx, deps, args.Package, args.Facts)
+	pr, _, res, ds, err := setup.RunRules(ctx, deps, args.Package, args.Facts)
 	if err != nil || len(ds) > 0 {
 		return RunFactsResult{Diagnostics: ds}, err
 	}
-	return RunFactsResult{World: pr.loaded.World, Result: res}, nil
+	return RunFactsResult{World: pr.Loaded.World, Result: res}, nil
 }

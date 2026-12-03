@@ -7,10 +7,10 @@ import (
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/engine"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/facts"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/value"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/facts"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/setup"
 )
 
 // CompareFactsArgs gives the two files of facts to run in the package.
@@ -33,7 +33,7 @@ type CompareFactsResult struct {
 // from the first to the second: what is stated, what is derived, and what is
 // rejected.
 func CompareFacts(ctx context.Context, deps definitions.Dependencies, args CompareFactsArgs) (CompareFactsResult, error) {
-	pr, fa, a, ds, err := runRulesOver(ctx, deps, args.Package, args.Before)
+	pr, fa, a, ds, err := setup.RunRules(ctx, deps, args.Package, args.Before)
 	if err != nil {
 		return CompareFactsResult{}, err
 	}
@@ -45,12 +45,12 @@ func CompareFacts(ctx context.Context, deps definitions.Dependencies, args Compa
 	if len(ds) > 0 {
 		return CompareFactsResult{Diagnostics: ds}, nil
 	}
-	f, ds := facts.Parse(pr.loaded, args.After)
+	f, ds := facts.Parse(pr.Loaded, args.After)
 	if len(ds) > 0 {
 		return CompareFactsResult{Diagnostics: diag.Sort(ds)}, nil
 	}
-	b := engine.Run(pr.loaded.World, pr.strata, f.Graph)
-	w := pr.loaded.World
+	b := engine.Run(pr.Loaded.World, pr.Strata, f.Graph)
+	w := pr.Loaded.World
 	return CompareFactsResult{
 		Stated:   diffFacts(w, a, b, true),
 		Derived:  diffFacts(w, a, b, false),
@@ -64,12 +64,12 @@ func diffFacts(w definitions.World, a, b definitions.Result, stated bool) defini
 	pick := func(res definitions.Result) map[string]string {
 		out := map[string]string{}
 		for _, f := range res.Graph.Order {
-			k := engine.IdentifyFact(f)
-			if engine.IsStated(res.Graph.Reasons[k]) == stated {
+			k := f.Identify()
+			if res.Graph.Reasons[k].IsStated() == stated {
 				// A field fact's key names the field but not its value, so
 				// the value is added: a changed value then counts as one
 				// removal and one addition.
-				out[k+"\x00"+value.Format(f.Value)] = engine.DescribeFact(w, f)
+				out[k+"\x00"+f.Value.String()] = engine.DescribeFact(w, f)
 			}
 		}
 		return out

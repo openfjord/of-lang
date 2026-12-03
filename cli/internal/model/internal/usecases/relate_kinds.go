@@ -8,8 +8,10 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/load"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/world"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/load"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/names"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/setup"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/world"
 )
 
 // RelateKindsArgs names two kinds.
@@ -36,16 +38,16 @@ type RelateKindsResult struct {
 // RelateKinds reports how one kind relates to another: whether it is that kind,
 // and the shortest chains of links that connect the two.
 func RelateKinds(ctx context.Context, deps definitions.Dependencies, args RelateKindsArgs) (RelateKindsResult, error) {
-	pr, ds, err := prepare(ctx, deps, args.Package)
+	pr, ds, err := setup.Prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return RelateKindsResult{Diagnostics: ds}, err
 	}
-	w := pr.loaded.World
-	a, err := find(w, args.Kind, definitions.SortKind)
+	w := pr.Loaded.World
+	a, err := names.Find(w, args.Kind, definitions.SortKind)
 	if err != nil {
 		return RelateKindsResult{}, err
 	}
-	b, err := find(w, args.Other, definitions.SortKind)
+	b, err := names.Find(w, args.Other, definitions.SortKind)
 	if err != nil {
 		return RelateKindsResult{}, err
 	}
@@ -53,14 +55,14 @@ func RelateKinds(ctx context.Context, deps definitions.Dependencies, args Relate
 		Kind: a.Q.Name, Other: b.Q.Name,
 		Holds: world.IsA(w, a.Q, b.Q), Same: a.Q == b.Q,
 		Because: isAReasons(w, a.Q, b.Q),
-		Paths:   findPaths(pr.loaded, a.Q, b.Q),
+		Paths:   findPaths(pr.Loaded, a.Q, b.Q),
 	}, nil
 }
 
 // listAllLinks returns the root package's links in the order its files define
 // them, then the other packages' links.
 func listAllLinks(l load.Loaded) []definitions.QName {
-	out := listDefinedOfSort(l, definitions.SortLink)
+	out := names.ListDefinedOfSort(l, definitions.SortLink)
 	var rest []definitions.QName
 	for q := range l.World.Links {
 		if !slices.Contains(out, q) {

@@ -147,7 +147,7 @@ type jsonCount struct {
 func describeFieldNeed(f model.FieldInfo) string {
 	switch {
 	case f.Default != nil:
-		return "default " + model.FormatValue(*f.Default)
+		return "default " + f.Default.String()
 	case f.Optional:
 		return "optional"
 	default:
@@ -177,7 +177,7 @@ func (r reporter) printKind(k model.KindInfo) error {
 		for _, f := range k.Fields {
 			j := jsonField{Name: f.Name, Type: f.Type, Optional: f.Optional}
 			if f.Default != nil {
-				j.Default = model.ConvertValueToPlain(*f.Default)
+				j.Default = f.Default.ConvertToPlain()
 			}
 			out.Fields = append(out.Fields, j)
 		}
@@ -318,9 +318,9 @@ func (r reporter) printValueCheck(c model.CheckValueResult) (int, error) {
 		code = ExitProblems
 	}
 	if r.json {
-		return code, writeJSON(r.out, map[string]any{"valueType": c.ValueType, "value": model.ConvertValueToPlain(c.Value), "valid": len(c.Reasons) == 0, "reasons": defaultToEmpty(c.Reasons)})
+		return code, writeJSON(r.out, map[string]any{"valueType": c.ValueType, "value": c.Value.ConvertToPlain(), "valid": len(c.Reasons) == 0, "reasons": defaultToEmpty(c.Reasons)})
 	}
-	shown := model.FormatValue(c.Value)
+	shown := c.Value.String()
 	if c.Value.Kind == model.ValueString {
 		shown = fmt.Sprintf("%q", c.Value.Text)
 	}

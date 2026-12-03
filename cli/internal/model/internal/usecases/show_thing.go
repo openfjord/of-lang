@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/engine"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/value"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/setup"
 )
 
 // ShowThingArgs names a thing and the file of facts to look in. With no
@@ -33,27 +33,27 @@ type ShowThingResult struct {
 // ShowThing returns the facts about one thing: its kinds, its fields, and its
 // links in both directions, each in the order the run added it.
 func ShowThing(ctx context.Context, deps definitions.Dependencies, args ShowThingArgs) (ShowThingResult, error) {
-	pr, ds, err := prepare(ctx, deps, args.Package)
+	pr, ds, err := setup.Prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return ShowThingResult{Diagnostics: ds}, err
 	}
-	g, rejected, ds, err := loadExampleFacts(pr, args.Facts)
+	g, rejected, ds, err := setup.LoadExampleFacts(pr, args.Facts)
 	if err != nil || len(ds) > 0 {
 		return ShowThingResult{Diagnostics: ds}, err
 	}
 	id := args.Thing
 	if !engine.HasNode(g, id) {
-		return ShowThingResult{}, reportNotFound(pr, id, args.Facts, rejected)
+		return ShowThingResult{}, setup.ReportNotFound(pr, id, args.Facts, rejected)
 	}
-	w := pr.loaded.World
+	w := pr.Loaded.World
 	t := ShowThingResult{World: w, ID: id}
 	for _, f := range g.Order {
-		reason := g.Reasons[engine.IdentifyFact(f)].Type
+		reason := g.Reasons[f.Identify()].Type
 		switch {
 		case f.Type == definitions.FactKind && f.Node == id:
 			t.Kinds = append(t.Kinds, definitions.FactLine{Fact: f, Text: id + " is a " + f.Kind.Name, Reason: reason})
 		case f.Type == definitions.FactField && f.Node == id:
-			t.Fields = append(t.Fields, definitions.FactLine{Fact: f, Text: f.Field + ": " + value.Format(g.Fields[id][f.Field]), Reason: reason})
+			t.Fields = append(t.Fields, definitions.FactLine{Fact: f, Text: f.Field + ": " + g.Fields[id][f.Field].String(), Reason: reason})
 		case f.Type == definitions.FactLink && f.Edge.From == id:
 			t.Links = append(t.Links, definitions.FactLine{Fact: f, Text: engine.DescribeFact(w, f), Reason: reason})
 		case f.Type == definitions.FactLink && f.Edge.To == id:

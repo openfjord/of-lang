@@ -7,6 +7,8 @@ import (
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/names"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/setup"
 )
 
 // BuildKindTreeArgs gives the package whose kinds to show.
@@ -26,12 +28,12 @@ type BuildKindTreeResult struct {
 // BuildKindTree returns how the package's kinds extend one another, and which
 // kinds each union lists.
 func BuildKindTree(ctx context.Context, deps definitions.Dependencies, args BuildKindTreeArgs) (BuildKindTreeResult, error) {
-	pr, ds, err := prepare(ctx, deps, args.Package)
+	pr, ds, err := setup.Prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return BuildKindTreeResult{Diagnostics: ds}, err
 	}
-	w := pr.loaded.World
-	kinds := listDefinedOfSort(pr.loaded, definitions.SortKind)
+	w := pr.Loaded.World
+	kinds := names.ListDefinedOfSort(pr.Loaded, definitions.SortKind)
 	var node func(q definitions.QName) definitions.KindNode
 	node = func(q definitions.QName) definitions.KindNode {
 		n := definitions.KindNode{Name: q.Name}

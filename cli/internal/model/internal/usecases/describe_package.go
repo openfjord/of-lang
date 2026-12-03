@@ -7,7 +7,9 @@ import (
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/source"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/names"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/setup"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/source"
 )
 
 // DescribePackageArgs gives the package to describe.
@@ -33,11 +35,11 @@ type DescribePackageResult struct {
 // authors, what it defines and exports, and what it uses from each of its
 // dependencies.
 func DescribePackage(ctx context.Context, deps definitions.Dependencies, args DescribePackageArgs) (DescribePackageResult, error) {
-	pr, ds, err := prepare(ctx, deps, args.Package)
+	pr, ds, err := setup.Prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return DescribePackageResult{Diagnostics: ds}, err
 	}
-	w := pr.loaded.World
+	w := pr.Loaded.World
 	man := w.Packages[w.Root].Manifest
 	info := DescribePackageResult{
 		Package: man.Package, Version: man.Version, Authors: []string{},
@@ -47,13 +49,13 @@ func DescribePackage(ctx context.Context, deps definitions.Dependencies, args De
 	for _, a := range man.Authors {
 		info.Authors = append(info.Authors, formatAuthor(a))
 	}
-	for _, r := range listDefined(pr.loaded) {
+	for _, r := range names.ListDefined(pr.Loaded) {
 		info.Defines[r.Sort]++
 		if r.Sort == definitions.SortRule {
 			info.RuleTypes[w.Statements[r.Q].Type]++
 		}
 	}
-	for _, name := range sortNames(man.DependsOn) {
+	for _, name := range names.SortKeys(man.DependsOn) {
 		uses, err := listUses(pr, name)
 		if err != nil {
 			return DescribePackageResult{}, err
@@ -79,14 +81,14 @@ func formatAuthor(a definitions.Author) string {
 
 // listUses returns the names that the root package's files (definitions,
 // examples and tests) import from another package, in file order.
-func listUses(pr prepared, pkg string) ([]string, error) {
-	w := pr.loaded.World
+func listUses(pr setup.Prepared, pkg string) ([]string, error) {
+	w := pr.Loaded.World
 	root := w.Packages[w.Root]
 	var out []string
 	for _, path := range slices.Concat(root.Files, root.Examples, root.Tests) {
-		f, ok := pr.loaded.Files[path]
+		f, ok := pr.Loaded.Files[path]
 		if !ok {
-			read, _, err := source.ReadFile(pr.loaded.Source, path)
+			read, _, err := source.ReadFile(pr.Loaded.Source, path)
 			if err != nil {
 				return nil, err
 			}
