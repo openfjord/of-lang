@@ -13,8 +13,8 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/source"
 )
 
-func packageInfoOf(ctx context.Context, deps definitions.Dependencies, p definitions.PackageInfoParams) (definitions.PackageInfo, []diag.Diagnostic, error) {
-	pr, ds, err := prepare(ctx, deps, p.Package)
+func packageInfoOf(ctx context.Context, deps definitions.Dependencies, args definitions.PackageInfoArgs) (definitions.PackageInfo, []diag.Diagnostic, error) {
+	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.PackageInfo{}, ds, err
 	}

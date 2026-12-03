@@ -14,59 +14,59 @@ import (
 // facts in its examples/ folder. If the package has a pending change, it is
 // checked twice, once with the change and once without, and a problem that
 // appears only without the change is marked as such.
-func CheckPackage(ctx context.Context, deps definitions.Dependencies, p definitions.CheckPackageParams) ([]diag.Diagnostic, error) {
-	return checkPackage(ctx, deps, p)
+func CheckPackage(ctx context.Context, deps definitions.Dependencies, args definitions.CheckPackageArgs) ([]diag.Diagnostic, error) {
+	return checkPackage(ctx, deps, args)
 }
 
 // CheckValue reports whether a value belongs to a value type and, if it does
 // not, what the value type requires.
-func CheckValue(ctx context.Context, deps definitions.Dependencies, p definitions.CheckValueParams) (definitions.ValueCheck, []diag.Diagnostic, error) {
-	return checkValue(ctx, deps, p)
+func CheckValue(ctx context.Context, deps definitions.Dependencies, args definitions.CheckValueArgs) (definitions.ValueCheck, []diag.Diagnostic, error) {
+	return checkValue(ctx, deps, args)
 }
 
 // CompareFacts runs the rules over two files of facts and reports what changes
 // from the first to the second: what is stated, what is derived, and what is
 // rejected.
-func CompareFacts(ctx context.Context, deps definitions.Dependencies, p definitions.CompareFactsParams) (definitions.Comparison, []diag.Diagnostic, error) {
-	return compareFacts(ctx, deps, p)
+func CompareFacts(ctx context.Context, deps definitions.Dependencies, args definitions.CompareFactsArgs) (definitions.Comparison, []diag.Diagnostic, error) {
+	return compareFacts(ctx, deps, args)
 }
 
 // ExplainName describes one kind, value type or action, defined in the package
 // or in one of its dependencies.
-func ExplainName(ctx context.Context, deps definitions.Dependencies, p definitions.ExplainNameParams) (definitions.Explained, []diag.Diagnostic, error) {
-	return explainName(ctx, deps, p)
+func ExplainName(ctx context.Context, deps definitions.Dependencies, args definitions.ExplainNameArgs) (definitions.Explained, []diag.Diagnostic, error) {
+	return explainName(ctx, deps, args)
 }
 
 // InitDefaultsOf returns the answers a new package is offered by default: a
 // name built from its place and the place that contains it, the first version,
 // the author the caller gives, and a namespace built from the name. It returns
 // an error if the package already has a manifest.
-func InitDefaultsOf(p definitions.InitDefaultsParams) (definitions.InitDefaults, error) {
-	return initDefaultsOf(p)
+func InitDefaultsOf(args definitions.InitDefaultsArgs) (definitions.InitDefaults, error) {
+	return initDefaultsOf(args)
 }
 
 // InitPackage writes package.yaml, creates the defs/, examples/ and tests/
 // folders, and checks the new package.
-func InitPackage(ctx context.Context, deps definitions.Dependencies, p definitions.InitPackageParams) ([]diag.Diagnostic, error) {
-	return initPackage(ctx, deps, p)
+func InitPackage(ctx context.Context, deps definitions.Dependencies, args definitions.InitPackageArgs) ([]diag.Diagnostic, error) {
+	return initPackage(ctx, deps, args)
 }
 
 // KindTreeOf returns how the package's kinds extend one another, and which
 // kinds each union lists.
-func KindTreeOf(ctx context.Context, deps definitions.Dependencies, p definitions.KindTreeParams) (definitions.KindTree, []diag.Diagnostic, error) {
-	return kindTreeOf(ctx, deps, p)
+func KindTreeOf(ctx context.Context, deps definitions.Dependencies, args definitions.KindTreeArgs) (definitions.KindTree, []diag.Diagnostic, error) {
+	return kindTreeOf(ctx, deps, args)
 }
 
 // ListKinds returns every kind in the package, in the order its files define
 // them.
-func ListKinds(ctx context.Context, deps definitions.Dependencies, p definitions.ListKindsParams) ([]definitions.KindSummary, []diag.Diagnostic, error) {
-	return listKinds(ctx, deps, p)
+func ListKinds(ctx context.Context, deps definitions.Dependencies, args definitions.ListKindsArgs) ([]definitions.KindSummary, []diag.Diagnostic, error) {
+	return listKinds(ctx, deps, args)
 }
 
 // ListRules returns the package's constraint rules, then the link counts of its
 // kinds, then the id of each kind that declares one.
-func ListRules(ctx context.Context, deps definitions.Dependencies, p definitions.ListRulesParams) ([]definitions.RuleRow, []diag.Diagnostic, error) {
-	return listRules(ctx, deps, p)
+func ListRules(ctx context.Context, deps definitions.Dependencies, args definitions.ListRulesArgs) ([]definitions.RuleRow, []diag.Diagnostic, error) {
+	return listRules(ctx, deps, args)
 }
 
 // Article puts "a" or "an" before a word.
@@ -77,42 +77,42 @@ func Article(word string) string {
 // PackageInfoOf describes the package as a whole: its name, version and
 // authors, what it defines and exports, and what it uses from each of its
 // dependencies.
-func PackageInfoOf(ctx context.Context, deps definitions.Dependencies, p definitions.PackageInfoParams) (definitions.PackageInfo, []diag.Diagnostic, error) {
-	return packageInfoOf(ctx, deps, p)
+func PackageInfoOf(ctx context.Context, deps definitions.Dependencies, args definitions.PackageInfoArgs) (definitions.PackageInfo, []diag.Diagnostic, error) {
+	return packageInfoOf(ctx, deps, args)
 }
 
 // RelateKinds reports how one kind relates to another: whether it is that kind,
 // and the shortest chains of links that connect the two.
-func RelateKinds(ctx context.Context, deps definitions.Dependencies, p definitions.RelateKindsParams) (definitions.Relation, []diag.Diagnostic, error) {
-	return relateKinds(ctx, deps, p)
+func RelateKinds(ctx context.Context, deps definitions.Dependencies, args definitions.RelateKindsArgs) (definitions.Relation, []diag.Diagnostic, error) {
+	return relateKinds(ctx, deps, args)
 }
 
 // RunFacts derives everything that follows from a file of facts, then checks
 // the rules and the link counts. Diagnostics mean the rules could not run.
-func RunFacts(ctx context.Context, deps definitions.Dependencies, p definitions.RunFactsParams) (definitions.RunOutcome, []diag.Diagnostic, error) {
-	return runFacts(ctx, deps, p)
+func RunFacts(ctx context.Context, deps definitions.Dependencies, args definitions.RunFactsArgs) (definitions.RunOutcome, []diag.Diagnostic, error) {
+	return runFacts(ctx, deps, args)
 }
 
 // ShowThing returns the facts about one thing: its kinds, its fields, and its
 // links in both directions, each in the order the run added it.
-func ShowThing(ctx context.Context, deps definitions.Dependencies, p definitions.ShowThingParams) (definitions.ThingFacts, []diag.Diagnostic, error) {
-	return showThing(ctx, deps, p)
+func ShowThing(ctx context.Context, deps definitions.Dependencies, args definitions.ShowThingArgs) (definitions.ThingFacts, []diag.Diagnostic, error) {
+	return showThing(ctx, deps, args)
 }
 
 // TestPackage runs every test in the package, each against only its own facts.
 // Diagnostics mean the tests could not run.
-func TestPackage(ctx context.Context, deps definitions.Dependencies, p definitions.TestPackageParams) (definitions.TestRun, []diag.Diagnostic, error) {
-	return testPackage(ctx, deps, p)
+func TestPackage(ctx context.Context, deps definitions.Dependencies, args definitions.TestPackageArgs) (definitions.TestRun, []diag.Diagnostic, error) {
+	return testPackage(ctx, deps, args)
 }
 
 // TestCoverage runs the package's tests and reports, for each rule, which tests
 // cover it.
-func TestCoverage(ctx context.Context, deps definitions.Dependencies, p definitions.TestCoverageParams) ([]suite.RuleCoverage, []diag.Diagnostic, error) {
-	return testCoverage(ctx, deps, p)
+func TestCoverage(ctx context.Context, deps definitions.Dependencies, args definitions.TestCoverageArgs) ([]suite.RuleCoverage, []diag.Diagnostic, error) {
+	return testCoverage(ctx, deps, args)
 }
 
 // WhyFact reports whether a fact holds and why: where it is written, or which
 // rule derived it and from which facts.
-func WhyFact(ctx context.Context, deps definitions.Dependencies, p definitions.WhyFactParams) (definitions.FactAnswer, []diag.Diagnostic, error) {
-	return whyFact(ctx, deps, p)
+func WhyFact(ctx context.Context, deps definitions.Dependencies, args definitions.WhyFactArgs) (definitions.FactAnswer, []diag.Diagnostic, error) {
+	return whyFact(ctx, deps, args)
 }

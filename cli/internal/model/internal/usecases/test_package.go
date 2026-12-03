@@ -14,13 +14,13 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/suite"
 )
 
-func testPackage(ctx context.Context, deps definitions.Dependencies, p definitions.TestPackageParams) (definitions.TestRun, []diag.Diagnostic, error) {
-	_, run, ds, err := runTests(ctx, deps, p.Package)
+func testPackage(ctx context.Context, deps definitions.Dependencies, args definitions.TestPackageArgs) (definitions.TestRun, []diag.Diagnostic, error) {
+	_, run, ds, err := runTests(ctx, deps, args.Package)
 	return run, ds, err
 }
 
-func testCoverage(ctx context.Context, deps definitions.Dependencies, p definitions.TestCoverageParams) ([]suite.RuleCoverage, []diag.Diagnostic, error) {
-	w, run, ds, err := runTests(ctx, deps, p.Package)
+func testCoverage(ctx context.Context, deps definitions.Dependencies, args definitions.TestCoverageArgs) ([]suite.RuleCoverage, []diag.Diagnostic, error) {
+	w, run, ds, err := runTests(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return nil, ds, err
 	}

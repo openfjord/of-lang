@@ -21,42 +21,42 @@ import (
 
 var notName = regexp.MustCompile(`[^a-z0-9-]+`)
 
-func initDefaultsOf(p definitions.InitDefaultsParams) (definitions.InitDefaults, error) {
-	if err := notAPackage(p.Package); err != nil {
+func initDefaultsOf(args definitions.InitDefaultsArgs) (definitions.InitDefaults, error) {
+	if err := notAPackage(args.Package); err != nil {
 		return definitions.InitDefaults{}, err
 	}
-	pkg := nameFrom(p.Place)
+	pkg := nameFrom(args.Place)
 	if pkg == "" {
 		pkg = "package"
 	}
 	full := pkg
-	if scope := nameFrom(p.AroundPlace); scope != "" {
+	if scope := nameFrom(args.AroundPlace); scope != "" {
 		full = "@" + scope + "/" + pkg
 	}
-	return definitions.InitDefaults{Name: full, Version: "0.1.0", Authors: p.Author, Namespace: pkg}, nil
+	return definitions.InitDefaults{Name: full, Version: "0.1.0", Authors: args.Author, Namespace: pkg}, nil
 }
 
-func initPackage(ctx context.Context, deps definitions.Dependencies, p definitions.InitPackageParams) ([]diag.Diagnostic, error) {
-	if err := notAPackage(p.Package); err != nil {
+func initPackage(ctx context.Context, deps definitions.Dependencies, args definitions.InitPackageArgs) ([]diag.Diagnostic, error) {
+	if err := notAPackage(args.Package); err != nil {
 		return nil, err
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "package: %s\n", strconv.Quote(p.Name))
-	fmt.Fprintf(&b, "version: %s\n", yamlText(p.Version))
+	fmt.Fprintf(&b, "package: %s\n", strconv.Quote(args.Name))
+	fmt.Fprintf(&b, "version: %s\n", yamlText(args.Version))
 	b.WriteString("authors:\n")
-	for _, a := range p.Authors {
+	for _, a := range args.Authors {
 		fmt.Fprintf(&b, "  - %s\n", yamlText(a))
 	}
-	fmt.Fprintf(&b, "rdfNamespace: %s\n", yamlText(p.Namespace))
-	if err := deps.WritePackageFile(ctx, p.Package, "package.yaml", []byte(b.String())); err != nil {
+	fmt.Fprintf(&b, "rdfNamespace: %s\n", yamlText(args.Namespace))
+	if err := deps.WritePackageFile(ctx, args.Package, "package.yaml", []byte(b.String())); err != nil {
 		return nil, fmt.Errorf("write package.yaml: %w", err)
 	}
 	for _, sub := range []string{"defs", "examples", "tests"} {
-		if err := deps.MakePackageFolder(ctx, p.Package, sub); err != nil {
+		if err := deps.MakePackageFolder(ctx, args.Package, sub); err != nil {
 			return nil, fmt.Errorf("make %s/: %w", sub, err)
 		}
 	}
-	_, ds, err := checkVersion(ctx, deps, p.Package, source.WithChange)
+	_, ds, err := checkVersion(ctx, deps, args.Package, source.WithChange)
 	return ds, err
 }
 

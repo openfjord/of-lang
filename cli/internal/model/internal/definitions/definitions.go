@@ -282,34 +282,34 @@ type Dependencies struct {
 	MakePackageFolder MakePackageFolderFunc
 }
 
-// CheckValueParams names a value type, and a value as the user wrote it.
-type CheckValueParams struct {
+// CheckValueArgs names a value type, and a value as the user wrote it.
+type CheckValueArgs struct {
 	// Package is the package to work on.
 	Package   source.Package
 	ValueType string
 	Text      string
 }
 
-// CompareFactsParams gives the two files of facts to run in the package.
-type CompareFactsParams struct {
+// CompareFactsArgs gives the two files of facts to run in the package.
+type CompareFactsArgs struct {
 	// Package is the package to work on.
 	Package source.Package
 	Before  source.Content
 	After   source.Content
 }
 
-// ExplainNameParams names one kind, value type or action.
-type ExplainNameParams struct {
+// ExplainNameArgs names one kind, value type or action.
+type ExplainNameArgs struct {
 	// Package is the package to work on.
 	Package source.Package
 	Name    string
 }
 
-// InitDefaultsParams gives the new package, the words its name is built
+// InitDefaultsArgs gives the new package, the words its name is built
 // from, and the author to offer. The words are the place where the package
 // lives, as its caller sees it, and the place that contains it. For a package
 // in a folder, these are the names of the folder and of its parent folder.
-type InitDefaultsParams struct {
+type InitDefaultsArgs struct {
 	// Package is the package to work on.
 	Package     source.Package
 	Place       string
@@ -318,9 +318,9 @@ type InitDefaultsParams struct {
 	Author string
 }
 
-// InitPackageParams gives the new package, where it is written, and the
+// InitPackageArgs gives the new package, where it is written, and the
 // answers for it.
-type InitPackageParams struct {
+type InitPackageArgs struct {
 	// Package is the package to work on.
 	Package   source.Package
 	Name      string
@@ -329,34 +329,34 @@ type InitPackageParams struct {
 	Namespace string
 }
 
-// RelateKindsParams names two kinds.
-type RelateKindsParams struct {
+// RelateKindsArgs names two kinds.
+type RelateKindsArgs struct {
 	// Package is the package to work on.
 	Package source.Package
 	Kind    string
 	Other   string
 }
 
-// RunFactsParams gives a file of facts to run in the package.
-type RunFactsParams struct {
+// RunFactsArgs gives a file of facts to run in the package.
+type RunFactsArgs struct {
 	// Package is the package to work on.
 	Package source.Package
 	Facts   source.Content
 }
 
-// ShowThingParams names a thing and the file of facts to look in. With no
+// ShowThingArgs names a thing and the file of facts to look in. With no
 // file, ShowThing looks in the files in examples/ that the rules accept.
-type ShowThingParams struct {
+type ShowThingArgs struct {
 	// Package is the package to work on.
 	Package source.Package
 	Thing   string
 	Facts   source.Content
 }
 
-// WhyFactParams names a fact: a thing and a kind, or a thing, a link and the
+// WhyFactArgs names a fact: a thing and a kind, or a thing, a link and the
 // thing at the link's other end. Facts is the file of facts to look in; with
 // none, WhyFact looks in the files in examples/ that the rules accept.
-type WhyFactParams struct {
+type WhyFactArgs struct {
 	// Package is the package to work on.
 	Package    source.Package
 	Thing      string
@@ -365,44 +365,44 @@ type WhyFactParams struct {
 	Facts      source.Content
 }
 
-// CheckPackageParams gives the package to check.
-type CheckPackageParams struct {
+// CheckPackageArgs gives the package to check.
+type CheckPackageArgs struct {
 	// Package is the package to work on.
 	Package source.Package
 }
 
-// KindTreeParams gives the package whose kinds to show.
-type KindTreeParams struct {
+// KindTreeArgs gives the package whose kinds to show.
+type KindTreeArgs struct {
 	// Package is the package to work on.
 	Package source.Package
 }
 
-// ListKindsParams gives the package whose kinds to list.
-type ListKindsParams struct {
+// ListKindsArgs gives the package whose kinds to list.
+type ListKindsArgs struct {
 	// Package is the package to work on.
 	Package source.Package
 }
 
-// ListRulesParams gives the package whose rules to list.
-type ListRulesParams struct {
+// ListRulesArgs gives the package whose rules to list.
+type ListRulesArgs struct {
 	// Package is the package to work on.
 	Package source.Package
 }
 
-// PackageInfoParams gives the package to describe.
-type PackageInfoParams struct {
+// PackageInfoArgs gives the package to describe.
+type PackageInfoArgs struct {
 	// Package is the package to work on.
 	Package source.Package
 }
 
-// TestPackageParams gives the package whose tests to run.
-type TestPackageParams struct {
+// TestPackageArgs gives the package whose tests to run.
+type TestPackageArgs struct {
 	// Package is the package to work on.
 	Package source.Package
 }
 
-// TestCoverageParams gives the package whose test coverage to report.
-type TestCoverageParams struct {
+// TestCoverageArgs gives the package whose test coverage to report.
+type TestCoverageArgs struct {
 	// Package is the package to work on.
 	Package source.Package
 }

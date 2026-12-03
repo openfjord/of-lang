@@ -15,17 +15,17 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/world"
 )
 
-func relateKinds(ctx context.Context, deps definitions.Dependencies, p definitions.RelateKindsParams) (definitions.Relation, []diag.Diagnostic, error) {
-	pr, ds, err := prepare(ctx, deps, p.Package)
+func relateKinds(ctx context.Context, deps definitions.Dependencies, args definitions.RelateKindsArgs) (definitions.Relation, []diag.Diagnostic, error) {
+	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.Relation{}, ds, err
 	}
 	w := pr.loaded.World
-	a, err := find(w, p.Kind, lang.SortKind)
+	a, err := find(w, args.Kind, lang.SortKind)
 	if err != nil {
 		return definitions.Relation{}, nil, err
 	}
-	b, err := find(w, p.Other, lang.SortKind)
+	b, err := find(w, args.Other, lang.SortKind)
 	if err != nil {
 		return definitions.Relation{}, nil, err
 	}

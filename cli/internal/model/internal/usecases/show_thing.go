@@ -14,18 +14,18 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/value"
 )
 
-func showThing(ctx context.Context, deps definitions.Dependencies, p definitions.ShowThingParams) (definitions.ThingFacts, []diag.Diagnostic, error) {
-	pr, ds, err := prepare(ctx, deps, p.Package)
+func showThing(ctx context.Context, deps definitions.Dependencies, args definitions.ShowThingArgs) (definitions.ThingFacts, []diag.Diagnostic, error) {
+	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.ThingFacts{}, ds, err
 	}
-	g, rejected, ds, err := exampleFacts(pr, p.Facts)
+	g, rejected, ds, err := exampleFacts(pr, args.Facts)
 	if err != nil || len(ds) > 0 {
 		return definitions.ThingFacts{}, ds, err
 	}
-	id := p.Thing
+	id := args.Thing
 	if !engine.HasNode(g, id) {
-		return definitions.ThingFacts{}, nil, notFound(pr, id, p.Facts, rejected)
+		return definitions.ThingFacts{}, nil, notFound(pr, id, args.Facts, rejected)
 	}
 	w := pr.loaded.World
 	t := definitions.ThingFacts{World: w, ID: id}

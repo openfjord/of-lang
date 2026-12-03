@@ -12,8 +12,8 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/lang"
 )
 
-func kindTreeOf(ctx context.Context, deps definitions.Dependencies, p definitions.KindTreeParams) (definitions.KindTree, []diag.Diagnostic, error) {
-	pr, ds, err := prepare(ctx, deps, p.Package)
+func kindTreeOf(ctx context.Context, deps definitions.Dependencies, args definitions.KindTreeArgs) (definitions.KindTree, []diag.Diagnostic, error) {
+	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.KindTree{}, ds, err
 	}

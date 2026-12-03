@@ -14,17 +14,17 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/lang"
 )
 
-func whyFact(ctx context.Context, deps definitions.Dependencies, p definitions.WhyFactParams) (definitions.FactAnswer, []diag.Diagnostic, error) {
-	pr, ds, err := prepare(ctx, deps, p.Package)
+func whyFact(ctx context.Context, deps definitions.Dependencies, args definitions.WhyFactArgs) (definitions.FactAnswer, []diag.Diagnostic, error) {
+	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.FactAnswer{}, ds, err
 	}
-	g, rejected, ds, err := exampleFacts(pr, p.Facts)
+	g, rejected, ds, err := exampleFacts(pr, args.Facts)
 	if err != nil || len(ds) > 0 {
 		return definitions.FactAnswer{}, ds, err
 	}
 	w := pr.loaded.World
-	name := p.LinkOrKind
+	name := args.LinkOrKind
 	ref, ok := packageRef(w, name)
 	if !ok {
 		return definitions.FactAnswer{}, nil, fmt.Errorf("%s is not a link or a kind of the package", name)
@@ -32,24 +32,24 @@ func whyFact(ctx context.Context, deps definitions.Dependencies, p definitions.W
 	var fact engine.Fact
 	switch ref.Sort {
 	case lang.SortLink:
-		if p.Object == "" {
+		if args.Object == "" {
 			return definitions.FactAnswer{}, nil, fmt.Errorf("%s is a link, so why needs the object too", name)
 		}
-		from, to := p.Thing, p.Object
+		from, to := args.Thing, args.Object
 		if ref.Inverted {
 			from, to = to, from
 		}
 		fact = engine.LinkFact(from, ref.Q, to)
 	case lang.SortKind:
-		if p.Object != "" {
+		if args.Object != "" {
 			return definitions.FactAnswer{}, nil, fmt.Errorf("%s is a kind, so why takes no object", name)
 		}
-		fact = engine.KindFact(p.Thing, ref.Q)
+		fact = engine.KindFact(args.Thing, ref.Q)
 	default:
 		return definitions.FactAnswer{}, nil, fmt.Errorf("%s is a %s; why takes a link or a kind", name, ref.Sort)
 	}
-	if !engine.HasNode(g, p.Thing) {
-		return definitions.FactAnswer{}, nil, notFound(pr, p.Thing, p.Facts, rejected)
+	if !engine.HasNode(g, args.Thing) {
+		return definitions.FactAnswer{}, nil, notFound(pr, args.Thing, args.Facts, rejected)
 	}
 	if !engine.Has(g, fact) {
 		return definitions.FactAnswer{World: w, Fact: fact}, nil, nil

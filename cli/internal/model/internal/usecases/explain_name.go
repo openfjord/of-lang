@@ -16,13 +16,13 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/world"
 )
 
-func explainName(ctx context.Context, deps definitions.Dependencies, p definitions.ExplainNameParams) (definitions.Explained, []diag.Diagnostic, error) {
-	pr, ds, err := prepare(ctx, deps, p.Package)
+func explainName(ctx context.Context, deps definitions.Dependencies, args definitions.ExplainNameArgs) (definitions.Explained, []diag.Diagnostic, error) {
+	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.Explained{}, ds, err
 	}
 	w := pr.loaded.World
-	ref, err := find(w, p.Name, lang.SortKind, lang.SortValueType, lang.SortAction)
+	ref, err := find(w, args.Name, lang.SortKind, lang.SortValueType, lang.SortAction)
 	if err != nil {
 		return definitions.Explained{}, nil, err
 	}

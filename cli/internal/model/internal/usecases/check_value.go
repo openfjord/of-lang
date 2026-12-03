@@ -18,22 +18,22 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/world"
 )
 
-func checkValue(ctx context.Context, deps definitions.Dependencies, p definitions.CheckValueParams) (definitions.ValueCheck, []diag.Diagnostic, error) {
-	pr, ds, err := prepare(ctx, deps, p.Package)
+func checkValue(ctx context.Context, deps definitions.Dependencies, args definitions.CheckValueArgs) (definitions.ValueCheck, []diag.Diagnostic, error) {
+	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.ValueCheck{}, ds, err
 	}
 	w := pr.loaded.World
-	ref, err := find(w, p.ValueType, lang.SortValueType)
+	ref, err := find(w, args.ValueType, lang.SortValueType)
 	if err != nil {
 		return definitions.ValueCheck{}, nil, err
 	}
 	s := world.Resolved(w, w.ValueTypes[ref.Q].Schema)
-	v, err := parseValue(s, p.Text)
+	v, err := parseValue(s, args.Text)
 	if err != nil {
 		return definitions.ValueCheck{}, nil, err
 	}
-	c := definitions.ValueCheck{ValueType: p.ValueType, Value: v}
+	c := definitions.ValueCheck{ValueType: args.ValueType, Value: v}
 	if len(value.Validate(w, s, v)) > 0 {
 		c.Reasons = mustText(w, s, v)
 	}

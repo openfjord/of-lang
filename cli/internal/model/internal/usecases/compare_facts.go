@@ -15,8 +15,8 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/value"
 )
 
-func compareFacts(ctx context.Context, deps definitions.Dependencies, p definitions.CompareFactsParams) (definitions.Comparison, []diag.Diagnostic, error) {
-	pr, fa, a, ds, err := runRulesOver(ctx, deps, p.Package, p.Before)
+func compareFacts(ctx context.Context, deps definitions.Dependencies, args definitions.CompareFactsArgs) (definitions.Comparison, []diag.Diagnostic, error) {
+	pr, fa, a, ds, err := runRulesOver(ctx, deps, args.Package, args.Before)
 	if err != nil {
 		return definitions.Comparison{}, nil, err
 	}
@@ -28,7 +28,7 @@ func compareFacts(ctx context.Context, deps definitions.Dependencies, p definiti
 	if len(ds) > 0 {
 		return definitions.Comparison{}, ds, nil
 	}
-	f, ds := facts.Parse(pr.loaded, p.After)
+	f, ds := facts.Parse(pr.loaded, args.After)
 	if len(ds) > 0 {
 		return definitions.Comparison{}, diag.Sorted(ds), nil
 	}
