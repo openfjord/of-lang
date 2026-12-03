@@ -16,7 +16,7 @@ import (
 )
 
 func relateKinds(ctx context.Context, deps definitions.Dependencies, p definitions.RelateKindsParams) (definitions.Relation, []diag.Diagnostic, error) {
-	pr, ds, err := prepare(ctx, deps)
+	pr, ds, err := prepare(ctx, deps, p.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.Relation{}, ds, err
 	}

@@ -21,55 +21,58 @@ func resolve(wd, path string) string {
 	return filepath.Join(wd, path)
 }
 
-// localPackage binds the model's dependencies to the package in a folder: the
-// command line works in local package mode. The packages it depends on are
-// looked for in searchDirs, or else in the folder that holds it. Every folder
-// is absolute.
-func localPackage(dir string, searchDirs []string) model.Dependencies {
+// localPackage reads the package in a folder and binds the model's
+// dependencies for it: the command line works in local package mode. The
+// packages it depends on are looked for in searchDirs, or else in the folder
+// that holds it. Every folder is absolute.
+func localPackage(dir string, searchDirs []string) (model.Package, model.Dependencies) {
 	dirs := searchDirs
 	if len(dirs) == 0 {
 		dirs = []string{filepath.Dir(dir)}
 	}
-	return model.Dependencies{
-		ReadPackage: func(context.Context) (model.Package, error) {
-			return dal.ReadLocalPackage(dir), nil
-		},
+	return dal.ReadLocalPackage(dir), model.Dependencies{
 		ReadDependency: func(_ context.Context, name string) (model.Package, error) {
 			return dal.ReadLocalDependency(dirs, name)
 		},
-		WritePackageFile: func(_ context.Context, file string, data []byte) error {
-			return dal.WriteFile(filepath.Join(dir, filepath.FromSlash(file)), data)
+		WritePackageFile: func(_ context.Context, pkg model.Package, file string, data []byte) error {
+			return dal.WriteFile(inPackage(pkg, file), data)
 		},
-		MakePackageFolder: func(_ context.Context, folder string) error {
-			return dal.MakeDir(filepath.Join(dir, filepath.FromSlash(folder)))
+		MakePackageFolder: func(_ context.Context, pkg model.Package, folder string) error {
+			return dal.MakeDir(inPackage(pkg, folder))
 		},
-		DefaultAuthor: dal.DefaultAuthor,
 	}
 }
 
-// packageHere binds the model's dependencies to the package of the working
-// folder: the nearest folder with a manifest, from there up.
-func packageHere(e env) (model.Dependencies, error) {
+// inPackage is the path on disk of a file in a local package, whose origin
+// is its folder.
+func inPackage(pkg model.Package, file string) string {
+	return filepath.Join(filepath.FromSlash(pkg.Origin), filepath.FromSlash(file))
+}
+
+// packageHere reads the package of the working folder: the nearest folder
+// with a manifest, from there up.
+func packageHere(e env) (model.Package, model.Dependencies, error) {
 	return packageAround(e, e.wd)
 }
 
-// packageAt binds the model's dependencies to the package in a folder, or,
-// with no folder, to the package of the working folder.
-func packageAt(e env, dir string) (model.Dependencies, error) {
+// packageAt reads the package in a folder, or, with no folder, the package
+// of the working folder.
+func packageAt(e env, dir string) (model.Package, model.Dependencies, error) {
 	if dir == "" {
 		return packageHere(e)
 	}
-	return localPackage(resolve(e.wd, dir), e.searchDirs), nil
+	pkg, deps := localPackage(resolve(e.wd, dir), e.searchDirs)
+	return pkg, deps, nil
 }
 
-// packageAround binds the model's dependencies to the nearest package from a
-// folder up.
-func packageAround(e env, dir string) (model.Dependencies, error) {
+// packageAround reads the nearest package from a folder up.
+func packageAround(e env, dir string) (model.Package, model.Dependencies, error) {
 	found, err := findPackage(e, dir)
 	if err != nil {
-		return model.Dependencies{}, err
+		return model.Package{}, model.Dependencies{}, err
 	}
-	return localPackage(found, e.searchDirs), nil
+	pkg, deps := localPackage(found, e.searchDirs)
+	return pkg, deps, nil
 }
 
 // findPackage finds the nearest folder with a manifest from a folder up, and

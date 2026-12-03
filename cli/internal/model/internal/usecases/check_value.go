@@ -19,7 +19,7 @@ import (
 )
 
 func checkValue(ctx context.Context, deps definitions.Dependencies, p definitions.CheckValueParams) (definitions.ValueCheck, []diag.Diagnostic, error) {
-	pr, ds, err := prepare(ctx, deps)
+	pr, ds, err := prepare(ctx, deps, p.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.ValueCheck{}, ds, err
 	}

@@ -97,8 +97,9 @@ type question struct {
 
 func handlePkgInit(e env, c pkgInitCmd) (int, error) {
 	dir := e.wd
-	deps := localPackage(dir, e.searchDirs)
-	d, err := model.InitDefaultsOf(e.ctx, deps, model.InitDefaultsParams{
+	pkg, deps := localPackage(dir, e.searchDirs)
+	d, err := model.InitDefaultsOf(model.InitDefaultsParams{
+		Package: pkg, Author: dal.DefaultAuthor(e.ctx),
 		Place: filepath.Base(dir), AroundPlace: filepath.Base(filepath.Dir(dir)),
 	})
 	if err != nil {
@@ -128,7 +129,8 @@ func handlePkgInit(e env, c pkgInitCmd) (int, error) {
 		}
 	}
 	ds, err := model.InitPackage(e.ctx, deps, model.InitPackageParams{
-		Name: qs[0].answer, Version: qs[1].answer, Authors: authors, Namespace: qs[3].answer,
+		Package: pkg,
+		Name:    qs[0].answer, Version: qs[1].answer, Authors: authors, Namespace: qs[3].answer,
 	})
 	if err != nil {
 		return failed(e.r, err)
@@ -162,11 +164,11 @@ func ask(out io.Writer, lines *bufio.Scanner, q *question) error {
 }
 
 func handlePkgInfo(e env, _ pkgInfoCmd) (int, error) {
-	deps, err := packageHere(e)
+	pkg, deps, err := packageHere(e)
 	if err != nil {
 		return failed(e.r, err)
 	}
-	info, ds, err := model.PackageInfoOf(e.ctx, deps)
+	info, ds, err := model.PackageInfoOf(e.ctx, deps, model.PackageInfoParams{Package: pkg})
 	switch {
 	case err != nil:
 		return failed(e.r, err)
@@ -197,7 +199,8 @@ func handleCheck(e env, c checkCmd) (int, error) {
 	}
 	var all []model.Diagnostic
 	for _, d := range dirs {
-		ds, err := model.CheckPackage(e.ctx, localPackage(d, e.searchDirs))
+		pkg, deps := localPackage(d, e.searchDirs)
+		ds, err := model.CheckPackage(e.ctx, deps, model.CheckPackageParams{Package: pkg})
 		if err != nil {
 			return failed(e.r, err)
 		}
@@ -214,12 +217,12 @@ func handleCheck(e env, c checkCmd) (int, error) {
 }
 
 func handleTest(e env, c testCmd) (int, error) {
-	deps, err := packageAt(e, c.Dir)
+	pkg, deps, err := packageAt(e, c.Dir)
 	if err != nil {
 		return failed(e.r, err)
 	}
 	if c.Coverage {
-		cs, ds, err := model.TestCoverage(e.ctx, deps)
+		cs, ds, err := model.TestCoverage(e.ctx, deps, model.TestCoverageParams{Package: pkg})
 		switch {
 		case err != nil:
 			return failed(e.r, err)
@@ -228,7 +231,7 @@ func handleTest(e env, c testCmd) (int, error) {
 		}
 		return ExitOK, e.r.coverage(cs)
 	}
-	run, ds, err := model.TestPackage(e.ctx, deps)
+	run, ds, err := model.TestPackage(e.ctx, deps, model.TestPackageParams{Package: pkg})
 	switch {
 	case err != nil:
 		return failed(e.r, err)
@@ -269,29 +272,29 @@ func handleExplain(e env, c explainCmd) (int, error) {
 	if err := explainForm(c); err != nil {
 		return ExitBroken, err
 	}
-	deps, err := packageHere(e)
+	pkg, deps, err := packageHere(e)
 	if err != nil {
 		return failed(e.r, err)
 	}
 	names := c.Names
 	switch {
 	case c.Rules:
-		rules, ds, err := model.ListRules(e.ctx, deps)
+		rules, ds, err := model.ListRules(e.ctx, deps, model.ListRulesParams{Package: pkg})
 		return answer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.rules(rules) })
 	case len(names) == 0 && c.Tree:
-		tree, ds, err := model.KindTreeOf(e.ctx, deps)
+		tree, ds, err := model.KindTreeOf(e.ctx, deps, model.KindTreeParams{Package: pkg})
 		return answer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.kindTree(tree) })
 	case len(names) == 0:
-		kinds, ds, err := model.ListKinds(e.ctx, deps)
+		kinds, ds, err := model.ListKinds(e.ctx, deps, model.ListKindsParams{Package: pkg})
 		return answer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.kinds(kinds) })
 	case len(names) == 2:
-		rel, ds, err := model.RelateKinds(e.ctx, deps, model.RelateKindsParams{Kind: names[0], Other: names[1]})
+		rel, ds, err := model.RelateKinds(e.ctx, deps, model.RelateKindsParams{Package: pkg, Kind: names[0], Other: names[1]})
 		return answer(e.r, ds, err, func() (int, error) { return e.r.relation(rel) })
 	case c.Value != nil:
-		vc, ds, err := model.CheckValue(e.ctx, deps, model.CheckValueParams{ValueType: names[0], Text: *c.Value})
+		vc, ds, err := model.CheckValue(e.ctx, deps, model.CheckValueParams{Package: pkg, ValueType: names[0], Text: *c.Value})
 		return answer(e.r, ds, err, func() (int, error) { return e.r.valueCheck(vc) })
 	default:
-		x, ds, err := model.ExplainName(e.ctx, deps, model.ExplainNameParams{Name: names[0]})
+		x, ds, err := model.ExplainName(e.ctx, deps, model.ExplainNameParams{Package: pkg, Name: names[0]})
 		return answer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.explained(x) })
 	}
 }
@@ -312,7 +315,7 @@ func answer(r reporter, ds []model.Diagnostic, err error, print func() (int, err
 // handleRun runs a file of facts in the nearest package from the folder of
 // the file up.
 func handleRun(e env, c runCmd) (int, error) {
-	deps, err := packageAround(e, filepath.Dir(c.Facts))
+	pkg, deps, err := packageAround(e, filepath.Dir(c.Facts))
 	if err != nil {
 		return failed(e.r, err)
 	}
@@ -325,10 +328,10 @@ func handleRun(e env, c runCmd) (int, error) {
 		if err != nil {
 			return failed(e.r, err)
 		}
-		cmp, ds, err := model.CompareFacts(e.ctx, deps, model.CompareFactsParams{Before: before, After: after})
+		cmp, ds, err := model.CompareFacts(e.ctx, deps, model.CompareFactsParams{Package: pkg, Before: before, After: after})
 		return answer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.comparison(cmp) })
 	}
-	out, ds, err := model.RunFacts(e.ctx, deps, model.RunFactsParams{Facts: after})
+	out, ds, err := model.RunFacts(e.ctx, deps, model.RunFactsParams{Package: pkg, Facts: after})
 	return answer(e.r, ds, err, func() (int, error) {
 		if err := e.r.result(out.World, out.Result); err != nil {
 			return ExitBroken, err
@@ -341,7 +344,7 @@ func handleRun(e env, c runCmd) (int, error) {
 }
 
 func handleWhy(e env, c whyCmd) (int, error) {
-	deps, err := packageHere(e)
+	pkg, deps, err := packageHere(e)
 	if err != nil {
 		return failed(e.r, err)
 	}
@@ -352,11 +355,12 @@ func handleWhy(e env, c whyCmd) (int, error) {
 		}
 	}
 	if c.LinkOrKind == "" {
-		t, ds, err := model.ShowThing(e.ctx, deps, model.ShowThingParams{Thing: c.Thing, Facts: given})
+		t, ds, err := model.ShowThing(e.ctx, deps, model.ShowThingParams{Package: pkg, Thing: c.Thing, Facts: given})
 		return answer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.show(t) })
 	}
 	a, ds, err := model.WhyFact(e.ctx, deps, model.WhyFactParams{
-		Thing: c.Thing, LinkOrKind: c.LinkOrKind, Object: c.Object, Facts: given,
+		Package: pkg,
+		Thing:   c.Thing, LinkOrKind: c.LinkOrKind, Object: c.Object, Facts: given,
 	})
 	return answer(e.r, ds, err, func() (int, error) {
 		if !a.Holds {

@@ -17,7 +17,7 @@ import (
 )
 
 func explainName(ctx context.Context, deps definitions.Dependencies, p definitions.ExplainNameParams) (definitions.Explained, []diag.Diagnostic, error) {
-	pr, ds, err := prepare(ctx, deps)
+	pr, ds, err := prepare(ctx, deps, p.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.Explained{}, ds, err
 	}

@@ -11,8 +11,8 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/lang"
 )
 
-func listKinds(ctx context.Context, deps definitions.Dependencies) ([]definitions.KindSummary, []diag.Diagnostic, error) {
-	pr, ds, err := prepare(ctx, deps)
+func listKinds(ctx context.Context, deps definitions.Dependencies, p definitions.ListKindsParams) ([]definitions.KindSummary, []diag.Diagnostic, error) {
+	pr, ds, err := prepare(ctx, deps, p.Package)
 	if err != nil || len(ds) > 0 {
 		return nil, ds, err
 	}

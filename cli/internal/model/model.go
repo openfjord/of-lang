@@ -28,8 +28,8 @@ import (
 // facts in its examples/ folder. If the package has a pending change, it is
 // checked twice, once with the change and once without, and a problem that
 // appears only without the change is marked as such.
-func CheckPackage(ctx context.Context, deps Dependencies) ([]Diagnostic, error) {
-	return usecases.CheckPackage(ctx, deps)
+func CheckPackage(ctx context.Context, deps Dependencies, p CheckPackageParams) ([]Diagnostic, error) {
+	return usecases.CheckPackage(ctx, deps, p)
 }
 
 // CheckValue reports whether a value belongs to a value type and, if it does
@@ -53,10 +53,10 @@ func ExplainName(ctx context.Context, deps Dependencies, p ExplainNameParams) (E
 
 // InitDefaultsOf returns the answers a new package is offered by default: a
 // name built from its place and the place that contains it, the first version,
-// the default author, and a namespace built from the name. It returns an error
-// if a package already exists there.
-func InitDefaultsOf(ctx context.Context, deps Dependencies, p InitDefaultsParams) (InitDefaults, error) {
-	return usecases.InitDefaultsOf(ctx, deps, p)
+// the author the caller gives, and a namespace built from the name. It returns
+// an error if the package already has a manifest.
+func InitDefaultsOf(p InitDefaultsParams) (InitDefaults, error) {
+	return usecases.InitDefaultsOf(p)
 }
 
 // InitPackage writes package.yaml, creates the defs/, examples/ and tests/
@@ -67,27 +67,27 @@ func InitPackage(ctx context.Context, deps Dependencies, p InitPackageParams) ([
 
 // KindTreeOf returns how the package's kinds extend one another, and which
 // kinds each union lists.
-func KindTreeOf(ctx context.Context, deps Dependencies) (KindTree, []Diagnostic, error) {
-	return usecases.KindTreeOf(ctx, deps)
+func KindTreeOf(ctx context.Context, deps Dependencies, p KindTreeParams) (KindTree, []Diagnostic, error) {
+	return usecases.KindTreeOf(ctx, deps, p)
 }
 
 // ListKinds returns every kind in the package, in the order its files define
 // them.
-func ListKinds(ctx context.Context, deps Dependencies) ([]KindSummary, []Diagnostic, error) {
-	return usecases.ListKinds(ctx, deps)
+func ListKinds(ctx context.Context, deps Dependencies, p ListKindsParams) ([]KindSummary, []Diagnostic, error) {
+	return usecases.ListKinds(ctx, deps, p)
 }
 
 // ListRules returns the package's constraint rules, then the link counts of its
 // kinds, then the id of each kind that declares one.
-func ListRules(ctx context.Context, deps Dependencies) ([]RuleRow, []Diagnostic, error) {
-	return usecases.ListRules(ctx, deps)
+func ListRules(ctx context.Context, deps Dependencies, p ListRulesParams) ([]RuleRow, []Diagnostic, error) {
+	return usecases.ListRules(ctx, deps, p)
 }
 
 // PackageInfoOf describes the package as a whole: its name, version and
 // authors, what it defines and exports, and what it uses from each of its
 // dependencies.
-func PackageInfoOf(ctx context.Context, deps Dependencies) (PackageInfo, []Diagnostic, error) {
-	return usecases.PackageInfoOf(ctx, deps)
+func PackageInfoOf(ctx context.Context, deps Dependencies, p PackageInfoParams) (PackageInfo, []Diagnostic, error) {
+	return usecases.PackageInfoOf(ctx, deps, p)
 }
 
 // RelateKinds reports how one kind relates to another: whether it is that kind,
@@ -110,14 +110,14 @@ func ShowThing(ctx context.Context, deps Dependencies, p ShowThingParams) (Thing
 
 // TestPackage runs every test in the package, each against only its own facts.
 // Diagnostics mean the tests could not run.
-func TestPackage(ctx context.Context, deps Dependencies) (TestRun, []Diagnostic, error) {
-	return usecases.TestPackage(ctx, deps)
+func TestPackage(ctx context.Context, deps Dependencies, p TestPackageParams) (TestRun, []Diagnostic, error) {
+	return usecases.TestPackage(ctx, deps, p)
 }
 
 // TestCoverage runs the package's tests and reports, for each rule, which tests
 // cover it.
-func TestCoverage(ctx context.Context, deps Dependencies) ([]RuleCoverage, []Diagnostic, error) {
-	return usecases.TestCoverage(ctx, deps)
+func TestCoverage(ctx context.Context, deps Dependencies, p TestCoverageParams) ([]RuleCoverage, []Diagnostic, error) {
+	return usecases.TestCoverage(ctx, deps, p)
 }
 
 // WhyFact reports whether a fact holds and why: where it is written, or which
@@ -130,15 +130,20 @@ func WhyFact(ctx context.Context, deps Dependencies, p WhyFactParams) (FactAnswe
 // fills them in.
 type (
 	Dependencies          = definitions.Dependencies
-	ReadPackageFunc       = definitions.ReadPackageFunc
 	ReadDependencyFunc    = definitions.ReadDependencyFunc
 	WritePackageFileFunc  = definitions.WritePackageFileFunc
 	MakePackageFolderFunc = definitions.MakePackageFolderFunc
-	DefaultAuthorFunc     = definitions.DefaultAuthorFunc
 )
 
 // What the use cases take.
 type (
+	CheckPackageParams = definitions.CheckPackageParams
+	KindTreeParams     = definitions.KindTreeParams
+	ListKindsParams    = definitions.ListKindsParams
+	ListRulesParams    = definitions.ListRulesParams
+	PackageInfoParams  = definitions.PackageInfoParams
+	TestPackageParams  = definitions.TestPackageParams
+	TestCoverageParams = definitions.TestCoverageParams
 	CheckValueParams   = definitions.CheckValueParams
 	CompareFactsParams = definitions.CompareFactsParams
 	ExplainNameParams  = definitions.ExplainNameParams

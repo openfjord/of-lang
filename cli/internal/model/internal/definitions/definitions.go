@@ -262,64 +262,67 @@ type InitDefaults struct {
 	Namespace string
 }
 
-// ReadPackageFunc reads the package a use case works on. The caller decides
-// which package that is.
-type ReadPackageFunc func(ctx context.Context) (source.Package, error)
-
 // ReadDependencyFunc reads, by name, a package that another package depends
 // on. It returns source.ErrPackageNotFound when there is no such package.
 type ReadDependencyFunc func(ctx context.Context, name string) (source.Package, error)
 
-// WritePackageFileFunc writes a whole file into the package a use case works
-// on, given the file's path within the package, replacing its previous
-// contents.
-type WritePackageFileFunc func(ctx context.Context, file string, data []byte) error
+// WritePackageFileFunc writes a whole file into a package, given the file's
+// path within the package, replacing its previous contents.
+type WritePackageFileFunc func(ctx context.Context, pkg source.Package, file string, data []byte) error
 
-// MakePackageFolderFunc makes a folder in the package a use case works on,
-// given the folder's path within the package.
-type MakePackageFolderFunc func(ctx context.Context, folder string) error
-
-// DefaultAuthorFunc returns the author a new package is offered by default.
-type DefaultAuthorFunc func(ctx context.Context) string
+// MakePackageFolderFunc makes a folder in a package, given the folder's path
+// within the package.
+type MakePackageFolderFunc func(ctx context.Context, pkg source.Package, folder string) error
 
 // Dependencies are every way the model reaches outside itself. The caller
 // fills them in.
 type Dependencies struct {
-	ReadPackage       ReadPackageFunc
 	ReadDependency    ReadDependencyFunc
 	WritePackageFile  WritePackageFileFunc
 	MakePackageFolder MakePackageFolderFunc
-	DefaultAuthor     DefaultAuthorFunc
 }
 
 // CheckValueParams names a value type, and a value as the user wrote it.
 type CheckValueParams struct {
+	// Package is the package to work on.
+	Package   source.Package
 	ValueType string
 	Text      string
 }
 
 // CompareFactsParams gives the two files of facts to run in the package.
 type CompareFactsParams struct {
-	Before source.Content
-	After  source.Content
+	// Package is the package to work on.
+	Package source.Package
+	Before  source.Content
+	After   source.Content
 }
 
 // ExplainNameParams names one kind, value type or action.
 type ExplainNameParams struct {
-	Name string
+	// Package is the package to work on.
+	Package source.Package
+	Name    string
 }
 
-// InitDefaultsParams gives the words a new package's name is built from: the
-// place where the package lives, as its caller sees it, and the place that
-// contains it. For a package in a folder, these are the names of the folder
-// and of its parent folder.
+// InitDefaultsParams gives the new package, the words its name is built
+// from, and the author to offer. The words are the place where the package
+// lives, as its caller sees it, and the place that contains it. For a package
+// in a folder, these are the names of the folder and of its parent folder.
 type InitDefaultsParams struct {
+	// Package is the package to work on.
+	Package     source.Package
 	Place       string
 	AroundPlace string
+	// Author is the author to offer, as the caller knows it.
+	Author string
 }
 
-// InitPackageParams are the answers for the new package.
+// InitPackageParams gives the new package, where it is written, and the
+// answers for it.
 type InitPackageParams struct {
+	// Package is the package to work on.
+	Package   source.Package
 	Name      string
 	Version   string
 	Authors   []string
@@ -328,28 +331,78 @@ type InitPackageParams struct {
 
 // RelateKindsParams names two kinds.
 type RelateKindsParams struct {
-	Kind  string
-	Other string
+	// Package is the package to work on.
+	Package source.Package
+	Kind    string
+	Other   string
 }
 
 // RunFactsParams gives a file of facts to run in the package.
 type RunFactsParams struct {
-	Facts source.Content
+	// Package is the package to work on.
+	Package source.Package
+	Facts   source.Content
 }
 
 // ShowThingParams names a thing and the file of facts to look in. With no
 // file, ShowThing looks in the files in examples/ that the rules accept.
 type ShowThingParams struct {
-	Thing string
-	Facts source.Content
+	// Package is the package to work on.
+	Package source.Package
+	Thing   string
+	Facts   source.Content
 }
 
 // WhyFactParams names a fact: a thing and a kind, or a thing, a link and the
 // thing at the link's other end. Facts is the file of facts to look in; with
 // none, WhyFact looks in the files in examples/ that the rules accept.
 type WhyFactParams struct {
+	// Package is the package to work on.
+	Package    source.Package
 	Thing      string
 	LinkOrKind string
 	Object     string
 	Facts      source.Content
+}
+
+// CheckPackageParams gives the package to check.
+type CheckPackageParams struct {
+	// Package is the package to work on.
+	Package source.Package
+}
+
+// KindTreeParams gives the package whose kinds to show.
+type KindTreeParams struct {
+	// Package is the package to work on.
+	Package source.Package
+}
+
+// ListKindsParams gives the package whose kinds to list.
+type ListKindsParams struct {
+	// Package is the package to work on.
+	Package source.Package
+}
+
+// ListRulesParams gives the package whose rules to list.
+type ListRulesParams struct {
+	// Package is the package to work on.
+	Package source.Package
+}
+
+// PackageInfoParams gives the package to describe.
+type PackageInfoParams struct {
+	// Package is the package to work on.
+	Package source.Package
+}
+
+// TestPackageParams gives the package whose tests to run.
+type TestPackageParams struct {
+	// Package is the package to work on.
+	Package source.Package
+}
+
+// TestCoverageParams gives the package whose test coverage to report.
+type TestCoverageParams struct {
+	// Package is the package to work on.
+	Package source.Package
 }

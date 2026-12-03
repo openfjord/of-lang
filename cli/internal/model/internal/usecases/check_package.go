@@ -12,15 +12,15 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/source"
 )
 
-func checkPackage(ctx context.Context, deps definitions.Dependencies) ([]diag.Diagnostic, error) {
-	l, ds, err := checkVersion(ctx, deps, source.WithChange)
+func checkPackage(ctx context.Context, deps definitions.Dependencies, p definitions.CheckPackageParams) ([]diag.Diagnostic, error) {
+	l, ds, err := checkVersion(ctx, deps, p.Package, source.WithChange)
 	if err != nil {
 		return nil, err
 	}
 	if !l.HasChange {
 		return ds, nil
 	}
-	_, without, err := checkVersion(ctx, deps, source.WithoutChange)
+	_, without, err := checkVersion(ctx, deps, p.Package, source.WithoutChange)
 	if err != nil {
 		return nil, err
 	}

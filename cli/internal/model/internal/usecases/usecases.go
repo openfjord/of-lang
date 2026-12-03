@@ -14,8 +14,8 @@ import (
 // facts in its examples/ folder. If the package has a pending change, it is
 // checked twice, once with the change and once without, and a problem that
 // appears only without the change is marked as such.
-func CheckPackage(ctx context.Context, deps definitions.Dependencies) ([]diag.Diagnostic, error) {
-	return checkPackage(ctx, deps)
+func CheckPackage(ctx context.Context, deps definitions.Dependencies, p definitions.CheckPackageParams) ([]diag.Diagnostic, error) {
+	return checkPackage(ctx, deps, p)
 }
 
 // CheckValue reports whether a value belongs to a value type and, if it does
@@ -39,10 +39,10 @@ func ExplainName(ctx context.Context, deps definitions.Dependencies, p definitio
 
 // InitDefaultsOf returns the answers a new package is offered by default: a
 // name built from its place and the place that contains it, the first version,
-// the default author, and a namespace built from the name. It returns an error
-// if a package already exists there.
-func InitDefaultsOf(ctx context.Context, deps definitions.Dependencies, p definitions.InitDefaultsParams) (definitions.InitDefaults, error) {
-	return initDefaultsOf(ctx, deps, p)
+// the author the caller gives, and a namespace built from the name. It returns
+// an error if the package already has a manifest.
+func InitDefaultsOf(p definitions.InitDefaultsParams) (definitions.InitDefaults, error) {
+	return initDefaultsOf(p)
 }
 
 // InitPackage writes package.yaml, creates the defs/, examples/ and tests/
@@ -53,20 +53,20 @@ func InitPackage(ctx context.Context, deps definitions.Dependencies, p definitio
 
 // KindTreeOf returns how the package's kinds extend one another, and which
 // kinds each union lists.
-func KindTreeOf(ctx context.Context, deps definitions.Dependencies) (definitions.KindTree, []diag.Diagnostic, error) {
-	return kindTreeOf(ctx, deps)
+func KindTreeOf(ctx context.Context, deps definitions.Dependencies, p definitions.KindTreeParams) (definitions.KindTree, []diag.Diagnostic, error) {
+	return kindTreeOf(ctx, deps, p)
 }
 
 // ListKinds returns every kind in the package, in the order its files define
 // them.
-func ListKinds(ctx context.Context, deps definitions.Dependencies) ([]definitions.KindSummary, []diag.Diagnostic, error) {
-	return listKinds(ctx, deps)
+func ListKinds(ctx context.Context, deps definitions.Dependencies, p definitions.ListKindsParams) ([]definitions.KindSummary, []diag.Diagnostic, error) {
+	return listKinds(ctx, deps, p)
 }
 
 // ListRules returns the package's constraint rules, then the link counts of its
 // kinds, then the id of each kind that declares one.
-func ListRules(ctx context.Context, deps definitions.Dependencies) ([]definitions.RuleRow, []diag.Diagnostic, error) {
-	return listRules(ctx, deps)
+func ListRules(ctx context.Context, deps definitions.Dependencies, p definitions.ListRulesParams) ([]definitions.RuleRow, []diag.Diagnostic, error) {
+	return listRules(ctx, deps, p)
 }
 
 // Article puts "a" or "an" before a word.
@@ -77,8 +77,8 @@ func Article(word string) string {
 // PackageInfoOf describes the package as a whole: its name, version and
 // authors, what it defines and exports, and what it uses from each of its
 // dependencies.
-func PackageInfoOf(ctx context.Context, deps definitions.Dependencies) (definitions.PackageInfo, []diag.Diagnostic, error) {
-	return packageInfoOf(ctx, deps)
+func PackageInfoOf(ctx context.Context, deps definitions.Dependencies, p definitions.PackageInfoParams) (definitions.PackageInfo, []diag.Diagnostic, error) {
+	return packageInfoOf(ctx, deps, p)
 }
 
 // RelateKinds reports how one kind relates to another: whether it is that kind,
@@ -101,14 +101,14 @@ func ShowThing(ctx context.Context, deps definitions.Dependencies, p definitions
 
 // TestPackage runs every test in the package, each against only its own facts.
 // Diagnostics mean the tests could not run.
-func TestPackage(ctx context.Context, deps definitions.Dependencies) (definitions.TestRun, []diag.Diagnostic, error) {
-	return testPackage(ctx, deps)
+func TestPackage(ctx context.Context, deps definitions.Dependencies, p definitions.TestPackageParams) (definitions.TestRun, []diag.Diagnostic, error) {
+	return testPackage(ctx, deps, p)
 }
 
 // TestCoverage runs the package's tests and reports, for each rule, which tests
 // cover it.
-func TestCoverage(ctx context.Context, deps definitions.Dependencies) ([]suite.RuleCoverage, []diag.Diagnostic, error) {
-	return testCoverage(ctx, deps)
+func TestCoverage(ctx context.Context, deps definitions.Dependencies, p definitions.TestCoverageParams) ([]suite.RuleCoverage, []diag.Diagnostic, error) {
+	return testCoverage(ctx, deps, p)
 }
 
 // WhyFact reports whether a fact holds and why: where it is written, or which

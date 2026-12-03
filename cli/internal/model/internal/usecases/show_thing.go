@@ -15,7 +15,7 @@ import (
 )
 
 func showThing(ctx context.Context, deps definitions.Dependencies, p definitions.ShowThingParams) (definitions.ThingFacts, []diag.Diagnostic, error) {
-	pr, ds, err := prepare(ctx, deps)
+	pr, ds, err := prepare(ctx, deps, p.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.ThingFacts{}, ds, err
 	}

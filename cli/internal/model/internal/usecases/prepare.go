@@ -24,11 +24,7 @@ type prepared struct {
 
 // loadPackage reads the use case's package and every package it depends on,
 // in one version: with or without the pending change.
-func loadPackage(ctx context.Context, deps definitions.Dependencies, v source.Version) (load.Loaded, []diag.Diagnostic, error) {
-	pkg, err := deps.ReadPackage(ctx)
-	if err != nil {
-		return load.Loaded{}, nil, err
-	}
+func loadPackage(ctx context.Context, deps definitions.Dependencies, pkg source.Package, v source.Version) (load.Loaded, []diag.Diagnostic, error) {
 	return load.Package(pkg, load.Options{
 		ReadDependency: func(name string) (source.Package, error) { return deps.ReadDependency(ctx, name) },
 		Version:        v,
@@ -37,8 +33,8 @@ func loadPackage(ctx context.Context, deps definitions.Dependencies, v source.Ve
 
 // prepare loads and checks the package, with its pending change applied.
 // Diagnostics mean the package cannot be run.
-func prepare(ctx context.Context, deps definitions.Dependencies) (prepared, []diag.Diagnostic, error) {
-	l, ds, err := loadPackage(ctx, deps, source.WithChange)
+func prepare(ctx context.Context, deps definitions.Dependencies, pkg source.Package) (prepared, []diag.Diagnostic, error) {
+	l, ds, err := loadPackage(ctx, deps, pkg, source.WithChange)
 	if err != nil || len(ds) > 0 {
 		return prepared{loaded: l}, ds, err
 	}
@@ -52,8 +48,8 @@ func prepare(ctx context.Context, deps definitions.Dependencies) (prepared, []di
 // checkVersion loads and checks one version of the package: its definitions
 // and each file of facts in its examples/ folder. It does not run the rules
 // over the facts; RunFacts does that.
-func checkVersion(ctx context.Context, deps definitions.Dependencies, v source.Version) (load.Loaded, []diag.Diagnostic, error) {
-	l, ds, err := loadPackage(ctx, deps, v)
+func checkVersion(ctx context.Context, deps definitions.Dependencies, pkg source.Package, v source.Version) (load.Loaded, []diag.Diagnostic, error) {
+	l, ds, err := loadPackage(ctx, deps, pkg, v)
 	if err != nil || len(ds) > 0 {
 		return l, ds, err
 	}
@@ -71,8 +67,8 @@ func checkVersion(ctx context.Context, deps definitions.Dependencies, v source.V
 // runRulesOver prepares the package and runs the rules over one file of
 // facts. An unused import in the file (FL20) does not stop the rules from
 // running; it is reported among the result's problems.
-func runRulesOver(ctx context.Context, deps definitions.Dependencies, c source.Content) (prepared, facts.File, engine.Result, []diag.Diagnostic, error) {
-	p, ds, err := prepare(ctx, deps)
+func runRulesOver(ctx context.Context, deps definitions.Dependencies, pkg source.Package, c source.Content) (prepared, facts.File, engine.Result, []diag.Diagnostic, error) {
+	p, ds, err := prepare(ctx, deps, pkg)
 	if err != nil || len(ds) > 0 {
 		return p, facts.File{}, engine.Result{}, ds, err
 	}

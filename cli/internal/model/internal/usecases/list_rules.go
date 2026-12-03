@@ -13,8 +13,8 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/lang"
 )
 
-func listRules(ctx context.Context, deps definitions.Dependencies) ([]definitions.RuleRow, []diag.Diagnostic, error) {
-	pr, ds, err := prepare(ctx, deps)
+func listRules(ctx context.Context, deps definitions.Dependencies, p definitions.ListRulesParams) ([]definitions.RuleRow, []diag.Diagnostic, error) {
+	pr, ds, err := prepare(ctx, deps, p.Package)
 	if err != nil || len(ds) > 0 {
 		return nil, ds, err
 	}

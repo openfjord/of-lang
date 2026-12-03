@@ -16,7 +16,7 @@ import (
 )
 
 func compareFacts(ctx context.Context, deps definitions.Dependencies, p definitions.CompareFactsParams) (definitions.Comparison, []diag.Diagnostic, error) {
-	pr, fa, a, ds, err := runRulesOver(ctx, deps, p.Before)
+	pr, fa, a, ds, err := runRulesOver(ctx, deps, p.Package, p.Before)
 	if err != nil {
 		return definitions.Comparison{}, nil, err
 	}

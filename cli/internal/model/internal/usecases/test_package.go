@@ -5,6 +5,8 @@ package usecases
 import (
 	"context"
 
+	"github.com/openfjord/of-lang/cli/internal/model/internal/source"
+
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/diag"
@@ -12,21 +14,21 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/suite"
 )
 
-func testPackage(ctx context.Context, deps definitions.Dependencies) (definitions.TestRun, []diag.Diagnostic, error) {
-	_, run, ds, err := runTests(ctx, deps)
+func testPackage(ctx context.Context, deps definitions.Dependencies, p definitions.TestPackageParams) (definitions.TestRun, []diag.Diagnostic, error) {
+	_, run, ds, err := runTests(ctx, deps, p.Package)
 	return run, ds, err
 }
 
-func testCoverage(ctx context.Context, deps definitions.Dependencies) ([]suite.RuleCoverage, []diag.Diagnostic, error) {
-	w, run, ds, err := runTests(ctx, deps)
+func testCoverage(ctx context.Context, deps definitions.Dependencies, p definitions.TestCoverageParams) ([]suite.RuleCoverage, []diag.Diagnostic, error) {
+	w, run, ds, err := runTests(ctx, deps, p.Package)
 	if err != nil || len(ds) > 0 {
 		return nil, ds, err
 	}
 	return suite.Coverage(w, run.Outcomes), nil, nil
 }
 
-func runTests(ctx context.Context, deps definitions.Dependencies) (lang.World, definitions.TestRun, []diag.Diagnostic, error) {
-	pr, ds, err := prepare(ctx, deps)
+func runTests(ctx context.Context, deps definitions.Dependencies, pkg source.Package) (lang.World, definitions.TestRun, []diag.Diagnostic, error) {
+	pr, ds, err := prepare(ctx, deps, pkg)
 	if err != nil || len(ds) > 0 {
 		return lang.World{}, definitions.TestRun{}, ds, err
 	}

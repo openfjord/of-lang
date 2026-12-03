@@ -10,7 +10,7 @@ import (
 )
 
 func runFacts(ctx context.Context, deps definitions.Dependencies, p definitions.RunFactsParams) (definitions.RunOutcome, []diag.Diagnostic, error) {
-	pr, _, res, ds, err := runRulesOver(ctx, deps, p.Facts)
+	pr, _, res, ds, err := runRulesOver(ctx, deps, p.Package, p.Facts)
 	if err != nil || len(ds) > 0 {
 		return definitions.RunOutcome{}, ds, err
 	}
