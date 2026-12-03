@@ -89,6 +89,8 @@ ICONS: Mapping[str, tuple[str, str]] = {
     "test": ("flask", "ebd2"),
     "derived term": ("hierarchy-2", "ee9d"),
     "pending change": ("clock-edit", "f547"),
+    "identity": ("fingerprint", "ebd1"),
+    "action": ("bolt", "ea38"),
 }
 
 # The pages that are about one word of the vocabulary. The icon of the word
@@ -103,6 +105,7 @@ PAGE_WORDS: Mapping[str, str] = {
     "language/reference/derivative.md": "rule",
     "language/reference/fact.md": "fact",
     "language/reference/test.md": "test",
+    "language/reference/action.md": "action",
     "language/reference/pending.md": "pending change",
 }
 
