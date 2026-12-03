@@ -36,8 +36,8 @@ type ExplainFactResult struct {
 
 // ExplainFact reports whether a fact holds and why: where it is written, or
 // which rule derived it and from which facts.
-func ExplainFact(ctx context.Context, deps definitions.Dependencies, args ExplainFactArgs) (ExplainFactResult, error) {
-	pr, ds, err := setup.Prepare(ctx, deps, args.Package)
+func ExplainFact(deps definitions.Dependencies, ctx context.Context, args ExplainFactArgs) (ExplainFactResult, error) {
+	pr, ds, err := setup.Prepare(deps, ctx, args.Package)
 	if err != nil || len(ds) > 0 {
 		return ExplainFactResult{Diagnostics: ds}, err
 	}

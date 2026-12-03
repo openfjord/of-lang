@@ -23,7 +23,7 @@ type TestPackageResult struct {
 
 // TestPackage runs every test in the package, each against only its own facts.
 // Diagnostics mean the tests could not run.
-func TestPackage(ctx context.Context, deps definitions.Dependencies, args TestPackageArgs) (TestPackageResult, error) {
-	_, outcomes, ds, err := setup.RunTests(ctx, deps, args.Package)
+func TestPackage(deps definitions.Dependencies, ctx context.Context, args TestPackageArgs) (TestPackageResult, error) {
+	_, outcomes, ds, err := setup.RunTests(deps, ctx, args.Package)
 	return TestPackageResult{Outcomes: outcomes, Diagnostics: ds}, err
 }

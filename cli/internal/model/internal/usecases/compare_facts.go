@@ -32,8 +32,8 @@ type CompareFactsResult struct {
 // CompareFacts runs the rules over two files of facts and reports what changes
 // from the first to the second: what is stated, what is derived, and what is
 // rejected.
-func CompareFacts(ctx context.Context, deps definitions.Dependencies, args CompareFactsArgs) (CompareFactsResult, error) {
-	pr, fa, a, ds, err := setup.RunRules(ctx, deps, args.Package, args.Before)
+func CompareFacts(deps definitions.Dependencies, ctx context.Context, args CompareFactsArgs) (CompareFactsResult, error) {
+	pr, fa, a, ds, err := setup.RunRules(deps, ctx, args.Package, args.Before)
 	if err != nil {
 		return CompareFactsResult{}, err
 	}

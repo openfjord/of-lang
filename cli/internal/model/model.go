@@ -24,102 +24,102 @@ import (
 // facts in its examples/ folder. If the package has a pending change, it is
 // checked twice, once with the change and once without, and a problem that
 // appears only without the change is marked as such.
-func CheckPackage(ctx context.Context, deps Dependencies, args CheckPackageArgs) (CheckPackageResult, error) {
-	return usecases.CheckPackage(ctx, deps, args)
+func CheckPackage(deps Dependencies, ctx context.Context, args CheckPackageArgs) (CheckPackageResult, error) {
+	return usecases.CheckPackage(deps, ctx, args)
 }
 
 // CheckValue reports whether a value belongs to a value type and, if it does
 // not, what the value type requires.
-func CheckValue(ctx context.Context, deps Dependencies, args CheckValueArgs) (CheckValueResult, error) {
-	return usecases.CheckValue(ctx, deps, args)
+func CheckValue(deps Dependencies, ctx context.Context, args CheckValueArgs) (CheckValueResult, error) {
+	return usecases.CheckValue(deps, ctx, args)
 }
 
 // CompareFacts runs the rules over two files of facts and reports what changes
 // from the first to the second: what is stated, what is derived, and what is
 // rejected.
-func CompareFacts(ctx context.Context, deps Dependencies, args CompareFactsArgs) (CompareFactsResult, error) {
-	return usecases.CompareFacts(ctx, deps, args)
+func CompareFacts(deps Dependencies, ctx context.Context, args CompareFactsArgs) (CompareFactsResult, error) {
+	return usecases.CompareFacts(deps, ctx, args)
 }
 
 // ExplainName describes one kind, value type or action, defined in the package
 // or in one of its dependencies.
-func ExplainName(ctx context.Context, deps Dependencies, args ExplainNameArgs) (ExplainNameResult, error) {
-	return usecases.ExplainName(ctx, deps, args)
+func ExplainName(deps Dependencies, ctx context.Context, args ExplainNameArgs) (ExplainNameResult, error) {
+	return usecases.ExplainName(deps, ctx, args)
 }
 
 // SuggestInitDefaults returns the answers a new package is offered by default:
 // a name built from its place and the place that contains it, the first
 // version, the author the caller gives, and a namespace built from the name. It
 // returns an error if the package already has a manifest.
-func SuggestInitDefaults(ctx context.Context, deps Dependencies, args SuggestInitDefaultsArgs) (SuggestInitDefaultsResult, error) {
-	return usecases.SuggestInitDefaults(ctx, deps, args)
+func SuggestInitDefaults(deps Dependencies, ctx context.Context, args SuggestInitDefaultsArgs) (SuggestInitDefaultsResult, error) {
+	return usecases.SuggestInitDefaults(deps, ctx, args)
 }
 
 // InitPackage writes package.yaml, creates the defs/, examples/ and tests/
 // folders, and checks the new package.
-func InitPackage(ctx context.Context, deps Dependencies, args InitPackageArgs) (InitPackageResult, error) {
-	return usecases.InitPackage(ctx, deps, args)
+func InitPackage(deps Dependencies, ctx context.Context, args InitPackageArgs) (InitPackageResult, error) {
+	return usecases.InitPackage(deps, ctx, args)
 }
 
 // BuildKindTree returns how the package's kinds extend one another, and which
 // kinds each union lists.
-func BuildKindTree(ctx context.Context, deps Dependencies, args BuildKindTreeArgs) (BuildKindTreeResult, error) {
-	return usecases.BuildKindTree(ctx, deps, args)
+func BuildKindTree(deps Dependencies, ctx context.Context, args BuildKindTreeArgs) (BuildKindTreeResult, error) {
+	return usecases.BuildKindTree(deps, ctx, args)
 }
 
 // ListKinds returns every kind in the package, in the order its files define
 // them.
-func ListKinds(ctx context.Context, deps Dependencies, args ListKindsArgs) (ListKindsResult, error) {
-	return usecases.ListKinds(ctx, deps, args)
+func ListKinds(deps Dependencies, ctx context.Context, args ListKindsArgs) (ListKindsResult, error) {
+	return usecases.ListKinds(deps, ctx, args)
 }
 
 // ListRules returns the package's constraint rules, then the link counts of its
 // kinds, then the id of each kind that declares one.
-func ListRules(ctx context.Context, deps Dependencies, args ListRulesArgs) (ListRulesResult, error) {
-	return usecases.ListRules(ctx, deps, args)
+func ListRules(deps Dependencies, ctx context.Context, args ListRulesArgs) (ListRulesResult, error) {
+	return usecases.ListRules(deps, ctx, args)
 }
 
 // DescribePackage describes the package as a whole: its name, version and
 // authors, what it defines and exports, and what it uses from each of its
 // dependencies.
-func DescribePackage(ctx context.Context, deps Dependencies, args DescribePackageArgs) (DescribePackageResult, error) {
-	return usecases.DescribePackage(ctx, deps, args)
+func DescribePackage(deps Dependencies, ctx context.Context, args DescribePackageArgs) (DescribePackageResult, error) {
+	return usecases.DescribePackage(deps, ctx, args)
 }
 
 // RelateKinds reports how one kind relates to another: whether it is that kind,
 // and the shortest chains of links that connect the two.
-func RelateKinds(ctx context.Context, deps Dependencies, args RelateKindsArgs) (RelateKindsResult, error) {
-	return usecases.RelateKinds(ctx, deps, args)
+func RelateKinds(deps Dependencies, ctx context.Context, args RelateKindsArgs) (RelateKindsResult, error) {
+	return usecases.RelateKinds(deps, ctx, args)
 }
 
 // RunFacts derives everything that follows from a file of facts, then checks
 // the rules and the link counts. Diagnostics mean the rules could not run.
-func RunFacts(ctx context.Context, deps Dependencies, args RunFactsArgs) (RunFactsResult, error) {
-	return usecases.RunFacts(ctx, deps, args)
+func RunFacts(deps Dependencies, ctx context.Context, args RunFactsArgs) (RunFactsResult, error) {
+	return usecases.RunFacts(deps, ctx, args)
 }
 
 // ShowThing returns the facts about one thing: its kinds, its fields, and its
 // links in both directions, each in the order the run added it.
-func ShowThing(ctx context.Context, deps Dependencies, args ShowThingArgs) (ShowThingResult, error) {
-	return usecases.ShowThing(ctx, deps, args)
+func ShowThing(deps Dependencies, ctx context.Context, args ShowThingArgs) (ShowThingResult, error) {
+	return usecases.ShowThing(deps, ctx, args)
 }
 
 // TestPackage runs every test in the package, each against only its own facts.
 // Diagnostics mean the tests could not run.
-func TestPackage(ctx context.Context, deps Dependencies, args TestPackageArgs) (TestPackageResult, error) {
-	return usecases.TestPackage(ctx, deps, args)
+func TestPackage(deps Dependencies, ctx context.Context, args TestPackageArgs) (TestPackageResult, error) {
+	return usecases.TestPackage(deps, ctx, args)
 }
 
 // MeasureTestCoverage runs the package's tests and reports, for each rule,
 // which tests cover it.
-func MeasureTestCoverage(ctx context.Context, deps Dependencies, args MeasureTestCoverageArgs) (MeasureTestCoverageResult, error) {
-	return usecases.MeasureTestCoverage(ctx, deps, args)
+func MeasureTestCoverage(deps Dependencies, ctx context.Context, args MeasureTestCoverageArgs) (MeasureTestCoverageResult, error) {
+	return usecases.MeasureTestCoverage(deps, ctx, args)
 }
 
 // ExplainFact reports whether a fact holds and why: where it is written, or
 // which rule derived it and from which facts.
-func ExplainFact(ctx context.Context, deps Dependencies, args ExplainFactArgs) (ExplainFactResult, error) {
-	return usecases.ExplainFact(ctx, deps, args)
+func ExplainFact(deps Dependencies, ctx context.Context, args ExplainFactArgs) (ExplainFactResult, error) {
+	return usecases.ExplainFact(deps, ctx, args)
 }
 
 // The dependencies: every way the model reaches outside itself. The caller

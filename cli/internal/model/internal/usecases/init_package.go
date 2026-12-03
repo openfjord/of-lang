@@ -32,7 +32,7 @@ type InitPackageResult struct {
 
 // InitPackage writes package.yaml, creates the defs/, examples/ and tests/
 // folders, and checks the new package.
-func InitPackage(ctx context.Context, deps definitions.Dependencies, args InitPackageArgs) (InitPackageResult, error) {
+func InitPackage(deps definitions.Dependencies, ctx context.Context, args InitPackageArgs) (InitPackageResult, error) {
 	if err := setup.ReportNotAPackage(args.Package); err != nil {
 		return InitPackageResult{}, err
 	}
@@ -52,7 +52,7 @@ func InitPackage(ctx context.Context, deps definitions.Dependencies, args InitPa
 			return InitPackageResult{}, fmt.Errorf("make %s/: %w", sub, err)
 		}
 	}
-	_, ds, err := setup.CheckVersion(ctx, deps, args.Package, source.WithChange)
+	_, ds, err := setup.CheckVersion(deps, ctx, args.Package, source.WithChange)
 	return InitPackageResult{Diagnostics: ds}, err
 }
 

@@ -35,8 +35,8 @@ type CheckValueResult struct {
 
 // CheckValue reports whether a value belongs to a value type and, if it does
 // not, what the value type requires.
-func CheckValue(ctx context.Context, deps definitions.Dependencies, args CheckValueArgs) (CheckValueResult, error) {
-	pr, ds, err := setup.Prepare(ctx, deps, args.Package)
+func CheckValue(deps definitions.Dependencies, ctx context.Context, args CheckValueArgs) (CheckValueResult, error) {
+	pr, ds, err := setup.Prepare(deps, ctx, args.Package)
 	if err != nil || len(ds) > 0 {
 		return CheckValueResult{Diagnostics: ds}, err
 	}

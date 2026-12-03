@@ -27,8 +27,8 @@ type BuildKindTreeResult struct {
 
 // BuildKindTree returns how the package's kinds extend one another, and which
 // kinds each union lists.
-func BuildKindTree(ctx context.Context, deps definitions.Dependencies, args BuildKindTreeArgs) (BuildKindTreeResult, error) {
-	pr, ds, err := setup.Prepare(ctx, deps, args.Package)
+func BuildKindTree(deps definitions.Dependencies, ctx context.Context, args BuildKindTreeArgs) (BuildKindTreeResult, error) {
+	pr, ds, err := setup.Prepare(deps, ctx, args.Package)
 	if err != nil || len(ds) > 0 {
 		return BuildKindTreeResult{Diagnostics: ds}, err
 	}

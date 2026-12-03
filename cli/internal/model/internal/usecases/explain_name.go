@@ -34,8 +34,8 @@ type ExplainNameResult struct {
 
 // ExplainName describes one kind, value type or action, defined in the package
 // or in one of its dependencies.
-func ExplainName(ctx context.Context, deps definitions.Dependencies, args ExplainNameArgs) (ExplainNameResult, error) {
-	pr, ds, err := setup.Prepare(ctx, deps, args.Package)
+func ExplainName(deps definitions.Dependencies, ctx context.Context, args ExplainNameArgs) (ExplainNameResult, error) {
+	pr, ds, err := setup.Prepare(deps, ctx, args.Package)
 	if err != nil || len(ds) > 0 {
 		return ExplainNameResult{Diagnostics: ds}, err
 	}

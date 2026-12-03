@@ -28,8 +28,8 @@ type ListRulesResult struct {
 
 // ListRules returns the package's constraint rules, then the link counts of its
 // kinds, then the id of each kind that declares one.
-func ListRules(ctx context.Context, deps definitions.Dependencies, args ListRulesArgs) (ListRulesResult, error) {
-	pr, ds, err := setup.Prepare(ctx, deps, args.Package)
+func ListRules(deps definitions.Dependencies, ctx context.Context, args ListRulesArgs) (ListRulesResult, error) {
+	pr, ds, err := setup.Prepare(deps, ctx, args.Package)
 	if err != nil || len(ds) > 0 {
 		return ListRulesResult{Diagnostics: ds}, err
 	}

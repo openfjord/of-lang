@@ -32,8 +32,8 @@ type ShowThingResult struct {
 
 // ShowThing returns the facts about one thing: its kinds, its fields, and its
 // links in both directions, each in the order the run added it.
-func ShowThing(ctx context.Context, deps definitions.Dependencies, args ShowThingArgs) (ShowThingResult, error) {
-	pr, ds, err := setup.Prepare(ctx, deps, args.Package)
+func ShowThing(deps definitions.Dependencies, ctx context.Context, args ShowThingArgs) (ShowThingResult, error) {
+	pr, ds, err := setup.Prepare(deps, ctx, args.Package)
 	if err != nil || len(ds) > 0 {
 		return ShowThingResult{Diagnostics: ds}, err
 	}

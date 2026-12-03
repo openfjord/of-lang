@@ -37,8 +37,8 @@ type RelateKindsResult struct {
 
 // RelateKinds reports how one kind relates to another: whether it is that kind,
 // and the shortest chains of links that connect the two.
-func RelateKinds(ctx context.Context, deps definitions.Dependencies, args RelateKindsArgs) (RelateKindsResult, error) {
-	pr, ds, err := setup.Prepare(ctx, deps, args.Package)
+func RelateKinds(deps definitions.Dependencies, ctx context.Context, args RelateKindsArgs) (RelateKindsResult, error) {
+	pr, ds, err := setup.Prepare(deps, ctx, args.Package)
 	if err != nil || len(ds) > 0 {
 		return RelateKindsResult{Diagnostics: ds}, err
 	}

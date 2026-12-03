@@ -34,8 +34,8 @@ type DescribePackageResult struct {
 // DescribePackage describes the package as a whole: its name, version and
 // authors, what it defines and exports, and what it uses from each of its
 // dependencies.
-func DescribePackage(ctx context.Context, deps definitions.Dependencies, args DescribePackageArgs) (DescribePackageResult, error) {
-	pr, ds, err := setup.Prepare(ctx, deps, args.Package)
+func DescribePackage(deps definitions.Dependencies, ctx context.Context, args DescribePackageArgs) (DescribePackageResult, error) {
+	pr, ds, err := setup.Prepare(deps, ctx, args.Package)
 	if err != nil || len(ds) > 0 {
 		return DescribePackageResult{Diagnostics: ds}, err
 	}

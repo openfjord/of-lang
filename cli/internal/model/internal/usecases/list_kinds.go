@@ -25,8 +25,8 @@ type ListKindsResult struct {
 
 // ListKinds returns every kind in the package, in the order its files define
 // them.
-func ListKinds(ctx context.Context, deps definitions.Dependencies, args ListKindsArgs) (ListKindsResult, error) {
-	pr, ds, err := setup.Prepare(ctx, deps, args.Package)
+func ListKinds(deps definitions.Dependencies, ctx context.Context, args ListKindsArgs) (ListKindsResult, error) {
+	pr, ds, err := setup.Prepare(deps, ctx, args.Package)
 	if err != nil || len(ds) > 0 {
 		return ListKindsResult{Diagnostics: ds}, err
 	}

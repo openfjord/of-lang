@@ -31,7 +31,7 @@ type Prepared struct {
 
 // loadPackage reads the use case's package and every package it depends on,
 // in one version: with or without the pending change.
-func loadPackage(ctx context.Context, deps definitions.Dependencies, pkg definitions.Package, v source.Version) (load.Loaded, []definitions.Diagnostic, error) {
+func loadPackage(deps definitions.Dependencies, ctx context.Context, pkg definitions.Package, v source.Version) (load.Loaded, []definitions.Diagnostic, error) {
 	return load.Read(pkg, load.Options{
 		ReadDependency: func(name string) (definitions.Package, error) { return deps.ReadDependency(ctx, name) },
 		Version:        v,
@@ -40,8 +40,8 @@ func loadPackage(ctx context.Context, deps definitions.Dependencies, pkg definit
 
 // Prepare loads and checks the package, with its pending change applied.
 // Diagnostics mean the package cannot be run.
-func Prepare(ctx context.Context, deps definitions.Dependencies, pkg definitions.Package) (Prepared, []definitions.Diagnostic, error) {
-	l, ds, err := loadPackage(ctx, deps, pkg, source.WithChange)
+func Prepare(deps definitions.Dependencies, ctx context.Context, pkg definitions.Package) (Prepared, []definitions.Diagnostic, error) {
+	l, ds, err := loadPackage(deps, ctx, pkg, source.WithChange)
 	if err != nil || len(ds) > 0 {
 		return Prepared{Loaded: l}, ds, err
 	}
@@ -55,8 +55,8 @@ func Prepare(ctx context.Context, deps definitions.Dependencies, pkg definitions
 // CheckVersion loads and checks one version of the package: its definitions
 // and each file of facts in its examples/ folder. It does not run the rules
 // over the facts; RunRules does that.
-func CheckVersion(ctx context.Context, deps definitions.Dependencies, pkg definitions.Package, v source.Version) (load.Loaded, []definitions.Diagnostic, error) {
-	l, ds, err := loadPackage(ctx, deps, pkg, v)
+func CheckVersion(deps definitions.Dependencies, ctx context.Context, pkg definitions.Package, v source.Version) (load.Loaded, []definitions.Diagnostic, error) {
+	l, ds, err := loadPackage(deps, ctx, pkg, v)
 	if err != nil || len(ds) > 0 {
 		return l, ds, err
 	}
@@ -74,8 +74,8 @@ func CheckVersion(ctx context.Context, deps definitions.Dependencies, pkg defini
 // RunRules prepares the package and runs the rules over one file of facts.
 // An unused import in the file (FL20) does not stop the rules from running;
 // it is reported among the result's problems.
-func RunRules(ctx context.Context, deps definitions.Dependencies, pkg definitions.Package, c definitions.Content) (Prepared, facts.File, definitions.Result, []definitions.Diagnostic, error) {
-	p, ds, err := Prepare(ctx, deps, pkg)
+func RunRules(deps definitions.Dependencies, ctx context.Context, pkg definitions.Package, c definitions.Content) (Prepared, facts.File, definitions.Result, []definitions.Diagnostic, error) {
+	p, ds, err := Prepare(deps, ctx, pkg)
 	if err != nil || len(ds) > 0 {
 		return p, facts.File{}, definitions.Result{}, ds, err
 	}
@@ -90,8 +90,8 @@ func RunRules(ctx context.Context, deps definitions.Dependencies, pkg definition
 
 // RunTests runs every test in the package and returns the package's world
 // with the outcome of each test.
-func RunTests(ctx context.Context, deps definitions.Dependencies, pkg definitions.Package) (definitions.World, []definitions.Outcome, []definitions.Diagnostic, error) {
-	pr, ds, err := Prepare(ctx, deps, pkg)
+func RunTests(deps definitions.Dependencies, ctx context.Context, pkg definitions.Package) (definitions.World, []definitions.Outcome, []definitions.Diagnostic, error) {
+	pr, ds, err := Prepare(deps, ctx, pkg)
 	if err != nil || len(ds) > 0 {
 		return definitions.World{}, nil, ds, err
 	}

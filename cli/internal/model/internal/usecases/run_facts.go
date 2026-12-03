@@ -25,8 +25,8 @@ type RunFactsResult struct {
 
 // RunFacts derives everything that follows from a file of facts, then checks
 // the rules and the link counts. Diagnostics mean the rules could not run.
-func RunFacts(ctx context.Context, deps definitions.Dependencies, args RunFactsArgs) (RunFactsResult, error) {
-	pr, _, res, ds, err := setup.RunRules(ctx, deps, args.Package, args.Facts)
+func RunFacts(deps definitions.Dependencies, ctx context.Context, args RunFactsArgs) (RunFactsResult, error) {
+	pr, _, res, ds, err := setup.RunRules(deps, ctx, args.Package, args.Facts)
 	if err != nil || len(ds) > 0 {
 		return RunFactsResult{Diagnostics: ds}, err
 	}

@@ -24,8 +24,8 @@ type MeasureTestCoverageResult struct {
 
 // MeasureTestCoverage runs the package's tests and reports, for each rule,
 // which tests cover it.
-func MeasureTestCoverage(ctx context.Context, deps definitions.Dependencies, args MeasureTestCoverageArgs) (MeasureTestCoverageResult, error) {
-	w, outcomes, ds, err := setup.RunTests(ctx, deps, args.Package)
+func MeasureTestCoverage(deps definitions.Dependencies, ctx context.Context, args MeasureTestCoverageArgs) (MeasureTestCoverageResult, error) {
+	w, outcomes, ds, err := setup.RunTests(deps, ctx, args.Package)
 	if err != nil || len(ds) > 0 {
 		return MeasureTestCoverageResult{Diagnostics: ds}, err
 	}
