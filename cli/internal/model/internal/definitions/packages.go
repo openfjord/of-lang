@@ -2,10 +2,7 @@
 
 package definitions
 
-import (
-	"errors"
-	"io/fs"
-)
+import "io/fs"
 
 // Package is one package as its reader provides it. The model does not know
 // where packages live or how they are read: the caller decides that and
@@ -28,7 +25,3 @@ type Content struct {
 	Path string
 	Data []byte
 }
-
-// ErrPackageNotFound is the error a package reader returns when it does not
-// have the package asked for.
-var ErrPackageNotFound = errors.New("not found")

@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package definitions holds the model's types, and nothing else: what its
-// use cases take and return, its errors and its dependencies (this file),
-// the language's definitions (language.go), facts and how they were reached
-// (facts.go), diagnostics (diagnostics.go), the packages the caller passes
-// in (packages.go), and test results (tests.go). Each type is plain data,
+// use cases take and return, and its errors (this file), its dependencies
+// (dependencies.go), the language's definitions (language.go), facts and
+// how they were reached (facts.go), diagnostics (diagnostics.go), the
+// packages the caller passes in (packages.go), and test results (tests.go). Each type is plain data,
 // apart from error types, which carry the method Go requires.
 package definitions
 
-import (
-	"context"
-	"fmt"
-)
+import "fmt"
 
 // NotFoundError is the error returned when the facts have no such thing.
 // OnlyIn names a file in examples/ that has the thing but that the rules
@@ -257,26 +254,6 @@ type InitDefaults struct {
 	Version   string
 	Authors   string
 	Namespace string
-}
-
-// ReadDependencyFunc reads, by name, a package that another package depends
-// on. It returns ErrPackageNotFound when there is no such package.
-type ReadDependencyFunc func(ctx context.Context, name string) (Package, error)
-
-// WritePackageFileFunc writes a whole file into a package, given the file's
-// path within the package, replacing its previous contents.
-type WritePackageFileFunc func(ctx context.Context, pkg Package, file string, data []byte) error
-
-// MakePackageFolderFunc makes a folder in a package, given the folder's path
-// within the package.
-type MakePackageFolderFunc func(ctx context.Context, pkg Package, folder string) error
-
-// Dependencies are every way the model reaches outside itself. The caller
-// fills them in.
-type Dependencies struct {
-	ReadDependency    ReadDependencyFunc
-	WritePackageFile  WritePackageFileFunc
-	MakePackageFolder MakePackageFolderFunc
 }
 
 // CheckValueArgs names a value type, and a value as the user wrote it.
