@@ -9,17 +9,9 @@ package model
 
 import (
 	"context"
-	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/engine"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/lang"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/load"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/source"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/suite"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/value"
 )
 
 // The use cases.
@@ -195,71 +187,71 @@ const (
 
 // The language types that appear in what the use cases return.
 type (
-	Diagnostic   = diag.Diagnostic
-	Package      = source.Package
-	Content      = source.Content
-	World        = lang.World
-	Fact         = engine.Fact
-	Reason       = engine.Reason
-	ReasonType   = engine.ReasonType
-	Binding      = engine.Binding
-	Graph        = engine.Graph
-	Result       = engine.Result
-	Outcome      = suite.Outcome
-	RuleCoverage = suite.RuleCoverage
+	Diagnostic   = definitions.Diagnostic
+	Package      = definitions.Package
+	Content      = definitions.Content
+	World        = definitions.World
+	Fact         = definitions.Fact
+	Reason       = definitions.Reason
+	ReasonType   = definitions.ReasonType
+	Binding      = definitions.Binding
+	Graph        = definitions.Graph
+	Result       = definitions.Result
+	Outcome      = definitions.Outcome
+	RuleCoverage = definitions.RuleCoverage
 )
 
 // The sorts of definition, the types of rule, and the kinds of value.
 const (
-	SortKind       = lang.SortKind
-	SortLink       = lang.SortLink
-	SortValueType  = lang.SortValueType
-	SortAction     = lang.SortAction
-	SortDoc        = lang.SortDoc
-	RuleConstraint = lang.RuleConstraint
-	RuleDerivative = lang.RuleDerivative
-	ValueString    = lang.ValueString
+	SortKind       = definitions.SortKind
+	SortLink       = definitions.SortLink
+	SortValueType  = definitions.SortValueType
+	SortAction     = definitions.SortAction
+	SortDoc        = definitions.SortDoc
+	RuleConstraint = definitions.RuleConstraint
+	RuleDerivative = definitions.RuleDerivative
+	ValueString    = definitions.ValueString
 )
 
 // The kinds of fact, and the reasons a fact can hold.
 const (
-	FactLink         = engine.FactLink
-	FactKind         = engine.FactKind
-	ReasonStated     = engine.ReasonStated
-	ReasonDefault    = engine.ReasonDefault
-	ReasonDerivative = engine.ReasonDerivative
-	ReasonUnder      = engine.ReasonUnder
-	ReasonChains     = engine.ReasonChains
+	FactLink         = definitions.FactLink
+	FactKind         = definitions.FactKind
+	ReasonStated     = definitions.ReasonStated
+	ReasonDefault    = definitions.ReasonDefault
+	ReasonDerivative = definitions.ReasonDerivative
+	ReasonUnder      = definitions.ReasonUnder
+	ReasonChains     = definitions.ReasonChains
 )
 
 // ErrPackageNotFound is the error a package reader returns when it does not
 // have the package asked for.
-var ErrPackageNotFound = source.ErrPackageNotFound
+var ErrPackageNotFound = definitions.ErrPackageNotFound
 
 // ManifestNames returns the file names a package manifest may have.
-func ManifestNames() []string { return slices.Clone(load.ManifestNames) }
+func ManifestNames() []string { return usecases.ManifestNames() }
 
 // PackageName returns the name a manifest gives its package, or an empty string
 // if it gives none.
-func PackageName(file string, data []byte) string { return load.PackageName(file, data) }
+func PackageName(file string, data []byte) string { return usecases.PackageName(file, data) }
 
 // SortedDiagnostics returns diagnostics in the order they are shown.
-func SortedDiagnostics(ds []Diagnostic) []Diagnostic { return diag.Sorted(ds) }
+func SortedDiagnostics(ds []Diagnostic) []Diagnostic { return usecases.SortedDiagnostics(ds) }
 
 // FormatValue returns a value as text.
-func FormatValue(v lang.Value) string { return value.Format(v) }
+func FormatValue(v definitions.Value) string { return usecases.FormatValue(v) }
 
 // PlainValue returns a value as plain Go data, for JSON output.
-func PlainValue(v lang.Value) any { return value.Plain(v) }
+func PlainValue(v definitions.Value) any { return usecases.PlainValue(v) }
 
 // Sentence returns a fact as an English sentence.
-func Sentence(w World, f Fact) string { return engine.Sentence(w, f) }
+func Sentence(w World, f Fact) string { return usecases.Sentence(w, f) }
 
 // FactKey returns a key that identifies a fact uniquely.
-func FactKey(f Fact) string { return engine.Key(f) }
+func FactKey(f Fact) string { return usecases.FactKey(f) }
 
 // Stated reports whether a fact holds because the facts state it.
-func Stated(r Reason) bool { return engine.Stated(r) }
+func Stated(r Reason) bool { return usecases.Stated(r) }
 
 // Passed reports whether a test passed.
-func Passed(o Outcome) bool { return suite.Passed(o) }
+func Passed(o Outcome) bool { return usecases.Passed(o) }

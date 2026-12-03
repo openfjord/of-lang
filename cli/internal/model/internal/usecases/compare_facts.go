@@ -7,15 +7,13 @@ import (
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-
-	"github.com/openfjord/of-lang/cli/internal/model/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/engine"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/facts"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/lang"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/value"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/facts"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/value"
 )
 
-func compareFacts(ctx context.Context, deps definitions.Dependencies, args definitions.CompareFactsArgs) (definitions.Comparison, []diag.Diagnostic, error) {
+func compareFacts(ctx context.Context, deps definitions.Dependencies, args definitions.CompareFactsArgs) (definitions.Comparison, []definitions.Diagnostic, error) {
 	pr, fa, a, ds, err := runRulesOver(ctx, deps, args.Package, args.Before)
 	if err != nil {
 		return definitions.Comparison{}, nil, err
@@ -43,8 +41,8 @@ func compareFacts(ctx context.Context, deps definitions.Dependencies, args defin
 
 // factChange reports which stated facts, or which derived facts, b adds and
 // removes compared with a.
-func factChange(w lang.World, a, b engine.Result, stated bool) definitions.Change {
-	pick := func(res engine.Result) map[string]string {
+func factChange(w definitions.World, a, b definitions.Result, stated bool) definitions.Change {
+	pick := func(res definitions.Result) map[string]string {
 		out := map[string]string{}
 		for _, f := range res.Graph.Order {
 			k := engine.Key(f)
@@ -62,8 +60,8 @@ func factChange(w lang.World, a, b engine.Result, stated bool) definitions.Chang
 
 // rejectedChange reports which rejections b adds and removes compared with
 // a.
-func rejectedChange(a, b engine.Result) definitions.Change {
-	vs := func(res engine.Result) map[string]string {
+func rejectedChange(a, b definitions.Result) definitions.Change {
+	vs := func(res definitions.Result) map[string]string {
 		out := map[string]string{}
 		for _, v := range res.Violations {
 			out[v.Constraint.Name+"\x00"+engine.BindingsText(v.Bindings)] = v.Constraint.Name + ": " + v.Message

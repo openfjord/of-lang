@@ -1,19 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package definitions holds the model's types: what its use cases take and
-// return, its errors, and its dependencies.
+// Package definitions holds the model's types, and nothing else: what its
+// use cases take and return, its errors and its dependencies (this file),
+// the language's definitions (language.go), facts and how they were reached
+// (facts.go), diagnostics (diagnostics.go), the packages the caller passes
+// in (packages.go), and test results (tests.go). Each type is plain data,
+// apart from error types, which carry the method Go requires.
 package definitions
 
 import (
-	"fmt"
-
 	"context"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/engine"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/lang"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/suite"
-
-	"github.com/openfjord/of-lang/cli/internal/model/internal/source"
+	"fmt"
 )
 
 // NotFoundError is the error returned when the facts have no such thing.
@@ -90,7 +87,7 @@ type FieldInfo struct {
 	Name     string
 	Type     string
 	Optional bool
-	Default  *lang.Value
+	Default  *Value
 }
 
 // CountInfo is one of a kind's link counts, with its link read as a sentence
@@ -148,7 +145,7 @@ type ActionInfo struct {
 // Explained is one kind, value type or action; Sort says which field holds
 // it.
 type Explained struct {
-	Sort      lang.Sort
+	Sort      Sort
 	Kind      KindInfo
 	ValueType ValueTypeInfo
 	Action    ActionInfo
@@ -158,7 +155,7 @@ type Explained struct {
 // empty when it does.
 type ValueCheck struct {
 	ValueType string
-	Value     lang.Value
+	Value     Value
 	Reasons   []string
 }
 
@@ -186,16 +183,16 @@ type PackageInfo struct {
 	Package   string
 	Version   string
 	Authors   []string
-	Defines   map[lang.Sort]int
-	RuleTypes map[lang.RuleType]int
-	Exports   lang.Exports
+	Defines   map[Sort]int
+	RuleTypes map[RuleType]int
+	Exports   Exports
 	DependsOn []Dependency
 }
 
 // RunOutcome is a file of facts after the rules have run over it.
 type RunOutcome struct {
-	World  lang.World
-	Result engine.Result
+	World  World
+	Result Result
 }
 
 // Change lists what one file of facts adds and removes compared with
@@ -214,20 +211,20 @@ type Comparison struct {
 
 // TestRun holds the outcome of each test in a package.
 type TestRun struct {
-	Outcomes []suite.Outcome
+	Outcomes []Outcome
 }
 
 // FactLine is one fact about a thing, written as a line of text, with the
 // reason it holds.
 type FactLine struct {
-	Fact   engine.Fact
+	Fact   Fact
 	Text   string
-	Reason engine.ReasonType
+	Reason ReasonType
 }
 
 // ThingFacts are the facts about one thing.
 type ThingFacts struct {
-	World  lang.World
+	World  World
 	ID     string
 	Kinds  []FactLine
 	Fields []FactLine
@@ -236,20 +233,20 @@ type ThingFacts struct {
 
 // Explanation describes why a fact holds, with the facts it follows from.
 type Explanation struct {
-	Fact   engine.Fact
-	Reason engine.ReasonType
+	Fact   Fact
+	Reason ReasonType
 	// At is where a stated fact is written.
-	At         diag.Pos
+	At         Pos
 	Derivative string
 	Says       string
-	Bindings   []engine.Binding
+	Bindings   []Binding
 	Because    []Explanation
 }
 
 // FactAnswer reports whether a fact holds, and why.
 type FactAnswer struct {
-	World       lang.World
-	Fact        engine.Fact
+	World       World
+	Fact        Fact
 	Holds       bool
 	Explanation Explanation
 }
@@ -263,16 +260,16 @@ type InitDefaults struct {
 }
 
 // ReadDependencyFunc reads, by name, a package that another package depends
-// on. It returns source.ErrPackageNotFound when there is no such package.
-type ReadDependencyFunc func(ctx context.Context, name string) (source.Package, error)
+// on. It returns ErrPackageNotFound when there is no such package.
+type ReadDependencyFunc func(ctx context.Context, name string) (Package, error)
 
 // WritePackageFileFunc writes a whole file into a package, given the file's
 // path within the package, replacing its previous contents.
-type WritePackageFileFunc func(ctx context.Context, pkg source.Package, file string, data []byte) error
+type WritePackageFileFunc func(ctx context.Context, pkg Package, file string, data []byte) error
 
 // MakePackageFolderFunc makes a folder in a package, given the folder's path
 // within the package.
-type MakePackageFolderFunc func(ctx context.Context, pkg source.Package, folder string) error
+type MakePackageFolderFunc func(ctx context.Context, pkg Package, folder string) error
 
 // Dependencies are every way the model reaches outside itself. The caller
 // fills them in.
@@ -285,7 +282,7 @@ type Dependencies struct {
 // CheckValueArgs names a value type, and a value as the user wrote it.
 type CheckValueArgs struct {
 	// Package is the package to work on.
-	Package   source.Package
+	Package   Package
 	ValueType string
 	Text      string
 }
@@ -293,15 +290,15 @@ type CheckValueArgs struct {
 // CompareFactsArgs gives the two files of facts to run in the package.
 type CompareFactsArgs struct {
 	// Package is the package to work on.
-	Package source.Package
-	Before  source.Content
-	After   source.Content
+	Package Package
+	Before  Content
+	After   Content
 }
 
 // ExplainNameArgs names one kind, value type or action.
 type ExplainNameArgs struct {
 	// Package is the package to work on.
-	Package source.Package
+	Package Package
 	Name    string
 }
 
@@ -311,7 +308,7 @@ type ExplainNameArgs struct {
 // in a folder, these are the names of the folder and of its parent folder.
 type InitDefaultsArgs struct {
 	// Package is the package to work on.
-	Package     source.Package
+	Package     Package
 	Place       string
 	AroundPlace string
 	// Author is the author to offer, as the caller knows it.
@@ -322,7 +319,7 @@ type InitDefaultsArgs struct {
 // answers for it.
 type InitPackageArgs struct {
 	// Package is the package to work on.
-	Package   source.Package
+	Package   Package
 	Name      string
 	Version   string
 	Authors   []string
@@ -332,7 +329,7 @@ type InitPackageArgs struct {
 // RelateKindsArgs names two kinds.
 type RelateKindsArgs struct {
 	// Package is the package to work on.
-	Package source.Package
+	Package Package
 	Kind    string
 	Other   string
 }
@@ -340,17 +337,17 @@ type RelateKindsArgs struct {
 // RunFactsArgs gives a file of facts to run in the package.
 type RunFactsArgs struct {
 	// Package is the package to work on.
-	Package source.Package
-	Facts   source.Content
+	Package Package
+	Facts   Content
 }
 
 // ShowThingArgs names a thing and the file of facts to look in. With no
 // file, ShowThing looks in the files in examples/ that the rules accept.
 type ShowThingArgs struct {
 	// Package is the package to work on.
-	Package source.Package
+	Package Package
 	Thing   string
-	Facts   source.Content
+	Facts   Content
 }
 
 // WhyFactArgs names a fact: a thing and a kind, or a thing, a link and the
@@ -358,51 +355,51 @@ type ShowThingArgs struct {
 // none, WhyFact looks in the files in examples/ that the rules accept.
 type WhyFactArgs struct {
 	// Package is the package to work on.
-	Package    source.Package
+	Package    Package
 	Thing      string
 	LinkOrKind string
 	Object     string
-	Facts      source.Content
+	Facts      Content
 }
 
 // CheckPackageArgs gives the package to check.
 type CheckPackageArgs struct {
 	// Package is the package to work on.
-	Package source.Package
+	Package Package
 }
 
 // KindTreeArgs gives the package whose kinds to show.
 type KindTreeArgs struct {
 	// Package is the package to work on.
-	Package source.Package
+	Package Package
 }
 
 // ListKindsArgs gives the package whose kinds to list.
 type ListKindsArgs struct {
 	// Package is the package to work on.
-	Package source.Package
+	Package Package
 }
 
 // ListRulesArgs gives the package whose rules to list.
 type ListRulesArgs struct {
 	// Package is the package to work on.
-	Package source.Package
+	Package Package
 }
 
 // PackageInfoArgs gives the package to describe.
 type PackageInfoArgs struct {
 	// Package is the package to work on.
-	Package source.Package
+	Package Package
 }
 
 // TestPackageArgs gives the package whose tests to run.
 type TestPackageArgs struct {
 	// Package is the package to work on.
-	Package source.Package
+	Package Package
 }
 
 // TestCoverageArgs gives the package whose test coverage to report.
 type TestCoverageArgs struct {
 	// Package is the package to work on.
-	Package source.Package
+	Package Package
 }

@@ -8,35 +8,33 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-
-	"github.com/openfjord/of-lang/cli/internal/model/internal/check"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/lang"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/value"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/world"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/check"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/value"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/world"
 )
 
-func explainName(ctx context.Context, deps definitions.Dependencies, args definitions.ExplainNameArgs) (definitions.Explained, []diag.Diagnostic, error) {
+func explainName(ctx context.Context, deps definitions.Dependencies, args definitions.ExplainNameArgs) (definitions.Explained, []definitions.Diagnostic, error) {
 	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.Explained{}, ds, err
 	}
 	w := pr.loaded.World
-	ref, err := find(w, args.Name, lang.SortKind, lang.SortValueType, lang.SortAction)
+	ref, err := find(w, args.Name, definitions.SortKind, definitions.SortValueType, definitions.SortAction)
 	if err != nil {
 		return definitions.Explained{}, nil, err
 	}
 	switch ref.Sort {
-	case lang.SortKind:
+	case definitions.SortKind:
 		return definitions.Explained{Sort: ref.Sort, Kind: kindInfo(w, w.Kinds[ref.Q])}, nil, nil
-	case lang.SortAction:
+	case definitions.SortAction:
 		return definitions.Explained{Sort: ref.Sort, Action: actionInfo(w.Actions[ref.Q])}, nil, nil
 	default:
 		return definitions.Explained{Sort: ref.Sort, ValueType: valueTypeInfo(w, w.ValueTypes[ref.Q])}, nil, nil
 	}
 }
 
-func kindInfo(w lang.World, k lang.Kind) definitions.KindInfo {
+func kindInfo(w definitions.World, k definitions.Kind) definitions.KindInfo {
 	info := definitions.KindInfo{
 		Name: k.Q.Name, Definition: k.Definition, Examples: k.Examples, NotExamples: k.NotExamples,
 		Identity: check.IsIdentity(w, k.Q), IsIdentity: k.Q == lang.IdentityKind,
@@ -57,14 +55,14 @@ func kindInfo(w lang.World, k lang.Kind) definitions.KindInfo {
 		info.Fields = append(info.Fields, definitions.FieldInfo{Name: f.Name, Type: fieldType(f.Schema), Optional: f.Optional, Default: f.Schema.Default})
 	}
 	for _, c := range k.Links {
-		info.Links = append(info.Links, definitions.CountInfo{Link: c.Name, Count: c.Text(), Sentence: countSentence(w, k, c)})
+		info.Links = append(info.Links, definitions.CountInfo{Link: c.Name, Count: lang.CountText(c), Sentence: countSentence(w, k, c)})
 	}
 	return info
 }
 
 // fieldType returns the name explain gives a field's type: its value type,
 // its built-in type, or the type of the values it lists.
-func fieldType(s lang.Schema) string {
+func fieldType(s definitions.Schema) string {
 	switch {
 	case s.HasRef:
 		return s.Ref.Name
@@ -79,7 +77,7 @@ func fieldType(s lang.Schema) string {
 
 // countSentence reads a count's link as a sentence about a thing of each
 // kind: "a Loan is borrowed by a Member".
-func countSentence(w lang.World, k lang.Kind, c lang.LinkCount) string {
+func countSentence(w definitions.World, k definitions.Kind, c definitions.LinkCount) string {
 	_, far := world.LinkEnds(w, c.Link, c.Inverted)
 	from, to := article(k.Q.Name), article(far.Name)
 	if c.Inverted {
@@ -88,13 +86,13 @@ func countSentence(w lang.World, k lang.Kind, c lang.LinkCount) string {
 	return world.Reads(w, c.Link, from, to)
 }
 
-func valueTypeInfo(w lang.World, vt lang.ValueType) definitions.ValueTypeInfo {
+func valueTypeInfo(w definitions.World, vt definitions.ValueType) definitions.ValueTypeInfo {
 	return definitions.ValueTypeInfo{Name: vt.Q.Name, Definition: vt.Definition, Limits: limits(world.Resolved(w, vt.Schema))}
 }
 
 // limits returns what a schema allows, one row for each keyword that limits
 // it.
-func limits(s lang.Schema) []definitions.Limit {
+func limits(s definitions.Schema) []definitions.Limit {
 	var out []definitions.Limit
 	if s.Type != "" && len(s.Enum) == 0 && s.Const == nil {
 		out = append(out, definitions.Limit{Key: "type", Text: s.Type})
@@ -133,7 +131,7 @@ func limits(s lang.Schema) []definitions.Limit {
 	return out
 }
 
-func actionInfo(a lang.Action) definitions.ActionInfo {
+func actionInfo(a definitions.Action) definitions.ActionInfo {
 	info := definitions.ActionInfo{
 		Name: a.Q.Name, Definition: a.Definition, ActsOn: a.ActsOn.Name,
 		Takes: []string{}, By: []string{}, Examples: a.Examples, NotExamples: a.NotExamples,

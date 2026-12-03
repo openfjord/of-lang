@@ -7,13 +7,10 @@ import (
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-
-	"github.com/openfjord/of-lang/cli/internal/model/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/lang"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/source"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/source"
 )
 
-func packageInfoOf(ctx context.Context, deps definitions.Dependencies, args definitions.PackageInfoArgs) (definitions.PackageInfo, []diag.Diagnostic, error) {
+func packageInfoOf(ctx context.Context, deps definitions.Dependencies, args definitions.PackageInfoArgs) (definitions.PackageInfo, []definitions.Diagnostic, error) {
 	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.PackageInfo{}, ds, err
@@ -22,7 +19,7 @@ func packageInfoOf(ctx context.Context, deps definitions.Dependencies, args defi
 	man := w.Packages[w.Root].Manifest
 	info := definitions.PackageInfo{
 		Package: man.Package, Version: man.Version, Authors: []string{},
-		Defines: map[lang.Sort]int{}, RuleTypes: map[lang.RuleType]int{},
+		Defines: map[definitions.Sort]int{}, RuleTypes: map[definitions.RuleType]int{},
 		Exports: man.Exports, DependsOn: []definitions.Dependency{},
 	}
 	for _, a := range man.Authors {
@@ -30,7 +27,7 @@ func packageInfoOf(ctx context.Context, deps definitions.Dependencies, args defi
 	}
 	for _, r := range defined(pr.loaded) {
 		info.Defines[r.Sort]++
-		if r.Sort == lang.SortRule {
+		if r.Sort == definitions.SortRule {
 			info.RuleTypes[w.Statements[r.Q].Type]++
 		}
 	}
@@ -47,7 +44,7 @@ func packageInfoOf(ctx context.Context, deps definitions.Dependencies, args defi
 	return info, nil, nil
 }
 
-func authorText(a lang.Author) string {
+func authorText(a definitions.Author) string {
 	s := a.Name
 	if a.Email != "" {
 		s += " <" + a.Email + ">"

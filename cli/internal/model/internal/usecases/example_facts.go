@@ -4,17 +4,16 @@ package usecases
 
 import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/engine"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/facts"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/source"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/facts"
 )
 
 // exampleFacts returns the facts that ShowThing and WhyFact look in: the
 // file of facts the user names, if any, or else all the files in examples/
 // that the rules accept, merged. rejected lists the files the rules reject,
 // which are left out.
-func exampleFacts(p prepared, given source.Content) (g engine.Graph, rejected []string, ds []diag.Diagnostic, err error) {
+func exampleFacts(p prepared, given definitions.Content) (g definitions.Graph, rejected []string, ds []definitions.Diagnostic, err error) {
 	if given.Path != "" {
 		f, ds := facts.Parse(p.loaded, given)
 		if len(ds) > 0 {
@@ -52,7 +51,7 @@ func exampleFacts(p prepared, given source.Content) (g engine.Graph, rejected []
 
 // notFound returns the error for a thing the facts do not have, naming a
 // rejected file in examples/ that has it, if there is one.
-func notFound(p prepared, id string, given source.Content, rejected []string) error {
+func notFound(p prepared, id string, given definitions.Content, rejected []string) error {
 	if given.Path != "" {
 		return definitions.NotFoundError{ID: id, Path: given.Path}
 	}

@@ -8,24 +8,21 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-
-	"github.com/openfjord/of-lang/cli/internal/model/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/lang"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/load"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/world"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/load"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/world"
 )
 
-func relateKinds(ctx context.Context, deps definitions.Dependencies, args definitions.RelateKindsArgs) (definitions.Relation, []diag.Diagnostic, error) {
+func relateKinds(ctx context.Context, deps definitions.Dependencies, args definitions.RelateKindsArgs) (definitions.Relation, []definitions.Diagnostic, error) {
 	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.Relation{}, ds, err
 	}
 	w := pr.loaded.World
-	a, err := find(w, args.Kind, lang.SortKind)
+	a, err := find(w, args.Kind, definitions.SortKind)
 	if err != nil {
 		return definitions.Relation{}, nil, err
 	}
-	b, err := find(w, args.Other, lang.SortKind)
+	b, err := find(w, args.Other, definitions.SortKind)
 	if err != nil {
 		return definitions.Relation{}, nil, err
 	}
@@ -39,22 +36,22 @@ func relateKinds(ctx context.Context, deps definitions.Dependencies, args defini
 
 // allLinks returns the root package's links in the order its files define
 // them, then the other packages' links.
-func allLinks(l load.Loaded) []lang.QName {
-	out := definedOf(l, lang.SortLink)
-	var rest []lang.QName
+func allLinks(l load.Loaded) []definitions.QName {
+	out := definedOf(l, definitions.SortLink)
+	var rest []definitions.QName
 	for q := range l.World.Links {
 		if !slices.Contains(out, q) {
 			rest = append(rest, q)
 		}
 	}
-	slices.SortFunc(rest, func(a, b lang.QName) int { return strings.Compare(a.Pkg+"\x00"+a.Name, b.Pkg+"\x00"+b.Name) })
+	slices.SortFunc(rest, func(a, b definitions.QName) int { return strings.Compare(a.Pkg+"\x00"+a.Name, b.Pkg+"\x00"+b.Name) })
 	return append(out, rest...)
 }
 
 // steps returns the links a thing of a kind can follow: in the link's
 // direction, by its inverse name, or backward along a link that has no
 // inverse name.
-func steps(w lang.World, links []lang.QName, k lang.QName) []step {
+func steps(w definitions.World, links []definitions.QName, k definitions.QName) []step {
 	var out []step
 	for _, q := range links {
 		l := w.Links[q]
@@ -74,10 +71,10 @@ func steps(w lang.World, links []lang.QName, k lang.QName) []step {
 
 // paths returns the shortest chains of links that connect one kind to
 // another, each as its kinds and links in turn.
-func paths(l load.Loaded, from, to lang.QName) [][]string {
+func paths(l load.Loaded, from, to definitions.QName) [][]string {
 	w := l.World
 	links := allLinks(l)
-	reached := func(k lang.QName) bool { return world.Compatible(w, k, to) }
+	reached := func(k definitions.QName) bool { return world.Compatible(w, k, to) }
 	// Find the length of the shortest path, then each path of that length.
 	var out [][]string
 	frontier := [][]step{{{text: "", to: from}}}
@@ -108,13 +105,13 @@ func paths(l load.Loaded, from, to lang.QName) [][]string {
 
 // isAReasons returns the steps that make kind a also kind b, each a kind it
 // extends or a union that lists it. It returns nil when a is not b.
-func isAReasons(w lang.World, a, b lang.QName) []string {
+func isAReasons(w definitions.World, a, b definitions.QName) []string {
 	type node struct {
-		q   lang.QName
+		q   definitions.QName
 		why []string
 	}
 	queue := []node{{q: a}}
-	seen := []lang.QName{a}
+	seen := []definitions.QName{a}
 	for len(queue) > 0 {
 		n := queue[0]
 		queue = queue[1:]
@@ -143,5 +140,5 @@ func isAReasons(w lang.World, a, b lang.QName) []string {
 // step is one link from one kind to another, as a path shows it.
 type step struct {
 	text string
-	to   lang.QName
+	to   definitions.QName
 }

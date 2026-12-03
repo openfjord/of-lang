@@ -1,0 +1,515 @@
+// SPDX-License-Identifier: Apache-2.0
+
+// Package load reads a package and its dependencies through the file access
+// its caller provides, resolves every import block, and turns each statement
+// into the model's definitions.
+package load
+
+import (
+	"errors"
+	"fmt"
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/source"
+	"go.yaml.in/yaml/v3"
+)
+
+// ReadDependencyFunc reads a package that a manifest names under dependsOn.
+// It returns definitions.ErrPackageNotFound when there is no such package.
+type ReadDependencyFunc func(name string) (definitions.Package, error)
+
+// Options says how to read a package's dependencies, and which version of
+// the root package to read if it has a pending change. Other packages are
+// always read without their pending change.
+type Options struct {
+	ReadDependency ReadDependencyFunc
+	Version        source.Version
+}
+
+// Loaded is a world together with the parsed files it was built from; test
+// files need these to resolve their own imports.
+type Loaded struct {
+	World definitions.World
+	// Source reads the files of every package the load read.
+	Source  source.Files
+	Files   map[string]source.File
+	Version source.Version
+	// HasChange reports whether the root package has a pending change.
+	HasChange bool
+}
+
+// Package loads a package and every package it depends on, and resolves all
+// their definitions. It returns an error only when a package cannot be read
+// at all; every other problem is a diagnostic.
+func Package(root definitions.Package, opts Options) (Loaded, []definitions.Diagnostic, error) {
+	if opts.Version == "" {
+		opts.Version = source.WithChange
+	}
+	st := state{
+		opts:     opts,
+		packages: map[string]definitions.LoadedPackage{},
+		files:    map[string]source.File{},
+		loading:  map[string]bool{},
+	}
+	rootName, err := loadPackage(&st, root, "", definitions.Pos{}, opts.Version)
+	if err != nil {
+		return Loaded{}, nil, err
+	}
+	w := definitions.World{
+		Root:       rootName,
+		Packages:   st.packages,
+		Kinds:      map[definitions.QName]definitions.Kind{},
+		Links:      map[definitions.QName]definitions.Link{},
+		ValueTypes: map[definitions.QName]definitions.ValueType{},
+		Docs:       map[definitions.QName]definitions.Doc{},
+		Statements: map[definitions.QName]definitions.Statement{},
+		Actions:    map[definitions.QName]definitions.Action{},
+		Inverses:   map[definitions.QName]definitions.QName{},
+	}
+	w.Kinds[lang.IdentityKind] = identityKind()
+	for _, name := range sortedKeys(st.packages) {
+		pkg := st.packages[name]
+		for defName, d := range pkg.Defs {
+			if d.InverseOf != "" {
+				w.Inverses[definitions.QName{Pkg: name, Name: defName}] = definitions.QName{Pkg: name, Name: d.InverseOf}
+			}
+		}
+		for _, file := range pkg.Files {
+			f := st.files[file]
+			scope, ds := Scope(st.view, st.packages, pkg, f)
+			st.diags = append(st.diags, ds...)
+			for _, e := range f.Entries {
+				st.diags = append(st.diags, decodeDefinition(st.view, &w, pkg, f.Path, e, scope)...)
+			}
+		}
+	}
+	l := Loaded{World: w, Source: st.view, Files: st.files, Version: opts.Version, HasChange: st.rootChange}
+	return l, diag.Sorted(st.diags), nil
+}
+
+// identityKind returns the built-in kind for things that can perform actions
+// (ID1).
+func identityKind() definitions.Kind {
+	return definitions.Kind{
+		Q:          lang.IdentityKind,
+		Definition: "Something that can do actions: a person, an agent, or a program with an account of its own.",
+	}
+}
+
+type state struct {
+	opts       Options
+	sources    []definitions.Package
+	view       source.Files
+	packages   map[string]definitions.LoadedPackage
+	files      map[string]source.File
+	loading    map[string]bool
+	diags      []definitions.Diagnostic
+	rootChange bool
+}
+
+// ManifestNames are the names a manifest may have.
+var ManifestNames = []string{"package.yaml", "package.yml"}
+
+var lockNames = []string{"package.lock.yaml", "package.lock.yml"}
+
+// manifestPath finds the manifest of the package in dir.
+func manifestPath(files source.Files, dir string) (string, bool) {
+	for _, name := range ManifestNames {
+		p := path.Join(dir, name)
+		if files.Exists(p) {
+			return p, true
+		}
+	}
+	return "", false
+}
+
+// PackageName returns the package name a manifest declares, or an empty
+// string. Package readers use it to find a dependency by name.
+func PackageName(file string, data []byte) string {
+	m, _ := parseManifest(file, data)
+	return m.Package
+}
+
+func loadPackage(st *state, src definitions.Package, wantName string, from definitions.Pos, version source.Version) (string, error) {
+	dir := src.Origin
+	st.sources = append(st.sources, src)
+	st.view = source.View(st.sources...)
+	file, ok := manifestPath(st.view, dir)
+	if !ok {
+		return "", fmt.Errorf("%s has no package.yaml or package.yml", dir)
+	}
+	data, err := st.view.ReadFile(file)
+	if err != nil {
+		return "", fmt.Errorf("read package manifest: %w", err)
+	}
+	m, ds := parseManifest(file, data)
+	st.diags = append(st.diags, ds...)
+	if m.Package == "" {
+		return "", fmt.Errorf("%s: package: is missing", file)
+	}
+	if wantName != "" && m.Package != wantName {
+		st.diags = append(st.diags, diag.New(from, "PK9", "found %s, which is package %s, not %s", dir, m.Package, wantName))
+	}
+	if _, ok := st.packages[m.Package]; ok {
+		return m.Package, nil
+	}
+	st.loading[m.Package] = true
+	pkg := definitions.LoadedPackage{Name: m.Package, Dir: dir, Manifest: m, Defs: map[string]definitions.Definition{}}
+	change, err := collectFiles(st, &pkg, version)
+	if err != nil {
+		return "", err
+	}
+	if wantName == "" {
+		st.rootChange = change
+	}
+	st.packages[m.Package] = pkg
+	for _, dep := range sortedKeys(m.DependsOn) {
+		if st.loading[dep] {
+			st.diags = append(st.diags, diag.New(m.Pos, "PK10", "packages depend on each other in a circle through %s", dep))
+			continue
+		}
+		depSrc, err := st.opts.ReadDependency(dep)
+		if errors.Is(err, definitions.ErrPackageNotFound) {
+			st.diags = append(st.diags, diag.New(m.Pos, "PK9", "dependency %s %v", dep, err))
+			continue
+		}
+		if err != nil {
+			return "", fmt.Errorf("read dependency %s: %w", dep, err)
+		}
+		if _, err := loadPackage(st, depSrc, dep, m.Pos, source.WithoutChange); err != nil {
+			return "", err
+		}
+		depVersion := st.packages[dep].Manifest.Version
+		if !versionMatches(m.DependsOn[dep], depVersion) {
+			st.diags = append(st.diags, diag.New(m.Pos, "PK9", "%s needs %s %s, but found version %s", m.Package, dep, m.DependsOn[dep], depVersion))
+		}
+	}
+	st.loading[m.Package] = false
+	return m.Package, nil
+}
+
+// collectFiles checks a package's layout, reads every file in its defs/
+// folder, and lists its examples, tests and docs. Each folder is optional.
+// It reports whether the package has a pending change in its definitions,
+// examples or tests.
+func collectFiles(st *state, pkg *definitions.LoadedPackage, version source.Version) (bool, error) {
+	entries, err := st.view.ReadDir(pkg.Dir)
+	if err != nil {
+		return false, fmt.Errorf("read package %s: %w", pkg.Name, err)
+	}
+	var manifests, locks []string
+	for _, e := range entries {
+		name := e.Name()
+		switch {
+		case strings.HasPrefix(name, "."):
+			// Hidden files belong to editors and version control, not the package.
+		case slices.Contains(ManifestNames, name) && !e.IsDir():
+			manifests = append(manifests, name)
+		case slices.Contains(lockNames, name) && !e.IsDir():
+			locks = append(locks, name)
+		case slices.Contains([]string{"defs", "docs", "examples", "tests"}, name) && e.IsDir():
+			// Read below.
+		default:
+			st.diags = append(st.diags, diag.New(definitions.Pos{File: path.Join(pkg.Dir, name)}, "PK1", "the top level of a package holds only the manifest, the lock file, defs/, docs/, examples/ and tests/"))
+		}
+	}
+	if len(manifests) > 1 {
+		st.diags = append(st.diags, diag.New(definitions.Pos{File: path.Join(pkg.Dir, manifests[1])}, "PK1", "a package has package.yaml or package.yml, not both"))
+	}
+	if len(locks) > 1 {
+		st.diags = append(st.diags, diag.New(definitions.Pos{File: path.Join(pkg.Dir, locks[1])}, "PK16", "a package has package.lock.yaml or package.lock.yml, not both"))
+	}
+	var form source.Form
+	var formPath string
+	languageFile := func(file string) bool {
+		f, ok := source.FormOf(file)
+		if !ok {
+			st.diags = append(st.diags, diag.New(definitions.Pos{File: file}, "FL15", "files in defs/, examples/ and tests/ end in .of.yaml, .of.yml or .of.json"))
+			return false
+		}
+		switch {
+		case form == "":
+			form, formPath = f, file
+		case f != form:
+			st.diags = append(st.diags, diag.New(definitions.Pos{File: file}, "FL18", "this file is %s, but %s is %s; all the files of a package use one form", f, relPath(pkg.Dir, formPath), form))
+		}
+		return true
+	}
+	change := false
+	err = walkFiles(st.view, path.Join(pkg.Dir, "defs"), func(file string) error {
+		if !languageFile(file) {
+			return nil
+		}
+		raw, ds, err := source.ReadFile(st.view, file)
+		if err != nil {
+			return err
+		}
+		st.diags = append(st.diags, ds...)
+		st.diags = append(st.diags, source.UnusedImports(raw)...)
+		change = change || source.HasChange(raw)
+		f, ds := source.Select(raw, version)
+		st.diags = append(st.diags, ds...)
+		st.files[file] = f
+		pkg.Files = append(pkg.Files, file)
+		for _, e := range f.Entries {
+			addDefinition(st, pkg, e, file)
+		}
+		return nil
+	})
+	if err != nil {
+		return false, fmt.Errorf("read package %s: %w", pkg.Name, err)
+	}
+	for _, folder := range []struct {
+		name  string
+		paths *[]string
+	}{{"examples", &pkg.Examples}, {"tests", &pkg.Tests}} {
+		err = walkFiles(st.view, path.Join(pkg.Dir, folder.name), func(file string) error {
+			if !languageFile(file) {
+				return nil
+			}
+			*folder.paths = append(*folder.paths, file)
+			raw, _, err := source.ReadFile(st.view, file)
+			if err != nil {
+				return err
+			}
+			change = change || source.HasChange(raw)
+			return nil
+		})
+		if err != nil {
+			return false, fmt.Errorf("read %s of %s: %w", folder.name, pkg.Name, err)
+		}
+	}
+	err = walkFiles(st.view, path.Join(pkg.Dir, "docs"), func(file string) error {
+		if strings.HasSuffix(file, ".md") {
+			pkg.Docs = append(pkg.Docs, file)
+		}
+		return nil
+	})
+	if err != nil {
+		return false, fmt.Errorf("read docs of %s: %w", pkg.Name, err)
+	}
+	return change, nil
+}
+
+// walkFiles calls fn for every file under dir, in name order, descending into
+// each folder where it appears. It skips files whose names start with a dot.
+// A missing dir counts as empty.
+func walkFiles(files source.Files, dir string, fn func(file string) error) error {
+	if !files.Exists(dir) {
+		return nil
+	}
+	entries, err := files.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		file := path.Join(dir, e.Name())
+		switch {
+		case e.IsDir():
+			if err := walkFiles(files, file, fn); err != nil {
+				return err
+			}
+		case !strings.HasPrefix(e.Name(), "."):
+			if err := fn(file); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func addDefinition(st *state, pkg *definitions.LoadedPackage, e source.Entry, file string) {
+	sort := definitions.Sort(e.Is)
+	if !slices.Contains(lang.DefinitionSorts, sort) {
+		if slices.Contains(lang.TestSorts, sort) {
+			where := "tests/"
+			if sort == definitions.SortFact {
+				where = "examples/"
+			}
+			st.diags = append(st.diags, diag.New(e.Pos, "FL4", "%s is a %s; those belong in %s", e.Name, sort, where))
+			return
+		}
+		if e.Is == "Constraint" || e.Is == "Derivative" {
+			st.diags = append(st.diags, diag.New(e.Pos, "FL1", "%s says is: %s; a constraint or a derivative is a Rule, with is: Rule and type: %s", e.Name, e.Is, strings.ToLower(e.Is)))
+			return
+		}
+		st.diags = append(st.diags, diag.New(e.Pos, "FL1", "%s says is: %s; a statement in defs/ is one of %v", e.Name, e.Is, lang.DefinitionSorts))
+		return
+	}
+	define(st, pkg, e.Name, definitions.Definition{Sort: sort, Pos: e.Pos, File: file})
+	if sort != definitions.SortLink {
+		return
+	}
+	m, ok := source.AsMap(file, e.Node, &st.diags)
+	if !ok {
+		return
+	}
+	var ignored []definitions.Diagnostic
+	if inv, ok := source.GetScalar(m, "inverse", &ignored); ok {
+		define(st, pkg, inv, definitions.Definition{Sort: definitions.SortLink, Pos: e.Pos, File: file, InverseOf: e.Name})
+	}
+}
+
+func define(st *state, pkg *definitions.LoadedPackage, name string, d definitions.Definition) {
+	if name == "import" {
+		st.diags = append(st.diags, diag.New(d.Pos, "FL5", "import cannot name a statement"))
+		return
+	}
+	if strings.EqualFold(name, lang.IdentityKind.Name) {
+		st.diags = append(st.diags, diag.New(d.Pos, "ID1", "%s is the name of a kind that the language gives; choose a different name", name))
+		return
+	}
+	if prev, ok := pkg.Defs[name]; ok {
+		st.diags = append(st.diags, diag.New(d.Pos, "FL6", "%s is already defined at %s", name, diag.FormatPos(prev.Pos)))
+		return
+	}
+	for other, prev := range pkg.Defs {
+		if strings.EqualFold(other, name) {
+			st.diags = append(st.diags, diag.New(d.Pos, "FL6", "%s differs from %s, defined at %s, only by case", name, other, diag.FormatPos(prev.Pos)))
+		}
+	}
+	pkg.Defs[name] = d
+}
+
+// Scope resolves a file's import block into the names the file may use: its
+// own definitions, and what it imports.
+func Scope(files source.Files, pkgs map[string]definitions.LoadedPackage, pkg definitions.LoadedPackage, f source.File) (map[string]lang.Ref, []definitions.Diagnostic) {
+	scope := map[string]lang.Ref{
+		lang.IdentityKind.Name: {Sort: definitions.SortKind, Q: lang.IdentityKind},
+	}
+	var ds []definitions.Diagnostic
+	for name, d := range pkg.Defs {
+		if d.File == f.Path {
+			scope[name] = refOf(pkg.Name, name, d)
+		}
+	}
+	for _, imp := range f.Imports {
+		target, file, ok := importSource(files, pkgs, pkg, f.Path, imp, &ds)
+		if !ok {
+			continue
+		}
+		for _, u := range imp.Uses {
+			d, ok := target.Defs[u.Name]
+			switch {
+			case !ok && file != "":
+				ds = append(ds, diag.New(u.Pos, "FL10", "%s is not defined in %s", u.Name, imp.From))
+				continue
+			case !ok:
+				ds = append(ds, diag.New(u.Pos, "FL11", "%s is not defined in package %s", u.Name, target.Name))
+				continue
+			case file != "" && d.File != file:
+				ds = append(ds, diag.New(u.Pos, "FL10", "%s is not defined in %s; it is in %s", u.Name, imp.From, relPath(pkg.Dir, d.File)))
+				continue
+			case file == "" && !exported(target, u.Name, d):
+				ds = append(ds, diag.New(u.Pos, "FL11", "%s is not exported by package %s", u.Name, target.Name))
+				continue
+			}
+			if prev, ok := scope[u.As]; ok && prev.Q != (definitions.QName{Pkg: target.Name, Name: u.Name}) {
+				ds = append(ds, diag.New(u.Pos, "FL12", "%s is already a name in this file; rename one with as:", u.As))
+				continue
+			}
+			scope[u.As] = refOf(target.Name, u.Name, d)
+		}
+	}
+	return scope, ds
+}
+
+func importSource(files source.Files, pkgs map[string]definitions.LoadedPackage, pkg definitions.LoadedPackage, file string, imp source.Import, ds *[]definitions.Diagnostic) (definitions.LoadedPackage, string, bool) {
+	switch {
+	case strings.HasPrefix(imp.From, "file:"):
+		rel := strings.TrimPrefix(imp.From, "file:")
+		target := path.Clean(path.Join(path.Dir(file), rel))
+		if !strings.HasPrefix(target, pkg.Dir+"/") {
+			*ds = append(*ds, diag.New(imp.Pos, "FL10", "%s is outside package %s; import from another package with pkg:", imp.From, pkg.Name))
+			return definitions.LoadedPackage{}, "", false
+		}
+		if !files.Exists(target) {
+			*ds = append(*ds, diag.New(imp.Pos, "FL10", "%s does not exist", imp.From))
+			return definitions.LoadedPackage{}, "", false
+		}
+		return pkg, target, true
+	case strings.HasPrefix(imp.From, "pkg:"):
+		name := strings.TrimPrefix(imp.From, "pkg:")
+		if _, ok := pkg.Manifest.DependsOn[name]; !ok {
+			*ds = append(*ds, diag.New(imp.Pos, "FL11", "package %s is not in dependsOn", name))
+			return definitions.LoadedPackage{}, "", false
+		}
+		target, ok := pkgs[name]
+		if !ok {
+			*ds = append(*ds, diag.New(imp.Pos, "PK9", "package %s was not found", name))
+			return definitions.LoadedPackage{}, "", false
+		}
+		return target, "", true
+	default:
+		*ds = append(*ds, diag.New(imp.Pos, "FL17", "%s must start with a scheme: file: or pkg:", imp.From))
+		return definitions.LoadedPackage{}, "", false
+	}
+}
+
+func exported(pkg definitions.LoadedPackage, name string, d definitions.Definition) bool {
+	ex := pkg.Manifest.Exports
+	if d.InverseOf != "" {
+		return slices.Contains(ex.Links, d.InverseOf)
+	}
+	return slices.Contains(ex.Kinds, name) || slices.Contains(ex.Links, name) || slices.Contains(ex.ValueTypes, name)
+}
+
+func refOf(pkg, name string, d definitions.Definition) lang.Ref {
+	if d.InverseOf != "" {
+		return lang.Ref{Sort: definitions.SortLink, Q: definitions.QName{Pkg: pkg, Name: d.InverseOf}, Inverted: true}
+	}
+	return lang.Ref{Sort: d.Sort, Q: definitions.QName{Pkg: pkg, Name: name}}
+}
+
+func relPath(base, file string) string {
+	if rel, ok := strings.CutPrefix(file, base+"/"); ok {
+		return rel
+	}
+	return file
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+// BuiltinTypes are the JSON Schema types a field may name without importing.
+var BuiltinTypes = []string{"string", "integer", "number", "boolean", "array", "object"}
+
+// Value reads a literal value. There is no null: a value is always something.
+func Value(path string, n *yaml.Node, ds *[]definitions.Diagnostic) (definitions.Value, bool) {
+	return value(path, n, ds)
+}
+
+// Resolve looks up a name in a file's scope. An empty sort accepts a name of
+// any sort.
+func Resolve(scope map[string]lang.Ref, name string, sort definitions.Sort, pos definitions.Pos, rule string, ds *[]definitions.Diagnostic) (lang.Ref, bool) {
+	return resolve(scope, name, sort, pos, rule, ds)
+}
+
+// RuleType reads the type of a rule: constraint or derivative. ok is false
+// when the type is missing or is neither.
+func RuleType(path string, m source.Map, name string, ds *[]definitions.Diagnostic) (definitions.RuleType, bool) {
+	return ruleType(path, m, name, ds)
+}
+
+// Statement decodes a rule of the given type, or a pattern under a test's
+// matches key. The caller reads the pattern's are key.
+func Statement(q definitions.QName, t definitions.RuleType, path string, m source.Map, scope map[string]lang.Ref, ds *[]definitions.Diagnostic) definitions.Statement {
+	return statement(q, t, path, m, scope, ds)
+}
+
+// IsVariable reports whether a word is a variable: a $, a lowercase letter,
+// then letters and digits.
+func IsVariable(s string) bool {
+	return isVariable(s)
+}

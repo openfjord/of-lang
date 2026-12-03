@@ -8,23 +8,19 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/load"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/value"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/world"
 	"go.yaml.in/yaml/v3"
-
-	"github.com/openfjord/of-lang/cli/internal/model/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/lang"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/load"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/value"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/world"
 )
 
-func checkValue(ctx context.Context, deps definitions.Dependencies, args definitions.CheckValueArgs) (definitions.ValueCheck, []diag.Diagnostic, error) {
+func checkValue(ctx context.Context, deps definitions.Dependencies, args definitions.CheckValueArgs) (definitions.ValueCheck, []definitions.Diagnostic, error) {
 	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.ValueCheck{}, ds, err
 	}
 	w := pr.loaded.World
-	ref, err := find(w, args.ValueType, lang.SortValueType)
+	ref, err := find(w, args.ValueType, definitions.SortValueType)
 	if err != nil {
 		return definitions.ValueCheck{}, nil, err
 	}
@@ -42,7 +38,7 @@ func checkValue(ctx context.Context, deps definitions.Dependencies, args definit
 
 // parseValue reads a value as the user wrote it. For a string value type,
 // the text is taken as the string even when YAML would read it as a number.
-func parseValue(s lang.Schema, text string) (lang.Value, error) {
+func parseValue(s definitions.Schema, text string) (definitions.Value, error) {
 	if t, ok := world.TypeOf(s); ok && t.Builtin == "string" {
 		return value.Text(text), nil
 	}
@@ -50,48 +46,48 @@ func parseValue(s lang.Schema, text string) (lang.Value, error) {
 	if err := yaml.Unmarshal([]byte(text), &n); err != nil || len(n.Content) == 0 {
 		return value.Text(text), nil // text that is not YAML is a string
 	}
-	var ds []diag.Diagnostic
+	var ds []definitions.Diagnostic
 	v, ok := load.Value("command line", n.Content[0], &ds)
 	if !ok {
-		return lang.Value{}, fmt.Errorf("%s is not a value", text)
+		return definitions.Value{}, fmt.Errorf("%s is not a value", text)
 	}
 	return v, nil
 }
 
 // mustText returns, for each schema keyword that a value breaks, what the
 // value must be.
-func mustText(w lang.World, s lang.Schema, v lang.Value) []string {
-	breaks := func(one lang.Schema) bool { return len(value.Validate(w, one, v)) > 0 }
+func mustText(w definitions.World, s definitions.Schema, v definitions.Value) []string {
+	breaks := func(one definitions.Schema) bool { return len(value.Validate(w, one, v)) > 0 }
 	var out []string
-	if s.Type != "" && breaks(lang.Schema{Type: s.Type}) {
+	if s.Type != "" && breaks(definitions.Schema{Type: s.Type}) {
 		return []string{"it must be " + article(s.Type)}
 	}
-	if len(s.Enum) > 0 && breaks(lang.Schema{Enum: s.Enum}) {
+	if len(s.Enum) > 0 && breaks(definitions.Schema{Enum: s.Enum}) {
 		vals := make([]string, 0, len(s.Enum))
 		for _, e := range s.Enum {
 			vals = append(vals, value.Format(e))
 		}
 		out = append(out, "it must be one of "+strings.Join(vals, ", "))
 	}
-	if s.Const != nil && breaks(lang.Schema{Const: s.Const}) {
+	if s.Const != nil && breaks(definitions.Schema{Const: s.Const}) {
 		out = append(out, "it must be "+value.Format(*s.Const))
 	}
-	if s.Pattern != "" && breaks(lang.Schema{Pattern: s.Pattern}) {
+	if s.Pattern != "" && breaks(definitions.Schema{Pattern: s.Pattern}) {
 		out = append(out, "it must match "+s.Pattern)
 	}
-	if s.Format != "" && breaks(lang.Schema{Format: s.Format}) {
+	if s.Format != "" && breaks(definitions.Schema{Format: s.Format}) {
 		out = append(out, "it must be "+article(s.Format))
 	}
-	if s.MinLength != nil && breaks(lang.Schema{MinLength: s.MinLength}) {
+	if s.MinLength != nil && breaks(definitions.Schema{MinLength: s.MinLength}) {
 		out = append(out, fmt.Sprintf("it must have at least %d characters", *s.MinLength))
 	}
-	if s.MaxLength != nil && breaks(lang.Schema{MaxLength: s.MaxLength}) {
+	if s.MaxLength != nil && breaks(definitions.Schema{MaxLength: s.MaxLength}) {
 		out = append(out, fmt.Sprintf("it must have at most %d characters", *s.MaxLength))
 	}
-	if s.Minimum != nil && breaks(lang.Schema{Minimum: s.Minimum}) {
+	if s.Minimum != nil && breaks(definitions.Schema{Minimum: s.Minimum}) {
 		out = append(out, "it must be at least "+s.Minimum.RatString())
 	}
-	if s.Maximum != nil && breaks(lang.Schema{Maximum: s.Maximum}) {
+	if s.Maximum != nil && breaks(definitions.Schema{Maximum: s.Maximum}) {
 		out = append(out, "it must be at most "+s.Maximum.RatString())
 	}
 	if len(out) == 0 {

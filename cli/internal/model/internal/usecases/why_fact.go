@@ -8,13 +8,10 @@ import (
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-
-	"github.com/openfjord/of-lang/cli/internal/model/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/engine"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/engine"
 )
 
-func whyFact(ctx context.Context, deps definitions.Dependencies, args definitions.WhyFactArgs) (definitions.FactAnswer, []diag.Diagnostic, error) {
+func whyFact(ctx context.Context, deps definitions.Dependencies, args definitions.WhyFactArgs) (definitions.FactAnswer, []definitions.Diagnostic, error) {
 	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.FactAnswer{}, ds, err
@@ -29,9 +26,9 @@ func whyFact(ctx context.Context, deps definitions.Dependencies, args definition
 	if !ok {
 		return definitions.FactAnswer{}, nil, fmt.Errorf("%s is not a link or a kind of the package", name)
 	}
-	var fact engine.Fact
+	var fact definitions.Fact
 	switch ref.Sort {
-	case lang.SortLink:
+	case definitions.SortLink:
 		if args.Object == "" {
 			return definitions.FactAnswer{}, nil, fmt.Errorf("%s is a link, so why needs the object too", name)
 		}
@@ -40,7 +37,7 @@ func whyFact(ctx context.Context, deps definitions.Dependencies, args definition
 			from, to = to, from
 		}
 		fact = engine.LinkFact(from, ref.Q, to)
-	case lang.SortKind:
+	case definitions.SortKind:
 		if args.Object != "" {
 			return definitions.FactAnswer{}, nil, fmt.Errorf("%s is a kind, so why takes no object", name)
 		}
@@ -59,14 +56,14 @@ func whyFact(ctx context.Context, deps definitions.Dependencies, args definition
 
 // explanation explains why a fact holds, down to the stated facts. seen
 // stops the recursion at a fact that a cycle of rules derives from itself.
-func explanation(w lang.World, g engine.Graph, f engine.Fact, seen []string) definitions.Explanation {
+func explanation(w definitions.World, g definitions.Graph, f definitions.Fact, seen []string) definitions.Explanation {
 	k := engine.Key(f)
 	r := g.Reasons[k]
 	e := definitions.Explanation{Fact: f, Reason: r.Type}
 	if engine.Stated(r) && r.Pos.File != "" {
 		e.At = r.Pos
 	}
-	if r.Type == engine.ReasonDerivative {
+	if r.Type == definitions.ReasonDerivative {
 		e.Derivative, e.Says, e.Bindings = r.Derivative.Name, w.Statements[r.Derivative].Says, r.Bindings
 	}
 	if slices.Contains(seen, k) {

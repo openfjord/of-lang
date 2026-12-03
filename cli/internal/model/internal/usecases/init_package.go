@@ -11,12 +11,9 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/load"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/source"
 	"go.yaml.in/yaml/v3"
-
-	"github.com/openfjord/of-lang/cli/internal/model/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/load"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/source"
 )
 
 var notName = regexp.MustCompile(`[^a-z0-9-]+`)
@@ -36,7 +33,7 @@ func initDefaultsOf(_ context.Context, _ definitions.Dependencies, args definiti
 	return definitions.InitDefaults{Name: full, Version: "0.1.0", Authors: args.Author, Namespace: pkg}, nil
 }
 
-func initPackage(ctx context.Context, deps definitions.Dependencies, args definitions.InitPackageArgs) ([]diag.Diagnostic, error) {
+func initPackage(ctx context.Context, deps definitions.Dependencies, args definitions.InitPackageArgs) ([]definitions.Diagnostic, error) {
 	if err := notAPackage(args.Package); err != nil {
 		return nil, err
 	}
@@ -60,7 +57,7 @@ func initPackage(ctx context.Context, deps definitions.Dependencies, args defini
 	return ds, err
 }
 
-func notAPackage(pkg source.Package) error {
+func notAPackage(pkg definitions.Package) error {
 	for _, name := range load.ManifestNames {
 		if _, err := fs.Stat(pkg.Files, name); err == nil {
 			return fmt.Errorf("%s is already a package: it has %s", pkg.Origin, name)

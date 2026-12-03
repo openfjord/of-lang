@@ -7,20 +7,17 @@ import (
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-
-	"github.com/openfjord/of-lang/cli/internal/model/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/lang"
 )
 
-func kindTreeOf(ctx context.Context, deps definitions.Dependencies, args definitions.KindTreeArgs) (definitions.KindTree, []diag.Diagnostic, error) {
+func kindTreeOf(ctx context.Context, deps definitions.Dependencies, args definitions.KindTreeArgs) (definitions.KindTree, []definitions.Diagnostic, error) {
 	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.KindTree{}, ds, err
 	}
 	w := pr.loaded.World
-	kinds := definedOf(pr.loaded, lang.SortKind)
-	var node func(q lang.QName) definitions.KindNode
-	node = func(q lang.QName) definitions.KindNode {
+	kinds := definedOf(pr.loaded, definitions.SortKind)
+	var node func(q definitions.QName) definitions.KindNode
+	node = func(q definitions.QName) definitions.KindNode {
 		n := definitions.KindNode{Name: q.Name}
 		for _, c := range kinds {
 			if e := w.Kinds[c].Extends; e != nil && *e == q {
@@ -48,8 +45,8 @@ func kindTreeOf(ctx context.Context, deps definitions.Dependencies, args definit
 // treeRoots returns the kinds at the top of the tree: every kind that is not
 // a union and extends no kind in the package, in the order the files define
 // them. The kinds a union lists are kept together, after the first of them.
-func treeRoots(w lang.World, kinds []lang.QName) []lang.QName {
-	var roots []lang.QName
+func treeRoots(w definitions.World, kinds []definitions.QName) []definitions.QName {
+	var roots []definitions.QName
 	for _, q := range kinds {
 		k := w.Kinds[q]
 		if len(k.OneOf) == 0 && (k.Extends == nil || !slices.Contains(kinds, *k.Extends)) {
