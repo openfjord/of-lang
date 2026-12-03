@@ -62,8 +62,8 @@ func find(w lang.World, g Graph, b lang.Block, start map[string]string, withAnon
 	return out
 }
 
-// endVar returns an end's variable. An end that gives a thing's id gets a
-// variable of its own that already stands for that thing.
+// endVar returns an end's variable. An end that gives a fact's id gets a
+// variable of its own that already stands for that fact.
 func endVar(e lang.End, anon string, kinds map[string]lang.QName, env map[string]string) string {
 	switch {
 	case e.Var != "":

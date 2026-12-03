@@ -223,7 +223,7 @@ func runMatches(w lang.World, f facts.File, t facts.Test, p source.Pair, g engin
 }
 
 // expectedRows reads the rows under are. Each row gives every variable in
-// the match the id of a thing.
+// the match the id of a fact.
 func expectedRows(f facts.File, p source.Pair, vars []string, ds *[]diag.Diagnostic) ([]string, bool) {
 	if p.Value.Kind != yaml.SequenceNode {
 		*ds = append(*ds, diag.New(p.Pos, "are is a list of rows, or [] when the pattern finds nothing (TS9)"))
@@ -539,7 +539,7 @@ func neverShare(w lang.World, a, b lang.QName) bool {
 }
 
 // endIDs returns the link ends in a block and its nested blocks that name a
-// thing by its id.
+// fact by its id.
 func endIDs(b lang.Block) []lang.End {
 	var out []lang.End
 	for _, li := range b.Links {
