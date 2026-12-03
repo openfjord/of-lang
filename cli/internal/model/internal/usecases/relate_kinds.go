@@ -37,8 +37,8 @@ func relateKinds(ctx context.Context, deps definitions.Dependencies, p definitio
 	}, nil, nil
 }
 
-// allLinks returns the links of the root package in the order of its files,
-// then those of the other packages.
+// allLinks returns the root package's links in the order its files define
+// them, then the other packages' links.
 func allLinks(l load.Loaded) []lang.QName {
 	out := definedOf(l, lang.SortLink)
 	var rest []lang.QName
@@ -51,8 +51,8 @@ func allLinks(l load.Loaded) []lang.QName {
 	return append(out, rest...)
 }
 
-// steps returns the links that a thing of a kind can have: in the direction
-// of the link, by its inverse name, or back against a link that has no
+// steps returns the links a thing of a kind can follow: in the link's
+// direction, by its inverse name, or backward along a link that has no
 // inverse name.
 func steps(w lang.World, links []lang.QName, k lang.QName) []step {
 	var out []step
@@ -73,7 +73,7 @@ func steps(w lang.World, links []lang.QName, k lang.QName) []step {
 }
 
 // paths returns the shortest chains of links that connect one kind to
-// another, each as the kinds and the links in turn.
+// another, each as its kinds and links in turn.
 func paths(l load.Loaded, from, to lang.QName) [][]string {
 	w := l.World
 	links := allLinks(l)
@@ -106,9 +106,8 @@ func paths(l load.Loaded, from, to lang.QName) [][]string {
 	return out
 }
 
-// isAReasons returns the steps that make a kind another kind: a kind that it
-// extends, or a union that lists it. It is nil when the kind is not the
-// other kind.
+// isAReasons returns the steps that make kind a also kind b, each a kind it
+// extends or a union that lists it. It returns nil when a is not b.
 func isAReasons(w lang.World, a, b lang.QName) []string {
 	type node struct {
 		q   lang.QName

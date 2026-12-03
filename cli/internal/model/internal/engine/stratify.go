@@ -79,7 +79,8 @@ func kindPred(q lang.QName) string { return "kind:" + q.Pkg + "." + q.Name }
 func fieldPred(f string) string    { return "field:" + f }
 
 // writes lists what a derivative can add, including what links and kinds
-// imply: the links a derived link sits under, and every kind a derived kind is.
+// imply: the links a derived link sits under, and a derived kind with every
+// kind it extends.
 func writes(w lang.World, st lang.Statement) []string {
 	var out []string
 	for _, d := range st.Derive {
@@ -90,8 +91,8 @@ func writes(w lang.World, st lang.Statement) []string {
 				out = append(out, linkPred(s))
 			}
 		case lang.DeriveKind:
-			// The node already is the kind of its kind item, and every kind
-			// that one extends; only the other kinds are new.
+			// The node already has the kind of its kind item and every kind
+			// that kind extends; only the other kinds are new.
 			var has lang.QName
 			for _, ki := range st.Match.Kinds {
 				if ki.Var == d.Node {

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package lang holds what the language's files mean once their names are
-// resolved: kinds, links, value types, and rules, which are constraints and
-// derivatives.
-// It is inert data; loading, checking and running live in other packages.
+// Package lang holds the meaning of the language's files once their names
+// are resolved: kinds, links, value types, and rules (constraints and
+// derivatives). It is inert data; loading, checking and running live in
+// other packages.
 package lang
 
 import (
@@ -23,7 +23,7 @@ type QName struct {
 // String renders a QName for messages.
 func (q QName) String() string { return q.Name }
 
-// Sort says what a statement is: the value of its is: key.
+// Sort says what a statement is, as given by its is: key.
 type Sort string
 
 // The sorts of statement.
@@ -41,31 +41,31 @@ const (
 // DefinitionSorts are the sorts that may appear in defs/.
 var DefinitionSorts = []Sort{SortKind, SortLink, SortValueType, SortRule, SortAction, SortDoc}
 
-// BuiltinPkg is the package of the definitions that the language gives.
-// The parentheses make it a name that no package can have.
+// BuiltinPkg is the package that holds the language's built-in definitions.
+// The parentheses make it a name no package can have.
 const BuiltinPkg = "(of-lang)"
 
-// IdentityKind is the kind that the language gives for the things that can
-// do actions. A kind is an identity only when it extends it.
+// IdentityKind is the built-in kind for things that can perform actions. A
+// kind is an identity only if it extends IdentityKind.
 var IdentityKind = QName{Pkg: BuiltinPkg, Name: "Identity"}
 
 // TestSorts are the sorts that may appear in tests/.
 var TestSorts = []Sort{SortFact, SortTest}
 
-// RuleType says what a rule does with each match: the value of its type:
-// key.
+// RuleType says what a rule does with each match, as given by its type: key.
 type RuleType string
 
-// The types of rule, and the pattern of a test.
+// The types of rule, plus the type of a test's pattern.
 const (
 	RuleConstraint RuleType = "constraint"
 	RuleDerivative RuleType = "derivative"
-	// RuleMatches is not a type of rule. It is a pattern under the
-	// matches of a test's expect, which has the keys of a rule's logic.
+	// RuleMatches is not a type of rule. It marks a pattern under the
+	// matches key of a test's expect; the pattern uses the same keys as a
+	// rule's logic.
 	RuleMatches RuleType = "matches"
 )
 
-// RuleTypes are the values that the type of a rule can have.
+// RuleTypes lists the values a rule's type can take.
 var RuleTypes = []RuleType{RuleConstraint, RuleDerivative}
 
 // Ref is what a name in a file's scope stands for. A link's inverse name is a
@@ -117,7 +117,7 @@ type Schema struct {
 	Items      *Schema
 	Properties []Field
 	OneOf      []Schema
-	// Keywords lists every keyword the schema wrote, so a check can tell
+	// Keywords lists every keyword written in the schema, so a check can see
 	// what a field adds to the value type it names.
 	Keywords []string
 }
@@ -141,17 +141,16 @@ type Kind struct {
 	NotExamples []string
 	Fields      []Field
 	Tags        []Tag
-	// Docs are the docs of the package that tell more about the kind.
+	// Docs are the package's docs that describe the kind further.
 	Docs []QName
-	// Links are the counts the kind states: how many of a link each of its
-	// things has.
+	// Links are the link counts the kind states: how many of each link every
+	// thing of the kind has.
 	Links []LinkCount
-	// ID is the form of the ids of the kind's things, when the kind states
-	// one.
+	// ID is the form its things' ids take, if the kind states one.
 	ID *IDForm
 }
 
-// IDForm is the id of a kind: fixed text and parts in braces, in order.
+// IDForm is a kind's id form: fixed text and parts in braces, in order.
 type IDForm struct {
 	Pos      diag.Pos
 	Text     string
@@ -166,8 +165,8 @@ type IDSegment struct {
 	Part string
 }
 
-// Action is something that an identity can do to a thing of a kind. It
-// only declares: the tool checks it, but never runs it.
+// Action is something an identity can do to a thing of a kind. It is only a
+// declaration: the tool checks it but never runs it.
 type Action struct {
 	Q           QName
 	Pos         diag.Pos
@@ -182,15 +181,15 @@ type Action struct {
 	Docs        []QName
 }
 
-// ActionTake is one name under the takes of an action: a field or a link of
-// the thing that the action acts on. The checker resolves it, because a
-// field can come from a kind that the kind extends.
+// ActionTake is one name under an action's takes: a field or a link of the
+// thing the action acts on. The checker resolves it, because the field may
+// be defined on a kind that the acted-on kind extends.
 type ActionTake struct {
 	Pos  diag.Pos
 	Name string
 }
 
-// ActionBy is one kind under the by of an action.
+// ActionBy is one kind under an action's by.
 type ActionBy struct {
 	Pos  diag.Pos
 	Kind QName
@@ -199,7 +198,7 @@ type ActionBy struct {
 // CountWord says how a count limits the number of links.
 type CountWord string
 
-// The words of a count.
+// The count words.
 const (
 	CountExactly CountWord = "exactly"
 	CountAtLeast CountWord = "at least"
@@ -207,10 +206,10 @@ const (
 	CountNone    CountWord = "none"
 )
 
-// LinkCount is one entry under links in a kind: how many of a link each
-// thing of the kind has. Link is always the declared link; Inverted is set
-// when the entry names it by its inverse, so the count is on the things at
-// the end of the link.
+// LinkCount is one entry under a kind's links: how many of a link each thing
+// of the kind has. Link is always the declared link; Inverted is set when
+// the entry names the link by its inverse, so the count applies to the
+// things at the link's to end.
 type LinkCount struct {
 	Pos      diag.Pos
 	Name     string
@@ -243,7 +242,7 @@ func (c LinkCount) Text() string {
 	return fmt.Sprintf("%s %d", c.Word, c.N)
 }
 
-// Doc names a Markdown file in the docs/ folder of its package.
+// Doc names a Markdown file in its package's docs/ folder.
 type Doc struct {
 	Q   QName
 	Pos diag.Pos
@@ -274,25 +273,25 @@ type ValueType struct {
 	Tags       []Tag
 }
 
-// Tag is one tag a definition carries, where it is written.
+// Tag is one tag a definition carries, with the place it is written.
 type Tag struct {
 	Name string
 	Pos  diag.Pos
 }
 
-// KindItem gives a variable to the things of a kind.
+// KindItem binds a variable to the things of a kind.
 type KindItem struct {
 	Pos  diag.Pos
 	Var  string
 	Kind QName
-	// Unnamed is true when the item has no as:; it is allowed only in a
-	// nested block with no link items, which finds or counts the things
-	// of the kind.
+	// Unnamed is true when the item has no as:. That is allowed only in a
+	// nested block with no link items, which finds or counts the kind's
+	// things.
 	Unnamed bool
 }
 
-// End is one end of a link item: a variable, a kind alone for a thing that
-// nothing else refers to, or, in a pattern of a test, the id of one fact.
+// End is one end of a link item: a variable; a kind alone, for a thing
+// nothing else refers to; or, in a test's pattern, the id of one fact.
 type End struct {
 	Pos  diag.Pos
 	Var  string
@@ -320,8 +319,8 @@ type Block struct {
 	Filter []Condition
 }
 
-// Operand is what a comparison compares with: a literal value, a list of
-// them, or a variable and possibly one of its fields.
+// Operand is what a comparison compares against: a literal value, a list of
+// literal values, or a variable, optionally with one of its fields.
 type Operand struct {
 	Pos    diag.Pos
 	Value  *Value
@@ -330,10 +329,10 @@ type Operand struct {
 	Field  string
 }
 
-// CondType says which kind of condition a Condition is.
+// CondType says which form a Condition takes.
 type CondType string
 
-// The kinds of condition.
+// The forms of condition.
 const (
 	CondCompare    CondType = "compare"
 	CondIsA        CondType = "is a"
@@ -362,7 +361,7 @@ const (
 // Ops lists every comparison word, in the order messages list them.
 var Ops = []Op{OpEquals, OpDoesNotEqual, OpIsAbove, OpIsBelow, OpIsAtLeast, OpIsAtMost, OpIsOneOf}
 
-// Condition is one entry of a filter or an unless list.
+// Condition is one entry in a filter or an unless list.
 type Condition struct {
 	Type  CondType
 	Pos   diag.Pos
@@ -372,23 +371,24 @@ type Condition struct {
 	Op    Op
 	Than  Operand
 	Kind  QName
-	// Block is the nested block of at least one, none and count.
+	// Block is the nested block of an at least one, none or count
+	// condition.
 	Block *Block
-	// Any holds the conditions of any of.
+	// Any holds the conditions of an any of condition.
 	Any []Condition
 }
 
 // DeriveType says what a derive item adds.
 type DeriveType string
 
-// The kinds of derive item.
+// The types of derive item.
 const (
 	DeriveLink  DeriveType = "link"
 	DeriveKind  DeriveType = "kind"
 	DeriveField DeriveType = "field"
 )
 
-// Derivation is one item of a derivative's derive list.
+// Derivation is one item in a derivative's derive list.
 type Derivation struct {
 	Type  DeriveType
 	Pos   diag.Pos
@@ -403,8 +403,8 @@ type Derivation struct {
 	SetTo Operand
 }
 
-// Statement is a rule, a constraint or a derivative, or a pattern of a
-// test: a match with what to do with each row. A constraint with no match
+// Statement is a rule (a constraint or a derivative) or a test's pattern: a
+// match, plus what to do with each row it finds. A constraint with no match
 // has an empty Match and NoMatch set, and is checked once against all the
 // facts.
 type Statement struct {
@@ -467,7 +467,7 @@ type Definition struct {
 	Sort Sort
 	Pos  diag.Pos
 	File string
-	// For a link's inverse name, the link it is the inverse of.
+	// InverseOf is set for a link's inverse name, and names that link.
 	InverseOf string
 }
 
@@ -493,16 +493,15 @@ type World struct {
 	Docs       map[QName]Doc
 	Statements map[QName]Statement
 	Actions    map[QName]Action
-	// Order is every rule in the order it was read, for
-	// stable output.
+	// Order lists every rule in the order it was read, so output is stable.
 	Order []QName
 	// Inverses maps a link's inverse name to the link.
 	Inverses map[QName]QName
 }
 
-// Rules names the rules of the specification that a constraint, a
-// derivative and a pattern of a test share. Each numbers its own copy of a
-// rule, so a message names the copy that applies.
+// Rules names the specification's rules that constraints, derivatives and
+// test patterns share. Each of the three numbers its own copy of a rule, so
+// a message can name the copy that applies.
 type Rules struct {
 	Sentence    string // the sentence is plain words, with no $ word
 	Items       string // each match item is a kind item or a link item

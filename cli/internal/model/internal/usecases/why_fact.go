@@ -57,8 +57,8 @@ func whyFact(ctx context.Context, deps definitions.Dependencies, p definitions.W
 	return definitions.FactAnswer{World: w, Fact: fact, Holds: true, Explanation: explanation(w, g, fact, nil)}, nil, nil
 }
 
-// explanation is why a fact holds, down to the stated facts. seen stops a
-// fact that a cycle of rules derives from itself.
+// explanation explains why a fact holds, down to the stated facts. seen
+// stops the recursion at a fact that a cycle of rules derives from itself.
 func explanation(w lang.World, g engine.Graph, f engine.Fact, seen []string) definitions.Explanation {
 	k := engine.Key(f)
 	r := g.Reasons[k]

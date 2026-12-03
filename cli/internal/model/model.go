@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package model is what the tool does with of-lang: each use case, as a
-// function that returns data. It does not know how it is called — from the
-// command line, from the API of the web interface, or otherwise — nor where
-// packages live or how they are read. Its caller binds those choices into
-// the ports in Dependencies.
+// Package model holds everything the tool can do with of-lang. Each use case
+// is a function that returns data. The model does not know who calls it (the
+// command line, the web interface's API, or anything else), where packages
+// are stored, or how they are read. The caller makes those choices and passes
+// them in as Dependencies.
 package model
 
 import (
@@ -22,110 +22,112 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/value"
 )
 
-// What the model does.
+// The use cases.
 
-// CheckPackage checks the definitions, the docs and the files of facts in
-// examples/ of the package. A package with a pending change is checked
-// twice, with the change and without it; a problem that only the version
-// without the change has says so.
+// CheckPackage checks a package: its definitions, its docs, and the files of
+// facts in its examples/ folder. If the package has a pending change, it is
+// checked twice, once with the change and once without, and a problem that
+// appears only without the change is marked as such.
 func CheckPackage(ctx context.Context, deps Dependencies) ([]Diagnostic, error) {
 	return usecases.CheckPackage(ctx, deps)
 }
 
-// CheckValue tells whether a value is a value of a value type, and what it
-// must be when it is not.
+// CheckValue reports whether a value belongs to a value type and, if it does
+// not, what the value type requires.
 func CheckValue(ctx context.Context, deps Dependencies, p CheckValueParams) (ValueCheck, []Diagnostic, error) {
 	return usecases.CheckValue(ctx, deps, p)
 }
 
-// CompareFacts runs two files of facts and tells what changes from the first
-// to the second: what is stated, what is derived and what is rejected.
+// CompareFacts runs the rules over two files of facts and reports what changes
+// from the first to the second: what is stated, what is derived, and what is
+// rejected.
 func CompareFacts(ctx context.Context, deps Dependencies, p CompareFactsParams) (Comparison, []Diagnostic, error) {
 	return usecases.CompareFacts(ctx, deps, p)
 }
 
-// ExplainName tells about one kind, value type or action of the package or
-// its dependencies.
+// ExplainName describes one kind, value type or action, defined in the package
+// or in one of its dependencies.
 func ExplainName(ctx context.Context, deps Dependencies, p ExplainNameParams) (Explained, []Diagnostic, error) {
 	return usecases.ExplainName(ctx, deps, p)
 }
 
-// InitDefaultsOf returns the answers that a new package is offered: a name
-// from its place and the place around it, the first version, the default
-// author, and a namespace from the name. It is an error when the package
-// exists already.
+// InitDefaultsOf returns the answers a new package is offered by default: a
+// name built from its place and the place that contains it, the first version,
+// the default author, and a namespace built from the name. It returns an error
+// if a package already exists there.
 func InitDefaultsOf(ctx context.Context, deps Dependencies, p InitDefaultsParams) (InitDefaults, error) {
 	return usecases.InitDefaultsOf(ctx, deps, p)
 }
 
-// InitPackage writes package.yaml, makes defs/, examples/ and tests/, and
-// checks the new package.
+// InitPackage writes package.yaml, creates the defs/, examples/ and tests/
+// folders, and checks the new package.
 func InitPackage(ctx context.Context, deps Dependencies, p InitPackageParams) ([]Diagnostic, error) {
 	return usecases.InitPackage(ctx, deps, p)
 }
 
-// KindTreeOf tells how the kinds of the package extend each other, and the
-// kinds that each union lists.
+// KindTreeOf returns how the package's kinds extend one another, and which
+// kinds each union lists.
 func KindTreeOf(ctx context.Context, deps Dependencies) (KindTree, []Diagnostic, error) {
 	return usecases.KindTreeOf(ctx, deps)
 }
 
-// ListKinds returns each kind of the package, in the order of its files.
+// ListKinds returns every kind in the package, in the order its files define
+// them.
 func ListKinds(ctx context.Context, deps Dependencies) ([]KindSummary, []Diagnostic, error) {
 	return usecases.ListKinds(ctx, deps)
 }
 
-// ListRules returns each constraint rule of the package, then each link
-// count of its kinds, then the id of each kind that states one.
+// ListRules returns the package's constraint rules, then the link counts of its
+// kinds, then the id of each kind that declares one.
 func ListRules(ctx context.Context, deps Dependencies) ([]RuleRow, []Diagnostic, error) {
 	return usecases.ListRules(ctx, deps)
 }
 
-// PackageInfoOf tells about the package as a whole:
-// its name, version and authors, what it defines, what it exports, and what
-// it uses from each package that it depends on.
+// PackageInfoOf describes the package as a whole: its name, version and
+// authors, what it defines and exports, and what it uses from each of its
+// dependencies.
 func PackageInfoOf(ctx context.Context, deps Dependencies) (PackageInfo, []Diagnostic, error) {
 	return usecases.PackageInfoOf(ctx, deps)
 }
 
-// RelateKinds tells how one kind relates to another: whether it is the
-// other kind, and the shortest chains of links that connect it to the other.
+// RelateKinds reports how one kind relates to another: whether it is that kind,
+// and the shortest chains of links that connect the two.
 func RelateKinds(ctx context.Context, deps Dependencies, p RelateKindsParams) (Relation, []Diagnostic, error) {
 	return usecases.RelateKinds(ctx, deps, p)
 }
 
-// RunFacts derives what follows from a file of facts and checks the rules
-// and the link counts. Diagnostics mean the rules could not run.
+// RunFacts derives everything that follows from a file of facts, then checks
+// the rules and the link counts. Diagnostics mean the rules could not run.
 func RunFacts(ctx context.Context, deps Dependencies, p RunFactsParams) (RunOutcome, []Diagnostic, error) {
 	return usecases.RunFacts(ctx, deps, p)
 }
 
-// ShowThing returns the facts about one thing: its kinds, its fields, and
-// its links in both directions, each in the order the run added it.
+// ShowThing returns the facts about one thing: its kinds, its fields, and its
+// links in both directions, each in the order the run added it.
 func ShowThing(ctx context.Context, deps Dependencies, p ShowThingParams) (ThingFacts, []Diagnostic, error) {
 	return usecases.ShowThing(ctx, deps, p)
 }
 
-// TestPackage runs every test of the package, each with only its own facts.
+// TestPackage runs every test in the package, each against only its own facts.
 // Diagnostics mean the tests could not run.
 func TestPackage(ctx context.Context, deps Dependencies) (TestRun, []Diagnostic, error) {
 	return usecases.TestPackage(ctx, deps)
 }
 
-// TestCoverage runs the tests of the package, and tells for each rule which
-// tests cover it.
+// TestCoverage runs the package's tests and reports, for each rule, which tests
+// cover it.
 func TestCoverage(ctx context.Context, deps Dependencies) ([]RuleCoverage, []Diagnostic, error) {
 	return usecases.TestCoverage(ctx, deps)
 }
 
-// WhyFact tells whether a fact holds, and why: where it is written, or which
-// rule derived it from which facts.
+// WhyFact reports whether a fact holds and why: where it is written, or which
+// rule derived it and from which facts.
 func WhyFact(ctx context.Context, deps Dependencies, p WhyFactParams) (FactAnswer, []Diagnostic, error) {
 	return usecases.WhyFact(ctx, deps, p)
 }
 
-// The ports: every way the model reaches outside itself. Its caller binds
-// them.
+// The dependencies: every way the model reaches outside itself. The caller
+// fills them in.
 type (
 	Dependencies          = definitions.Dependencies
 	ReadPackageFunc       = definitions.ReadPackageFunc
@@ -148,7 +150,7 @@ type (
 	WhyFactParams      = definitions.WhyFactParams
 )
 
-// What the use cases give, and how they fail.
+// What the use cases return, and the errors they return.
 type (
 	NotFoundError = definitions.NotFoundError
 	KindSummary   = definitions.KindSummary
@@ -179,14 +181,14 @@ type (
 	InitDefaults  = definitions.InitDefaults
 )
 
-// The types of rows of the rules.
+// The kinds of row in the list of rules.
 const (
 	RuleRowConstraint = definitions.RuleRowConstraint
 	RuleRowCount      = definitions.RuleRowCount
 	RuleRowID         = definitions.RuleRowID
 )
 
-// The language types that the use cases give.
+// The language types that appear in what the use cases return.
 type (
 	Diagnostic   = diag.Diagnostic
 	Package      = source.Package
@@ -202,7 +204,7 @@ type (
 	RuleCoverage = suite.RuleCoverage
 )
 
-// The sorts of definitions, the types of rules, and the kinds of values.
+// The sorts of definition, the types of rule, and the kinds of value.
 const (
 	SortKind       = lang.SortKind
 	SortLink       = lang.SortLink
@@ -214,7 +216,7 @@ const (
 	ValueString    = lang.ValueString
 )
 
-// The kinds of facts, and why a fact holds.
+// The kinds of fact, and the reasons a fact can hold.
 const (
 	FactLink         = engine.FactLink
 	FactKind         = engine.FactKind
@@ -225,41 +227,42 @@ const (
 	ReasonChains     = engine.ReasonChains
 )
 
-// ErrPackageNotFound is what a reader of packages returns for a package it
-// does not have.
+// ErrPackageNotFound is the error a package reader returns when it does not
+// have the package asked for.
 var ErrPackageNotFound = source.ErrPackageNotFound
 
-// ManifestNames are the names that the manifest of a package may have.
+// ManifestNames returns the file names a package manifest may have.
 func ManifestNames() []string { return slices.Clone(load.ManifestNames) }
 
-// PackageName is the name that a manifest gives its package, or nothing.
+// PackageName returns the name a manifest gives its package, or an empty string
+// if it gives none.
 func PackageName(file string, data []byte) string { return load.PackageName(file, data) }
 
-// FormatDiagnostic is a diagnostic as one line of text.
+// FormatDiagnostic returns a diagnostic as one line of text.
 func FormatDiagnostic(d Diagnostic) string { return diag.Format(d) }
 
-// SortedDiagnostics are diagnostics in the order they are shown.
+// SortedDiagnostics returns diagnostics in the order they are shown.
 func SortedDiagnostics(ds []Diagnostic) []Diagnostic { return diag.Sorted(ds) }
 
-// FormatValue is a value as text.
+// FormatValue returns a value as text.
 func FormatValue(v lang.Value) string { return value.Format(v) }
 
-// PlainValue is a value as plain Go data, for JSON output.
+// PlainValue returns a value as plain Go data, for JSON output.
 func PlainValue(v lang.Value) any { return value.Plain(v) }
 
-// Sentence is a fact as a sentence.
+// Sentence returns a fact as an English sentence.
 func Sentence(w World, f Fact) string { return engine.Sentence(w, f) }
 
-// FactKey names a fact uniquely.
+// FactKey returns a key that identifies a fact uniquely.
 func FactKey(f Fact) string { return engine.Key(f) }
 
-// Stated says whether a reason is that the fact is written in the facts.
+// Stated reports whether a fact holds because the facts state it.
 func Stated(r Reason) bool { return engine.Stated(r) }
 
-// Passed says whether a test passed.
+// Passed reports whether a test passed.
 func Passed(o Outcome) bool { return suite.Passed(o) }
 
-// Article puts a or an before a word.
+// Article puts "a" or "an" before a word.
 func Article(word string) string {
 	return usecases.Article(word)
 }

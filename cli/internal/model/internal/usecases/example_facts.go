@@ -10,10 +10,10 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/source"
 )
 
-// exampleFacts returns the facts that ShowThing and WhyFact look at: one
-// file of facts when the user names one, or else the files in examples/ that
-// the rules accept, together. rejected lists the files that the rules
-// reject, which are left out.
+// exampleFacts returns the facts that ShowThing and WhyFact look in: the
+// file of facts the user names, if any, or else all the files in examples/
+// that the rules accept, merged. rejected lists the files the rules reject,
+// which are left out.
 func exampleFacts(p prepared, given source.Content) (g engine.Graph, rejected []string, ds []diag.Diagnostic, err error) {
 	if given.Path != "" {
 		f, ds := facts.Parse(p.loaded, given)
@@ -50,8 +50,8 @@ func exampleFacts(p prepared, given source.Content) (g engine.Graph, rejected []
 	return engine.Run(p.loaded.World, p.strata, all).Graph, rejected, nil, nil
 }
 
-// notFound is the error when the facts do not have a thing, with a file of
-// examples/ that has it, if one does.
+// notFound returns the error for a thing the facts do not have, naming a
+// rejected file in examples/ that has it, if there is one.
 func notFound(p prepared, id string, given source.Content, rejected []string) error {
 	if given.Path != "" {
 		return definitions.NotFoundError{ID: id, Path: given.Path}

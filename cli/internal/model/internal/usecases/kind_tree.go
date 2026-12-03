@@ -45,9 +45,9 @@ func kindTreeOf(ctx context.Context, deps definitions.Dependencies) (definitions
 	return tree, nil, nil
 }
 
-// treeRoots returns the kinds at the top of the tree: each kind that is not
-// a union and extends no kind of the package, in the order of the files.
-// The kinds that a union lists stay together, after the first of them.
+// treeRoots returns the kinds at the top of the tree: every kind that is not
+// a union and extends no kind in the package, in the order the files define
+// them. The kinds a union lists are kept together, after the first of them.
 func treeRoots(w lang.World, kinds []lang.QName) []lang.QName {
 	var roots []lang.QName
 	for _, q := range kinds {

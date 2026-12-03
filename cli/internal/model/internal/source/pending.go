@@ -10,7 +10,7 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/diag"
 )
 
-// The values of pending.
+// The values the pending key can take.
 const (
 	markAdded   = "added"
 	markRemoved = "removed"
@@ -85,8 +85,8 @@ func pendingMarks(path string, e Entry, m Map, ds *[]diag.Diagnostic) (string, *
 	return mark, was
 }
 
-// wasNode builds the old version of an updated statement: its is, then the
-// keys under was.
+// wasNode builds the version of an updated statement from before the
+// change: its is key, then the keys under was.
 func wasNode(n, was *yaml.Node) *yaml.Node {
 	out := &yaml.Node{Kind: yaml.MappingNode, Tag: n.Tag, Line: n.Line, Column: n.Column}
 	for i := 0; i+1 < len(n.Content); i += 2 {

@@ -10,107 +10,109 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/suite"
 )
 
-// CheckPackage checks the definitions, the docs and the files of facts in
-// examples/ of the package. A package with a pending change is checked
-// twice, with the change and without it; a problem that only the version
-// without the change has says so.
+// CheckPackage checks a package: its definitions, its docs, and the files of
+// facts in its examples/ folder. If the package has a pending change, it is
+// checked twice, once with the change and once without, and a problem that
+// appears only without the change is marked as such.
 func CheckPackage(ctx context.Context, deps definitions.Dependencies) ([]diag.Diagnostic, error) {
 	return checkPackage(ctx, deps)
 }
 
-// CheckValue tells whether a value is a value of a value type, and what it
-// must be when it is not.
+// CheckValue reports whether a value belongs to a value type and, if it does
+// not, what the value type requires.
 func CheckValue(ctx context.Context, deps definitions.Dependencies, p definitions.CheckValueParams) (definitions.ValueCheck, []diag.Diagnostic, error) {
 	return checkValue(ctx, deps, p)
 }
 
-// CompareFacts runs two files of facts and tells what changes from the first
-// to the second: what is stated, what is derived and what is rejected.
+// CompareFacts runs the rules over two files of facts and reports what changes
+// from the first to the second: what is stated, what is derived, and what is
+// rejected.
 func CompareFacts(ctx context.Context, deps definitions.Dependencies, p definitions.CompareFactsParams) (definitions.Comparison, []diag.Diagnostic, error) {
 	return compareFacts(ctx, deps, p)
 }
 
-// ExplainName tells about one kind, value type or action of the package or
-// its dependencies.
+// ExplainName describes one kind, value type or action, defined in the package
+// or in one of its dependencies.
 func ExplainName(ctx context.Context, deps definitions.Dependencies, p definitions.ExplainNameParams) (definitions.Explained, []diag.Diagnostic, error) {
 	return explainName(ctx, deps, p)
 }
 
-// InitDefaultsOf returns the answers that a new package is offered: a name
-// from its place and the place around it, the first version, the default
-// author, and a namespace from the name. It is an error when the package
-// exists already.
+// InitDefaultsOf returns the answers a new package is offered by default: a
+// name built from its place and the place that contains it, the first version,
+// the default author, and a namespace built from the name. It returns an error
+// if a package already exists there.
 func InitDefaultsOf(ctx context.Context, deps definitions.Dependencies, p definitions.InitDefaultsParams) (definitions.InitDefaults, error) {
 	return initDefaultsOf(ctx, deps, p)
 }
 
-// InitPackage writes package.yaml, makes defs/, examples/ and tests/, and
-// checks the new package.
+// InitPackage writes package.yaml, creates the defs/, examples/ and tests/
+// folders, and checks the new package.
 func InitPackage(ctx context.Context, deps definitions.Dependencies, p definitions.InitPackageParams) ([]diag.Diagnostic, error) {
 	return initPackage(ctx, deps, p)
 }
 
-// KindTreeOf tells how the kinds of the package extend each other, and the
-// kinds that each union lists.
+// KindTreeOf returns how the package's kinds extend one another, and which
+// kinds each union lists.
 func KindTreeOf(ctx context.Context, deps definitions.Dependencies) (definitions.KindTree, []diag.Diagnostic, error) {
 	return kindTreeOf(ctx, deps)
 }
 
-// ListKinds returns each kind of the package, in the order of its files.
+// ListKinds returns every kind in the package, in the order its files define
+// them.
 func ListKinds(ctx context.Context, deps definitions.Dependencies) ([]definitions.KindSummary, []diag.Diagnostic, error) {
 	return listKinds(ctx, deps)
 }
 
-// ListRules returns each constraint rule of the package, then each link
-// count of its kinds, then the id of each kind that states one.
+// ListRules returns the package's constraint rules, then the link counts of its
+// kinds, then the id of each kind that declares one.
 func ListRules(ctx context.Context, deps definitions.Dependencies) ([]definitions.RuleRow, []diag.Diagnostic, error) {
 	return listRules(ctx, deps)
 }
 
-// Article puts a or an before a word.
+// Article puts "a" or "an" before a word.
 func Article(word string) string {
 	return article(word)
 }
 
-// PackageInfoOf tells about the package as a whole:
-// its name, version and authors, what it defines, what it exports, and what
-// it uses from each package that it depends on.
+// PackageInfoOf describes the package as a whole: its name, version and
+// authors, what it defines and exports, and what it uses from each of its
+// dependencies.
 func PackageInfoOf(ctx context.Context, deps definitions.Dependencies) (definitions.PackageInfo, []diag.Diagnostic, error) {
 	return packageInfoOf(ctx, deps)
 }
 
-// RelateKinds tells how one kind relates to another: whether it is the
-// other kind, and the shortest chains of links that connect it to the other.
+// RelateKinds reports how one kind relates to another: whether it is that kind,
+// and the shortest chains of links that connect the two.
 func RelateKinds(ctx context.Context, deps definitions.Dependencies, p definitions.RelateKindsParams) (definitions.Relation, []diag.Diagnostic, error) {
 	return relateKinds(ctx, deps, p)
 }
 
-// RunFacts derives what follows from a file of facts and checks the rules
-// and the link counts. Diagnostics mean the rules could not run.
+// RunFacts derives everything that follows from a file of facts, then checks
+// the rules and the link counts. Diagnostics mean the rules could not run.
 func RunFacts(ctx context.Context, deps definitions.Dependencies, p definitions.RunFactsParams) (definitions.RunOutcome, []diag.Diagnostic, error) {
 	return runFacts(ctx, deps, p)
 }
 
-// ShowThing returns the facts about one thing: its kinds, its fields, and
-// its links in both directions, each in the order the run added it.
+// ShowThing returns the facts about one thing: its kinds, its fields, and its
+// links in both directions, each in the order the run added it.
 func ShowThing(ctx context.Context, deps definitions.Dependencies, p definitions.ShowThingParams) (definitions.ThingFacts, []diag.Diagnostic, error) {
 	return showThing(ctx, deps, p)
 }
 
-// TestPackage runs every test of the package, each with only its own facts.
+// TestPackage runs every test in the package, each against only its own facts.
 // Diagnostics mean the tests could not run.
 func TestPackage(ctx context.Context, deps definitions.Dependencies) (definitions.TestRun, []diag.Diagnostic, error) {
 	return testPackage(ctx, deps)
 }
 
-// TestCoverage runs the tests of the package, and tells for each rule which
-// tests cover it.
+// TestCoverage runs the package's tests and reports, for each rule, which tests
+// cover it.
 func TestCoverage(ctx context.Context, deps definitions.Dependencies) ([]suite.RuleCoverage, []diag.Diagnostic, error) {
 	return testCoverage(ctx, deps)
 }
 
-// WhyFact tells whether a fact holds, and why: where it is written, or which
-// rule derived it from which facts.
+// WhyFact reports whether a fact holds and why: where it is written, or which
+// rule derived it and from which facts.
 func WhyFact(ctx context.Context, deps definitions.Dependencies, p definitions.WhyFactParams) (definitions.FactAnswer, []diag.Diagnostic, error) {
 	return whyFact(ctx, deps, p)
 }

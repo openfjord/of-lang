@@ -14,8 +14,9 @@ func isIdentity(w lang.World, k lang.QName) bool {
 	return slices.Contains(world.Ancestors(w, k), lang.IdentityKind)
 }
 
-// actorKind says whether a kind can stand in the by of an action: an
-// identity kind, or a union whose listed kinds are all identities (AC5).
+// actorKind reports whether a kind can appear under an action's by: an
+// identity kind other than Identity itself, or a union whose listed kinds
+// are all identities (AC5).
 func actorKind(w lang.World, k lang.QName) bool {
 	if k == lang.IdentityKind {
 		return false
@@ -27,8 +28,8 @@ func actorKind(w lang.World, k lang.QName) bool {
 	return !slices.ContainsFunc(kind.OneOf, func(l lang.QName) bool { return !IsIdentity(w, l) })
 }
 
-// checkAction reports the problems of an action that loading does not: its
-// name, what it takes, and who can do it.
+// checkAction reports an action's problems that loading does not catch: its
+// name, what it acts on, what it takes, and who can perform it.
 func checkAction(w lang.World, a lang.Action) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	if !linkName.MatchString(a.Q.Name) {
@@ -57,7 +58,7 @@ func checkAction(w lang.World, a lang.Action) []diag.Diagnostic {
 }
 
 // checkTakes reports a name under takes that is not a field or a link of
-// the thing that the action acts on, and a name that occurs two times (AC3).
+// the thing the action acts on, and a name listed twice (AC3).
 func checkTakes(w lang.World, a lang.Action) []diag.Diagnostic {
 	if a.ActsOn == (lang.QName{}) {
 		return nil
@@ -75,10 +76,10 @@ func checkTakes(w lang.World, a lang.Action) []diag.Diagnostic {
 	return ds
 }
 
-// thingHas says whether a thing of a kind can have a field or a link of
-// that name: a field of the kind or of a kind that it extends, a link that
-// starts there, or an inverse name of a link that ends there. For a union,
-// each listed kind must have it.
+// thingHas reports whether a thing of a kind can have a field or a link with
+// that name: a field of the kind or of a kind it extends, a link that starts
+// at the kind, or the inverse name of a link that ends at it. For a union,
+// every listed kind must have it.
 func thingHas(w lang.World, k lang.QName, name string) bool {
 	if kind := w.Kinds[k]; len(kind.OneOf) > 0 {
 		return !slices.ContainsFunc(kind.OneOf, func(l lang.QName) bool { return !thingHas(w, l, name) })
@@ -97,8 +98,9 @@ func thingHas(w lang.World, k lang.QName, name string) bool {
 	return false
 }
 
-// checkIDForm reports a part of an id that names no field and no exactly-1
-// link of the kind (KD20, KD21).
+// checkIDForm reports each id part that names neither a field of the kind
+// nor a link it counts as exactly 1, and checks each field part (KD20,
+// KD21).
 func checkIDForm(w lang.World, k lang.Kind) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	for _, s := range k.ID.Segments {
@@ -135,8 +137,8 @@ func checkIDField(w lang.World, k lang.Kind, f lang.Field) []diag.Diagnostic {
 	return ds
 }
 
-// linkCounted says whether the kind, or a kind that it extends, counts a
-// link of that name at all.
+// linkCounted reports whether the kind, or a kind it extends, counts a link
+// with that name at all.
 func linkCounted(w lang.World, k lang.QName, name string) bool {
 	for _, a := range world.Ancestors(w, k) {
 		if slices.ContainsFunc(w.Kinds[a].Links, func(c lang.LinkCount) bool { return c.Name == name }) {
@@ -146,8 +148,9 @@ func linkCounted(w lang.World, k lang.QName, name string) bool {
 	return false
 }
 
-// idValue says whether the values of a resolved schema can go in an id: text
-// or a whole number, by its type or by the values that it lists.
+// idValue reports whether a resolved schema's values can go in an id: they
+// must be text or whole numbers, judged by the schema's type or by the
+// values it lists.
 func idValue(s lang.Schema) bool {
 	if s.Type != "" {
 		return s.Type == string(lang.ValueString) || s.Type == string(lang.ValueInteger)

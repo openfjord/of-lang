@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package load reads a package and its dependencies through the file access
-// that its caller gives, resolves every import block, and turns each
-// statement into the model's definitions.
+// its caller provides, resolves every import block, and turns each statement
+// into the model's definitions.
 package load
 
 import (
@@ -18,33 +18,33 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// ReadDependencyFunc reads the package that a manifest names in dependsOn.
+// ReadDependencyFunc reads a package that a manifest names under dependsOn.
 // It returns source.ErrPackageNotFound when there is no such package.
 type ReadDependencyFunc func(name string) (source.Package, error)
 
-// Options says how to read the packages that a package depends on, and
-// which version of the root package to read when it has a pending change.
-// Other packages always read without their change.
+// Options says how to read a package's dependencies, and which version of
+// the root package to read if it has a pending change. Other packages are
+// always read without their pending change.
 type Options struct {
 	ReadDependency ReadDependencyFunc
 	Version        source.Version
 }
 
-// Loaded is a world together with the parsed files it came from, which test
-// files need to resolve their own imports.
+// Loaded is a world together with the parsed files it was built from; test
+// files need these to resolve their own imports.
 type Loaded struct {
 	World lang.World
-	// Source reads the files of every package that the load read.
+	// Source reads the files of every package the load read.
 	Source  source.Files
 	Files   map[string]source.File
 	Version source.Version
-	// HasChange says whether the root package has a pending change.
+	// HasChange reports whether the root package has a pending change.
 	HasChange bool
 }
 
-// Package loads a package, every package it depends on, and resolves all of
-// their definitions. The error is for a package that cannot be read at all;
-// everything else is a diagnostic.
+// Package loads a package and every package it depends on, and resolves all
+// their definitions. It returns an error only when a package cannot be read
+// at all; every other problem is a diagnostic.
 func Package(root source.Package, opts Options) (Loaded, []diag.Diagnostic, error) {
 	if opts.Version == "" {
 		opts.Version = source.WithChange
@@ -91,8 +91,8 @@ func Package(root source.Package, opts Options) (Loaded, []diag.Diagnostic, erro
 	return l, diag.Sorted(st.diags), nil
 }
 
-// identityKind is the kind that the language gives for the things that can
-// do actions (ID1).
+// identityKind returns the built-in kind for things that can perform actions
+// (ID1).
 func identityKind() lang.Kind {
 	return lang.Kind{
 		Q:          lang.IdentityKind,
@@ -127,8 +127,8 @@ func manifestPath(files source.Files, dir string) (string, bool) {
 	return "", false
 }
 
-// PackageName is the name that a manifest gives its package, or nothing.
-// Readers of packages use it to find a dependency by name.
+// PackageName returns the package name a manifest declares, or an empty
+// string. Package readers use it to find a dependency by name.
 func PackageName(file string, data []byte) string {
 	m, _ := parseManifest(file, data)
 	return m.Package
@@ -192,9 +192,10 @@ func loadPackage(st *state, src source.Package, wantName string, from diag.Pos, 
 	return m.Package, nil
 }
 
-// collectFiles checks the layout of a package, reads every file in its defs/,
-// and lists its examples, tests and docs. Each folder is optional. It reports whether the package has a pending
-// change, in its definitions or its tests.
+// collectFiles checks a package's layout, reads every file in its defs/
+// folder, and lists its examples, tests and docs. Each folder is optional.
+// It reports whether the package has a pending change in its definitions,
+// examples or tests.
 func collectFiles(st *state, pkg *lang.Package, version source.Version) (bool, error) {
 	entries, err := st.view.ReadDir(pkg.Dir)
 	if err != nil {
@@ -294,9 +295,9 @@ func collectFiles(st *state, pkg *lang.Package, version source.Version) (bool, e
 	return change, nil
 }
 
-// walkFiles calls fn for every file under dir, in name order, folder by
-// folder. It skips the files whose names start with a dot. A missing dir has
-// no files.
+// walkFiles calls fn for every file under dir, in name order, descending into
+// each folder where it appears. It skips files whose names start with a dot.
+// A missing dir counts as empty.
 func walkFiles(files source.Files, dir string, fn func(file string) error) error {
 	if !files.Exists(dir) {
 		return nil
@@ -488,7 +489,8 @@ func Value(path string, n *yaml.Node, ds *[]diag.Diagnostic) (lang.Value, bool) 
 	return value(path, n, ds)
 }
 
-// Resolve looks a name up in a file's scope. An empty sort accepts any.
+// Resolve looks up a name in a file's scope. An empty sort accepts a name of
+// any sort.
 func Resolve(scope map[string]lang.Ref, name string, sort lang.Sort, pos diag.Pos, rule string, ds *[]diag.Diagnostic) (lang.Ref, bool) {
 	return resolve(scope, name, sort, pos, rule, ds)
 }
@@ -499,14 +501,14 @@ func RuleType(path string, m source.Map, name string, ds *[]diag.Diagnostic) (la
 	return ruleType(path, m, name, ds)
 }
 
-// Statement decodes a rule of a type, or a pattern under the matches of a
-// test. The caller reads the are of a pattern.
+// Statement decodes a rule of the given type, or a pattern under a test's
+// matches key. The caller reads the pattern's are key.
 func Statement(q lang.QName, t lang.RuleType, path string, m source.Map, scope map[string]lang.Ref, ds *[]diag.Diagnostic) lang.Statement {
 	return statement(q, t, path, m, scope, ds)
 }
 
-// IsVariable says whether a word is a variable: $, a lowercase letter, then
-// letters and digits.
+// IsVariable reports whether a word is a variable: a $, a lowercase letter,
+// then letters and digits.
 func IsVariable(s string) bool {
 	return isVariable(s)
 }

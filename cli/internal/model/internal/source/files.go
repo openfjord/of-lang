@@ -36,8 +36,9 @@ func view(pkgs ...Package) Files {
 	}
 }
 
-// locate finds the package that holds a path, and the path within it. The
-// longest origin wins, so a package inside another one's folder is found.
+// locate finds the package that holds a path, and the path within that
+// package. The longest origin wins, so a package nested in another package's
+// folder is still found.
 func locate(pkgs []Package, path string) (Package, string, bool) {
 	var found Package
 	rel, ok := "", false

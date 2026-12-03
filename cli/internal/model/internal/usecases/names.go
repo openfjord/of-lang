@@ -11,8 +11,8 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/load"
 )
 
-// defined returns the names that the root package defines, in the order of
-// its files, with what each one is.
+// defined returns the names the root package defines, in the order its
+// files define them, each with what it is.
 func defined(l load.Loaded) []lang.Ref {
 	w := l.World
 	root := w.Packages[w.Root]
@@ -33,8 +33,8 @@ func defined(l load.Loaded) []lang.Ref {
 	return out
 }
 
-// inWorld says whether a definition is in the world: a pending change can
-// remove one that a file still names.
+// inWorld reports whether a definition is in the world. A pending change can
+// remove a definition that a file still names.
 func inWorld(w lang.World, s lang.Sort, q lang.QName) bool {
 	var ok bool
 	switch s {
@@ -55,7 +55,7 @@ func inWorld(w lang.World, s lang.Sort, q lang.QName) bool {
 }
 
 // definedOf returns the names of one sort that the root package defines, in
-// the order of its files.
+// the order its files define them.
 func definedOf(l load.Loaded, s lang.Sort) []lang.QName {
 	var out []lang.QName
 	for _, r := range defined(l) {
@@ -66,8 +66,8 @@ func definedOf(l load.Loaded, s lang.Sort) []lang.QName {
 	return out
 }
 
-// packageRef finds a name among the definitions of the root package, for a
-// derived link or kind that the file of facts does not need to import.
+// packageRef looks up a name among the root package's definitions, for a
+// derived link or kind that a file of facts need not import.
 func packageRef(w lang.World, name string) (lang.Ref, bool) {
 	d, ok := w.Packages[w.Root].Defs[name]
 	switch {
@@ -80,8 +80,9 @@ func packageRef(w lang.World, name string) (lang.Ref, bool) {
 	}
 }
 
-// find resolves a name that the user gives: a definition of the root
-// package, or else of the one package that defines it.
+// find resolves a name the user gives: the kind Identity, a definition in
+// the root package, or else a definition in the first package, in name
+// order, that defines it.
 func find(w lang.World, name string, sorts ...lang.Sort) (lang.Ref, error) {
 	if name == lang.IdentityKind.Name && slices.Contains(sorts, lang.SortKind) {
 		return lang.Ref{Sort: lang.SortKind, Q: lang.IdentityKind}, nil

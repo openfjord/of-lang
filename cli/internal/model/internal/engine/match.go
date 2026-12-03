@@ -13,8 +13,9 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/world"
 )
 
-// item is a link item with a variable at each end. An end with a kind alone
-// gets a variable of its own, starting with #, that no one else can name.
+// item is a link item with a variable at each end. An end that gives only a
+// kind or an id gets a variable of its own, starting with #, that nothing
+// else can name.
 type item struct {
 	from, to string
 	link     lang.QName
@@ -22,7 +23,8 @@ type item struct {
 	repeated bool
 }
 
-// anonymous says whether a variable stands for an end with a kind alone.
+// anonymous reports whether a variable is one made for an end that gives
+// only a kind or an id.
 func anonymous(v string) bool { return strings.HasPrefix(v, "#") }
 
 func find(w lang.World, g Graph, b lang.Block, start map[string]string, withAnonymous bool) []Match {
@@ -60,8 +62,8 @@ func find(w lang.World, g Graph, b lang.Block, start map[string]string, withAnon
 	return out
 }
 
-// endVar returns the variable of an end. An end with the id of a fact gets
-// a variable of its own that already stands for that fact.
+// endVar returns an end's variable. An end that gives a thing's id gets a
+// variable of its own that already stands for that thing.
 func endVar(e lang.End, anon string, kinds map[string]lang.QName, env map[string]string) string {
 	switch {
 	case e.Var != "":
@@ -85,13 +87,14 @@ func rowKey(env map[string]string, withAnonymous bool) string {
 	return b.String()
 }
 
-// thingIsA says whether a thing has a kind, stated or derived, that is the
-// wanted kind.
+// thingIsA reports whether a thing has a kind, stated or derived, that is
+// the wanted kind.
 func thingIsA(w lang.World, g Graph, id string, want lang.QName) bool {
 	return slices.ContainsFunc(g.Kinds[id], func(k lang.QName) bool { return world.IsA(w, k, want) })
 }
 
-// kindPremise returns the kind fact that makes a thing a thing of a kind.
+// kindPremise returns the kind fact through which a thing has the wanted
+// kind.
 func kindPremise(w lang.World, g Graph, id string, want lang.QName) Fact {
 	for _, k := range g.Kinds[id] {
 		if world.IsA(w, k, want) {
@@ -213,8 +216,9 @@ func stepMatches(w lang.World, g Graph, it item, kinds map[string]lang.QName, m 
 	return out
 }
 
-// fits says whether a thing can stand for a variable: it has the kind of the
-// variable's kind item, or of the end's kind alone.
+// fits reports whether a thing can stand for a variable: the thing must have
+// the kind of the variable's kind item, or the kind its end gives. A
+// variable with no kind fits any thing.
 func fits(w lang.World, g Graph, kinds map[string]lang.QName, v, id string) bool {
 	k, ok := kinds[v]
 	return !ok || thingIsA(w, g, id, k)
@@ -344,9 +348,9 @@ func holds(w lang.World, g Graph, c lang.Condition, env map[string]string) (bool
 	}
 }
 
-// nodeValue returns the value a condition reads: the id of a thing, or the
-// value of one of its fields, or of a part of that value. ok is false when
-// the field or the part has no value.
+// nodeValue returns the value a condition reads: a thing's id, the value of
+// one of its fields, or a part of that value. It returns false if the
+// variable is not bound or the field or the part has no value.
 func nodeValue(g Graph, env map[string]string, node, field string, part []string) (lang.Value, []Fact, bool) {
 	id, ok := env[node]
 	if !ok {
@@ -382,8 +386,8 @@ func operandValues(g Graph, env map[string]string, o lang.Operand) ([]lang.Value
 	}
 }
 
-// compare applies a comparison word. A comparison holds only when the two
-// values have the same type.
+// compare applies a comparison word. Except for is one of, a comparison
+// holds only if the two values have the same type.
 func compare(op lang.Op, left lang.Value, rights []lang.Value) bool {
 	if op == lang.OpIsOneOf {
 		return slices.ContainsFunc(rights, func(r lang.Value) bool { return value.Equal(left, r) })

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package facts reads a file of facts or a test file: the facts of an
-// example, or the tests with the facts that each one holds. Every fact is
-// checked against its kind.
+// Package facts reads a file of facts or a test file: either an example's
+// facts, or tests, each with its own facts. Every fact is checked against
+// its kind.
 package facts
 
 import (
@@ -21,22 +21,22 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/world"
 )
 
-// File is one file once read. A file of facts has Graph and Facts; a test
-// file has Tests.
+// File is a file after it has been read. A file of facts has Graph and
+// Facts; a test file has Tests.
 type File struct {
 	Path  string
 	Scope map[string]lang.Ref
 	Graph engine.Graph
 	Facts int
 	Tests []Test
-	// Unused holds the problems of names that the file imports and does not
-	// use (FL20). They are also among the problems that Read returns, but
-	// they do not change what the facts say, so the rules can still run.
+	// Unused holds the problems for names the file imports but does not use
+	// (FL20). Read returns them among its other problems, but they do not
+	// change what the facts say, so the rules can still run.
 	Unused []diag.Diagnostic
 }
 
-// Blocking returns the problems of a file that keep the rules from running
-// over its facts: all of them except the imports that it does not use.
+// Blocking returns the problems in a file that keep the rules from running
+// over its facts: all of them except unused imports.
 func Blocking(f File, ds []diag.Diagnostic) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	for _, d := range ds {
@@ -47,27 +47,27 @@ func Blocking(f File, ds []diag.Diagnostic) []diag.Diagnostic {
 	return out
 }
 
-// Test is one Test statement, with the facts that belong to it alone.
+// Test is one Test statement, with the facts that belong only to it.
 type Test struct {
 	Entry source.Entry
 	Graph engine.Graph
 	Facts int
 }
 
-// InTests says whether a path is in the tests/ folder of a package.
+// InTests reports whether a path is in a package's tests/ folder.
 func InTests(pkg lang.Package, path string) bool {
 	return source.Within(pkg.Dir+"/tests", path)
 }
 
-// InExamples says whether a path is in the examples/ folder of a package.
+// InExamples reports whether a path is in a package's examples/ folder.
 func InExamples(pkg lang.Package, path string) bool {
 	return source.Within(pkg.Dir+"/examples", path)
 }
 
-// Read reads a file against the root package of a loaded world, as the same
-// version of a pending change. A file in tests/ holds tests;
-// any other file holds facts. The error is for a file that cannot be read at
-// all.
+// Read reads a file against a loaded world's root package, in the same
+// version (with or without the pending change) that the world was loaded
+// as. A file in tests/ holds tests; any other file holds facts. Read returns
+// an error only when the file cannot be read at all.
 func Read(l load.Loaded, path string) (File, []diag.Diagnostic, error) {
 	data, err := l.Source.ReadFile(path)
 	if err != nil {
@@ -77,8 +77,8 @@ func Read(l load.Loaded, path string) (File, []diag.Diagnostic, error) {
 	return f, ds, nil
 }
 
-// Parse reads a file of facts or of tests that the caller gives whole, as
-// Read does.
+// Parse reads a file of facts or a test file whose whole contents the
+// caller passes in, as Read does.
 func Parse(l load.Loaded, c source.Content) (File, []diag.Diagnostic) {
 	path := c.Path
 	raw, ds := source.Parse(path, c.Data)
@@ -125,8 +125,8 @@ func Parse(l load.Loaded, c source.Content) (File, []diag.Diagnostic) {
 	return out, ds
 }
 
-// readTest reads the facts that a test holds under facts. Each is a mapping
-// with a name, and needs no is.
+// readTest reads the facts listed under a test's facts: key. Each fact is a
+// mapping with a name and needs no is: key.
 func readTest(w lang.World, pkg lang.Package, scope map[string]lang.Ref, path string, e source.Entry, ds *[]diag.Diagnostic) Test {
 	t := Test{Entry: e, Graph: engine.NewGraph()}
 	m, ok := source.AsMap(path, e.Node, ds)
@@ -198,8 +198,8 @@ func pair(m source.Map, key string) (source.Pair, bool) {
 	return source.Pair{}, false
 }
 
-// addLinks adds the links of a set of facts once all of them are known. A
-// link must point to a fact of the same set.
+// addLinks adds the links of a set of facts once every fact in the set is
+// known. A link must point to a fact in the same set.
 func addLinks(g *engine.Graph, links []factLink, where string, ds *[]diag.Diagnostic) {
 	for _, fl := range links {
 		if !engine.HasNode(*g, fl.to) {
@@ -214,8 +214,8 @@ func addLinks(g *engine.Graph, links []factLink, where string, ds *[]diag.Diagno
 	}
 }
 
-// definitionNamed finds a definition of the package with a name, ignoring
-// case.
+// definitionNamed finds the package's definition with a given name,
+// ignoring case.
 func definitionNamed(pkg lang.Package, name string) (string, bool) {
 	for other := range pkg.Defs {
 		if strings.EqualFold(other, name) {
@@ -232,11 +232,11 @@ type factLink struct {
 	pos  diag.Pos
 }
 
-// readFact records a fact's kind and fields in a graph, and returns its links
-// to add once every fact of the same set is known.
+// readFact records a fact's kind and fields in a graph, and returns its
+// links, to be added once every fact in the same set is known.
 func readFact(w lang.World, scope map[string]lang.Ref, path string, g *engine.Graph, id string, pos diag.Pos, m source.Map, ds *[]diag.Diagnostic) []factLink {
-	// The id is known even when the kind is not, so links to it report
-	// nothing more.
+	// Add the id even when the kind is unknown, so links to it raise no
+	// further problems.
 	engine.AddNode(g, id, pos)
 	kindName, ok := source.GetScalar(m, "kind", ds)
 	if !ok {

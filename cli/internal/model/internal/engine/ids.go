@@ -12,10 +12,10 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/world"
 )
 
-// idViolations reports each thing whose id is not the form of its kind
-// (KD23), after the derivatives run. A thing of several kinds answers to the
-// form of the narrowest kind that states one; two forms of kinds that do not
-// extend each other each apply.
+// idViolations reports each thing whose id does not follow its kind's id
+// form (KD23), once the derivatives have run. A thing of several kinds
+// follows the form of the narrowest kind that states one; if two kinds that
+// do not extend each other both state a form, both forms apply.
 func idViolations(w lang.World, g Graph) []Violation {
 	var out []Violation
 	for _, id := range g.Nodes {
@@ -36,9 +36,9 @@ func idViolations(w lang.World, g Graph) []Violation {
 	return out
 }
 
-// idOwners returns the kinds whose id form applies to a thing of these
-// kinds: for each kind, the nearest kind that states an id, without a kind
-// that a different owner extends.
+// idOwners returns the kinds whose id form applies to a thing that has these
+// kinds: for each kind, the nearest kind that states an id, leaving out any
+// such kind that another one of them extends.
 func idOwners(w lang.World, kinds []lang.QName) []lang.QName {
 	var owners []lang.QName
 	for _, k := range kinds {
@@ -53,9 +53,9 @@ func idOwners(w lang.World, kinds []lang.QName) []lang.QName {
 	})
 }
 
-// expectedID fills in a form for one thing. ok is false when a part has no
-// single value: a missing field or a link that is not there exactly one
-// time, which the field and count checks already report.
+// expectedID fills in a form for one thing. It returns false if a part has
+// no single value, because a field is missing or a link is not there exactly
+// once; the field and count checks already report those.
 func expectedID(w lang.World, g Graph, id string, owner lang.QName, form lang.IDForm) (string, bool) {
 	var b strings.Builder
 	for _, s := range form.Segments {

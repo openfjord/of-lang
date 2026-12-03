@@ -13,7 +13,8 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/world"
 )
 
-// use counts where a variable occurs outside its kind item.
+// use records where a variable is used outside its kind item: how many link
+// ends name it, and whether anything else uses it.
 type use struct {
 	pos   diag.Pos
 	ends  int
@@ -25,7 +26,7 @@ type stmt struct {
 	w     lang.World
 	st    lang.Statement
 	rules lang.Rules
-	// declared holds every variable of the statement, in any block.
+	// declared holds every variable in the statement, from any block.
 	declared map[string]*use
 	ds       []diag.Diagnostic
 }
@@ -77,7 +78,7 @@ func statement(w lang.World, st lang.Statement, expect []string) []diag.Diagnost
 	return c.ds
 }
 
-// lookup finds the kind of a variable in scope, and counts the use.
+// lookup finds the kind of a variable in scope and records the use.
 func (c *stmt) lookup(pos diag.Pos, v string, env map[string]lang.QName, rule string) (lang.QName, bool) {
 	kind, ok := env[v]
 	switch {
@@ -104,8 +105,8 @@ func (c *stmt) block(b lang.Block, outer map[string]lang.QName) map[string]lang.
 			c.add(ki.Pos, c.rules.OneKindItem, "%s already has a kind item", ki.Var)
 			continue
 		}
-		// A nested block with no link items counts or finds the things of
-		// its kinds, so its kind items are the use of their variables.
+		// A nested block with no link items finds or counts the things of
+		// its kinds, so its kind items count as uses of their variables.
 		c.declared[ki.Var] = &use{pos: ki.Pos, other: outer != nil && len(b.Links) == 0}
 		env[ki.Var] = ki.Kind
 	}
@@ -114,7 +115,7 @@ func (c *stmt) block(b lang.Block, outer map[string]lang.QName) map[string]lang.
 		want[0], want[1] = world.LinkEnds(c.w, li.Link, li.Inverted)
 		for i, e := range []lang.End{li.From, li.To} {
 			if e.ID != "" {
-				// The id of a fact; the tool finds it in the facts of the test.
+				// A fact's id; the tool looks it up among the test's facts.
 				continue
 			}
 			kind := e.Kind
@@ -187,9 +188,9 @@ func (c *stmt) condition(cond lang.Condition, env map[string]lang.QName) {
 	c.compared(cond, kind, schema, choices, env)
 }
 
-// allowed tells why a schema does not allow a value. A part that several
-// choices of a oneOf define allows each value that one of those choices
-// allows.
+// allowed returns the reasons a schema does not allow a value, or nothing if
+// it does. A part that several choices of a oneOf define allows any value
+// that one of those choices allows.
 func (c *stmt) allowed(schema lang.Schema, choices []lang.Schema, v lang.Value) []string {
 	if len(choices) < 2 {
 		return value.Validate(c.w, schema, v)
@@ -202,8 +203,8 @@ func (c *stmt) allowed(schema lang.Schema, choices []lang.Schema, v lang.Value) 
 	return []string{"no choice of oneOf allows it"}
 }
 
-// compared checks what a comparison compares with. choices holds each schema
-// that the part can have, when the condition names a part.
+// compared checks what a comparison compares against. When the condition
+// names a part, choices holds every schema the part can have.
 func (c *stmt) compared(cond lang.Condition, kind lang.QName, schema *lang.Schema, choices []lang.Schema, env map[string]lang.QName) {
 	than := cond.Than
 	literals := than.Values

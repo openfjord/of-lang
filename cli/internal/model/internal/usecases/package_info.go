@@ -58,8 +58,8 @@ func authorText(a lang.Author) string {
 	return s
 }
 
-// uses returns the names that the files of the root package import from
-// another package, in the order of the files.
+// uses returns the names that the root package's files (definitions,
+// examples and tests) import from another package, in file order.
 func uses(pr prepared, pkg string) ([]string, error) {
 	w := pr.loaded.World
 	root := w.Packages[w.Root]

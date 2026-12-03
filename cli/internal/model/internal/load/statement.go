@@ -14,15 +14,14 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/source"
 )
 
-// decoder reads the parts that constraints, derivatives and the patterns of
-// tests share, naming the rules of the one it reads.
+// decoder reads the parts that constraints, derivatives and test patterns
+// share, and cites the rules of whichever of the three it is reading.
 type decoder struct {
 	path  string
 	scope map[string]lang.Ref
 	rules lang.Rules
 	ds    *[]diag.Diagnostic
-	// ids is set for a pattern of a test, where a link end can be the id of
-	// a fact.
+	// ids is set for a test's pattern, where a link end can be a fact's id.
 	ids bool
 }
 
@@ -106,7 +105,7 @@ func statement(q lang.QName, t lang.RuleType, path string, m source.Map, scope m
 			}
 		}
 	default:
-		// The caller reads the are of a pattern.
+		// The caller reads the pattern's are key.
 	}
 	return st
 }
@@ -191,8 +190,9 @@ func (d decoder) kindItem(m source.Map) (lang.KindItem, bool) {
 	as, okAs := source.GetScalar(km, "as", d.ds)
 	unnamed := !has(km, "as")
 	if unnamed {
-		// No variable: the block only finds or counts the things of the
-		// kind. The name cannot clash, because a variable has no _.
+		// No variable: the block only finds or counts the kind's things.
+		// The generated name cannot clash with a variable, because a
+		// variable has no _.
 		as, okAs = fmt.Sprintf("$_%d_%d", km.Pos.Line, km.Pos.Column), true
 	}
 	if !okAs {
@@ -252,7 +252,8 @@ func (d decoder) end(m source.Map, key string) (lang.End, bool) {
 		return lang.End{Pos: pos, Var: s}, true
 	}
 	if _, named := d.scope[s]; !named && d.ids {
-		// Not a name of the file, so the id of a fact of the test.
+		// Not a name in the file's scope, so it is the id of one of the
+		// test's facts.
 		return lang.End{Pos: pos, ID: s}, true
 	}
 	ref, ok := Resolve(d.scope, s, lang.SortKind, pos, d.rules.Ends, d.ds)
@@ -363,8 +364,8 @@ func (d decoder) condition(n *yaml.Node) (lang.Condition, bool) {
 			if c.Field == "" {
 				d.diag(m.Pos, d.rules.Conds, "%s needs field:", t)
 			}
-			// The word takes only true: is set: false would read as is not
-			// set, so the tool does not let it stand for is set.
+			// The word takes only true. is set: false would read as is not
+			// set, so the tool does not accept it as a way to write is set.
 			if vn.Kind != yaml.ScalarNode || vn.Value != "true" {
 				d.diag(source.PosOf(d.path, vn), d.rules.Conds, "%s takes only true, as in %s: true", t, t)
 				return c, false

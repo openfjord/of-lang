@@ -49,8 +49,8 @@ func decodeDefinition(files source.Files, w *lang.World, pkg lang.Package, path 
 	return ds
 }
 
-// decodeDoc reads a Doc: the path of a Markdown file in the docs/ folder of
-// its package, relative to the file of the Doc.
+// decodeDoc reads a Doc: the path of a Markdown file in its package's docs/
+// folder, relative to the file that defines the Doc.
 func decodeDoc(files source.Files, q lang.QName, pkg lang.Package, path string, m source.Map, ds *[]diag.Diagnostic) lang.Doc {
 	allow(m, []string{"is", "path"}, "FL2", ds)
 	d := lang.Doc{Q: q, Pos: m.Pos}
@@ -131,7 +131,8 @@ func decodeKind(q lang.QName, path string, m source.Map, scope map[string]lang.R
 	return k
 }
 
-// decodeDocs reads the docs of a kind or an action: Docs of its own package.
+// decodeDocs reads a kind's or an action's docs, which must be Docs of its
+// own package.
 func decodeDocs(path string, m source.Map, q lang.QName, what, rule string, scope map[string]lang.Ref, ds *[]diag.Diagnostic) []lang.QName {
 	n, ok := source.Get(m, "docs")
 	if !ok {
@@ -152,8 +153,8 @@ func decodeDocs(path string, m source.Map, q lang.QName, what, rule string, scop
 	return out
 }
 
-// parseIDForm splits the id of a kind into fixed text and parts in braces
-// (KD20). The checker tells whether each part names a field or a link.
+// parseIDForm splits a kind's id into fixed text and parts in braces (KD20).
+// The checker decides whether each part names a field or a link.
 func parseIDForm(pos diag.Pos, text string, ds *[]diag.Diagnostic) lang.IDForm {
 	form := lang.IDForm{Pos: pos, Text: text}
 	rest := text
@@ -189,9 +190,9 @@ func parseIDForm(pos diag.Pos, text string, ds *[]diag.Diagnostic) lang.IDForm {
 	return form
 }
 
-// decodeAction reads an action: what it acts on, what it takes and who can
-// do it. Whether each kind in by is an identity, and whether each name in
-// takes fits the kind, the checker tells.
+// decodeAction reads an action: what it acts on, what it takes, and who can
+// perform it. The checker decides whether each kind in by is an identity and
+// whether each name in takes fits the kind.
 func decodeAction(q lang.QName, path string, m source.Map, scope map[string]lang.Ref, ds *[]diag.Diagnostic) lang.Action {
 	allow(m, []string{"is", "definition", "actsOn", "takes", "by", "examples", "notExamples", "tags", "docs"}, "FL2", ds)
 	a := lang.Action{Q: q, Pos: m.Pos}
@@ -290,12 +291,12 @@ func decodeValueType(q lang.QName, path string, m source.Map, scope map[string]l
 	return vt
 }
 
-// decodeTags reads a definition's tags. Whether the manifest declares them is
-// a check of its own.
+// countPattern matches a link count: exactly N, at least N, at most N, or
+// none, where N is 1 or more.
 var countPattern = regexp.MustCompile(`^(?:(exactly|at least|at most) ([1-9][0-9]*)|none)$`)
 
-// decodeLinkCounts reads the links of a kind: for each link or inverse name,
-// how many of it each thing of the kind has.
+// decodeLinkCounts reads a kind's links: for each link or inverse name, how
+// many of that link each thing of the kind has.
 func decodeLinkCounts(path string, n *yaml.Node, scope map[string]lang.Ref, ds *[]diag.Diagnostic) []lang.LinkCount {
 	m, ok := source.AsMap(path, n, ds)
 	if !ok {
@@ -326,6 +327,8 @@ func decodeLinkCounts(path string, n *yaml.Node, scope map[string]lang.Ref, ds *
 	return out
 }
 
+// decodeTags reads a definition's tags. Whether the manifest declares them is
+// checked separately.
 func decodeTags(path string, m source.Map, ds *[]diag.Diagnostic) []lang.Tag {
 	n, ok := source.Get(m, "tags")
 	if !ok {
@@ -452,8 +455,8 @@ func decodeSchema(path string, m source.Map, scope map[string]lang.Ref, extra []
 	return s
 }
 
-// decodeChoices reads the choices of a oneOf: each a schema without optional
-// or default.
+// decodeChoices reads a oneOf's choices, each a schema without optional or
+// default.
 func decodeChoices(path string, n *yaml.Node, scope map[string]lang.Ref, ds *[]diag.Diagnostic) []lang.Schema {
 	items, ok := sequence(path, n, ds)
 	if !ok {

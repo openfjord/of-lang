@@ -37,7 +37,7 @@ func Format(d Diagnostic) string {
 }
 
 // FormatPos renders a place as file:line:column, or as the file alone when
-// the line is not known. A message that points at a second place uses it.
+// the line is not known. Messages that point at a second place use it.
 func FormatPos(p Pos) string {
 	if p.Line == 0 {
 		return p.File

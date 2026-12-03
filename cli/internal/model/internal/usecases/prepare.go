@@ -22,8 +22,8 @@ type prepared struct {
 	strata [][]lang.QName
 }
 
-// loadPackage reads the package of a use case and every package it depends
-// on, as one version of a pending change.
+// loadPackage reads the use case's package and every package it depends on,
+// in one version: with or without the pending change.
 func loadPackage(ctx context.Context, deps definitions.Dependencies, v source.Version) (load.Loaded, []diag.Diagnostic, error) {
 	pkg, err := deps.ReadPackage(ctx)
 	if err != nil {
@@ -35,8 +35,8 @@ func loadPackage(ctx context.Context, deps definitions.Dependencies, v source.Ve
 	})
 }
 
-// prepare loads and checks the package, as the version with its pending
-// change. Diagnostics mean it cannot be run.
+// prepare loads and checks the package, with its pending change applied.
+// Diagnostics mean the package cannot be run.
 func prepare(ctx context.Context, deps definitions.Dependencies) (prepared, []diag.Diagnostic, error) {
 	l, ds, err := loadPackage(ctx, deps, source.WithChange)
 	if err != nil || len(ds) > 0 {
@@ -49,9 +49,9 @@ func prepare(ctx context.Context, deps definitions.Dependencies) (prepared, []di
 	return prepared{loaded: l, strata: strata}, diag.Sorted(ds), nil
 }
 
-// checkVersion loads and checks one version of the package: its
-// definitions, and each file of facts in its examples/. It does not run the
-// rules over the facts; RunFacts does.
+// checkVersion loads and checks one version of the package: its definitions
+// and each file of facts in its examples/ folder. It does not run the rules
+// over the facts; RunFacts does that.
 func checkVersion(ctx context.Context, deps definitions.Dependencies, v source.Version) (load.Loaded, []diag.Diagnostic, error) {
 	l, ds, err := loadPackage(ctx, deps, v)
 	if err != nil || len(ds) > 0 {
@@ -68,9 +68,9 @@ func checkVersion(ctx context.Context, deps definitions.Dependencies, v source.V
 	return l, diag.Sorted(ds), nil
 }
 
-// runRulesOver prepares the package and runs the rules over one file of facts.
-// An import that the file does not use (FL20) does not keep the rules from
-// running: it is among the problems of the result.
+// runRulesOver prepares the package and runs the rules over one file of
+// facts. An unused import in the file (FL20) does not stop the rules from
+// running; it is reported among the result's problems.
 func runRulesOver(ctx context.Context, deps definitions.Dependencies, c source.Content) (prepared, facts.File, engine.Result, []diag.Diagnostic, error) {
 	p, ds, err := prepare(ctx, deps)
 	if err != nil || len(ds) > 0 {

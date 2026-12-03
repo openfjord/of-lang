@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package world answers questions about loaded definitions that several
-// stages ask: which kinds a kind is, which fields it has, which links a link
-// sits under, and how a field's schema reads.
+// stages need answered: which kinds a kind is, which fields it has, which
+// links a link sits under, and what a field's schema resolves to.
 package world
 
 import (
@@ -64,25 +64,26 @@ func Supers(w lang.World, k lang.QName) []lang.QName {
 	return out
 }
 
-// IsA says whether a thing of kind k is also a thing of kind want: through
-// extends, or through a union that lists it.
+// IsA reports whether a thing of kind k is also a thing of kind want, either
+// through extends or through a union that lists it.
 func IsA(w lang.World, k, want lang.QName) bool {
 	return slices.Contains(Supers(w, k), want)
 }
 
-// Compatible says whether two kinds can name the same thing: one is the
-// other, or extends it.
+// Compatible reports whether two kinds can name the same thing, that is,
+// whether a thing of either kind is also a thing of the other, as IsA
+// decides it.
 func Compatible(w lang.World, a, b lang.QName) bool {
 	return IsA(w, a, b) || IsA(w, b, a)
 }
 
-// IsUnion says whether a kind is a union.
+// IsUnion reports whether a kind is a union.
 func IsUnion(w lang.World, k lang.QName) bool {
 	return len(w.Kinds[k].OneOf) > 0
 }
 
-// Fields returns a kind's fields with those it inherits, the furthest
-// ancestor's first.
+// Fields returns a kind's fields, including those it inherits, starting with
+// the furthest ancestor's.
 func Fields(w lang.World, k lang.QName) []lang.Field {
 	anc := Ancestors(w, k)
 	var out []lang.Field
@@ -117,8 +118,8 @@ func SuperLinks(w lang.World, l lang.QName) []lang.QName {
 	return out
 }
 
-// LinkEnds returns the kinds a link item joins, read in the direction its name
-// goes: an inverse name swaps them.
+// LinkEnds returns the kinds a link item joins, in the direction its name
+// reads: an inverse name swaps them.
 func LinkEnds(w lang.World, l lang.QName, inverted bool) (from, to lang.QName) {
 	link := w.Links[l]
 	if inverted {
@@ -176,17 +177,17 @@ func Resolved(w lang.World, s lang.Schema) lang.Schema {
 	return out
 }
 
-// Type is a field's type in the sense of VT5: a value type, or a built-in
-// type for a field that names none. Two fields compare only when their types
-// are equal.
+// Type is a field's type in the sense of rule VT5: a value type, or a
+// built-in type for a field that names none. Two fields can be compared only
+// when their types are equal.
 type Type struct {
 	ValueType lang.QName
 	Builtin   string
 }
 
-// TypeOf returns the type of a schema. A schema with only enum or const takes
-// the type of its values; integer and number compare with each other. ok is
-// false when nothing says the type.
+// TypeOf returns a schema's type. A schema with only enum or const takes the
+// type of its values; integer and number count as one type, so they can be
+// compared. ok is false when the schema does not determine a type.
 func TypeOf(s lang.Schema) (Type, bool) {
 	if s.HasRef {
 		return Type{ValueType: s.Ref}, true
@@ -220,9 +221,9 @@ func TypeText(t Type) string {
 }
 
 // Part finds the schema of a part of an object field, following a path of
-// part names from the outer part to the inner one. For a oneOf, a part that
-// one or more choices define counts. The schema it returns keeps the value
-// type it names, so its type can be compared.
+// part names from the outer part to the inner one. In a oneOf, a part that
+// any choice defines counts, and the first one found is used. The returned
+// schema keeps the value type it names, so its type can still be compared.
 func Part(w lang.World, s lang.Schema, path []string) (lang.Schema, bool) {
 	cur := s
 	for _, name := range path {
@@ -243,9 +244,9 @@ func partOf(w lang.World, s lang.Schema, name string) (lang.Schema, bool) {
 	return all[0], true
 }
 
-// Parts finds each schema that a part of an object field can have, following
-// a path of part names like Part. A part that several choices of a oneOf
-// define has one schema for each of those choices.
+// Parts returns every schema a part of an object field can have, following a
+// path of part names as Part does. A part that several choices of a oneOf
+// define has one schema per choice.
 func Parts(w lang.World, s lang.Schema, path []string) []lang.Schema {
 	cur := []lang.Schema{s}
 	for _, name := range path {
@@ -298,8 +299,8 @@ func hasAt(s string, i int, sub string) bool {
 	return len(s)-i >= len(sub) && s[i:i+len(sub)] == sub
 }
 
-// IDLink finds the link of an id part: a count of exactly 1 that the kind,
-// or a kind that it extends, states under that name.
+// IDLink finds the link an id part names: a count of exactly 1 stated under
+// that name by the kind or by a kind it extends.
 func IDLink(w lang.World, k lang.QName, name string) (lang.LinkCount, bool) {
 	for _, a := range Ancestors(w, k) {
 		for _, c := range w.Kinds[a].Links {
@@ -311,8 +312,8 @@ func IDLink(w lang.World, k lang.QName, name string) (lang.LinkCount, bool) {
 	return lang.LinkCount{}, false
 }
 
-// IDOf returns the form of the ids of a kind's things: its own, or that of
-// the nearest kind that it extends with one (KD22).
+// IDOf returns the id form of a kind's things: the kind's own, or else that
+// of the nearest kind it extends that states one (KD22).
 func IDOf(w lang.World, k lang.QName) (lang.IDForm, lang.QName, bool) {
 	for _, a := range Ancestors(w, k) {
 		if f := w.Kinds[a].ID; f != nil {

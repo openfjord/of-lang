@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package engine runs a package's derivatives over facts until nothing new
-// appears, then checks its constraints and what the kinds require. Every fact
-// it adds keeps the reason it was added, so any result can be explained.
+// appears, then checks the package's constraints and what its kinds require.
+// Every fact the engine adds keeps the reason it was added, so any result can
+// be explained.
 package engine
 
 import (
@@ -12,8 +13,8 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/lang"
 )
 
-// Edge is one link between two things, always stored in the link's declared
-// direction; an inverse name only reads it the other way.
+// Edge is one link between two things. It is always stored in the link's
+// declared direction; an inverse name only reads it the other way.
 type Edge struct {
 	From string     `json:"from"`
 	Link lang.QName `json:"link"`
@@ -30,8 +31,8 @@ const (
 	FactField FactType = "field"
 )
 
-// Fact is one statement about things: a link between two, a kind one has, or
-// the value of one of its fields.
+// Fact is one statement about things: a link between two things, a kind a
+// thing has, or the value of one of a thing's fields.
 type Fact struct {
 	Type  FactType
 	Edge  Edge
@@ -53,20 +54,20 @@ const (
 	ReasonChains     ReasonType = "chains"
 )
 
-// Stated says whether a reason is a file's own: written in it, or the
-// default of a field it left out.
+// Stated reports whether a reason comes from the file itself: the fact is
+// written in it, or it is the default of a field the file leaves out.
 func Stated(r Reason) bool {
 	return stated(r)
 }
 
-// Binding is the thing a variable stood for when a derivative matched.
+// Binding is the thing a variable stood for in a row that matched.
 type Binding struct {
 	Var string `json:"var"`
 	ID  string `json:"id"`
 }
 
-// Reason records why a fact holds: written in a file, or added by a
-// derivative or by what a link declares.
+// Reason records why a fact holds: it is written in a file, it is a field's
+// default, or a derivative or a link's declaration added it.
 type Reason struct {
 	Type       ReasonType
 	Pos        diag.Pos
@@ -89,93 +90,95 @@ type Graph struct {
 	Order   []Fact
 }
 
-// NewGraph makes an empty graph.
+// NewGraph returns an empty graph.
 func NewGraph() Graph {
 	return newGraph()
 }
 
-// Key identifies a fact, so facts can be looked up and compared across runs.
+// Key returns a string that identifies a fact, so facts can be looked up and
+// compared across runs.
 func Key(f Fact) string {
 	return key(f)
 }
 
-// AddNode records a thing, once.
+// AddNode records a thing. Recording the same thing again does nothing.
 func AddNode(g *Graph, id string, pos diag.Pos) {
 	addNode(g, id, pos)
 }
 
-// HasNode says whether a thing is known.
+// HasNode reports whether the graph has recorded a thing.
 func HasNode(g Graph, id string) bool {
 	return hasNode(g, id)
 }
 
-// Add records a fact with its reason. It returns false when the fact already
-// held, keeping the first reason.
+// Add records a fact with its reason. If the fact already holds, Add keeps
+// the first reason and returns false.
 func Add(g *Graph, f Fact, r Reason) bool {
 	return add(g, f, r)
 }
 
-// SetDefault replaces a field value that only a default gave, so a
-// derivative can set the field. It returns false when the value has another
-// reason.
+// SetDefault replaces a field value that came from a default, so that a
+// derivative can set the field. It returns false if the field has no value
+// or its value has another reason.
 func SetDefault(g *Graph, f Fact, r Reason) bool {
 	return setDefault(g, f, r)
 }
 
-// Has says whether a fact holds. A field fact holds when the field has that
+// Has reports whether a fact holds. A field fact holds if the field has that
 // value.
 func Has(g Graph, f Fact) bool {
 	return has(g, f)
 }
 
-// LinkFact makes a link fact.
+// LinkFact returns a link fact.
 func LinkFact(from string, link lang.QName, to string) Fact {
 	return linkFact(from, link, to)
 }
 
-// KindFact makes a kind fact.
+// KindFact returns a kind fact.
 func KindFact(node string, kind lang.QName) Fact {
 	return kindFact(node, kind)
 }
 
-// FieldFact makes a field fact.
+// FieldFact returns a field fact.
 func FieldFact(node string, field string, v lang.Value) Fact {
 	return fieldFact(node, field, v)
 }
 
-// IDSuffix ends the name of the rule that a kind's id form gives: the
-// kind's name, then ".id". No link has the name id, because a link name has
-// two words or more, so it never collides with a count.
+// IDSuffix ends the name of the rule that a kind's id form creates: the
+// kind's name followed by ".id". A link name has two or more words, so no
+// link is named id, and the rule's name never collides with a count's.
 const IDSuffix = ".id"
 
-// Match is one row of a match: what each variable stands for, and the facts
-// that made it fit.
+// Match is one row of a match: the thing each variable stands for, and the
+// facts that make the row fit.
 type Match struct {
 	Env      map[string]string
 	Premises []Fact
 }
 
 // Find returns every row of a block: each combination of things for which
-// its items hold, then its filter. start holds what an enclosing block
-// already bound. Rows that give the same things to the same variables are one
-// row; withAnonymous counts the ends with a kind alone as variables too, as a
-// nested block does.
+// the block's items hold and then its filter holds. start holds the
+// variables an enclosing block has already bound. Rows that bind the same
+// variables to the same things count as one row. With withAnonymous, ends
+// that give only a kind count as variables too, as they do in a nested block.
 func Find(w lang.World, g Graph, b lang.Block, start map[string]string, withAnonymous bool) []Match {
 	return find(w, g, b, start, withAnonymous)
 }
 
-// BlockVars lists the variables of a block's own kind items.
+// BlockVars returns the variables of a block's own kind items.
 func BlockVars(b lang.Block) []string {
 	return blockVars(b)
 }
 
-// MessageVar finds the variables a message quotes: {$var}, or {$var: field}.
+// MessageVar matches the variables a message quotes: {$var} or
+// {$var: field}.
 var MessageVar = regexp.MustCompile(`\{(\$[a-z][A-Za-z0-9]*)(?:\s*:\s*([^}\s]+)\s*)?\}`)
 
 // Violation is one row that breaks a constraint.
 type Violation struct {
 	// Constraint names the constraint. For a count that a kind states, it is
-	// the kind's package with the name Kind.link, and Count is set.
+	// named Kind.link in the kind's package, and Count is set.
 	Constraint lang.QName
 	Count      *CountRef
 	Pos        diag.Pos
@@ -195,51 +198,53 @@ type CountRef struct {
 type Result struct {
 	Graph      Graph
 	Violations []Violation
-	// Problems are facts that break what the kinds declare: the kinds a link
-	// joins, the fields a kind requires or does not list, a union, and a
+	// Problems report facts that break what the kinds declare: a link whose
+	// ends lack the kinds it joins, a field a kind requires that is missing
+	// or one no kind lists, a thing that has two kinds of one union, and a
 	// field that derivatives give two values.
 	Problems []diag.Diagnostic
 }
 
-// Run adds what links imply and what the derivatives derive, stratum by
-// stratum, until nothing new appears; then it checks the constraints and
-// what the kinds require.
+// Run adds the facts that links imply and that the derivatives derive,
+// stratum by stratum, until nothing new appears. Then it checks the
+// constraints and what the kinds require.
 func Run(w lang.World, strata [][]lang.QName, g Graph) Result {
 	return run(w, strata, g)
 }
 
-// AddDefaults gives a thing the default of each field of a kind that it has
-// no value for.
+// AddDefaults gives a thing the default of each of a kind's fields that the
+// thing has no value for. It reports whether it added any.
 func AddDefaults(w lang.World, g *Graph, id string, kind lang.QName, r Reason) bool {
 	return addDefaults(w, g, id, kind, r)
 }
 
-// Rows returns what a pattern of a test binds to its variables: each match
-// of its match and filter, except those that its unless holds for.
+// Rows returns the rows of a test's pattern: each row its match block and
+// filter give, except the rows its unless conditions hold for.
 func Rows(w lang.World, g Graph, st lang.Statement) []map[string]string {
 	return rows(w, g, st)
 }
 
-// Render fills a message's {$var} and {$var: field} with what the row gives:
-// the id of the thing, or the value of the field, or "not set".
+// Render fills in a message's {$var} and {$var: field} from the row: the
+// thing's id, the field's value, or "not set" if the field has no value.
 func Render(g Graph, msg string, env map[string]string) string {
 	return render(g, msg, env)
 }
 
-// Sentence renders a fact in plain words, using links' reads sentences.
+// Sentence returns a fact in plain words, using the link's reads sentence
+// for a link fact.
 func Sentence(w lang.World, f Fact) string {
 	return sentence(w, f)
 }
 
-// BindingsText renders bindings as $var = id pairs.
+// BindingsText returns bindings as text, in $var = id pairs.
 func BindingsText(bs []Binding) string {
 	return bindingsText(bs)
 }
 
-// Stratify orders derivatives so that one that uses none, count or is not
-// set on what others add runs only after them. Derivatives that depend on
-// each other in a circle through those words can never settle, and are
-// reported.
+// Stratify orders the derivatives so that a derivative that applies none,
+// count or is not set to what other derivatives add runs only after them.
+// Derivatives that depend on one another in a cycle through those words can
+// never settle, and are reported.
 func Stratify(w lang.World) ([][]lang.QName, []diag.Diagnostic) {
 	return stratify(w)
 }

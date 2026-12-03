@@ -48,8 +48,9 @@ func run(w lang.World, strata [][]lang.QName, g Graph) Result {
 	return res
 }
 
-// builtins adds what under and chains imply, and the defaults of fields
-// that a derived kind brings, until nothing new appears.
+// builtins adds the facts that under and chains imply, and the field
+// defaults that each kind brings, until nothing new appears. It reports
+// whether it added anything.
 func builtins(w lang.World, g *Graph) bool {
 	grew := false
 	for {
@@ -116,7 +117,7 @@ func applyDerivative(w lang.World, g *Graph, st lang.Statement) (bool, []diag.Di
 				if cur, set := g.Fields[f.Node][f.Field]; set {
 					switch {
 					case value.Equal(cur, f.Value):
-						// The derivative agrees with the value the field has.
+						// The derivative agrees with the field's value.
 					case SetDefault(g, f, reason):
 						added = true
 					default:
@@ -187,9 +188,9 @@ func violations(w lang.World, g Graph, st lang.Statement) []Violation {
 	return out
 }
 
-// countViolations reports each thing that has more or fewer of a link than a
-// count of one of its kinds allows (KD17). It counts the different things at
-// the other end of the link, stated and derived together.
+// countViolations reports each thing that has more or fewer of a link than
+// a count on one of its kinds allows (KD17). It counts the distinct things
+// at the link's other end, stated and derived together.
 func countViolations(w lang.World, g Graph) []Violation {
 	var out []Violation
 	for _, id := range g.Nodes {
@@ -238,7 +239,7 @@ func countViolations(w lang.World, g Graph) []Violation {
 	return out
 }
 
-// article puts a or an before a kind's name.
+// article puts "a" or "an" before a kind's name.
 func article(name string) string {
 	if name != "" && strings.ContainsRune("AEIOU", rune(name[0])) {
 		return "an " + name
@@ -264,7 +265,7 @@ func render(g Graph, msg string, env map[string]string) string {
 	})
 }
 
-// linkProblems reports links whose ends are not things of the kinds the link
+// linkProblems reports each link whose ends do not have the kinds the link
 // joins.
 func linkProblems(w lang.World, g Graph) []diag.Diagnostic {
 	var out []diag.Diagnostic
@@ -286,9 +287,9 @@ func linkProblems(w lang.World, g Graph) []diag.Diagnostic {
 	return out
 }
 
-// fieldProblems reports, for each thing, a field that one of its kinds
-// requires and it has no value for, and a value of a field that none of its
-// kinds lists.
+// fieldProblems reports, for each thing, every field that one of its kinds
+// requires and the thing has no value for, and every field the thing has
+// that none of its kinds lists.
 func fieldProblems(w lang.World, g Graph) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	for _, id := range g.Nodes {
@@ -313,7 +314,8 @@ func fieldProblems(w lang.World, g Graph) []diag.Diagnostic {
 	return out
 }
 
-// unionProblems reports a thing that is two kinds that one union lists.
+// unionProblems reports each thing that has more than one of the kinds a
+// union lists.
 func unionProblems(w lang.World, g Graph) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	for _, u := range world.Unions(w) {

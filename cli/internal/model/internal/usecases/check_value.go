@@ -40,8 +40,8 @@ func checkValue(ctx context.Context, deps definitions.Dependencies, p definition
 	return c, nil, nil
 }
 
-// parseValue reads a value as the user wrote it. For a value type of
-// strings, the text is the string, even when YAML reads it as a number.
+// parseValue reads a value as the user wrote it. For a string value type,
+// the text is taken as the string even when YAML would read it as a number.
 func parseValue(s lang.Schema, text string) (lang.Value, error) {
 	if t, ok := world.TypeOf(s); ok && t.Builtin == "string" {
 		return value.Text(text), nil
@@ -58,7 +58,7 @@ func parseValue(s lang.Schema, text string) (lang.Value, error) {
 	return v, nil
 }
 
-// mustText tells, for each keyword of a schema that a value breaks, what the
+// mustText returns, for each schema keyword that a value breaks, what the
 // value must be.
 func mustText(w lang.World, s lang.Schema, v lang.Value) []string {
 	breaks := func(one lang.Schema) bool { return len(value.Validate(w, one, v)) > 0 }
@@ -95,7 +95,7 @@ func mustText(w lang.World, s lang.Schema, v lang.Value) []string {
 		out = append(out, "it must be at most "+s.Maximum.RatString())
 	}
 	if len(out) == 0 {
-		// Items, parts and oneOf: what Validate says.
+		// For items, parts and oneOf, use what Validate reports.
 		out = value.Validate(w, s, v)
 	}
 	return out

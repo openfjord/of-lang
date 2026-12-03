@@ -45,8 +45,8 @@ func showThing(ctx context.Context, deps definitions.Dependencies, p definitions
 	return t, nil, nil
 }
 
-// inverseSentence reads a link from the side of the thing at its end: with
-// the inverse name when the link has one, or else its reads sentence.
+// inverseSentence reads a link from the side of the thing it points to: by
+// the link's inverse name if it has one, or else by its reads sentence.
 func inverseSentence(w lang.World, f engine.Fact) string {
 	link := w.Links[f.Edge.Link]
 	if link.Inverse == "" {

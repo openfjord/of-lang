@@ -17,7 +17,7 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/lang"
 )
 
-// Text makes a string value, which is how a thing's id is compared.
+// Text makes a string value. A thing's id is compared as one.
 func Text(s string) lang.Value {
 	return lang.Value{Kind: lang.ValueString, Text: s}
 }
@@ -94,8 +94,8 @@ func isNumber(v lang.Value) bool {
 	return v.Kind == lang.ValueInteger || v.Kind == lang.ValueNumber
 }
 
-// Equal says whether two values are the same. Integers and numbers compare by
-// their value.
+// Equal reports whether two values are the same. Integers and numbers
+// compare by value.
 func Equal(a, b lang.Value) bool {
 	if isNumber(a) && isNumber(b) {
 		return a.Num.Cmp(b.Num) == 0
@@ -126,14 +126,15 @@ func Equal(a, b lang.Value) bool {
 	}
 }
 
-// SameType says whether two values have the same type, so that a comparison
-// between them can hold. Integers and numbers are one type.
+// SameType reports whether two values have the same type, which a comparison
+// between them needs in order to hold. Integers and numbers count as one
+// type.
 func SameType(a, b lang.Value) bool {
 	return isNumber(a) && isNumber(b) || a.Kind == b.Kind
 }
 
-// Compare orders two numbers, or two strings, which is how dates in ISO form
-// compare too. ok is false for values with no order.
+// Compare orders two numbers or two strings; dates in ISO form order
+// correctly as strings. ok is false for values that have no order.
 func Compare(a, b lang.Value) (int, bool) {
 	switch {
 	case isNumber(a) && isNumber(b):

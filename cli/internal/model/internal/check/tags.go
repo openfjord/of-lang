@@ -9,7 +9,7 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/lang"
 )
 
-// tagged is a definition of the root package with its tags and the
+// tagged is a definition in the root package, with its tags and the
 // definitions it refers to.
 type tagged struct {
 	name string
@@ -91,8 +91,8 @@ func checkTags(w lang.World) []diag.Diagnostic {
 				continue
 			}
 			for _, r := range uniq(d.refs) {
-				// What the language gives is in every export, so it
-				// needs no tag.
+				// The language's built-in definitions belong to every
+				// export, so they need no tag.
 				if r.Pkg == lang.BuiltinPkg || r == (lang.QName{}) {
 					continue
 				}
@@ -115,7 +115,8 @@ func uniq(qs []lang.QName) []lang.QName {
 	return out
 }
 
-// tagsOf returns the tags of any definition.
+// tagsOf returns the tags of a kind, a link, a value type or a rule. Other
+// definitions have none here.
 func tagsOf(w lang.World, q lang.QName) []lang.Tag {
 	if k, ok := w.Kinds[q]; ok {
 		return k.Tags

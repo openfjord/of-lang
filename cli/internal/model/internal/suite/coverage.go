@@ -42,16 +42,17 @@ func coverage(w lang.World, outcomes []Outcome) []RuleCoverage {
 	return out
 }
 
-// looksAt says whether the match of a constraint, without its filter and
-// unless, finds something in a set of facts: the constraint looks at them.
+// looksAt reports whether a constraint's match, without its filter and
+// unless, finds anything in a set of facts, which means the constraint looks
+// at those facts.
 func looksAt(w lang.World, g engine.Graph, st lang.Statement) bool {
 	b := st.Match
 	b.Filter = nil
 	return len(engine.Find(w, g, b, nil, false)) > 0
 }
 
-// derives says whether a derivative can derive a fact: one of its derive
-// items adds that link, that kind or that field.
+// derives reports whether a derivative can derive a fact: one of its derive
+// items adds that link, kind or field.
 func derives(st lang.Statement, f engine.Fact) bool {
 	return slices.ContainsFunc(st.Derive, func(d lang.Derivation) bool {
 		switch {
@@ -67,9 +68,9 @@ func derives(st lang.Statement, f engine.Fact) bool {
 	})
 }
 
-// patternUses says whether a pattern under matches uses something that a
-// derivative can derive: in its match, its filter or its unless, a link, a
-// kind or a field that one of the derive items adds.
+// patternUses reports whether a pattern under matches uses something a
+// derivative can derive: a link, kind or field that one of the derivative's
+// derive items adds, appearing in the pattern's match, filter or unless.
 func patternUses(st lang.Statement, p lang.Statement) bool {
 	return blockUses(st, p.Match) || condsUse(st, p.Unless)
 }

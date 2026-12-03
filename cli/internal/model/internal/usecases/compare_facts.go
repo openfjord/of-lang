@@ -20,8 +20,8 @@ func compareFacts(ctx context.Context, deps definitions.Dependencies, p definiti
 	if err != nil {
 		return definitions.Comparison{}, nil, err
 	}
-	// A comparison shows no problems next to the changes, so an unused
-	// import in either file stops it, as any other problem does.
+	// A comparison does not show problems alongside the changes, so an
+	// unused import in either file stops it, like any other problem.
 	if len(ds) == 0 {
 		ds = fa.Unused
 	}
@@ -41,16 +41,17 @@ func compareFacts(ctx context.Context, deps definitions.Dependencies, p definiti
 	}, nil, nil
 }
 
-// factChange tells which stated facts, or which derived facts, b adds and
-// removes against a.
+// factChange reports which stated facts, or which derived facts, b adds and
+// removes compared with a.
 func factChange(w lang.World, a, b engine.Result, stated bool) definitions.Change {
 	pick := func(res engine.Result) map[string]string {
 		out := map[string]string{}
 		for _, f := range res.Graph.Order {
 			k := engine.Key(f)
 			if engine.Stated(res.Graph.Reasons[k]) == stated {
-				// A field's key names the field, not its value; a changed
-				// value is a removal and an addition.
+				// A field fact's key names the field but not its value, so
+				// the value is added: a changed value then counts as one
+				// removal and one addition.
 				out[k+"\x00"+value.Format(f.Value)] = engine.Sentence(w, f)
 			}
 		}
@@ -59,7 +60,8 @@ func factChange(w lang.World, a, b engine.Result, stated bool) definitions.Chang
 	return changeOf(pick(a), pick(b))
 }
 
-// rejectedChange tells which rejections b adds and removes against a.
+// rejectedChange reports which rejections b adds and removes compared with
+// a.
 func rejectedChange(a, b engine.Result) definitions.Change {
 	vs := func(res engine.Result) map[string]string {
 		out := map[string]string{}
@@ -71,8 +73,8 @@ func rejectedChange(a, b engine.Result) definitions.Change {
 	return changeOf(vs(a), vs(b))
 }
 
-// changeOf tells the texts whose keys only after has, and those only before
-// has, each sorted.
+// changeOf returns the texts whose keys appear only in after, as added, and
+// those whose keys appear only in before, as removed, each list sorted.
 func changeOf(before, after map[string]string) definitions.Change {
 	c := definitions.Change{Added: []string{}, Removed: []string{}}
 	for k, s := range after {

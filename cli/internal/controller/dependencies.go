@@ -21,10 +21,10 @@ func resolve(wd, path string) string {
 	return filepath.Join(wd, path)
 }
 
-// localPackage binds the ports of the model to the package in a folder: the
-// command line works in local package mode. Dependencies are looked for in
-// searchDirs, or else in the folder that holds the package. Every folder is
-// absolute.
+// localPackage binds the model's dependencies to the package in a folder: the
+// command line works in local package mode. The packages it depends on are
+// looked for in searchDirs, or else in the folder that holds it. Every folder
+// is absolute.
 func localPackage(dir string, searchDirs []string) model.Dependencies {
 	dirs := searchDirs
 	if len(dirs) == 0 {
@@ -47,13 +47,13 @@ func localPackage(dir string, searchDirs []string) model.Dependencies {
 	}
 }
 
-// packageHere binds the ports of the model to the package of the working
+// packageHere binds the model's dependencies to the package of the working
 // folder: the nearest folder with a manifest, from there up.
 func packageHere(e env) (model.Dependencies, error) {
 	return packageAround(e, e.wd)
 }
 
-// packageAt binds the ports of the model to the package in a folder, or,
+// packageAt binds the model's dependencies to the package in a folder, or,
 // with no folder, to the package of the working folder.
 func packageAt(e env, dir string) (model.Dependencies, error) {
 	if dir == "" {
@@ -62,7 +62,7 @@ func packageAt(e env, dir string) (model.Dependencies, error) {
 	return localPackage(resolve(e.wd, dir), e.searchDirs), nil
 }
 
-// packageAround binds the ports of the model to the nearest package from a
+// packageAround binds the model's dependencies to the nearest package from a
 // folder up.
 func packageAround(e env, dir string) (model.Dependencies, error) {
 	found, err := findPackage(e, dir)

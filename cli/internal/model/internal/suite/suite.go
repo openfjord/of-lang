@@ -27,28 +27,28 @@ type Outcome struct {
 	File     string   `json:"file"`
 	Says     string   `json:"says"`
 	Failures []string `json:"failures"`
-	// Rejected names the constraints and counts that a test expects to
-	// break, as Kind.link for a count.
+	// Rejected names the constraints and counts the test expects to be
+	// broken, with a count written as Kind.link.
 	Rejected []string `json:"rejected,omitzero"`
-	// Derived and NotDerived are the facts that a test expects to hold and
-	// not to hold. Terms are not among them.
+	// Derived holds the facts the test expects to hold, and NotDerived the
+	// facts it expects not to hold. Neither includes terms.
 	Derived    []engine.Fact `json:"-"`
 	NotDerived []engine.Fact `json:"-"`
-	// Terms says whether a test expects terms.
+	// Terms reports whether the test expects any terms.
 	Terms bool `json:"-"`
 	// Matches counts the patterns under matches.
 	Matches int `json:"-"`
 	// Patterns holds the patterns under matches.
 	Patterns []lang.Statement `json:"-"`
-	// Facts holds the facts of a test.
+	// Facts holds the test's facts.
 	Facts *engine.Graph `json:"-"`
 }
 
-// Passed says whether a test met every expectation.
+// Passed reports whether a test met every expectation.
 func Passed(o Outcome) bool { return len(o.Failures) == 0 }
 
-// Run runs every test file of the root package. Diagnostics are problems in
-// the test files themselves.
+// Run runs every test file in the root package. Its diagnostics report
+// problems in the test files themselves.
 func Run(l load.Loaded, strata [][]lang.QName) ([]Outcome, []diag.Diagnostic, error) {
 	var outcomes []Outcome
 	var ds []diag.Diagnostic
@@ -145,7 +145,8 @@ func runTest(w lang.World, f facts.File, t facts.Test, res engine.Result, ds *[]
 	violations := res.Violations
 	if noFacts {
 		// A test with no facts is about terms. A constraint rule with no
-		// match would break on no facts, so the rules do not check it.
+		// match would break even on no facts, so constraints are not checked
+		// against such a test.
 		violations = nil
 	}
 	for _, v := range violations {
@@ -170,9 +171,9 @@ func runTest(w lang.World, f facts.File, t facts.Test, res engine.Result, ds *[]
 	return o
 }
 
-// runMatches runs each pattern under matches on the facts of a test, after
-// its derivatives, and compares the rows that it finds with the rows under
-// are. It returns the number of patterns.
+// runMatches runs each pattern under matches over the test's facts, after
+// the derivatives have run, and compares the rows it finds with the rows
+// under are. It returns the number of patterns.
 func runMatches(w lang.World, f facts.File, t facts.Test, p source.Pair, g engine.Graph, o *Outcome, ds *[]diag.Diagnostic) int {
 	if p.Value.Kind != yaml.SequenceNode {
 		*ds = append(*ds, diag.New(p.Pos, "matches is a list of patterns, each with match and are (TS21)"))
@@ -221,8 +222,8 @@ func runMatches(w lang.World, f facts.File, t facts.Test, p source.Pair, g engin
 	return len(items)
 }
 
-// expectedRows reads the rows under are. Each row gives each variable of
-// the match the id of a fact.
+// expectedRows reads the rows under are. Each row gives every variable in
+// the match the id of a thing.
 func expectedRows(f facts.File, p source.Pair, vars []string, ds *[]diag.Diagnostic) ([]string, bool) {
 	if p.Value.Kind != yaml.SequenceNode {
 		*ds = append(*ds, diag.New(p.Pos, "are is a list of rows, or [] when the pattern finds nothing (TS9)"))
@@ -270,9 +271,9 @@ func expectedRows(f facts.File, p source.Pair, vars []string, ds *[]diag.Diagnos
 	return out, ok
 }
 
-// Rows returns the distinct rows that a pattern finds in a set of facts,
-// sorted, each as rowText writes it. A match that its unless holds for is
-// left out.
+// Rows returns the distinct rows a pattern finds in a set of facts, sorted
+// and each written as rowText writes it. A row that the pattern's unless
+// conditions hold for is left out.
 func Rows(w lang.World, g engine.Graph, st lang.Statement, vars []string) []string {
 	var out []string
 	for _, env := range engine.Rows(w, g, st) {
@@ -284,8 +285,8 @@ func Rows(w lang.World, g engine.Graph, st lang.Statement, vars []string) []stri
 	return out
 }
 
-// rowText writes a row as its variables, in the order of the match, and
-// their ids: "$member: member/ana, $book: book/dune".
+// rowText writes a row as each variable, in the match's order, with its id:
+// "$member: member/ana, $book: book/dune".
 func rowText(ids map[string]string, vars []string) string {
 	parts := make([]string, 0, len(vars))
 	for _, v := range vars {
@@ -294,8 +295,9 @@ func rowText(ids map[string]string, vars []string) string {
 	return strings.Join(parts, ", ")
 }
 
-// rejections reads the items under rejected: the name of a constraint rule, or a
-// kind and a link for a count that the kind states.
+// rejections reads the items under rejected. Each item is the name of a
+// constraint rule, a kind and a link for a count the kind states, or a kind
+// with id: true for a wrong id.
 func rejections(w lang.World, f facts.File, p source.Pair, ds *[]diag.Diagnostic) []string {
 	if p.Value.Kind != yaml.SequenceNode {
 		*ds = append(*ds, diag.New(p.Pos, "rejected is a list of constraints and counts (TS18)"))
@@ -347,9 +349,9 @@ func rejections(w lang.World, f facts.File, p source.Pair, ds *[]diag.Diagnostic
 	return want
 }
 
-// idRejection reads a wrong id under rejected: a kind with id: true, and no
-// other key (TS22). The kind must have an id form, its own or one that it
-// gets from a kind that it extends.
+// idRejection reads a wrong id under rejected: a kind with id: true and no
+// other key (TS22). The kind must have an id form, either its own or one it
+// gets from a kind it extends.
 func idRejection(w lang.World, f facts.File, m source.Map, pos diag.Pos, ds *[]diag.Diagnostic) (string, bool) {
 	kn, okK := source.GetScalar(m, "kind", ds)
 	idText, okI := source.GetScalar(m, "id", ds)
@@ -407,8 +409,8 @@ func expected(w lang.World, f facts.File, n *yaml.Node, noFacts bool, ds *[]diag
 	return out
 }
 
-// expectationOf reads one item by the keys it has, and says whether it is a
-// fact rather than a term.
+// expectationOf reads one item according to the keys it has, and reports
+// whether the item is a fact rather than a term.
 func expectationOf(w lang.World, f facts.File, m source.Map, ds *[]diag.Diagnostic) (expectation, bool, bool) {
 	keys := make([]string, 0, len(m.Pairs))
 	for _, p := range m.Pairs {
@@ -518,8 +520,8 @@ func factExpectation(w lang.World, f engine.Fact) expectation {
 	return expectation{fact: &f, text: engine.Sentence(w, f)}
 }
 
-// neverShare says whether a union keeps two kinds apart: each is, or
-// extends, a different kind that the union lists.
+// neverShare reports whether a union keeps two kinds apart: each one is, or
+// extends, a different kind the union lists.
 func neverShare(w lang.World, a, b lang.QName) bool {
 	if world.IsA(w, a, b) || world.IsA(w, b, a) {
 		return false
@@ -536,8 +538,8 @@ func neverShare(w lang.World, a, b lang.QName) bool {
 	return false
 }
 
-// endIDs returns the link ends of a block, and of its nested blocks, that
-// name a fact by its id.
+// endIDs returns the link ends in a block and its nested blocks that name a
+// thing by its id.
 func endIDs(b lang.Block) []lang.End {
 	var out []lang.End
 	for _, li := range b.Links {
@@ -573,24 +575,24 @@ func pair(m source.Map, key string) (source.Pair, bool) {
 	return source.Pair{}, false
 }
 
-// RuleCoverage is how the tests cover one rule.
+// RuleCoverage describes how the tests cover one rule.
 type RuleCoverage struct {
 	Rule string `json:"rule"`
 	Type string `json:"type"`
-	// For a constraint: the tests that expect it to break, and the tests
-	// with facts that it looks at and lets pass.
+	// For a constraint: the tests that expect it to be broken, and the tests
+	// whose facts it looks at and lets pass.
 	BrokenBy []string `json:"brokenBy,omitzero"`
 	PassedBy []string `json:"passedBy,omitzero"`
-	// For a derivative: the tests that expect what it derives, and the
-	// tests that expect it not to be derived.
+	// For a derivative: the tests that expect a fact it derives, and the
+	// tests that expect such a fact not to be derived.
 	DerivedBy    []string `json:"derivedBy,omitzero"`
 	NotDerivedBy []string `json:"notDerivedBy,omitzero"`
 	// For a derivative: the tests with a pattern under matches that uses
-	// what it derives.
+	// something it derives.
 	MatchedBy []string `json:"matchedBy,omitzero"`
 }
 
-// Coverage tells, for each rule of the root package, which tests cover
+// Coverage reports, for each rule in the root package, which tests cover
 // it.
 func Coverage(w lang.World, outcomes []Outcome) []RuleCoverage {
 	return coverage(w, outcomes)

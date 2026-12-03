@@ -62,8 +62,8 @@ func kindInfo(w lang.World, k lang.Kind) definitions.KindInfo {
 	return info
 }
 
-// fieldType is how explain names the type of a field: its value type, its
-// built-in type, or the type of the values that it lists.
+// fieldType returns the name explain gives a field's type: its value type,
+// its built-in type, or the type of the values it lists.
 func fieldType(s lang.Schema) string {
 	switch {
 	case s.HasRef:
@@ -77,8 +77,8 @@ func fieldType(s lang.Schema) string {
 	return "any"
 }
 
-// countSentence reads a count's link with a thing of each kind: "a Loan is
-// borrowed by a Member".
+// countSentence reads a count's link as a sentence about a thing of each
+// kind: "a Loan is borrowed by a Member".
 func countSentence(w lang.World, k lang.Kind, c lang.LinkCount) string {
 	_, far := world.LinkEnds(w, c.Link, c.Inverted)
 	from, to := Article(k.Q.Name), Article(far.Name)
@@ -92,7 +92,7 @@ func valueTypeInfo(w lang.World, vt lang.ValueType) definitions.ValueTypeInfo {
 	return definitions.ValueTypeInfo{Name: vt.Q.Name, Definition: vt.Definition, Limits: limits(world.Resolved(w, vt.Schema))}
 }
 
-// limits tells what a schema allows, one row for each keyword that limits
+// limits returns what a schema allows, one row for each keyword that limits
 // it.
 func limits(s lang.Schema) []definitions.Limit {
 	var out []definitions.Limit

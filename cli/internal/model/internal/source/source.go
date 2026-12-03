@@ -30,8 +30,8 @@ type Import struct {
 	Pos  diag.Pos
 }
 
-// Entry is one statement of a file: a definition, a fact, a test or a
-// question, keyed by its name.
+// Entry is one statement in a file, keyed by its name: a definition, a fact,
+// a test or a question.
 type Entry struct {
 	Name string
 	Is   string
@@ -39,7 +39,7 @@ type Entry struct {
 	Node *yaml.Node
 }
 
-// Form is the form of a file in the language: the syntax inside it.
+// Form is the syntax a file in the language is written in.
 type Form string
 
 // The forms the tool reads.
@@ -48,8 +48,8 @@ const (
 	FormJSON Form = "JSON"
 )
 
-// FormOf returns the form a file name says, from its ending: .of.yaml or
-// .of.yml for YAML, .of.json for JSON. ok is false for any other name.
+// FormOf returns the form a file name's ending indicates: .of.yaml or
+// .of.yml for YAML, .of.json for JSON. It returns false for any other name.
 func FormOf(path string) (Form, bool) {
 	switch {
 	case strings.HasSuffix(path, ".of.yaml"), strings.HasSuffix(path, ".of.yml"):
@@ -61,7 +61,7 @@ func FormOf(path string) (Form, bool) {
 	}
 }
 
-// File is a parsed YAML file of the language.
+// File is a parsed YAML file in the language.
 type File struct {
 	Path    string
 	Imports []Import
@@ -82,8 +82,8 @@ type Map struct {
 	Pairs []Pair
 }
 
-// ReadFile reads and parses one file. The error is for files that cannot be
-// read at all; problems in the content are diagnostics.
+// ReadFile reads and parses one file. It returns an error only if the file
+// cannot be read at all; problems in the content are diagnostics.
 func ReadFile(files Files, path string) (File, []diag.Diagnostic, error) {
 	data, err := files.ReadFile(path)
 	if err != nil {
@@ -237,7 +237,7 @@ func Get(m Map, key string) (*yaml.Node, bool) {
 	return nil, false
 }
 
-// GetScalar returns the text under a key, when it is a single value.
+// GetScalar returns the text under a key, if it is a single value.
 func GetScalar(m Map, key string, ds *[]diag.Diagnostic) (string, bool) {
 	n, ok := Get(m, key)
 	if !ok {
@@ -293,30 +293,30 @@ func Bool(path string, n *yaml.Node, ds *[]diag.Diagnostic) (bool, bool) {
 	return n.Value == "true", true
 }
 
-// Package is one package as its reader gives it. The model does not know
-// where packages live or how they are read: whoever calls it chooses that,
-// and gives each package as its files.
+// Package is one package as its reader provides it. The model does not know
+// where packages live or how they are read: the caller decides that and
+// passes each package in as its files.
 type Package struct {
 	// Origin names the package for the caller. The model never looks inside
-	// it; every path of a file it reports is Origin, a slash, and the path of
-	// the file within the package. It is a clean path: path.Clean leaves it
-	// as it is.
+	// it; every file path the model reports is Origin, a slash, and the
+	// file's path within the package. Origin is a clean path: path.Clean
+	// leaves it unchanged.
 	Origin string
-	// Files are the files of the package, by their paths within it.
+	// Files holds the package's files, by their paths within the package.
 	Files fs.FS
 }
 
-// Content is one file that the caller gives the model whole, such as a
-// file of facts to run. Path names it the way the paths of package files
-// are named, so that a document from a package's tests/ or examples/ is
-// known as one.
+// Content is one file the caller passes to the model whole, such as a file
+// of facts to run. Path names it the same way package files are named, so
+// that a document from a package's tests/ or examples/ folder is recognized
+// as one.
 type Content struct {
 	Path string
 	Data []byte
 }
 
-// ErrPackageNotFound is what a reader of packages returns for a package it
-// does not have.
+// ErrPackageNotFound is the error a package reader returns when it does not
+// have the package asked for.
 var ErrPackageNotFound = errors.New("not found")
 
 // ReadFileFunc reads a whole file.
@@ -325,30 +325,30 @@ type ReadFileFunc func(path string) ([]byte, error)
 // ReadDirFunc lists the entries of a folder, sorted by name.
 type ReadDirFunc func(path string) ([]fs.DirEntry, error)
 
-// ExistsFunc says whether a file or a folder exists.
+// ExistsFunc reports whether a file or a folder exists.
 type ExistsFunc func(path string) bool
 
-// Files reads the files of the packages that a load has read, by the paths
-// that the model reports.
+// Files reads the files of the packages a load has read, using the paths
+// the model reports.
 type Files struct {
 	ReadFile ReadFileFunc
 	ReadDir  ReadDirFunc
 	Exists   ExistsFunc
 }
 
-// View gives the files of some packages. A path that is in none of them
-// does not exist.
+// View returns the files of the given packages. A path in none of them does
+// not exist.
 func View(pkgs ...Package) Files {
 	return view(pkgs...)
 }
 
-// Beside names the file that rel names from the folder of file, as a link or
-// a file: import does.
+// Beside returns the path that rel names relative to file's folder, the way
+// a link or a file: import resolves it.
 func Beside(file string, rel string) string {
 	return beside(file, rel)
 }
 
-// Within says whether file is inside the folder dir.
+// Within reports whether file is inside the folder dir.
 func Within(dir string, file string) bool {
 	return within(dir, file)
 }
@@ -362,24 +362,24 @@ const (
 	WithoutChange Version = "without the change"
 )
 
-// HasChange says whether any statement of a file carries a pending mark.
+// HasChange reports whether any statement in a file carries a pending mark.
 func HasChange(f File) bool {
 	return hasChange(f)
 }
 
-// Select returns a file as one version of its package reads it. With the
-// change, it leaves out removed statements; without it, it leaves out added
-// statements and reads each updated statement as its was version. Either
-// way, the statements it returns carry no pending or was.
+// Select returns a file as it reads in one version of its package. With the
+// change, it leaves out removed statements; without the change, it leaves
+// out added statements and reads each updated statement as its was version.
+// Either way, the statements it returns carry no pending or was key.
 func Select(f File, v Version) (File, []diag.Diagnostic) {
 	return selectVersion(f, v)
 }
 
-// UnusedImports reports each name that a file imports and does not use
-// (FL20). It reads the file as written, before a version of a pending change
-// is selected, so a name that only one of the two versions uses counts as
-// used. A name counts as used when a statement of the file holds it as a key
-// or as a value; that is where every use of a kind, a link, a value type, a
+// UnusedImports reports each name a file imports but does not use (FL20).
+// It reads the file as written, before either version of a pending change is
+// selected, so a name that only one of the two versions uses counts as used.
+// A name counts as used if a statement in the file holds it as a key or a
+// value; that is where every use of a kind, a link, a value type, a
 // constraint, a derivative or a doc is written.
 func UnusedImports(f File) []diag.Diagnostic {
 	return unusedImports(f)

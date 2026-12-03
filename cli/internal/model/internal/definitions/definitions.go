@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package definitions holds the types of the model: what its use cases take
-// and give, its errors, and its ports.
+// Package definitions holds the model's types: what its use cases take and
+// return, its errors, and its dependencies.
 package definitions
 
 import (
@@ -16,8 +16,9 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/source"
 )
 
-// NotFoundError is the error when the facts do not have a thing. OnlyIn names
-// a file of examples/ that has it but that the rules reject.
+// NotFoundError is the error returned when the facts have no such thing.
+// OnlyIn names a file in examples/ that has the thing but that the rules
+// reject.
 type NotFoundError struct {
 	ID     string
 	Path   string
@@ -35,7 +36,7 @@ func (e NotFoundError) Error() string {
 	}
 }
 
-// KindSummary is one kind of the package, with its definition as written.
+// KindSummary is one kind in the package, with its definition as written.
 type KindSummary struct {
 	Name       string
 	Definition string
@@ -47,33 +48,34 @@ type KindNode struct {
 	ExtendedBy []KindNode
 }
 
-// Union is a kind that is exactly one of the kinds that it lists.
+// Union is a kind that is exactly one of the kinds it lists.
 type Union struct {
 	Name  string
 	OneOf []string
 }
 
-// KindTree is how the kinds of the package extend each other.
+// KindTree shows how the package's kinds extend one another, along with its
+// unions.
 type KindTree struct {
 	Roots  []KindNode
 	Unions []Union
 }
 
-// RuleRowType is what one row of the rules is.
+// RuleRowType says what a row in the list of rules is.
 type RuleRowType string
 
-// The rows of the rules.
+// The kinds of row in the list of rules.
 const (
 	RuleRowConstraint RuleRowType = "constraint"
 	RuleRowCount      RuleRowType = "count"
 	RuleRowID         RuleRowType = "id"
 )
 
-// RuleRow is one constraint rule, one link count, or one id of a kind.
+// RuleRow is a constraint rule, a link count, or a kind's id.
 type RuleRow struct {
 	Type RuleRowType
-	// Name is the name of a constraint rule, or Kind.link of a count, or
-	// Kind.id of an id.
+	// Name is a constraint rule's name, Kind.link for a count, or Kind.id
+	// for an id.
 	Name  string
 	Says  string
 	Kind  string
@@ -82,7 +84,8 @@ type RuleRow struct {
 	ID    string
 }
 
-// FieldInfo is one field of a kind, its own or from a kind that it extends.
+// FieldInfo is one of a kind's fields, either its own or one from a kind it
+// extends.
 type FieldInfo struct {
 	Name     string
 	Type     string
@@ -90,15 +93,15 @@ type FieldInfo struct {
 	Default  *lang.Value
 }
 
-// CountInfo is one link count of a kind, with its link read for one thing of
-// each kind.
+// CountInfo is one of a kind's link counts, with its link read as a sentence
+// about a thing of each kind.
 type CountInfo struct {
 	Link     string
 	Count    string
 	Sentence string
 }
 
-// KindInfo is what explain tells about one kind.
+// KindInfo describes one kind, as explain shows it.
 type KindInfo struct {
 	Name        string
 	Definition  string
@@ -106,32 +109,32 @@ type KindInfo struct {
 	OneOf       []string
 	Examples    []string
 	NotExamples []string
-	// ID is the form of the ids of its things; IDFrom names the kind that
-	// states it, when that is a broader kind.
+	// ID is the form its things' ids take; IDFrom names the kind that
+	// declares that form, when it is a broader kind.
 	ID     string
 	IDFrom string
-	// Identity says whether its things can do actions; IsIdentity says
-	// whether it is the kind Identity itself.
+	// Identity reports whether its things can perform actions; IsIdentity
+	// reports whether it is the kind Identity itself.
 	Identity   bool
 	IsIdentity bool
 	Fields     []FieldInfo
 	Links      []CountInfo
 }
 
-// Limit is one keyword that limits a value type, with what it allows.
+// Limit is a keyword that limits a value type, with what it allows.
 type Limit struct {
 	Key  string
 	Text string
 }
 
-// ValueTypeInfo is what explain tells about one value type.
+// ValueTypeInfo describes one value type, as explain shows it.
 type ValueTypeInfo struct {
 	Name       string
 	Definition string
 	Limits     []Limit
 }
 
-// ActionInfo is what explain tells about one action.
+// ActionInfo describes one action, as explain shows it.
 type ActionInfo struct {
 	Name        string
 	Definition  string
@@ -151,16 +154,16 @@ type Explained struct {
 	Action    ActionInfo
 }
 
-// ValueCheck is whether a value is a value of a value type. Reasons is empty
-// when it is.
+// ValueCheck reports whether a value belongs to a value type. Reasons is
+// empty when it does.
 type ValueCheck struct {
 	ValueType string
 	Value     lang.Value
 	Reasons   []string
 }
 
-// Relation is how one kind relates to another: whether it is the other, why,
-// and the shortest chains of links that connect them.
+// Relation describes how one kind relates to another: whether it is the
+// other kind and why, and the shortest chains of links that connect the two.
 type Relation struct {
 	Kind    string
 	Other   string
@@ -170,15 +173,15 @@ type Relation struct {
 	Paths   [][]string
 }
 
-// Dependency is one package that the package depends on, with the names that
-// its files use from it.
+// Dependency is a package that the package depends on, with the names the
+// package's files use from it.
 type Dependency struct {
 	Package string
 	Range   string
 	Uses    []string
 }
 
-// PackageInfo is what pkg info tells about the package.
+// PackageInfo describes the package as a whole, as pkg info shows it.
 type PackageInfo struct {
 	Package   string
 	Version   string
@@ -189,31 +192,33 @@ type PackageInfo struct {
 	DependsOn []Dependency
 }
 
-// RunOutcome is a file of facts after the rules ran over it.
+// RunOutcome is a file of facts after the rules have run over it.
 type RunOutcome struct {
 	World  lang.World
 	Result engine.Result
 }
 
-// Change is what one file of facts adds and removes, against another.
+// Change lists what one file of facts adds and removes compared with
+// another.
 type Change struct {
 	Added   []string
 	Removed []string
 }
 
-// Comparison is what changes from one file of facts to another.
+// Comparison describes what changes from one file of facts to another.
 type Comparison struct {
 	Stated   Change
 	Derived  Change
 	Rejected Change
 }
 
-// TestRun is the outcome of each test of a package.
+// TestRun holds the outcome of each test in a package.
 type TestRun struct {
 	Outcomes []suite.Outcome
 }
 
-// FactLine is one fact about a thing, as a line of text, and why it holds.
+// FactLine is one fact about a thing, written as a line of text, with the
+// reason it holds.
 type FactLine struct {
 	Fact   engine.Fact
 	Text   string
@@ -229,7 +234,7 @@ type ThingFacts struct {
 	Links  []FactLine
 }
 
-// Explanation is why a fact holds, with the facts that it follows from.
+// Explanation describes why a fact holds, with the facts it follows from.
 type Explanation struct {
 	Fact   engine.Fact
 	Reason engine.ReasonType
@@ -241,7 +246,7 @@ type Explanation struct {
 	Because    []Explanation
 }
 
-// FactAnswer is whether one fact holds, and why.
+// FactAnswer reports whether a fact holds, and why.
 type FactAnswer struct {
 	World       lang.World
 	Fact        engine.Fact
@@ -249,7 +254,7 @@ type FactAnswer struct {
 	Explanation Explanation
 }
 
-// InitDefaults are the answers that pkg init offers.
+// InitDefaults are the default answers that pkg init offers.
 type InitDefaults struct {
 	Name      string
 	Version   string
@@ -257,27 +262,28 @@ type InitDefaults struct {
 	Namespace string
 }
 
-// ReadPackageFunc reads the package that a use case is about. The caller
-// chose which one it is.
+// ReadPackageFunc reads the package a use case works on. The caller decides
+// which package that is.
 type ReadPackageFunc func(ctx context.Context) (source.Package, error)
 
-// ReadDependencyFunc reads a package that another one depends on, by its
-// name. It returns source.ErrPackageNotFound when there is no such package.
+// ReadDependencyFunc reads, by name, a package that another package depends
+// on. It returns source.ErrPackageNotFound when there is no such package.
 type ReadDependencyFunc func(ctx context.Context, name string) (source.Package, error)
 
-// WritePackageFileFunc writes a whole file of the package that a use case is
-// about, by its path within the package, replacing what it held.
+// WritePackageFileFunc writes a whole file into the package a use case works
+// on, given the file's path within the package, replacing its previous
+// contents.
 type WritePackageFileFunc func(ctx context.Context, file string, data []byte) error
 
-// MakePackageFolderFunc makes a folder of the package that a use case is
-// about, by its path within the package.
+// MakePackageFolderFunc makes a folder in the package a use case works on,
+// given the folder's path within the package.
 type MakePackageFolderFunc func(ctx context.Context, folder string) error
 
-// DefaultAuthorFunc gives the author that a new package is offered.
+// DefaultAuthorFunc returns the author a new package is offered by default.
 type DefaultAuthorFunc func(ctx context.Context) string
 
-// Dependencies are the ports of the model: every way it reaches outside
-// itself.
+// Dependencies are every way the model reaches outside itself. The caller
+// fills them in.
 type Dependencies struct {
 	ReadPackage       ReadPackageFunc
 	ReadDependency    ReadDependencyFunc
@@ -292,7 +298,7 @@ type CheckValueParams struct {
 	Text      string
 }
 
-// CompareFactsParams gives two files of facts to run in the package.
+// CompareFactsParams gives the two files of facts to run in the package.
 type CompareFactsParams struct {
 	Before source.Content
 	After  source.Content
@@ -303,10 +309,10 @@ type ExplainNameParams struct {
 	Name string
 }
 
-// InitDefaultsParams gives the words that a new package's name is made
-// from: where the package lives, as its caller sees it, and the place around
-// that. For a package in a folder, they are the names of the folder and of
-// the folder above it.
+// InitDefaultsParams gives the words a new package's name is built from: the
+// place where the package lives, as its caller sees it, and the place that
+// contains it. For a package in a folder, these are the names of the folder
+// and of its parent folder.
 type InitDefaultsParams struct {
 	Place       string
 	AroundPlace string
@@ -331,15 +337,16 @@ type RunFactsParams struct {
 	Facts source.Content
 }
 
-// ShowThingParams names a thing, and the file of facts to look in; with no
-// file, the files in examples/ that the rules accept.
+// ShowThingParams names a thing and the file of facts to look in. With no
+// file, ShowThing looks in the files in examples/ that the rules accept.
 type ShowThingParams struct {
 	Thing string
 	Facts source.Content
 }
 
 // WhyFactParams names a fact: a thing and a kind, or a thing, a link and the
-// thing at its other end. Facts is the file of facts to look in; with none, the files in examples/ that the rules accept.
+// thing at the link's other end. Facts is the file of facts to look in; with
+// none, WhyFact looks in the files in examples/ that the rules accept.
 type WhyFactParams struct {
 	Thing      string
 	LinkOrKind string

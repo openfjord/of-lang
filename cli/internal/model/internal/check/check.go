@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package check finds problems in definitions that loading alone does not:
-// names, cycles, unions, links that cannot fit their kinds, values that break
-// their own schema, variables and comparisons in constraints and derivatives,
-// derivatives that can never settle, tags, exports, and docs that point at
-// nothing. Each message ends with the rule of the specification it enforces.
+// Package check finds the problems in definitions that loading alone does
+// not catch: names, cycles, unions, links that cannot fit their kinds, values
+// that break their own schema, variables and comparisons in constraints and
+// derivatives, derivatives that can never settle, tags, exports, and docs
+// that point at nothing. Each message ends with the specification rule it
+// enforces.
 package check
 
 import (
@@ -29,11 +30,11 @@ var (
 	docLink    = regexp.MustCompile(`!?\[[^\]]*\]\(([^)\s]+)\)`)
 )
 
-// LowerCamel says whether a name is lowerCamelCase, as constraint,
-// derivative, test and question names are.
+// LowerCamel reports whether a name is lowerCamelCase, as constraint,
+// derivative, test and question names must be.
 func LowerCamel(s string) bool { return lowerCamel.MatchString(s) }
 
-// World checks every definition of the root package.
+// World checks every definition in the root package.
 func World(files source.Files, w lang.World) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	root := w.Root
@@ -79,8 +80,8 @@ func World(files source.Files, w lang.World) []diag.Diagnostic {
 	return diag.Sorted(ds)
 }
 
-// checkDocDefinitions reports a Doc with a name that is not UpperCamelCase,
-// two Docs with the same file, and a doc that no Doc names and no other doc
+// checkDocDefinitions reports a Doc whose name is not UpperCamelCase, two
+// Docs that name the same file, and a doc that no Doc names and no other doc
 // refers to.
 func checkDocDefinitions(files source.Files, w lang.World, pkg lang.Package) []diag.Diagnostic {
 	var ds []diag.Diagnostic
@@ -205,8 +206,8 @@ func checkKind(w lang.World, k lang.Kind) []diag.Diagnostic {
 }
 
 // checkLinkCounts reports a count on a link that does not start at the kind
-// (KD15), a link that the kind counts twice (KD15), and a count that allows a
-// number that a count of a broader kind does not allow (KD18).
+// (KD15), a link the kind counts twice (KD15), and a count that allows a
+// number that a broader kind's count of the same link does not (KD18).
 func checkLinkCounts(w lang.World, k lang.Kind) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	for i, c := range k.Links {
@@ -246,7 +247,7 @@ func checkLinkCounts(w lang.World, k lang.Kind) []diag.Diagnostic {
 	return ds
 }
 
-// opens says whether a package opens an extension point.
+// opens reports whether a package opens an extension point.
 func opens(w lang.World, pkg string, match func(lang.OpenPoint) bool) bool {
 	return slices.ContainsFunc(w.Packages[pkg].Manifest.OpenFor, match)
 }
@@ -391,7 +392,7 @@ func checkExports(w lang.World, pkg lang.Package) []diag.Diagnostic {
 }
 
 // checkDoc reports links and embeds in a doc that point at a missing file,
-// or at a name its file does not define.
+// or at a name the target file does not define.
 func checkDoc(files source.Files, path string) []diag.Diagnostic {
 	data, err := files.ReadFile(path)
 	if err != nil {
@@ -440,15 +441,15 @@ func definesName(files source.Files, path, name string) bool {
 	return false
 }
 
-// IsIdentity says whether a kind is an identity: Identity itself, or a kind
-// that extends it, directly or through other kinds (ID2). A union is not an
-// identity, because it extends nothing.
+// IsIdentity reports whether a kind is an identity: Identity itself, or a
+// kind that extends it, directly or through other kinds (ID2). A union is
+// not an identity, because it extends nothing.
 func IsIdentity(w lang.World, k lang.QName) bool {
 	return isIdentity(w, k)
 }
 
-// Statement checks a rule, or a pattern of a test. expect lists the
-// variables that the rows of a pattern give, which count as uses.
+// Statement checks a rule or a test's pattern. expect lists the variables
+// that a pattern's rows supply; these count as uses.
 func Statement(w lang.World, st lang.Statement, expect []string) []diag.Diagnostic {
 	return statement(w, st, expect)
 }
