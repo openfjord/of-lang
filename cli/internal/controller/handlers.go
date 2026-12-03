@@ -98,7 +98,7 @@ type question struct {
 func handlePkgInit(e env, c pkgInitCmd) (int, error) {
 	dir := e.wd
 	pkg, deps := localPackage(dir, e.searchDirs)
-	d, err := model.InitDefaultsOf(model.InitDefaultsArgs{
+	d, err := model.InitDefaultsOf(e.ctx, deps, model.InitDefaultsArgs{
 		Package: pkg, Author: dal.DefaultAuthor(e.ctx),
 		Place: filepath.Base(dir), AroundPlace: filepath.Base(filepath.Dir(dir)),
 	})

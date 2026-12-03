@@ -21,7 +21,7 @@ import (
 
 var notName = regexp.MustCompile(`[^a-z0-9-]+`)
 
-func initDefaultsOf(args definitions.InitDefaultsArgs) (definitions.InitDefaults, error) {
+func initDefaultsOf(_ context.Context, _ definitions.Dependencies, args definitions.InitDefaultsArgs) (definitions.InitDefaults, error) {
 	if err := notAPackage(args.Package); err != nil {
 		return definitions.InitDefaults{}, err
 	}

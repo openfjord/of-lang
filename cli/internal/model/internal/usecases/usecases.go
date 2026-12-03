@@ -41,8 +41,8 @@ func ExplainName(ctx context.Context, deps definitions.Dependencies, args defini
 // name built from its place and the place that contains it, the first version,
 // the author the caller gives, and a namespace built from the name. It returns
 // an error if the package already has a manifest.
-func InitDefaultsOf(args definitions.InitDefaultsArgs) (definitions.InitDefaults, error) {
-	return initDefaultsOf(args)
+func InitDefaultsOf(ctx context.Context, deps definitions.Dependencies, args definitions.InitDefaultsArgs) (definitions.InitDefaults, error) {
+	return initDefaultsOf(ctx, deps, args)
 }
 
 // InitPackage writes package.yaml, creates the defs/, examples/ and tests/
