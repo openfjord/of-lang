@@ -14,26 +14,45 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-func checkValue(ctx context.Context, deps definitions.Dependencies, args definitions.CheckValueArgs) (definitions.ValueCheck, []definitions.Diagnostic, error) {
+// CheckValueArgs names a value type, and a value as the user wrote it.
+type CheckValueArgs struct {
+	// Package is the package to work on.
+	Package   definitions.Package
+	ValueType string
+	Text      string
+}
+
+// CheckValueResult reports whether a value belongs to a value type. Reasons is
+// empty when it does.
+type CheckValueResult struct {
+	ValueType   string
+	Value       definitions.Value
+	Reasons     []string
+	Diagnostics []definitions.Diagnostic
+}
+
+// CheckValue reports whether a value belongs to a value type and, if it does
+// not, what the value type requires.
+func CheckValue(ctx context.Context, deps definitions.Dependencies, args CheckValueArgs) (CheckValueResult, error) {
 	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
-		return definitions.ValueCheck{}, ds, err
+		return CheckValueResult{Diagnostics: ds}, err
 	}
 	w := pr.loaded.World
 	ref, err := find(w, args.ValueType, definitions.SortValueType)
 	if err != nil {
-		return definitions.ValueCheck{}, nil, err
+		return CheckValueResult{}, err
 	}
 	s := world.ResolveSchema(w, w.ValueTypes[ref.Q].Schema)
 	v, err := parseValue(s, args.Text)
 	if err != nil {
-		return definitions.ValueCheck{}, nil, err
+		return CheckValueResult{}, err
 	}
-	c := definitions.ValueCheck{ValueType: args.ValueType, Value: v}
+	c := CheckValueResult{ValueType: args.ValueType, Value: v}
 	if len(value.Validate(w, s, v)) > 0 {
 		c.Reasons = listRequirements(w, s, v)
 	}
-	return c, nil, nil
+	return c, nil
 }
 
 // parseValue reads a value as the user wrote it. For a string value type,

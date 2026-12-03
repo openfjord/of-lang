@@ -13,10 +13,29 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/value"
 )
 
-func compareFacts(ctx context.Context, deps definitions.Dependencies, args definitions.CompareFactsArgs) (definitions.Comparison, []definitions.Diagnostic, error) {
+// CompareFactsArgs gives the two files of facts to run in the package.
+type CompareFactsArgs struct {
+	// Package is the package to work on.
+	Package definitions.Package
+	Before  definitions.Content
+	After   definitions.Content
+}
+
+// CompareFactsResult describes what changes from one file of facts to another.
+type CompareFactsResult struct {
+	Stated      definitions.Change
+	Derived     definitions.Change
+	Rejected    definitions.Change
+	Diagnostics []definitions.Diagnostic
+}
+
+// CompareFacts runs the rules over two files of facts and reports what changes
+// from the first to the second: what is stated, what is derived, and what is
+// rejected.
+func CompareFacts(ctx context.Context, deps definitions.Dependencies, args CompareFactsArgs) (CompareFactsResult, error) {
 	pr, fa, a, ds, err := runRulesOver(ctx, deps, args.Package, args.Before)
 	if err != nil {
-		return definitions.Comparison{}, nil, err
+		return CompareFactsResult{}, err
 	}
 	// A comparison does not show problems alongside the changes, so an
 	// unused import in either file stops it, like any other problem.
@@ -24,19 +43,19 @@ func compareFacts(ctx context.Context, deps definitions.Dependencies, args defin
 		ds = fa.Unused
 	}
 	if len(ds) > 0 {
-		return definitions.Comparison{}, ds, nil
+		return CompareFactsResult{Diagnostics: ds}, nil
 	}
 	f, ds := facts.Parse(pr.loaded, args.After)
 	if len(ds) > 0 {
-		return definitions.Comparison{}, diag.Sort(ds), nil
+		return CompareFactsResult{Diagnostics: diag.Sort(ds)}, nil
 	}
 	b := engine.Run(pr.loaded.World, pr.strata, f.Graph)
 	w := pr.loaded.World
-	return definitions.Comparison{
+	return CompareFactsResult{
 		Stated:   diffFacts(w, a, b, true),
 		Derived:  diffFacts(w, a, b, false),
 		Rejected: diffRejections(a, b),
-	}, nil, nil
+	}, nil
 }
 
 // diffFacts reports which stated facts, or which derived facts, b adds and

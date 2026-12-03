@@ -11,17 +11,32 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/source"
 )
 
-func checkPackage(ctx context.Context, deps definitions.Dependencies, args definitions.CheckPackageArgs) ([]definitions.Diagnostic, error) {
+// CheckPackageArgs gives the package to check.
+type CheckPackageArgs struct {
+	// Package is the package to work on.
+	Package definitions.Package
+}
+
+// CheckPackageResult holds the problems the check found.
+type CheckPackageResult struct {
+	Diagnostics []definitions.Diagnostic
+}
+
+// CheckPackage checks a package: its definitions, its docs, and the files of
+// facts in its examples/ folder. If the package has a pending change, it is
+// checked twice, once with the change and once without, and a problem that
+// appears only without the change is marked as such.
+func CheckPackage(ctx context.Context, deps definitions.Dependencies, args CheckPackageArgs) (CheckPackageResult, error) {
 	l, ds, err := checkVersion(ctx, deps, args.Package, source.WithChange)
 	if err != nil {
-		return nil, err
+		return CheckPackageResult{}, err
 	}
 	if !l.HasChange {
-		return ds, nil
+		return CheckPackageResult{Diagnostics: ds}, nil
 	}
 	_, without, err := checkVersion(ctx, deps, args.Package, source.WithoutChange)
 	if err != nil {
-		return nil, err
+		return CheckPackageResult{}, err
 	}
 	all := ds
 	for _, d := range without {
@@ -30,5 +45,5 @@ func checkPackage(ctx context.Context, deps definitions.Dependencies, args defin
 			all = append(all, d)
 		}
 	}
-	return diag.Sort(all), nil
+	return CheckPackageResult{Diagnostics: diag.Sort(all)}, nil
 }

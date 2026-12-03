@@ -20,26 +20,26 @@ import (
 // facts in its examples/ folder. If the package has a pending change, it is
 // checked twice, once with the change and once without, and a problem that
 // appears only without the change is marked as such.
-func CheckPackage(ctx context.Context, deps Dependencies, args CheckPackageArgs) ([]Diagnostic, error) {
+func CheckPackage(ctx context.Context, deps Dependencies, args CheckPackageArgs) (CheckPackageResult, error) {
 	return usecases.CheckPackage(ctx, deps, args)
 }
 
 // CheckValue reports whether a value belongs to a value type and, if it does
 // not, what the value type requires.
-func CheckValue(ctx context.Context, deps Dependencies, args CheckValueArgs) (ValueCheck, []Diagnostic, error) {
+func CheckValue(ctx context.Context, deps Dependencies, args CheckValueArgs) (CheckValueResult, error) {
 	return usecases.CheckValue(ctx, deps, args)
 }
 
 // CompareFacts runs the rules over two files of facts and reports what changes
 // from the first to the second: what is stated, what is derived, and what is
 // rejected.
-func CompareFacts(ctx context.Context, deps Dependencies, args CompareFactsArgs) (Comparison, []Diagnostic, error) {
+func CompareFacts(ctx context.Context, deps Dependencies, args CompareFactsArgs) (CompareFactsResult, error) {
 	return usecases.CompareFacts(ctx, deps, args)
 }
 
 // ExplainName describes one kind, value type or action, defined in the package
 // or in one of its dependencies.
-func ExplainName(ctx context.Context, deps Dependencies, args ExplainNameArgs) (Explained, []Diagnostic, error) {
+func ExplainName(ctx context.Context, deps Dependencies, args ExplainNameArgs) (ExplainNameResult, error) {
 	return usecases.ExplainName(ctx, deps, args)
 }
 
@@ -47,74 +47,74 @@ func ExplainName(ctx context.Context, deps Dependencies, args ExplainNameArgs) (
 // a name built from its place and the place that contains it, the first
 // version, the author the caller gives, and a namespace built from the name. It
 // returns an error if the package already has a manifest.
-func SuggestInitDefaults(ctx context.Context, deps Dependencies, args SuggestInitDefaultsArgs) (InitDefaults, error) {
+func SuggestInitDefaults(ctx context.Context, deps Dependencies, args SuggestInitDefaultsArgs) (SuggestInitDefaultsResult, error) {
 	return usecases.SuggestInitDefaults(ctx, deps, args)
 }
 
 // InitPackage writes package.yaml, creates the defs/, examples/ and tests/
 // folders, and checks the new package.
-func InitPackage(ctx context.Context, deps Dependencies, args InitPackageArgs) ([]Diagnostic, error) {
+func InitPackage(ctx context.Context, deps Dependencies, args InitPackageArgs) (InitPackageResult, error) {
 	return usecases.InitPackage(ctx, deps, args)
 }
 
 // BuildKindTree returns how the package's kinds extend one another, and which
 // kinds each union lists.
-func BuildKindTree(ctx context.Context, deps Dependencies, args BuildKindTreeArgs) (KindTree, []Diagnostic, error) {
+func BuildKindTree(ctx context.Context, deps Dependencies, args BuildKindTreeArgs) (BuildKindTreeResult, error) {
 	return usecases.BuildKindTree(ctx, deps, args)
 }
 
 // ListKinds returns every kind in the package, in the order its files define
 // them.
-func ListKinds(ctx context.Context, deps Dependencies, args ListKindsArgs) ([]KindSummary, []Diagnostic, error) {
+func ListKinds(ctx context.Context, deps Dependencies, args ListKindsArgs) (ListKindsResult, error) {
 	return usecases.ListKinds(ctx, deps, args)
 }
 
 // ListRules returns the package's constraint rules, then the link counts of its
 // kinds, then the id of each kind that declares one.
-func ListRules(ctx context.Context, deps Dependencies, args ListRulesArgs) ([]RuleRow, []Diagnostic, error) {
+func ListRules(ctx context.Context, deps Dependencies, args ListRulesArgs) (ListRulesResult, error) {
 	return usecases.ListRules(ctx, deps, args)
 }
 
 // DescribePackage describes the package as a whole: its name, version and
 // authors, what it defines and exports, and what it uses from each of its
 // dependencies.
-func DescribePackage(ctx context.Context, deps Dependencies, args DescribePackageArgs) (PackageInfo, []Diagnostic, error) {
+func DescribePackage(ctx context.Context, deps Dependencies, args DescribePackageArgs) (DescribePackageResult, error) {
 	return usecases.DescribePackage(ctx, deps, args)
 }
 
 // RelateKinds reports how one kind relates to another: whether it is that kind,
 // and the shortest chains of links that connect the two.
-func RelateKinds(ctx context.Context, deps Dependencies, args RelateKindsArgs) (Relation, []Diagnostic, error) {
+func RelateKinds(ctx context.Context, deps Dependencies, args RelateKindsArgs) (RelateKindsResult, error) {
 	return usecases.RelateKinds(ctx, deps, args)
 }
 
 // RunFacts derives everything that follows from a file of facts, then checks
 // the rules and the link counts. Diagnostics mean the rules could not run.
-func RunFacts(ctx context.Context, deps Dependencies, args RunFactsArgs) (RunOutcome, []Diagnostic, error) {
+func RunFacts(ctx context.Context, deps Dependencies, args RunFactsArgs) (RunFactsResult, error) {
 	return usecases.RunFacts(ctx, deps, args)
 }
 
 // ShowThing returns the facts about one thing: its kinds, its fields, and its
 // links in both directions, each in the order the run added it.
-func ShowThing(ctx context.Context, deps Dependencies, args ShowThingArgs) (ThingFacts, []Diagnostic, error) {
+func ShowThing(ctx context.Context, deps Dependencies, args ShowThingArgs) (ShowThingResult, error) {
 	return usecases.ShowThing(ctx, deps, args)
 }
 
 // TestPackage runs every test in the package, each against only its own facts.
 // Diagnostics mean the tests could not run.
-func TestPackage(ctx context.Context, deps Dependencies, args TestPackageArgs) (TestRun, []Diagnostic, error) {
+func TestPackage(ctx context.Context, deps Dependencies, args TestPackageArgs) (TestPackageResult, error) {
 	return usecases.TestPackage(ctx, deps, args)
 }
 
 // MeasureTestCoverage runs the package's tests and reports, for each rule,
 // which tests cover it.
-func MeasureTestCoverage(ctx context.Context, deps Dependencies, args MeasureTestCoverageArgs) ([]RuleCoverage, []Diagnostic, error) {
+func MeasureTestCoverage(ctx context.Context, deps Dependencies, args MeasureTestCoverageArgs) (MeasureTestCoverageResult, error) {
 	return usecases.MeasureTestCoverage(ctx, deps, args)
 }
 
 // ExplainFact reports whether a fact holds and why: where it is written, or
 // which rule derived it and from which facts.
-func ExplainFact(ctx context.Context, deps Dependencies, args ExplainFactArgs) (FactAnswer, []Diagnostic, error) {
+func ExplainFact(ctx context.Context, deps Dependencies, args ExplainFactArgs) (ExplainFactResult, error) {
 	return usecases.ExplainFact(ctx, deps, args)
 }
 
@@ -129,31 +129,50 @@ type (
 
 // What the use cases take.
 type (
-	CheckPackageArgs        = definitions.CheckPackageArgs
-	BuildKindTreeArgs       = definitions.BuildKindTreeArgs
-	ListKindsArgs           = definitions.ListKindsArgs
-	ListRulesArgs           = definitions.ListRulesArgs
-	DescribePackageArgs     = definitions.DescribePackageArgs
-	TestPackageArgs         = definitions.TestPackageArgs
-	MeasureTestCoverageArgs = definitions.MeasureTestCoverageArgs
-	CheckValueArgs          = definitions.CheckValueArgs
-	CompareFactsArgs        = definitions.CompareFactsArgs
-	ExplainNameArgs         = definitions.ExplainNameArgs
-	SuggestInitDefaultsArgs = definitions.SuggestInitDefaultsArgs
-	InitPackageArgs         = definitions.InitPackageArgs
-	RelateKindsArgs         = definitions.RelateKindsArgs
-	RunFactsArgs            = definitions.RunFactsArgs
-	ShowThingArgs           = definitions.ShowThingArgs
-	ExplainFactArgs         = definitions.ExplainFactArgs
+	CheckPackageArgs        = usecases.CheckPackageArgs
+	BuildKindTreeArgs       = usecases.BuildKindTreeArgs
+	ListKindsArgs           = usecases.ListKindsArgs
+	ListRulesArgs           = usecases.ListRulesArgs
+	DescribePackageArgs     = usecases.DescribePackageArgs
+	TestPackageArgs         = usecases.TestPackageArgs
+	MeasureTestCoverageArgs = usecases.MeasureTestCoverageArgs
+	CheckValueArgs          = usecases.CheckValueArgs
+	CompareFactsArgs        = usecases.CompareFactsArgs
+	ExplainNameArgs         = usecases.ExplainNameArgs
+	SuggestInitDefaultsArgs = usecases.SuggestInitDefaultsArgs
+	InitPackageArgs         = usecases.InitPackageArgs
+	RelateKindsArgs         = usecases.RelateKindsArgs
+	RunFactsArgs            = usecases.RunFactsArgs
+	ShowThingArgs           = usecases.ShowThingArgs
+	ExplainFactArgs         = usecases.ExplainFactArgs
 )
 
-// What the use cases return, and the errors they return.
+// What the use cases return.
+type (
+	CheckPackageResult        = usecases.CheckPackageResult
+	BuildKindTreeResult       = usecases.BuildKindTreeResult
+	ListKindsResult           = usecases.ListKindsResult
+	ListRulesResult           = usecases.ListRulesResult
+	DescribePackageResult     = usecases.DescribePackageResult
+	TestPackageResult         = usecases.TestPackageResult
+	MeasureTestCoverageResult = usecases.MeasureTestCoverageResult
+	CheckValueResult          = usecases.CheckValueResult
+	CompareFactsResult        = usecases.CompareFactsResult
+	ExplainNameResult         = usecases.ExplainNameResult
+	SuggestInitDefaultsResult = usecases.SuggestInitDefaultsResult
+	InitPackageResult         = usecases.InitPackageResult
+	RelateKindsResult         = usecases.RelateKindsResult
+	RunFactsResult            = usecases.RunFactsResult
+	ShowThingResult           = usecases.ShowThingResult
+	ExplainFactResult         = usecases.ExplainFactResult
+)
+
+// What the use cases' answers are built from, and the errors they return.
 type (
 	NotFoundError = definitions.NotFoundError
 	KindSummary   = definitions.KindSummary
 	KindNode      = definitions.KindNode
 	Union         = definitions.Union
-	KindTree      = definitions.KindTree
 	RuleRowType   = definitions.RuleRowType
 	RuleRow       = definitions.RuleRow
 	FieldInfo     = definitions.FieldInfo
@@ -162,20 +181,10 @@ type (
 	Limit         = definitions.Limit
 	ValueTypeInfo = definitions.ValueTypeInfo
 	ActionInfo    = definitions.ActionInfo
-	Explained     = definitions.Explained
-	ValueCheck    = definitions.ValueCheck
-	Relation      = definitions.Relation
 	Dependency    = definitions.Dependency
-	PackageInfo   = definitions.PackageInfo
-	RunOutcome    = definitions.RunOutcome
 	Change        = definitions.Change
-	Comparison    = definitions.Comparison
-	TestRun       = definitions.TestRun
 	FactLine      = definitions.FactLine
-	ThingFacts    = definitions.ThingFacts
 	Explanation   = definitions.Explanation
-	FactAnswer    = definitions.FactAnswer
-	InitDefaults  = definitions.InitDefaults
 )
 
 // The kinds of row in the list of rules.

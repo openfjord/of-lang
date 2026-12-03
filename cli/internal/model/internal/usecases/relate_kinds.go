@@ -12,26 +12,49 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/world"
 )
 
-func relateKinds(ctx context.Context, deps definitions.Dependencies, args definitions.RelateKindsArgs) (definitions.Relation, []definitions.Diagnostic, error) {
+// RelateKindsArgs names two kinds.
+type RelateKindsArgs struct {
+	// Package is the package to work on.
+	Package definitions.Package
+	Kind    string
+	Other   string
+}
+
+// RelateKindsResult describes how one kind relates to another: whether it is
+// the other kind and why, and the shortest chains of links that connect the
+// two.
+type RelateKindsResult struct {
+	Kind        string
+	Other       string
+	Holds       bool
+	Same        bool
+	Because     []string
+	Paths       [][]string
+	Diagnostics []definitions.Diagnostic
+}
+
+// RelateKinds reports how one kind relates to another: whether it is that kind,
+// and the shortest chains of links that connect the two.
+func RelateKinds(ctx context.Context, deps definitions.Dependencies, args RelateKindsArgs) (RelateKindsResult, error) {
 	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
-		return definitions.Relation{}, ds, err
+		return RelateKindsResult{Diagnostics: ds}, err
 	}
 	w := pr.loaded.World
 	a, err := find(w, args.Kind, definitions.SortKind)
 	if err != nil {
-		return definitions.Relation{}, nil, err
+		return RelateKindsResult{}, err
 	}
 	b, err := find(w, args.Other, definitions.SortKind)
 	if err != nil {
-		return definitions.Relation{}, nil, err
+		return RelateKindsResult{}, err
 	}
-	return definitions.Relation{
+	return RelateKindsResult{
 		Kind: a.Q.Name, Other: b.Q.Name,
 		Holds: world.IsA(w, a.Q, b.Q), Same: a.Q == b.Q,
 		Because: isAReasons(w, a.Q, b.Q),
 		Paths:   findPaths(pr.loaded, a.Q, b.Q),
-	}, nil, nil
+	}, nil
 }
 
 // listAllLinks returns the root package's links in the order its files define

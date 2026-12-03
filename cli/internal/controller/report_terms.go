@@ -47,7 +47,7 @@ func encodeKindNode(n model.KindNode) jsonKindNode {
 	return j
 }
 
-func (r reporter) printKindTree(tree model.KindTree) error {
+func (r reporter) printKindTree(tree model.BuildKindTreeResult) error {
 	if r.json {
 		out := struct {
 			Kinds  []jsonKindNode      `json:"kinds"`
@@ -120,7 +120,7 @@ func (r reporter) printRules(rules []model.RuleRow) error {
 	return writeLines(r.out, alignRows(rows, 3))
 }
 
-func (r reporter) printExplained(x model.Explained) error {
+func (r reporter) printExplained(x model.ExplainNameResult) error {
 	switch x.Sort {
 	case model.SortKind:
 		return r.printKind(x.Kind)
@@ -312,7 +312,7 @@ func (r reporter) printAction(a model.ActionInfo) error {
 
 // printValueCheck prints whether a value is a value of a value type. The exit
 // code is ExitProblems when it is not.
-func (r reporter) printValueCheck(c model.ValueCheck) (int, error) {
+func (r reporter) printValueCheck(c model.CheckValueResult) (int, error) {
 	code := ExitOK
 	if len(c.Reasons) > 0 {
 		code = ExitProblems
@@ -334,7 +334,7 @@ func (r reporter) printValueCheck(c model.ValueCheck) (int, error) {
 // printRelation prints how one kind relates to another. The exit code is
 // ExitProblems when the kinds are unrelated: neither is the other, and no
 // links connect them.
-func (r reporter) printRelation(x model.Relation) (int, error) {
+func (r reporter) printRelation(x model.RelateKindsResult) (int, error) {
 	code := ExitOK
 	if !x.Holds && len(x.Paths) == 0 {
 		code = ExitProblems
@@ -373,7 +373,7 @@ type jsonDependency struct {
 	Uses    []string `json:"uses"`
 }
 
-func (r reporter) printPackageInfo(info model.PackageInfo) error {
+func (r reporter) printPackageInfo(info model.DescribePackageResult) error {
 	e := info.Exports
 	if r.json {
 		deps := []jsonDependency{}

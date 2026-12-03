@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -16,11 +15,27 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-var notName = regexp.MustCompile(`[^a-z0-9-]+`)
+// InitPackageArgs gives the new package, where it is written, and the
+// answers for it.
+type InitPackageArgs struct {
+	// Package is the package to work on.
+	Package   definitions.Package
+	Name      string
+	Version   string
+	Authors   []string
+	Namespace string
+}
 
-func initPackage(ctx context.Context, deps definitions.Dependencies, args definitions.InitPackageArgs) ([]definitions.Diagnostic, error) {
+// InitPackageResult holds the problems found when the new package is checked.
+type InitPackageResult struct {
+	Diagnostics []definitions.Diagnostic
+}
+
+// InitPackage writes package.yaml, creates the defs/, examples/ and tests/
+// folders, and checks the new package.
+func InitPackage(ctx context.Context, deps definitions.Dependencies, args InitPackageArgs) (InitPackageResult, error) {
 	if err := reportNotAPackage(args.Package); err != nil {
-		return nil, err
+		return InitPackageResult{}, err
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "package: %s\n", strconv.Quote(args.Name))
@@ -31,15 +46,15 @@ func initPackage(ctx context.Context, deps definitions.Dependencies, args defini
 	}
 	fmt.Fprintf(&b, "rdfNamespace: %s\n", quoteYAML(args.Namespace))
 	if err := deps.WritePackageFile(ctx, args.Package, "package.yaml", []byte(b.String())); err != nil {
-		return nil, fmt.Errorf("write package.yaml: %w", err)
+		return InitPackageResult{}, fmt.Errorf("write package.yaml: %w", err)
 	}
 	for _, sub := range []string{"defs", "examples", "tests"} {
 		if err := deps.MakePackageFolder(ctx, args.Package, sub); err != nil {
-			return nil, fmt.Errorf("make %s/: %w", sub, err)
+			return InitPackageResult{}, fmt.Errorf("make %s/: %w", sub, err)
 		}
 	}
 	_, ds, err := checkVersion(ctx, deps, args.Package, source.WithChange)
-	return ds, err
+	return InitPackageResult{Diagnostics: ds}, err
 }
 
 func reportNotAPackage(pkg definitions.Package) error {

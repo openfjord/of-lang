@@ -104,7 +104,7 @@ type jsonChange struct {
 	Removed []string `json:"removed"`
 }
 
-func (r reporter) printComparison(c model.Comparison) error {
+func (r reporter) printComparison(c model.CompareFactsResult) error {
 	if r.json {
 		return writeJSON(r.out, struct {
 			Stated   jsonChange `json:"stated"`
@@ -158,7 +158,7 @@ type jsonShown struct {
 	Reason string `json:"reason"`
 }
 
-func (r reporter) show(t model.ThingFacts) error {
+func (r reporter) show(t model.ShowThingResult) error {
 	if r.json {
 		out := struct {
 			ID    string      `json:"id"`

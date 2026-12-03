@@ -14,23 +14,42 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/world"
 )
 
-func explainName(ctx context.Context, deps definitions.Dependencies, args definitions.ExplainNameArgs) (definitions.Explained, []definitions.Diagnostic, error) {
+// ExplainNameArgs names one kind, value type or action.
+type ExplainNameArgs struct {
+	// Package is the package to work on.
+	Package definitions.Package
+	Name    string
+}
+
+// ExplainNameResult is one kind, value type or action; Sort says which field
+// holds it.
+type ExplainNameResult struct {
+	Sort        definitions.Sort
+	Kind        definitions.KindInfo
+	ValueType   definitions.ValueTypeInfo
+	Action      definitions.ActionInfo
+	Diagnostics []definitions.Diagnostic
+}
+
+// ExplainName describes one kind, value type or action, defined in the package
+// or in one of its dependencies.
+func ExplainName(ctx context.Context, deps definitions.Dependencies, args ExplainNameArgs) (ExplainNameResult, error) {
 	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
-		return definitions.Explained{}, ds, err
+		return ExplainNameResult{Diagnostics: ds}, err
 	}
 	w := pr.loaded.World
 	ref, err := find(w, args.Name, definitions.SortKind, definitions.SortValueType, definitions.SortAction)
 	if err != nil {
-		return definitions.Explained{}, nil, err
+		return ExplainNameResult{}, err
 	}
 	switch ref.Sort {
 	case definitions.SortKind:
-		return definitions.Explained{Sort: ref.Sort, Kind: describeKind(w, w.Kinds[ref.Q])}, nil, nil
+		return ExplainNameResult{Sort: ref.Sort, Kind: describeKind(w, w.Kinds[ref.Q])}, nil
 	case definitions.SortAction:
-		return definitions.Explained{Sort: ref.Sort, Action: describeAction(w.Actions[ref.Q])}, nil, nil
+		return ExplainNameResult{Sort: ref.Sort, Action: describeAction(w.Actions[ref.Q])}, nil
 	default:
-		return definitions.Explained{Sort: ref.Sort, ValueType: describeValueType(w, w.ValueTypes[ref.Q])}, nil, nil
+		return ExplainNameResult{Sort: ref.Sort, ValueType: describeValueType(w, w.ValueTypes[ref.Q])}, nil
 	}
 }
 

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package definitions holds the model's types, and nothing else: what its
-// use cases take and return, and its errors (this file), its dependencies
-// (dependencies.go), the language's definitions (language.go), facts and
-// how they were reached (facts.go), diagnostics (diagnostics.go), the
-// packages the caller passes in (packages.go), and test results (tests.go). Each type is plain data,
-// apart from error types, which carry the method Go requires.
+// Package definitions holds the model's types, and nothing else: the parts
+// its use cases' answers are built from, and its errors (this file), its
+// dependencies (dependencies.go), the language's definitions (language.go),
+// facts and how they were reached (facts.go), diagnostics (diagnostics.go),
+// the packages the caller passes in (packages.go), and test results
+// (tests.go). What each use case takes and returns lives beside the use case.
+// Each type is plain data, apart from error types, which carry the method Go
+// requires.
 package definitions
 
 import "fmt"
@@ -46,13 +48,6 @@ type KindNode struct {
 type Union struct {
 	Name  string
 	OneOf []string
-}
-
-// KindTree shows how the package's kinds extend one another, along with its
-// unions.
-type KindTree struct {
-	Roots  []KindNode
-	Unions []Union
 }
 
 // RuleRowType says what a row in the list of rules is.
@@ -139,57 +134,12 @@ type ActionInfo struct {
 	NotExamples []string
 }
 
-// Explained is one kind, value type or action; Sort says which field holds
-// it.
-type Explained struct {
-	Sort      Sort
-	Kind      KindInfo
-	ValueType ValueTypeInfo
-	Action    ActionInfo
-}
-
-// ValueCheck reports whether a value belongs to a value type. Reasons is
-// empty when it does.
-type ValueCheck struct {
-	ValueType string
-	Value     Value
-	Reasons   []string
-}
-
-// Relation describes how one kind relates to another: whether it is the
-// other kind and why, and the shortest chains of links that connect the two.
-type Relation struct {
-	Kind    string
-	Other   string
-	Holds   bool
-	Same    bool
-	Because []string
-	Paths   [][]string
-}
-
 // Dependency is a package that the package depends on, with the names the
 // package's files use from it.
 type Dependency struct {
 	Package string
 	Range   string
 	Uses    []string
-}
-
-// PackageInfo describes the package as a whole, as pkg info shows it.
-type PackageInfo struct {
-	Package   string
-	Version   string
-	Authors   []string
-	Defines   map[Sort]int
-	RuleTypes map[RuleType]int
-	Exports   Exports
-	DependsOn []Dependency
-}
-
-// RunOutcome is a file of facts after the rules have run over it.
-type RunOutcome struct {
-	World  World
-	Result Result
 }
 
 // Change lists what one file of facts adds and removes compared with
@@ -199,33 +149,12 @@ type Change struct {
 	Removed []string
 }
 
-// Comparison describes what changes from one file of facts to another.
-type Comparison struct {
-	Stated   Change
-	Derived  Change
-	Rejected Change
-}
-
-// TestRun holds the outcome of each test in a package.
-type TestRun struct {
-	Outcomes []Outcome
-}
-
 // FactLine is one fact about a thing, written as a line of text, with the
 // reason it holds.
 type FactLine struct {
 	Fact   Fact
 	Text   string
 	Reason ReasonType
-}
-
-// ThingFacts are the facts about one thing.
-type ThingFacts struct {
-	World  World
-	ID     string
-	Kinds  []FactLine
-	Fields []FactLine
-	Links  []FactLine
 }
 
 // Explanation describes why a fact holds, with the facts it follows from.
@@ -238,145 +167,4 @@ type Explanation struct {
 	Says       string
 	Bindings   []Binding
 	Because    []Explanation
-}
-
-// FactAnswer reports whether a fact holds, and why.
-type FactAnswer struct {
-	World       World
-	Fact        Fact
-	Holds       bool
-	Explanation Explanation
-}
-
-// InitDefaults are the default answers that pkg init offers.
-type InitDefaults struct {
-	Name      string
-	Version   string
-	Authors   string
-	Namespace string
-}
-
-// CheckValueArgs names a value type, and a value as the user wrote it.
-type CheckValueArgs struct {
-	// Package is the package to work on.
-	Package   Package
-	ValueType string
-	Text      string
-}
-
-// CompareFactsArgs gives the two files of facts to run in the package.
-type CompareFactsArgs struct {
-	// Package is the package to work on.
-	Package Package
-	Before  Content
-	After   Content
-}
-
-// ExplainNameArgs names one kind, value type or action.
-type ExplainNameArgs struct {
-	// Package is the package to work on.
-	Package Package
-	Name    string
-}
-
-// SuggestInitDefaultsArgs gives the new package, the words its name is built
-// from, and the author to offer. The words are the place where the package
-// lives, as its caller sees it, and the place that contains it. For a package
-// in a folder, these are the names of the folder and of its parent folder.
-type SuggestInitDefaultsArgs struct {
-	// Package is the package to work on.
-	Package     Package
-	Place       string
-	AroundPlace string
-	// Author is the author to offer, as the caller knows it.
-	Author string
-}
-
-// InitPackageArgs gives the new package, where it is written, and the
-// answers for it.
-type InitPackageArgs struct {
-	// Package is the package to work on.
-	Package   Package
-	Name      string
-	Version   string
-	Authors   []string
-	Namespace string
-}
-
-// RelateKindsArgs names two kinds.
-type RelateKindsArgs struct {
-	// Package is the package to work on.
-	Package Package
-	Kind    string
-	Other   string
-}
-
-// RunFactsArgs gives a file of facts to run in the package.
-type RunFactsArgs struct {
-	// Package is the package to work on.
-	Package Package
-	Facts   Content
-}
-
-// ShowThingArgs names a thing and the file of facts to look in. With no
-// file, ShowThing looks in the files in examples/ that the rules accept.
-type ShowThingArgs struct {
-	// Package is the package to work on.
-	Package Package
-	Thing   string
-	Facts   Content
-}
-
-// ExplainFactArgs names a fact: a thing and a kind, or a thing, a link and the
-// thing at the link's other end. Facts is the file of facts to look in; with
-// none, ExplainFact looks in the files in examples/ that the rules accept.
-type ExplainFactArgs struct {
-	// Package is the package to work on.
-	Package    Package
-	Thing      string
-	LinkOrKind string
-	Object     string
-	Facts      Content
-}
-
-// CheckPackageArgs gives the package to check.
-type CheckPackageArgs struct {
-	// Package is the package to work on.
-	Package Package
-}
-
-// BuildKindTreeArgs gives the package whose kinds to show.
-type BuildKindTreeArgs struct {
-	// Package is the package to work on.
-	Package Package
-}
-
-// ListKindsArgs gives the package whose kinds to list.
-type ListKindsArgs struct {
-	// Package is the package to work on.
-	Package Package
-}
-
-// ListRulesArgs gives the package whose rules to list.
-type ListRulesArgs struct {
-	// Package is the package to work on.
-	Package Package
-}
-
-// DescribePackageArgs gives the package to describe.
-type DescribePackageArgs struct {
-	// Package is the package to work on.
-	Package Package
-}
-
-// TestPackageArgs gives the package whose tests to run.
-type TestPackageArgs struct {
-	// Package is the package to work on.
-	Package Package
-}
-
-// MeasureTestCoverageArgs gives the package whose test coverage to report.
-type MeasureTestCoverageArgs struct {
-	// Package is the package to work on.
-	Package Package
 }

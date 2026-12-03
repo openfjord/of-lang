@@ -11,10 +11,25 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/lang"
 )
 
-func listRules(ctx context.Context, deps definitions.Dependencies, args definitions.ListRulesArgs) ([]definitions.RuleRow, []definitions.Diagnostic, error) {
+// ListRulesArgs gives the package whose rules to list.
+type ListRulesArgs struct {
+	// Package is the package to work on.
+	Package definitions.Package
+}
+
+// ListRulesResult holds the package's constraint rules, then the link counts
+// of its kinds, then the id of each kind that declares one.
+type ListRulesResult struct {
+	Rules       []definitions.RuleRow
+	Diagnostics []definitions.Diagnostic
+}
+
+// ListRules returns the package's constraint rules, then the link counts of its
+// kinds, then the id of each kind that declares one.
+func ListRules(ctx context.Context, deps definitions.Dependencies, args ListRulesArgs) (ListRulesResult, error) {
 	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
-		return nil, ds, err
+		return ListRulesResult{Diagnostics: ds}, err
 	}
 	w := pr.loaded.World
 	var out []definitions.RuleRow
@@ -35,5 +50,5 @@ func listRules(ctx context.Context, deps definitions.Dependencies, args definiti
 			out = append(out, definitions.RuleRow{Type: definitions.RuleRowID, Name: q.Name + engine.IDSuffix, Kind: q.Name, ID: f.Text})
 		}
 	}
-	return out, nil, nil
+	return ListRulesResult{Rules: out}, nil
 }

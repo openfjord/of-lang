@@ -11,26 +11,49 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/engine"
 )
 
-func explainFact(ctx context.Context, deps definitions.Dependencies, args definitions.ExplainFactArgs) (definitions.FactAnswer, []definitions.Diagnostic, error) {
+// ExplainFactArgs names a fact: a thing and a kind, or a thing, a link and the
+// thing at the link's other end. Facts is the file of facts to look in; with
+// none, ExplainFact looks in the files in examples/ that the rules accept.
+type ExplainFactArgs struct {
+	// Package is the package to work on.
+	Package    definitions.Package
+	Thing      string
+	LinkOrKind string
+	Object     string
+	Facts      definitions.Content
+}
+
+// ExplainFactResult reports whether a fact holds, and why.
+type ExplainFactResult struct {
+	World       definitions.World
+	Fact        definitions.Fact
+	Holds       bool
+	Explanation definitions.Explanation
+	Diagnostics []definitions.Diagnostic
+}
+
+// ExplainFact reports whether a fact holds and why: where it is written, or
+// which rule derived it and from which facts.
+func ExplainFact(ctx context.Context, deps definitions.Dependencies, args ExplainFactArgs) (ExplainFactResult, error) {
 	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
-		return definitions.FactAnswer{}, ds, err
+		return ExplainFactResult{Diagnostics: ds}, err
 	}
 	g, rejected, ds, err := loadExampleFacts(pr, args.Facts)
 	if err != nil || len(ds) > 0 {
-		return definitions.FactAnswer{}, ds, err
+		return ExplainFactResult{Diagnostics: ds}, err
 	}
 	w := pr.loaded.World
 	name := args.LinkOrKind
 	ref, ok := findPackageRef(w, name)
 	if !ok {
-		return definitions.FactAnswer{}, nil, fmt.Errorf("%s is not a link or a kind of the package", name)
+		return ExplainFactResult{}, fmt.Errorf("%s is not a link or a kind of the package", name)
 	}
 	var fact definitions.Fact
 	switch ref.Sort {
 	case definitions.SortLink:
 		if args.Object == "" {
-			return definitions.FactAnswer{}, nil, fmt.Errorf("%s is a link, so why needs the object too", name)
+			return ExplainFactResult{}, fmt.Errorf("%s is a link, so why needs the object too", name)
 		}
 		from, to := args.Thing, args.Object
 		if ref.Inverted {
@@ -39,19 +62,19 @@ func explainFact(ctx context.Context, deps definitions.Dependencies, args defini
 		fact = engine.MakeLinkFact(from, ref.Q, to)
 	case definitions.SortKind:
 		if args.Object != "" {
-			return definitions.FactAnswer{}, nil, fmt.Errorf("%s is a kind, so why takes no object", name)
+			return ExplainFactResult{}, fmt.Errorf("%s is a kind, so why takes no object", name)
 		}
 		fact = engine.MakeKindFact(args.Thing, ref.Q)
 	default:
-		return definitions.FactAnswer{}, nil, fmt.Errorf("%s is a %s; why takes a link or a kind", name, ref.Sort)
+		return ExplainFactResult{}, fmt.Errorf("%s is a %s; why takes a link or a kind", name, ref.Sort)
 	}
 	if !engine.HasNode(g, args.Thing) {
-		return definitions.FactAnswer{}, nil, reportNotFound(pr, args.Thing, args.Facts, rejected)
+		return ExplainFactResult{}, reportNotFound(pr, args.Thing, args.Facts, rejected)
 	}
 	if !engine.Has(g, fact) {
-		return definitions.FactAnswer{World: w, Fact: fact}, nil, nil
+		return ExplainFactResult{World: w, Fact: fact}, nil
 	}
-	return definitions.FactAnswer{World: w, Fact: fact, Holds: true, Explanation: traceFact(w, g, fact, nil)}, nil, nil
+	return ExplainFactResult{World: w, Fact: fact, Holds: true, Explanation: traceFact(w, g, fact, nil)}, nil
 }
 
 // traceFact explains why a fact holds, down to the stated facts. seen

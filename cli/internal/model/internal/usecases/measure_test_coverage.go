@@ -9,10 +9,24 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/suite"
 )
 
-func measureTestCoverage(ctx context.Context, deps definitions.Dependencies, args definitions.MeasureTestCoverageArgs) ([]definitions.RuleCoverage, []definitions.Diagnostic, error) {
-	w, run, ds, err := runTests(ctx, deps, args.Package)
+// MeasureTestCoverageArgs gives the package whose test coverage to report.
+type MeasureTestCoverageArgs struct {
+	// Package is the package to work on.
+	Package definitions.Package
+}
+
+// MeasureTestCoverageResult holds, for each rule, which tests cover it.
+type MeasureTestCoverageResult struct {
+	Coverage    []definitions.RuleCoverage
+	Diagnostics []definitions.Diagnostic
+}
+
+// MeasureTestCoverage runs the package's tests and reports, for each rule,
+// which tests cover it.
+func MeasureTestCoverage(ctx context.Context, deps definitions.Dependencies, args MeasureTestCoverageArgs) (MeasureTestCoverageResult, error) {
+	w, outcomes, ds, err := runTests(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
-		return nil, ds, err
+		return MeasureTestCoverageResult{Diagnostics: ds}, err
 	}
-	return suite.MeasureCoverage(w, run.Outcomes), nil, nil
+	return MeasureTestCoverageResult{Coverage: suite.MeasureCoverage(w, outcomes)}, nil
 }

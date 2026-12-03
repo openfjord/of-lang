@@ -11,21 +11,42 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/value"
 )
 
-func showThing(ctx context.Context, deps definitions.Dependencies, args definitions.ShowThingArgs) (definitions.ThingFacts, []definitions.Diagnostic, error) {
+// ShowThingArgs names a thing and the file of facts to look in. With no
+// file, ShowThing looks in the files in examples/ that the rules accept.
+type ShowThingArgs struct {
+	// Package is the package to work on.
+	Package definitions.Package
+	Thing   string
+	Facts   definitions.Content
+}
+
+// ShowThingResult are the facts about one thing.
+type ShowThingResult struct {
+	World       definitions.World
+	ID          string
+	Kinds       []definitions.FactLine
+	Fields      []definitions.FactLine
+	Links       []definitions.FactLine
+	Diagnostics []definitions.Diagnostic
+}
+
+// ShowThing returns the facts about one thing: its kinds, its fields, and its
+// links in both directions, each in the order the run added it.
+func ShowThing(ctx context.Context, deps definitions.Dependencies, args ShowThingArgs) (ShowThingResult, error) {
 	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
-		return definitions.ThingFacts{}, ds, err
+		return ShowThingResult{Diagnostics: ds}, err
 	}
 	g, rejected, ds, err := loadExampleFacts(pr, args.Facts)
 	if err != nil || len(ds) > 0 {
-		return definitions.ThingFacts{}, ds, err
+		return ShowThingResult{Diagnostics: ds}, err
 	}
 	id := args.Thing
 	if !engine.HasNode(g, id) {
-		return definitions.ThingFacts{}, nil, reportNotFound(pr, id, args.Facts, rejected)
+		return ShowThingResult{}, reportNotFound(pr, id, args.Facts, rejected)
 	}
 	w := pr.loaded.World
-	t := definitions.ThingFacts{World: w, ID: id}
+	t := ShowThingResult{World: w, ID: id}
 	for _, f := range g.Order {
 		reason := g.Reasons[engine.IdentifyFact(f)].Type
 		switch {
@@ -39,7 +60,7 @@ func showThing(ctx context.Context, deps definitions.Dependencies, args definiti
 			t.Links = append(t.Links, definitions.FactLine{Fact: f, Text: describeInverse(w, f), Reason: reason})
 		}
 	}
-	return t, nil, nil
+	return t, nil
 }
 
 // describeInverse reads a link from the side of the thing it points to: by

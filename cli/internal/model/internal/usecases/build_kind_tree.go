@@ -9,10 +9,26 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 )
 
-func buildKindTree(ctx context.Context, deps definitions.Dependencies, args definitions.BuildKindTreeArgs) (definitions.KindTree, []definitions.Diagnostic, error) {
+// BuildKindTreeArgs gives the package whose kinds to show.
+type BuildKindTreeArgs struct {
+	// Package is the package to work on.
+	Package definitions.Package
+}
+
+// BuildKindTreeResult shows how the package's kinds extend one another, along
+// with its unions.
+type BuildKindTreeResult struct {
+	Roots       []definitions.KindNode
+	Unions      []definitions.Union
+	Diagnostics []definitions.Diagnostic
+}
+
+// BuildKindTree returns how the package's kinds extend one another, and which
+// kinds each union lists.
+func BuildKindTree(ctx context.Context, deps definitions.Dependencies, args BuildKindTreeArgs) (BuildKindTreeResult, error) {
 	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
-		return definitions.KindTree{}, ds, err
+		return BuildKindTreeResult{Diagnostics: ds}, err
 	}
 	w := pr.loaded.World
 	kinds := listDefinedOfSort(pr.loaded, definitions.SortKind)
@@ -26,7 +42,7 @@ func buildKindTree(ctx context.Context, deps definitions.Dependencies, args defi
 		}
 		return n
 	}
-	var tree definitions.KindTree
+	var tree BuildKindTreeResult
 	for _, q := range findTreeRoots(w, kinds) {
 		tree.Roots = append(tree.Roots, node(q))
 	}
@@ -39,7 +55,7 @@ func buildKindTree(ctx context.Context, deps definitions.Dependencies, args defi
 			tree.Unions = append(tree.Unions, u)
 		}
 	}
-	return tree, nil, nil
+	return tree, nil
 }
 
 // findTreeRoots returns the kinds at the top of the tree: every kind that is

@@ -10,14 +10,36 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/source"
 )
 
-func describePackage(ctx context.Context, deps definitions.Dependencies, args definitions.DescribePackageArgs) (definitions.PackageInfo, []definitions.Diagnostic, error) {
+// DescribePackageArgs gives the package to describe.
+type DescribePackageArgs struct {
+	// Package is the package to work on.
+	Package definitions.Package
+}
+
+// DescribePackageResult describes the package as a whole, as pkg info shows
+// it.
+type DescribePackageResult struct {
+	Package     string
+	Version     string
+	Authors     []string
+	Defines     map[definitions.Sort]int
+	RuleTypes   map[definitions.RuleType]int
+	Exports     definitions.Exports
+	DependsOn   []definitions.Dependency
+	Diagnostics []definitions.Diagnostic
+}
+
+// DescribePackage describes the package as a whole: its name, version and
+// authors, what it defines and exports, and what it uses from each of its
+// dependencies.
+func DescribePackage(ctx context.Context, deps definitions.Dependencies, args DescribePackageArgs) (DescribePackageResult, error) {
 	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
-		return definitions.PackageInfo{}, ds, err
+		return DescribePackageResult{Diagnostics: ds}, err
 	}
 	w := pr.loaded.World
 	man := w.Packages[w.Root].Manifest
-	info := definitions.PackageInfo{
+	info := DescribePackageResult{
 		Package: man.Package, Version: man.Version, Authors: []string{},
 		Defines: map[definitions.Sort]int{}, RuleTypes: map[definitions.RuleType]int{},
 		Exports: man.Exports, DependsOn: []definitions.Dependency{},
@@ -34,14 +56,14 @@ func describePackage(ctx context.Context, deps definitions.Dependencies, args de
 	for _, name := range sortNames(man.DependsOn) {
 		uses, err := listUses(pr, name)
 		if err != nil {
-			return definitions.PackageInfo{}, nil, err
+			return DescribePackageResult{}, err
 		}
 		if uses == nil {
 			uses = []string{}
 		}
 		info.DependsOn = append(info.DependsOn, definitions.Dependency{Package: name, Range: man.DependsOn[name], Uses: uses})
 	}
-	return info, nil, nil
+	return info, nil
 }
 
 func formatAuthor(a definitions.Author) string {

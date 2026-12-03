@@ -8,10 +8,26 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 )
 
-func runFacts(ctx context.Context, deps definitions.Dependencies, args definitions.RunFactsArgs) (definitions.RunOutcome, []definitions.Diagnostic, error) {
+// RunFactsArgs gives a file of facts to run in the package.
+type RunFactsArgs struct {
+	// Package is the package to work on.
+	Package definitions.Package
+	Facts   definitions.Content
+}
+
+// RunFactsResult is a file of facts after the rules have run over it.
+type RunFactsResult struct {
+	World       definitions.World
+	Result      definitions.Result
+	Diagnostics []definitions.Diagnostic
+}
+
+// RunFacts derives everything that follows from a file of facts, then checks
+// the rules and the link counts. Diagnostics mean the rules could not run.
+func RunFacts(ctx context.Context, deps definitions.Dependencies, args RunFactsArgs) (RunFactsResult, error) {
 	pr, _, res, ds, err := runRulesOver(ctx, deps, args.Package, args.Facts)
 	if err != nil || len(ds) > 0 {
-		return definitions.RunOutcome{}, ds, err
+		return RunFactsResult{Diagnostics: ds}, err
 	}
-	return definitions.RunOutcome{World: pr.loaded.World, Result: res}, nil, nil
+	return RunFactsResult{World: pr.loaded.World, Result: res}, nil
 }
