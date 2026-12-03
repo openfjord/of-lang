@@ -1,6 +1,7 @@
 # Publishes a release when a version tag (v0.1.0, v1.2.3, ...) is pushed.
 # It also adds the cli/<version> tag that Go needs to find the module,
 # because the module lives in the cli folder, not at the repository root.
+# Once the release is published, it publishes the site as of the tag.
 name: Release
 
 on:
@@ -69,3 +70,13 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" dist/* \
             --verify-tag --title "of-lang ${GITHUB_REF_NAME#v}" --notes-file release-notes.md
+
+  site:
+    needs: release
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/site.yml
+    with:
+      publish: true

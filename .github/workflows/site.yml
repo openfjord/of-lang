@@ -1,13 +1,19 @@
 # Builds the documentation site from the Markdown files (scripts/build_site.py).
-# A pull request only builds it, which checks the links. A push to main also
-# publishes it to GitHub Pages.
+# A push to main or a pull request only builds it, which checks the links. The
+# site is published to GitHub Pages only after a release: the Release workflow
+# calls this one with publish set.
 name: Site
 
 on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      publish:
+        description: Publish the site to GitHub Pages after building it.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,19 +31,19 @@ jobs:
       - uses: astral-sh/setup-uv@v6
 
       # The token of the site in Cloudflare Web Analytics, a repository
-      # variable. The pages of a pull request load no analytics.
+      # variable. Only published pages load analytics.
       - name: Build the site
         run: uv run scripts/build_site.py _site
         env:
-          CLOUDFLARE_ANALYTICS_TOKEN: ${{ github.event_name != 'pull_request' && vars.CLOUDFLARE_ANALYTICS_TOKEN || '' }}
+          CLOUDFLARE_ANALYTICS_TOKEN: ${{ inputs.publish && vars.CLOUDFLARE_ANALYTICS_TOKEN || '' }}
 
       - uses: actions/upload-pages-artifact@v4
-        if: github.event_name != 'pull_request'
+        if: inputs.publish
         with:
           path: _site
 
   publish:
-    if: github.event_name != 'pull_request'
+    if: inputs.publish
     needs: build
     runs-on: ubuntu-latest
     permissions:
