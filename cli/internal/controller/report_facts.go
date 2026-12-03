@@ -8,10 +8,6 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model"
-	"github.com/openfjord/of-lang/cli/internal/model/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/engine"
-	"github.com/openfjord/of-lang/cli/internal/model/lang"
-	"github.com/openfjord/of-lang/cli/internal/model/value"
 )
 
 type jsonFact struct {
@@ -26,21 +22,21 @@ type jsonFact struct {
 	Value    any    `json:"value,omitzero"`
 }
 
-func factJSON(w lang.World, f engine.Fact) jsonFact {
-	j := jsonFact{Type: string(f.Type), Sentence: engine.Sentence(w, f)}
+func factJSON(w model.World, f model.Fact) jsonFact {
+	j := jsonFact{Type: string(f.Type), Sentence: model.Sentence(w, f)}
 	switch f.Type {
-	case engine.FactLink:
+	case model.FactLink:
 		j.From, j.Link, j.To = f.Edge.From, f.Edge.Link.Name, f.Edge.To
-	case engine.FactKind:
+	case model.FactKind:
 		j.Node, j.Kind = f.Node, f.Kind.Name
 	default:
-		j.Node, j.Field, j.Value = f.Node, f.Field, value.Plain(f.Value)
+		j.Node, j.Field, j.Value = f.Node, f.Field, model.PlainValue(f.Value)
 	}
 	return j
 }
 
-func reasonText(r engine.Reason) string {
-	if r.Type == engine.ReasonDerivative {
+func reasonText(r model.Reason) string {
+	if r.Type == model.ReasonDerivative {
 		return "derivative " + r.Derivative.Name
 	}
 	return string(r.Type)
@@ -48,10 +44,10 @@ func reasonText(r engine.Reason) string {
 
 // derivedFacts lists the facts the run added, in the order it added them.
 // Defaults of a stated thing's fields count as stated.
-func derivedFacts(g engine.Graph) []engine.Fact {
-	var out []engine.Fact
+func derivedFacts(g model.Graph) []model.Fact {
+	var out []model.Fact
 	for _, f := range g.Order {
-		if !engine.Stated(g.Reasons[engine.Key(f)]) {
+		if !model.Stated(g.Reasons[model.FactKey(f)]) {
 			out = append(out, f)
 		}
 	}
@@ -59,18 +55,18 @@ func derivedFacts(g engine.Graph) []engine.Fact {
 }
 
 type jsonViolation struct {
-	Constraint string           `json:"constraint"`
-	Message    string           `json:"message"`
-	Bindings   []engine.Binding `json:"bindings"`
+	Constraint string          `json:"constraint"`
+	Message    string          `json:"message"`
+	Bindings   []model.Binding `json:"bindings"`
 }
 
-func (r reporter) result(w lang.World, res engine.Result) error {
+func (r reporter) result(w model.World, res model.Result) error {
 	derived := derivedFacts(res.Graph)
 	if r.json {
 		out := struct {
-			Derived  []jsonFact        `json:"derived"`
-			Rejected []jsonViolation   `json:"rejected"`
-			Problems []diag.Diagnostic `json:"problems"`
+			Derived  []jsonFact         `json:"derived"`
+			Rejected []jsonViolation    `json:"rejected"`
+			Problems []model.Diagnostic `json:"problems"`
 		}{Derived: []jsonFact{}, Rejected: []jsonViolation{}, Problems: orEmpty(r.relative(res.Problems))}
 		for _, f := range derived {
 			out.Derived = append(out.Derived, factJSON(w, f))
@@ -85,7 +81,7 @@ func (r reporter) result(w lang.World, res engine.Result) error {
 		lines = append(lines, "  nothing")
 	}
 	for _, f := range derived {
-		lines = append(lines, fmt.Sprintf("  %s  (%s)", engine.Sentence(w, f), reasonText(res.Graph.Reasons[engine.Key(f)])))
+		lines = append(lines, fmt.Sprintf("  %s  (%s)", model.Sentence(w, f), reasonText(res.Graph.Reasons[model.FactKey(f)])))
 	}
 	lines = append(lines, "rejected:")
 	if len(res.Violations) == 0 {
@@ -97,7 +93,7 @@ func (r reporter) result(w lang.World, res engine.Result) error {
 	if len(res.Problems) > 0 {
 		lines = append(lines, "problems:")
 		for _, d := range r.relative(res.Problems) {
-			lines = append(lines, "  "+diag.Format(d))
+			lines = append(lines, "  "+model.FormatDiagnostic(d))
 		}
 	}
 	return writeLines(r.out, lines)
@@ -136,11 +132,11 @@ func (r reporter) comparison(c model.Comparison) error {
 }
 
 // reasonMark is what show writes after a fact that the file does not state.
-func reasonMark(t engine.ReasonType) string {
+func reasonMark(t model.ReasonType) string {
 	switch t {
-	case engine.ReasonStated:
+	case model.ReasonStated:
 		return ""
-	case engine.ReasonDefault:
+	case model.ReasonDefault:
 		return "(default)"
 	default:
 		return "(derived)"
@@ -148,7 +144,7 @@ func reasonMark(t engine.ReasonType) string {
 }
 
 // withMark puts the mark of a reason six spaces after a column of text.
-func withMark(text string, reason engine.ReasonType, width int) string {
+func withMark(text string, reason model.ReasonType, width int) string {
 	mark := reasonMark(reason)
 	if mark == "" {
 		return text
@@ -174,7 +170,7 @@ func (r reporter) show(t model.ThingFacts) error {
 	}
 	var lines []string
 	for i, k := range t.Kinds {
-		if i == 0 || k.Reason != engine.ReasonStated {
+		if i == 0 || k.Reason != model.ReasonStated {
 			lines = append(lines, withMark(k.Text, k.Reason, len(k.Text)))
 		}
 	}
@@ -191,11 +187,11 @@ func (r reporter) show(t model.ThingFacts) error {
 	return writeLines(r.out, lines)
 }
 
-func (r reporter) notHeld(w lang.World, f engine.Fact) error {
+func (r reporter) notHeld(w model.World, f model.Fact) error {
 	if r.json {
 		return writeJSON(r.out, map[string]any{"fact": factJSON(w, f), "holds": false})
 	}
-	return writeLines(r.out, []string{"does not hold: " + engine.Sentence(w, f)})
+	return writeLines(r.out, []string{"does not hold: " + model.Sentence(w, f)})
 }
 
 type jsonExplanation struct {
@@ -204,11 +200,11 @@ type jsonExplanation struct {
 	At         string            `json:"at,omitzero"`
 	Derivative string            `json:"derivative,omitzero"`
 	Says       string            `json:"says,omitzero"`
-	Bindings   []engine.Binding  `json:"bindings,omitzero"`
+	Bindings   []model.Binding   `json:"bindings,omitzero"`
 	Because    []jsonExplanation `json:"because,omitzero"`
 }
 
-func (r reporter) explanationJSON(w lang.World, e model.Explanation) jsonExplanation {
+func (r reporter) explanationJSON(w model.World, e model.Explanation) jsonExplanation {
 	j := jsonExplanation{Fact: factJSON(w, e.Fact), Reason: string(e.Reason), Derivative: e.Derivative, Says: e.Says, Bindings: e.Bindings}
 	if e.At.File != "" {
 		j.At = fmt.Sprintf("%s:%d:%d", r.relPath(e.At.File), e.At.Line, e.At.Column)
@@ -219,7 +215,7 @@ func (r reporter) explanationJSON(w lang.World, e model.Explanation) jsonExplana
 	return j
 }
 
-func (r reporter) explanation(w lang.World, x model.Explanation) error {
+func (r reporter) explanation(w model.World, x model.Explanation) error {
 	e := r.explanationJSON(w, x)
 	if r.json {
 		return writeJSON(r.out, e)
@@ -233,9 +229,9 @@ func (r reporter) explanation(w lang.World, x model.Explanation) error {
 		switch {
 		case e.Derivative != "":
 			by = "by " + e.Derivative
-		case e.Reason == string(engine.ReasonUnder), e.Reason == string(engine.ReasonChains):
+		case e.Reason == string(model.ReasonUnder), e.Reason == string(model.ReasonChains):
 			by = "by " + e.Reason
-		case e.Reason == string(engine.ReasonDefault):
+		case e.Reason == string(model.ReasonDefault):
 			by = "by the default of its field"
 		case top && e.At != "":
 			lines = append(lines, pad+"  written at "+e.At)

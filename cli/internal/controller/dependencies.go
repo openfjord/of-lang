@@ -9,7 +9,6 @@ import (
 
 	"github.com/openfjord/of-lang/cli/internal/dal"
 	"github.com/openfjord/of-lang/cli/internal/model"
-	"github.com/openfjord/of-lang/cli/internal/model/source"
 )
 
 // resolve makes a path from the command line absolute, from the working
@@ -32,10 +31,10 @@ func localPackage(dir string, searchDirs []string) model.Dependencies {
 		dirs = []string{filepath.Dir(dir)}
 	}
 	return model.Dependencies{
-		ReadPackage: func(context.Context) (source.Package, error) {
+		ReadPackage: func(context.Context) (model.Package, error) {
 			return dal.ReadLocalPackage(dir), nil
 		},
-		ReadDependency: func(_ context.Context, name string) (source.Package, error) {
+		ReadDependency: func(_ context.Context, name string) (model.Package, error) {
 			return dal.ReadLocalDependency(dirs, name)
 		},
 		WritePackageFile: func(_ context.Context, file string, data []byte) error {
@@ -87,11 +86,11 @@ func findPackage(e env, dir string) (string, error) {
 // readFacts reads a file of facts that the command line names, to give it to
 // the model whole. Its path is named as the model names the files of a local
 // package.
-func readFacts(e env, path string) (source.Content, error) {
+func readFacts(e env, path string) (model.Content, error) {
 	abs := resolve(e.wd, path)
 	data, err := dal.ReadFile(abs)
 	if err != nil {
-		return source.Content{}, fmt.Errorf("read %s: %w", abs, err)
+		return model.Content{}, fmt.Errorf("read %s: %w", abs, err)
 	}
-	return source.Content{Path: filepath.ToSlash(abs), Data: data}, nil
+	return model.Content{Path: filepath.ToSlash(abs), Data: data}, nil
 }

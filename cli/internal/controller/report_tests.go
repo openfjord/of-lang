@@ -7,12 +7,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/openfjord/of-lang/cli/internal/model/lang"
-	"github.com/openfjord/of-lang/cli/internal/model/suite"
+	"github.com/openfjord/of-lang/cli/internal/model"
 )
 
 // passText tells what a test that passed showed.
-func passText(o suite.Outcome) string {
+func passText(o model.Outcome) string {
 	var words []string
 	if len(o.Derived)+len(o.NotDerived) > 0 || o.Terms {
 		words = append(words, "derived")
@@ -32,7 +31,7 @@ func passText(o suite.Outcome) string {
 	}
 }
 
-func (r reporter) tests(outcomes []suite.Outcome) error {
+func (r reporter) tests(outcomes []model.Outcome) error {
 	if r.json {
 		return writeJSON(r.out, map[string]any{"tests": orEmpty(outcomes)})
 	}
@@ -40,7 +39,7 @@ func (r reporter) tests(outcomes []suite.Outcome) error {
 	var more [][]string
 	failed := 0
 	for _, o := range outcomes {
-		if suite.Passed(o) {
+		if model.Passed(o) {
 			rows = append(rows, []string{"✓ " + o.Name, passText(o)})
 			more = append(more, nil)
 			continue
@@ -65,7 +64,7 @@ func (r reporter) tests(outcomes []suite.Outcome) error {
 	return writeLines(r.out, all)
 }
 
-func (r reporter) coverage(cs []suite.RuleCoverage) error {
+func (r reporter) coverage(cs []model.RuleCoverage) error {
 	if r.json {
 		return writeJSON(r.out, map[string]any{"rules": orEmpty(cs)})
 	}
@@ -73,14 +72,14 @@ func (r reporter) coverage(cs []suite.RuleCoverage) error {
 	for _, c := range cs {
 		var text string
 		switch {
-		case c.Type == string(lang.RuleConstraint) && len(c.BrokenBy)+len(c.PassedBy) > 0:
+		case c.Type == string(model.RuleConstraint) && len(c.BrokenBy)+len(c.PassedBy) > 0:
 			text = "broken by " + plural(len(c.BrokenBy), "test", "none") + ", passed by " + plural(len(c.PassedBy), "test", "none")
-		case c.Type == string(lang.RuleDerivative) && len(c.DerivedBy)+len(c.NotDerivedBy) > 0:
+		case c.Type == string(model.RuleDerivative) && len(c.DerivedBy)+len(c.NotDerivedBy) > 0:
 			text = "derived by " + plural(len(c.DerivedBy), "test", "none") + ", not derived by " + plural(len(c.NotDerivedBy), "test", "none")
 			if len(c.MatchedBy) > 0 {
 				text += ", matched by " + plural(len(c.MatchedBy), "test", "none")
 			}
-		case c.Type == string(lang.RuleDerivative) && len(c.MatchedBy) > 0:
+		case c.Type == string(model.RuleDerivative) && len(c.MatchedBy) > 0:
 			text = "matched by " + plural(len(c.MatchedBy), "test", "none")
 		default:
 			text = "no tests"

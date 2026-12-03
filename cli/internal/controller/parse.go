@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package controller turns a command line into the model's use cases: kong
-// reads the arguments, a route picks the handler of the command, and the
-// handler calls the model and prints what it returns, as text or JSON.
 package controller
 
 import (
@@ -14,31 +11,11 @@ import (
 	"github.com/alecthomas/kong"
 )
 
-// Exit codes.
-const (
-	ExitOK       = 0
-	ExitProblems = 1
-	ExitBroken   = 2
-)
-
-// Request is one command line, as kong read it.
-type Request struct {
-	// Name is the command without its arguments, such as "pkg info".
-	Name string
-	// Dir is the folder that -C names, or nothing.
-	Dir string
-	// Done says that kong answered the command line itself, with the help or
-	// the version, so nothing is left to run.
-	Done bool
-	cli  cli
-}
-
 // exited is what the exit function that Parse gives kong panics with, so
 // that --help and --version return from Parse instead of ending the process.
 type exited int
 
-// Parse reads a command line. The help and the version go to out.
-func Parse(args []string, out io.Writer, version string) (req Request, err error) {
+func parse(args []string, out io.Writer, version string) (req Request, err error) {
 	var c cli
 	parser, err := kong.New(&c,
 		kong.Name("of-lang"),
@@ -71,9 +48,7 @@ func Parse(args []string, out io.Writer, version string) (req Request, err error
 	return Request{Name: commandName(ctx), Dir: c.Dir, cli: c}, nil
 }
 
-// PrintUsage writes the usage of the command that a parse error is about. It
-// says whether err is such an error.
-func PrintUsage(err error, w io.Writer) bool {
+func printUsage(err error, w io.Writer) bool {
 	var pe *kong.ParseError
 	if !errors.As(err, &pe) {
 		return false

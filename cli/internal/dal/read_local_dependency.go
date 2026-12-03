@@ -7,14 +7,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/openfjord/of-lang/cli/internal/model/load"
-	"github.com/openfjord/of-lang/cli/internal/model/source"
+	"github.com/openfjord/of-lang/cli/internal/model"
 )
 
-// ReadLocalDependency gives the package with a name: the first folder, in
-// one of the search folders, whose manifest names it. The search folders
-// are absolute.
-func ReadLocalDependency(searchDirs []string, name string) (source.Package, error) {
+func readLocalDependency(searchDirs []string, name string) (model.Package, error) {
 	for _, dir := range searchDirs {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
@@ -30,17 +26,17 @@ func ReadLocalDependency(searchDirs []string, name string) (source.Package, erro
 			}
 		}
 	}
-	return source.Package{}, fmt.Errorf("%w in %v", source.ErrPackageNotFound, searchDirs)
+	return model.Package{}, fmt.Errorf("%w in %v", model.ErrPackageNotFound, searchDirs)
 }
 
 // manifestName is the name that the manifest in a folder gives its package,
 // or nothing.
 func manifestName(dir string) string {
-	for _, file := range load.ManifestNames {
+	for _, file := range model.ManifestNames() {
 		path := filepath.Join(dir, file)
 		data, err := os.ReadFile(path)
 		if err == nil {
-			return load.PackageName(path, data)
+			return model.PackageName(path, data)
 		}
 	}
 	return ""

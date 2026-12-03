@@ -7,8 +7,6 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model"
-	"github.com/openfjord/of-lang/cli/internal/model/lang"
-	"github.com/openfjord/of-lang/cli/internal/model/value"
 )
 
 func (r reporter) made(pkg string) error {
@@ -111,9 +109,9 @@ func (r reporter) rules(rules []model.RuleRow) error {
 	rows := make([][]string, 0, len(rules))
 	for _, x := range rules {
 		switch x.Type {
-		case model.RuleCount:
+		case model.RuleRowCount:
 			rows = append(rows, []string{x.Kind + ": " + x.Link, x.Count})
-		case model.RuleID:
+		case model.RuleRowID:
 			rows = append(rows, []string{x.Kind + ": id", x.ID})
 		default:
 			rows = append(rows, []string{x.Name, x.Says})
@@ -124,9 +122,9 @@ func (r reporter) rules(rules []model.RuleRow) error {
 
 func (r reporter) explained(x model.Explained) error {
 	switch x.Sort {
-	case lang.SortKind:
+	case model.SortKind:
 		return r.kind(x.Kind)
-	case lang.SortAction:
+	case model.SortAction:
 		return r.action(x.Action)
 	default:
 		return r.valueType(x.ValueType)
@@ -149,7 +147,7 @@ type jsonCount struct {
 func fieldNeed(f model.FieldInfo) string {
 	switch {
 	case f.Default != nil:
-		return "default " + value.Format(*f.Default)
+		return "default " + model.FormatValue(*f.Default)
 	case f.Optional:
 		return "optional"
 	default:
@@ -172,14 +170,14 @@ func (r reporter) kind(k model.KindInfo) error {
 			ID          string      `json:"id,omitzero"`
 			Identity    bool        `json:"identity,omitzero"`
 		}{
-			Name: k.Name, Sort: string(lang.SortKind), Definition: strings.TrimSpace(k.Definition),
+			Name: k.Name, Sort: string(model.SortKind), Definition: strings.TrimSpace(k.Definition),
 			Extends: k.Extends, OneOf: k.OneOf, Examples: k.Examples, NotExamples: k.NotExamples,
 			Fields: []jsonField{}, Links: []jsonCount{}, ID: k.ID, Identity: k.Identity,
 		}
 		for _, f := range k.Fields {
 			j := jsonField{Name: f.Name, Type: f.Type, Optional: f.Optional}
 			if f.Default != nil {
-				j.Default = value.Plain(*f.Default)
+				j.Default = model.PlainValue(*f.Default)
 			}
 			out.Fields = append(out.Fields, j)
 		}
@@ -257,7 +255,7 @@ func (r reporter) valueType(vt model.ValueTypeInfo) error {
 			allows[l.Key] = l.Text
 		}
 		return writeJSON(r.out, map[string]any{
-			"name": vt.Name, "sort": string(lang.SortValueType),
+			"name": vt.Name, "sort": string(model.SortValueType),
 			"definition": strings.TrimSpace(vt.Definition), "allows": allows,
 		})
 	}
@@ -287,7 +285,7 @@ func (r reporter) action(a model.ActionInfo) error {
 			Examples    []string `json:"examples,omitzero"`
 			NotExamples []string `json:"notExamples,omitzero"`
 		}{
-			Name: a.Name, Sort: string(lang.SortAction), Definition: strings.TrimSpace(a.Definition),
+			Name: a.Name, Sort: string(model.SortAction), Definition: strings.TrimSpace(a.Definition),
 			ActsOn: a.ActsOn, Takes: a.Takes, By: a.By, Examples: a.Examples, NotExamples: a.NotExamples,
 		})
 	}
@@ -320,10 +318,10 @@ func (r reporter) valueCheck(c model.ValueCheck) (int, error) {
 		code = ExitProblems
 	}
 	if r.json {
-		return code, writeJSON(r.out, map[string]any{"valueType": c.ValueType, "value": value.Plain(c.Value), "valid": len(c.Reasons) == 0, "reasons": orEmpty(c.Reasons)})
+		return code, writeJSON(r.out, map[string]any{"valueType": c.ValueType, "value": model.PlainValue(c.Value), "valid": len(c.Reasons) == 0, "reasons": orEmpty(c.Reasons)})
 	}
-	shown := value.Format(c.Value)
-	if c.Value.Kind == lang.ValueString {
+	shown := model.FormatValue(c.Value)
+	if c.Value.Kind == model.ValueString {
 		shown = fmt.Sprintf("%q", c.Value.Text)
 	}
 	line := "✓ " + shown + " is " + model.Article(c.ValueType)
@@ -393,13 +391,13 @@ func (r reporter) packageInfo(info model.PackageInfo) error {
 		n    int
 		word string
 	}{
-		{info.Defines[lang.SortKind], "kind"},
-		{info.Defines[lang.SortValueType], "value type"},
-		{info.Defines[lang.SortLink], "link"},
-		{info.RuleTypes[lang.RuleConstraint], "constraint rule"},
-		{info.RuleTypes[lang.RuleDerivative], "derivative rule"},
-		{info.Defines[lang.SortAction], "action"},
-		{info.Defines[lang.SortDoc], "doc"},
+		{info.Defines[model.SortKind], "kind"},
+		{info.Defines[model.SortValueType], "value type"},
+		{info.Defines[model.SortLink], "link"},
+		{info.RuleTypes[model.RuleConstraint], "constraint rule"},
+		{info.RuleTypes[model.RuleDerivative], "derivative rule"},
+		{info.Defines[model.SortAction], "action"},
+		{info.Defines[model.SortDoc], "doc"},
 	} {
 		if s.n > 0 {
 			defines = append(defines, plural(s.n, s.word, ""))

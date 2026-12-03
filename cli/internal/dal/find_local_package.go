@@ -3,20 +3,13 @@
 package dal
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 
-	"github.com/openfjord/of-lang/cli/internal/model/load"
+	"github.com/openfjord/of-lang/cli/internal/model"
 )
 
-// ErrNoPackage is the error when no folder, from the start folder up, holds
-// a package.
-var ErrNoPackage = errors.New("no package.yaml")
-
-// FindLocalPackage returns the nearest folder with a manifest, from the
-// absolute folder start up. The caller says where it looked.
-func FindLocalPackage(start string) (string, error) {
+func findLocalPackage(start string) (string, error) {
 	dir := start
 	for {
 		if hasManifest(dir) {
@@ -31,7 +24,7 @@ func FindLocalPackage(start string) (string, error) {
 }
 
 func hasManifest(dir string) bool {
-	for _, name := range load.ManifestNames {
+	for _, name := range model.ManifestNames() {
 		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
 			return true
 		}

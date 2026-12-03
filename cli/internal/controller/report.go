@@ -5,13 +5,12 @@ package controller
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/openfjord/of-lang/cli/internal/model"
 	"io"
 	"path/filepath"
 	"slices"
 	"strings"
 	"unicode/utf8"
-
-	"github.com/openfjord/of-lang/cli/internal/model/diag"
 )
 
 // reporter writes answers as text for people or JSON for tools. Paths in
@@ -55,7 +54,7 @@ func (r reporter) relPath(path string) string {
 }
 
 // relative shortens the paths of diagnostics to the working folder.
-func (r reporter) relative(ds []diag.Diagnostic) []diag.Diagnostic {
+func (r reporter) relative(ds []model.Diagnostic) []model.Diagnostic {
 	out := slices.Clone(ds)
 	for i := range out {
 		out[i].Pos.File = r.relPath(out[i].Pos.File)
@@ -63,16 +62,16 @@ func (r reporter) relative(ds []diag.Diagnostic) []diag.Diagnostic {
 	return out
 }
 
-func (r reporter) diagnostics(ds []diag.Diagnostic) error {
+func (r reporter) diagnostics(ds []model.Diagnostic) error {
 	if r.json {
 		if ds == nil {
-			ds = []diag.Diagnostic{}
+			ds = []model.Diagnostic{}
 		}
 		return writeJSON(r.out, map[string]any{"problems": ds})
 	}
 	lines := make([]string, 0, len(ds)+1)
 	for _, d := range ds {
-		lines = append(lines, diag.Format(d))
+		lines = append(lines, model.FormatDiagnostic(d))
 	}
 	if len(ds) == 0 {
 		lines = append(lines, "ok")

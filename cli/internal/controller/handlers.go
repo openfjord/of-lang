@@ -13,18 +13,7 @@ import (
 
 	"github.com/openfjord/of-lang/cli/internal/dal"
 	"github.com/openfjord/of-lang/cli/internal/model"
-	"github.com/openfjord/of-lang/cli/internal/model/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/source"
-	"github.com/openfjord/of-lang/cli/internal/model/suite"
 )
-
-// IO is what the process gives a command: where to read answers from, where
-// to write, and the working folder, which is absolute.
-type IO struct {
-	In         io.Reader
-	Out        io.Writer
-	WorkingDir string
-}
 
 // env is what every handler gets, whatever its command. Its working folder
 // and its search folders are absolute.
@@ -61,8 +50,7 @@ func routes(c *cli) map[string]handler {
 	}
 }
 
-// Serve runs the command of a request.
-func Serve(ctx context.Context, req Request, io IO) (int, error) {
+func serve(ctx context.Context, req Request, io IO) (int, error) {
 	c := req.cli
 	h, ok := routes(&c)[req.Name]
 	if !ok {
@@ -97,7 +85,7 @@ func failed(r reporter, err error) (int, error) {
 }
 
 // problems prints the diagnostics that kept a use case from running.
-func problems(r reporter, ds []diag.Diagnostic) (int, error) {
+func problems(r reporter, ds []model.Diagnostic) (int, error) {
 	return ExitProblems, r.diagnostics(r.relative(ds))
 }
 
@@ -207,7 +195,7 @@ func handleCheck(e env, c checkCmd) (int, error) {
 			return ExitBroken, fmt.Errorf("check takes package folders; of-lang run %s runs the rules over a file of facts", c.Dirs[i])
 		}
 	}
-	var all []diag.Diagnostic
+	var all []model.Diagnostic
 	for _, d := range dirs {
 		ds, err := model.CheckPackage(e.ctx, localPackage(d, e.searchDirs))
 		if err != nil {
@@ -215,7 +203,7 @@ func handleCheck(e env, c checkCmd) (int, error) {
 		}
 		all = append(all, ds...)
 	}
-	ds := diag.Sorted(all)
+	ds := model.SortedDiagnostics(all)
 	if err := e.r.diagnostics(e.r.relative(ds)); err != nil {
 		return ExitBroken, err
 	}
@@ -255,7 +243,7 @@ func handleTest(e env, c testCmd) (int, error) {
 		return ExitBroken, err
 	}
 	for _, o := range outcomes {
-		if !suite.Passed(o) {
+		if !model.Passed(o) {
 			return ExitProblems, nil
 		}
 	}
@@ -310,7 +298,7 @@ func handleExplain(e env, c explainCmd) (int, error) {
 
 // answer prints what a use case returned: its error, the diagnostics that
 // kept it from running, or else its answer.
-func answer(r reporter, ds []diag.Diagnostic, err error, print func() (int, error)) (int, error) {
+func answer(r reporter, ds []model.Diagnostic, err error, print func() (int, error)) (int, error) {
 	switch {
 	case err != nil:
 		return failed(r, err)
@@ -357,7 +345,7 @@ func handleWhy(e env, c whyCmd) (int, error) {
 	if err != nil {
 		return failed(e.r, err)
 	}
-	var given source.Content
+	var given model.Content
 	if c.Facts != "" {
 		if given, err = readFacts(e, c.Facts); err != nil {
 			return failed(e.r, err)
