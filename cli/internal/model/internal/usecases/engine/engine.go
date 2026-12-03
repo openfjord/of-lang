@@ -91,7 +91,7 @@ type Match struct {
 // variables to the same things count as one row. With withAnonymous, ends
 // that give only a kind count as variables too, as they do in a nested block.
 func Find(w definitions.World, g definitions.Graph, b definitions.Block, start map[string]string, withAnonymous bool) []Match {
-	return find(w, g, b, start, withAnonymous)
+	return find(w, g, prepareRDF(w, g), b, start, withAnonymous)
 }
 
 // ListBlockVars returns the variables of a block's own kind items.

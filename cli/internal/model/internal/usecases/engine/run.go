@@ -158,9 +158,10 @@ func buildDerivedFact(g definitions.Graph, d definitions.Derivation, env map[str
 
 func findRows(w definitions.World, g definitions.Graph, st definitions.Statement) []map[string]string {
 	var out []map[string]string
-	for _, m := range Find(w, g, st.Match, nil, false) {
+	rg := prepareRDF(w, g)
+	for _, m := range find(w, g, rg, st.Match, nil, false) {
 		if len(st.Unless) > 0 {
-			if _, ok := evaluateConditions(w, g, st.Unless, m); ok {
+			if _, ok := evaluateConditions(w, g, rg, st.Unless, m); ok {
 				continue
 			}
 		}
@@ -172,9 +173,10 @@ func findRows(w definitions.World, g definitions.Graph, st definitions.Statement
 func findViolations(w definitions.World, g definitions.Graph, st definitions.Statement) []definitions.Violation {
 	var out []definitions.Violation
 	vars := ListBlockVars(st.Match)
-	for _, m := range Find(w, g, st.Match, nil, false) {
+	rg := prepareRDF(w, g)
+	for _, m := range find(w, g, rg, st.Match, nil, false) {
 		if len(st.Unless) > 0 {
-			if _, ok := evaluateConditions(w, g, st.Unless, m); ok {
+			if _, ok := evaluateConditions(w, g, rg, st.Unless, m); ok {
 				continue
 			}
 		}

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	rdf "github.com/tggo/goRDFlib"
+
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/value"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/world"
@@ -29,7 +31,11 @@ func isAnonymous(v string) bool {
 	return strings.HasPrefix(v, "#")
 }
 
-func find(w definitions.World, g definitions.Graph, b definitions.Block, start map[string]string, withAnonymous bool) []Match {
+// find returns every row of a block. SPARQL finds the combinations of
+// things that the match items allow. Go then replays each row in the order
+// the items are taken, to record the facts the row used and to keep rows in
+// the order the facts were added, and applies the filter.
+func find(w definitions.World, g definitions.Graph, rg *rdf.Graph, b definitions.Block, start map[string]string, withAnonymous bool) []Match {
 	kinds := map[string]definitions.QName{}
 	for _, ki := range b.Kinds {
 		kinds[ki.Var] = ki.Kind
@@ -41,27 +47,115 @@ func find(w definitions.World, g definitions.Graph, b definitions.Block, start m
 	}
 	for i, li := range b.Links {
 		it := item{link: li.Link, inverted: li.Inverted, repeated: li.Repeated}
-		it.from = resolveEndVar(li.From, fmt.Sprintf("#%d.from", i), kinds, env)
-		it.to = resolveEndVar(li.To, fmt.Sprintf("#%d.to", i), kinds, env)
+		anon := fmt.Sprintf("#%d_%d_%d", b.Pos.Line, b.Pos.Column, i)
+		it.from = resolveEndVar(li.From, anon+".from", kinds, env)
+		it.to = resolveEndVar(li.To, anon+".to", kinds, env)
 		items = append(items, it)
 	}
-	var out []Match
-	seen := map[string]bool{}
-	for _, m := range matchItems(w, g, items, kinds, Match{Env: env}) {
-		for _, m := range bindRest(w, g, m, b.Kinds) {
-			fm, ok := evaluateConditions(w, g, b.Filter, m)
-			if !ok {
-				continue
-			}
-			k := makeRowKey(fm.Env, withAnonymous)
-			if seen[k] {
-				continue
-			}
-			seen[k] = true
-			out = append(out, fm)
+	rows, err := queryPattern(rg, buildPattern(items, kinds, env))
+	if err != nil {
+		panic(fmt.Sprintf("engine: the match of the block at %s:%d: %v", b.Pos.File, b.Pos.Line, err))
+	}
+	type ordered struct {
+		key   []int
+		match Match
+	}
+	var found []ordered
+	for _, row := range rows {
+		full := maps.Clone(env)
+		maps.Copy(full, row)
+		key, premises := replayRow(g, items, b.Kinds, env, full)
+		m, ok := evaluateConditions(w, g, rg, b.Filter, Match{Env: full, Premises: premises})
+		if ok {
+			found = append(found, ordered{key: key, match: m})
 		}
 	}
+	slices.SortStableFunc(found, func(a, b ordered) int { return slices.Compare(a.key, b.key) })
+	var out []Match
+	seen := map[string]bool{}
+	for _, f := range found {
+		k := makeRowKey(f.match.Env, withAnonymous)
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, f.match)
+	}
 	return out
+}
+
+// replayRow takes a row's link items in the order that binds the most
+// variables first, and then its kind items. It returns the row's place in
+// that order, as the position of each step among the steps it could have
+// taken, and the links the row used.
+func replayRow(g definitions.Graph, items []item, kis []definitions.KindItem, start, row map[string]string) ([]int, []definitions.Fact) {
+	bound := maps.Clone(start)
+	rest := slices.Clone(items)
+	var key []int
+	var premises []definitions.Fact
+	for len(rest) > 0 {
+		i := findMostBound(rest, bound)
+		it := rest[i]
+		rest = slices.Delete(rest, i, i+1)
+		fromVar, toVar := it.from, it.to
+		if it.inverted {
+			fromVar, toVar = toVar, fromVar
+		}
+		_, fromBound := bound[fromVar]
+		_, toBound := bound[toVar]
+		from, to := row[fromVar], row[toVar]
+		first, second, path := locateStep(g, it, from, fromBound, to, toBound)
+		key = append(key, first, second)
+		for _, e := range path {
+			premises = append(premises, MakeLinkFact(e.From, e.Link, e.To))
+		}
+		bound[fromVar], bound[toVar] = from, to
+	}
+	for _, ki := range kis {
+		if _, ok := bound[ki.Var]; ok {
+			continue
+		}
+		key = append(key, slices.Index(g.Nodes, row[ki.Var]))
+		bound[ki.Var] = row[ki.Var]
+	}
+	return key, premises
+}
+
+// locateStep finds the path that one link item took from one thing to
+// another, and its place among the paths that the item could take from
+// what was already bound.
+func locateStep(g definitions.Graph, it item, from string, fromBound bool, to string, toBound bool) (int, int, []definitions.Edge) {
+	if !it.repeated {
+		e := definitions.Edge{From: from, Link: it.link, To: to}
+		switch {
+		case fromBound && toBound:
+			return 0, 0, []definitions.Edge{e}
+		case fromBound:
+			return 0, slices.Index(g.Out[from][it.link], to), []definitions.Edge{e}
+		case toBound:
+			return 0, slices.Index(g.In[to][it.link], from), []definitions.Edge{e}
+		default:
+			return 0, slices.Index(g.ByLink[it.link], e), []definitions.Edge{e}
+		}
+	}
+	if toBound && !fromBound {
+		paths := reversePaths(walk(g.In, it.link, to))
+		i := slices.IndexFunc(paths, func(p []definitions.Edge) bool { return p[0].From == from })
+		return 0, i, paths[i]
+	}
+	first := 0
+	if !fromBound {
+		var starts []string
+		for _, e := range g.ByLink[it.link] {
+			if !slices.Contains(starts, e.From) {
+				starts = append(starts, e.From)
+			}
+		}
+		first = slices.Index(starts, from)
+	}
+	paths := walk(g.Out, it.link, from)
+	i := slices.IndexFunc(paths, func(p []definitions.Edge) bool { return p[len(p)-1].To == to })
+	return first, i, paths[i]
 }
 
 // resolveEndVar returns an end's variable. An end that gives a fact's id gets a
@@ -106,47 +200,16 @@ func findKindPremise(w definitions.World, g definitions.Graph, id string, want d
 	return MakeKindFact(id, want)
 }
 
-func bindRest(w definitions.World, g definitions.Graph, m Match, kis []definitions.KindItem) []Match {
-	for _, ki := range kis {
-		if _, ok := m.Env[ki.Var]; ok {
-			continue
-		}
-		var out []Match
-		for _, id := range g.Nodes {
-			if !isThingA(w, g, id, ki.Kind) {
-				continue
-			}
-			env, _ := bind(m.Env, ki.Var, id)
-			out = append(out, bindRest(w, g, Match{Env: env, Premises: m.Premises}, kis)...)
-		}
-		return out
-	}
-	return []Match{m}
-}
-
-func evaluateConditions(w definitions.World, g definitions.Graph, conds []definitions.Condition, m Match) (Match, bool) {
+func evaluateConditions(w definitions.World, g definitions.Graph, rg *rdf.Graph, conds []definitions.Condition, m Match) (Match, bool) {
 	premises := slices.Clone(m.Premises)
 	for _, c := range conds {
-		ok, ps := evaluateCondition(w, g, c, m.Env)
+		ok, ps := evaluateCondition(w, g, rg, c, m.Env)
 		if !ok {
 			return Match{}, false
 		}
 		premises = append(premises, ps...)
 	}
 	return Match{Env: m.Env, Premises: premises}, true
-}
-
-func matchItems(w definitions.World, g definitions.Graph, items []item, kinds map[string]definitions.QName, m Match) []Match {
-	if len(items) == 0 {
-		return []Match{m}
-	}
-	i := findMostBound(items, m.Env)
-	rest := slices.Delete(slices.Clone(items), i, i+1)
-	var out []Match
-	for _, step := range extendByStep(w, g, items[i], kinds, m) {
-		out = append(out, matchItems(w, g, rest, kinds, step)...)
-	}
-	return out
 }
 
 func findMostBound(items []item, env map[string]string) int {
@@ -164,104 +227,6 @@ func findMostBound(items []item, env map[string]string) int {
 		}
 	}
 	return best
-}
-
-// extendByStep extends a row by one link item.
-func extendByStep(w definitions.World, g definitions.Graph, it item, kinds map[string]definitions.QName, m Match) []Match {
-	fromVar, toVar := it.from, it.to
-	if it.inverted {
-		fromVar, toVar = toVar, fromVar
-	}
-	from, fromBound := m.Env[fromVar]
-	to, toBound := m.Env[toVar]
-	var paths [][]definitions.Edge
-	switch {
-	case it.repeated:
-		paths = findRepeatedPaths(g, it.link, from, fromBound, to, toBound)
-	case fromBound && toBound:
-		if g.Edges[definitions.Edge{From: from, Link: it.link, To: to}] {
-			paths = append(paths, []definitions.Edge{{From: from, Link: it.link, To: to}})
-		}
-	case fromBound:
-		for _, t := range g.Out[from][it.link] {
-			paths = append(paths, []definitions.Edge{{From: from, Link: it.link, To: t}})
-		}
-	case toBound:
-		for _, f := range g.In[to][it.link] {
-			paths = append(paths, []definitions.Edge{{From: f, Link: it.link, To: to}})
-		}
-	default:
-		for _, e := range g.ByLink[it.link] {
-			paths = append(paths, []definitions.Edge{e})
-		}
-	}
-	var out []Match
-	for _, path := range paths {
-		first, last := path[0].From, path[len(path)-1].To
-		if !canFit(w, g, kinds, fromVar, first) || !canFit(w, g, kinds, toVar, last) {
-			continue
-		}
-		env, ok := bind(m.Env, fromVar, first)
-		if !ok {
-			continue
-		}
-		env, ok = bind(env, toVar, last)
-		if !ok {
-			continue
-		}
-		premises := slices.Clone(m.Premises)
-		for _, e := range path {
-			premises = append(premises, MakeLinkFact(e.From, e.Link, e.To))
-		}
-		out = append(out, Match{Env: env, Premises: premises})
-	}
-	return out
-}
-
-// canFit reports whether a thing can stand for a variable: the thing must have
-// the kind of the variable's kind item, or the kind its end gives. A
-// variable with no kind fits any thing.
-func canFit(w definitions.World, g definitions.Graph, kinds map[string]definitions.QName, v, id string) bool {
-	k, ok := kinds[v]
-	return !ok || isThingA(w, g, id, k)
-}
-
-func bind(env map[string]string, v, id string) (map[string]string, bool) {
-	if cur, ok := env[v]; ok {
-		return env, cur == id
-	}
-	out := maps.Clone(env)
-	if out == nil {
-		out = map[string]string{}
-	}
-	out[v] = id
-	return out, true
-}
-
-// findRepeatedPaths finds paths of one or more steps along a link.
-func findRepeatedPaths(g definitions.Graph, link definitions.QName, from string, fromBound bool, to string, toBound bool) [][]definitions.Edge {
-	var starts []string
-	switch {
-	case fromBound:
-		starts = []string{from}
-	case toBound:
-		return reversePaths(walk(g.In, link, to))
-	default:
-		for _, e := range g.ByLink[link] {
-			if !slices.Contains(starts, e.From) {
-				starts = append(starts, e.From)
-			}
-		}
-	}
-	var out [][]definitions.Edge
-	for _, s := range starts {
-		for _, p := range walk(g.Out, link, s) {
-			if !toBound || p[len(p)-1].To == to {
-				out = append(out, p)
-			}
-		}
-	}
-	return out
 }
 
 // walk returns a shortest path from start to every thing reachable along a
@@ -302,7 +267,7 @@ func reversePaths(paths [][]definitions.Edge) [][]definitions.Edge {
 }
 
 // evaluateCondition evaluates one condition and returns the facts it relied on.
-func evaluateCondition(w definitions.World, g definitions.Graph, c definitions.Condition, env map[string]string) (bool, []definitions.Fact) {
+func evaluateCondition(w definitions.World, g definitions.Graph, rg *rdf.Graph, c definitions.Condition, env map[string]string) (bool, []definitions.Fact) {
 	switch c.Type {
 	case definitions.CondCompare:
 		left, lp, ok := readNodeValue(g, env, c.Node, c.Field, c.Part)
@@ -327,20 +292,20 @@ func evaluateCondition(w definitions.World, g definitions.Graph, c definitions.C
 		_, _, ok := readNodeValue(g, env, c.Node, c.Field, c.Part)
 		return !ok, nil
 	case definitions.CondAtLeastOne:
-		ms := Find(w, g, *c.Block, env, true)
+		ms := find(w, g, rg, *c.Block, env, true)
 		if len(ms) == 0 {
 			return false, nil
 		}
 		return true, ms[0].Premises
 	case definitions.CondNone:
-		return len(Find(w, g, *c.Block, env, true)) == 0, nil
+		return len(find(w, g, rg, *c.Block, env, true)) == 0, nil
 	case definitions.CondCount:
-		n := len(Find(w, g, *c.Block, env, true))
+		n := len(find(w, g, rg, *c.Block, env, true))
 		rights, _, ok := readOperandValues(g, env, c.Than)
 		return ok && isComparisonTrue(c.Op, value.MakeInteger(n), rights), nil
 	case definitions.CondAnyOf:
 		for _, a := range c.Any {
-			if ok, ps := evaluateCondition(w, g, a, env); ok {
+			if ok, ps := evaluateCondition(w, g, rg, a, env); ok {
 				return true, ps
 			}
 		}
