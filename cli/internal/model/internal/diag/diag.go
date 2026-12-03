@@ -17,23 +17,32 @@ type Pos struct {
 	Column int    `json:"column"`
 }
 
-// Diagnostic is one problem found in a user's files.
+// Diagnostic is one problem found in a user's files. Rule is the id of the
+// rule in the language reference that the problem breaks, such as TS6, so a
+// caller can link to it or filter by it. It is empty when the problem is not
+// about a rule of the language, such as a file that is not valid YAML.
 type Diagnostic struct {
 	Pos     Pos    `json:"pos"`
+	Rule    string `json:"rule,omitzero"`
 	Message string `json:"message"`
 }
 
-// New builds a diagnostic with a formatted message.
-func New(pos Pos, format string, args ...any) Diagnostic {
-	return Diagnostic{Pos: pos, Message: fmt.Sprintf(format, args...)}
+// New builds a diagnostic for a rule, with a formatted message.
+func New(pos Pos, rule, format string, args ...any) Diagnostic {
+	return Diagnostic{Pos: pos, Rule: rule, Message: fmt.Sprintf(format, args...)}
 }
 
-// Format renders a diagnostic the way compilers do, so editors can jump to it.
+// Format renders a diagnostic the way compilers do, for messages that quote
+// a problem, such as a failing test that expected none.
 func Format(d Diagnostic) string {
-	if d.Pos.File == "" {
-		return d.Message
+	msg := d.Message
+	if d.Rule != "" {
+		msg += " (" + d.Rule + ")"
 	}
-	return FormatPos(d.Pos) + ": " + d.Message
+	if d.Pos.File == "" {
+		return msg
+	}
+	return FormatPos(d.Pos) + ": " + msg
 }
 
 // FormatPos renders a place as file:line:column, or as the file alone when
@@ -55,6 +64,7 @@ func Sorted(ds []Diagnostic) []Diagnostic {
 			cmp.Compare(a.Pos.Line, b.Pos.Line),
 			cmp.Compare(a.Pos.Column, b.Pos.Column),
 			cmp.Compare(a.Message, b.Message),
+			cmp.Compare(a.Rule, b.Rule),
 		)
 	})
 	return slices.Compact(out)

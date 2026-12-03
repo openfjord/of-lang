@@ -64,7 +64,7 @@ func mustText(w lang.World, s lang.Schema, v lang.Value) []string {
 	breaks := func(one lang.Schema) bool { return len(value.Validate(w, one, v)) > 0 }
 	var out []string
 	if s.Type != "" && breaks(lang.Schema{Type: s.Type}) {
-		return []string{"it must be " + Article(s.Type)}
+		return []string{"it must be " + article(s.Type)}
 	}
 	if len(s.Enum) > 0 && breaks(lang.Schema{Enum: s.Enum}) {
 		vals := make([]string, 0, len(s.Enum))
@@ -80,7 +80,7 @@ func mustText(w lang.World, s lang.Schema, v lang.Value) []string {
 		out = append(out, "it must match "+s.Pattern)
 	}
 	if s.Format != "" && breaks(lang.Schema{Format: s.Format}) {
-		out = append(out, "it must be "+Article(s.Format))
+		out = append(out, "it must be "+article(s.Format))
 	}
 	if s.MinLength != nil && breaks(lang.Schema{MinLength: s.MinLength}) {
 		out = append(out, fmt.Sprintf("it must have at least %d characters", *s.MinLength))

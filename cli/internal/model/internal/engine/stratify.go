@@ -63,7 +63,7 @@ func stratify(w lang.World) ([][]lang.QName, []diag.Diagnostic) {
 	var strata [][]lang.QName
 	for _, q := range derivs {
 		if level[q] > limit {
-			ds = append(ds, diag.New(w.Statements[q].Pos, "derivative %s depends, through none, count or is not set, on what it adds itself; it can never settle (DV17)", q.Name))
+			ds = append(ds, diag.New(w.Statements[q].Pos, "DV17", "derivative %s depends, through none, count or is not set, on what it adds itself; it can never settle", q.Name))
 			continue
 		}
 		for len(strata) <= level[q] {

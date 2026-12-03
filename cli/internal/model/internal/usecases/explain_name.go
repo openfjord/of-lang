@@ -81,7 +81,7 @@ func fieldType(s lang.Schema) string {
 // kind: "a Loan is borrowed by a Member".
 func countSentence(w lang.World, k lang.Kind, c lang.LinkCount) string {
 	_, far := world.LinkEnds(w, c.Link, c.Inverted)
-	from, to := Article(k.Q.Name), Article(far.Name)
+	from, to := article(k.Q.Name), article(far.Name)
 	if c.Inverted {
 		from, to = to, from
 	}

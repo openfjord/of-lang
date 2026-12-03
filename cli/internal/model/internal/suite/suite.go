@@ -60,11 +60,11 @@ func Run(l load.Loaded, strata [][]lang.QName) ([]Outcome, []diag.Diagnostic, er
 		ds = append(ds, fds...)
 		for _, t := range f.Tests {
 			if !check.LowerCamel(t.Entry.Name) {
-				ds = append(ds, diag.New(t.Entry.Pos, "%s is not lowerCamelCase (FL7)", t.Entry.Name))
+				ds = append(ds, diag.New(t.Entry.Pos, "FL7", "%s is not lowerCamelCase", t.Entry.Name))
 			}
 		}
 		if len(f.Tests) == 0 {
-			ds = append(ds, diag.New(diag.Pos{File: f.Path, Line: 1, Column: 1}, "a test file holds one or more Tests (TS1)"))
+			ds = append(ds, diag.New(diag.Pos{File: f.Path, Line: 1, Column: 1}, "TS1", "a test file holds one or more Tests"))
 		}
 		for _, t := range f.Tests {
 			// Each test runs with only its own facts.
@@ -84,12 +84,12 @@ func runTest(w lang.World, f facts.File, t facts.Test, res engine.Result, ds *[]
 	}
 	for _, p := range m.Pairs {
 		if !slices.Contains([]string{"is", "says", "facts", "expect"}, p.Key) {
-			*ds = append(*ds, diag.New(p.Pos, "%s is not allowed here; a test has is, says, facts and expect (FL2)", p.Key))
+			*ds = append(*ds, diag.New(p.Pos, "FL2", "%s is not allowed here; a test has is, says, facts and expect", p.Key))
 		}
 	}
 	says, ok := source.GetScalar(m, "says", ds)
 	if !ok {
-		*ds = append(*ds, diag.New(m.Pos, "test %s needs says: (TS1)", e.Name))
+		*ds = append(*ds, diag.New(m.Pos, "TS1", "test %s needs says:", e.Name))
 	}
 	o.Says = strings.TrimSpace(says)
 	for _, p := range res.Problems {
@@ -97,7 +97,7 @@ func runTest(w lang.World, f facts.File, t facts.Test, res engine.Result, ds *[]
 	}
 	en, ok := source.Get(m, "expect")
 	if !ok {
-		*ds = append(*ds, diag.New(m.Pos, "test %s needs expect: (TS1)", e.Name))
+		*ds = append(*ds, diag.New(m.Pos, "TS1", "test %s needs expect:", e.Name))
 		return o
 	}
 	em, ok := source.AsMap(f.Path, en, ds)
@@ -106,7 +106,7 @@ func runTest(w lang.World, f facts.File, t facts.Test, res engine.Result, ds *[]
 	}
 	for _, p := range em.Pairs {
 		if !slices.Contains([]string{"derived", "notDerived", "rejected", "matches"}, p.Key) {
-			*ds = append(*ds, diag.New(p.Pos, "%s is not allowed here; expect has derived, notDerived, rejected and matches (FL2)", p.Key))
+			*ds = append(*ds, diag.New(p.Pos, "FL2", "%s is not allowed here; expect has derived, notDerived, rejected and matches", p.Key))
 		}
 	}
 	noFacts := t.Facts == 0
@@ -136,7 +136,7 @@ func runTest(w lang.World, f facts.File, t facts.Test, res engine.Result, ds *[]
 	var want []string
 	if p, ok := pair(em, "rejected"); ok {
 		if noFacts {
-			*ds = append(*ds, diag.New(p.Pos, "a test with no facts lists only terms, and no rejected (TS15)"))
+			*ds = append(*ds, diag.New(p.Pos, "TS15", "a test with no facts lists only terms, and no rejected"))
 		}
 		want = rejections(w, f, p, ds)
 	}
@@ -164,7 +164,7 @@ func runTest(w lang.World, f facts.File, t facts.Test, res engine.Result, ds *[]
 	}
 	if p, ok := pair(em, "matches"); ok {
 		if noFacts {
-			*ds = append(*ds, diag.New(p.Pos, "a test with no facts lists only terms, and no matches (TS15)"))
+			*ds = append(*ds, diag.New(p.Pos, "TS15", "a test with no facts lists only terms, and no matches"))
 		}
 		o.Matches = runMatches(w, f, t, p, res.Graph, &o, ds)
 	}
@@ -176,7 +176,7 @@ func runTest(w lang.World, f facts.File, t facts.Test, res engine.Result, ds *[]
 // under are. It returns the number of patterns.
 func runMatches(w lang.World, f facts.File, t facts.Test, p source.Pair, g engine.Graph, o *Outcome, ds *[]diag.Diagnostic) int {
 	if p.Value.Kind != yaml.SequenceNode {
-		*ds = append(*ds, diag.New(p.Pos, "matches is a list of patterns, each with match and are (TS21)"))
+		*ds = append(*ds, diag.New(p.Pos, "TS21", "matches is a list of patterns, each with match and are"))
 		return 0
 	}
 	items := p.Value.Content
@@ -191,12 +191,12 @@ func runMatches(w lang.World, f facts.File, t facts.Test, p source.Pair, g engin
 		*ds = append(*ds, check.Statement(w, st, vars)...)
 		for _, id := range endIDs(st.Match) {
 			if !engine.HasNode(t.Graph, id.ID) {
-				*ds = append(*ds, diag.New(id.Pos, "%s is not a kind, and not a fact of %s (TS6)", id.ID, t.Entry.Name))
+				*ds = append(*ds, diag.New(id.Pos, "TS6", "%s is not a kind, and not a fact of %s", id.ID, t.Entry.Name))
 			}
 		}
 		ap, ok := pair(m, "are")
 		if !ok {
-			*ds = append(*ds, diag.New(m.Pos, "a pattern under matches needs are: with the rows that it must find, or are: [] (TS21)"))
+			*ds = append(*ds, diag.New(m.Pos, "TS21", "a pattern under matches needs are: with the rows that it must find, or are: []"))
 			continue
 		}
 		want, ok := expectedRows(f, ap, vars, ds)
@@ -226,7 +226,7 @@ func runMatches(w lang.World, f facts.File, t facts.Test, p source.Pair, g engin
 // the match the id of a fact.
 func expectedRows(f facts.File, p source.Pair, vars []string, ds *[]diag.Diagnostic) ([]string, bool) {
 	if p.Value.Kind != yaml.SequenceNode {
-		*ds = append(*ds, diag.New(p.Pos, "are is a list of rows, or [] when the pattern finds nothing (TS9)"))
+		*ds = append(*ds, diag.New(p.Pos, "TS9", "are is a list of rows, or [] when the pattern finds nothing"))
 		return nil, false
 	}
 	var out []string
@@ -240,7 +240,7 @@ func expectedRows(f facts.File, p source.Pair, vars []string, ds *[]diag.Diagnos
 		ids := map[string]string{}
 		for _, rp := range m.Pairs {
 			if !slices.Contains(vars, rp.Key) {
-				*ds = append(*ds, diag.New(rp.Pos, "%s is not a variable of the match; a row gives each of %s (TS9)", rp.Key, strings.Join(vars, ", ")))
+				*ds = append(*ds, diag.New(rp.Pos, "TS9", "%s is not a variable of the match; a row gives each of %s", rp.Key, strings.Join(vars, ", ")))
 				ok = false
 				continue
 			}
@@ -259,7 +259,7 @@ func expectedRows(f facts.File, p source.Pair, vars []string, ds *[]diag.Diagnos
 				}
 			}
 			if len(missing) > 0 {
-				*ds = append(*ds, diag.New(m.Pos, "the row gives no %s; a row gives each variable of the match (TS9)", strings.Join(missing, ", ")))
+				*ds = append(*ds, diag.New(m.Pos, "TS9", "the row gives no %s; a row gives each variable of the match", strings.Join(missing, ", ")))
 				ok = false
 				continue
 			}
@@ -300,7 +300,7 @@ func rowText(ids map[string]string, vars []string) string {
 // with id: true for a wrong id.
 func rejections(w lang.World, f facts.File, p source.Pair, ds *[]diag.Diagnostic) []string {
 	if p.Value.Kind != yaml.SequenceNode {
-		*ds = append(*ds, diag.New(p.Pos, "rejected is a list of constraints and counts (TS18)"))
+		*ds = append(*ds, diag.New(p.Pos, "TS18", "rejected is a list of constraints and counts"))
 		return nil
 	}
 	var want []string
@@ -312,7 +312,7 @@ func rejections(w lang.World, f facts.File, p source.Pair, ds *[]diag.Diagnostic
 				continue
 			}
 			if st, decoded := w.Statements[ref.Q]; decoded && st.Type != lang.RuleConstraint {
-				*ds = append(*ds, diag.New(pos, "%s is a %s rule; rejected names constraint rules and counts (TS3)", item.Value, st.Type))
+				*ds = append(*ds, diag.New(pos, "TS3", "%s is a %s rule; rejected names constraint rules and counts", item.Value, st.Type))
 				continue
 			}
 			want = append(want, ref.Q.Name)
@@ -331,7 +331,7 @@ func rejections(w lang.World, f facts.File, p source.Pair, ds *[]diag.Diagnostic
 		kn, ok1 := source.GetScalar(m, "kind", ds)
 		ln, ok2 := source.GetScalar(m, "link", ds)
 		if !ok1 || !ok2 || len(m.Pairs) != 2 {
-			*ds = append(*ds, diag.New(pos, "a count under rejected has kind and link (TS18)"))
+			*ds = append(*ds, diag.New(pos, "TS18", "a count under rejected has kind and link"))
 			continue
 		}
 		k, ok1 := load.Resolve(f.Scope, kn, lang.SortKind, pos, "TS3", ds)
@@ -341,7 +341,7 @@ func rejections(w lang.World, f facts.File, p source.Pair, ds *[]diag.Diagnostic
 		}
 		i := slices.IndexFunc(w.Kinds[k.Q].Links, func(c lang.LinkCount) bool { return c.Link == l.Q && c.Inverted == l.Inverted })
 		if i < 0 {
-			*ds = append(*ds, diag.New(pos, "%s states no count for %s (TS18)", kn, ln))
+			*ds = append(*ds, diag.New(pos, "TS18", "%s states no count for %s", kn, ln))
 			continue
 		}
 		want = append(want, k.Q.Name+"."+w.Kinds[k.Q].Links[i].Name)
@@ -356,7 +356,7 @@ func idRejection(w lang.World, f facts.File, m source.Map, pos diag.Pos, ds *[]d
 	kn, okK := source.GetScalar(m, "kind", ds)
 	idText, okI := source.GetScalar(m, "id", ds)
 	if !okK || !okI || idText != "true" || len(m.Pairs) != 2 {
-		*ds = append(*ds, diag.New(pos, "a wrong id under rejected has kind and id: true (TS22)"))
+		*ds = append(*ds, diag.New(pos, "TS22", "a wrong id under rejected has kind and id: true"))
 		return "", false
 	}
 	k, ok := load.Resolve(f.Scope, kn, lang.SortKind, pos, "TS3", ds)
@@ -365,7 +365,7 @@ func idRejection(w lang.World, f facts.File, m source.Map, pos diag.Pos, ds *[]d
 	}
 	_, owner, ok := world.IDOf(w, k.Q)
 	if !ok {
-		*ds = append(*ds, diag.New(pos, "%s has no id form, and no kind that it extends has one (TS22)", kn))
+		*ds = append(*ds, diag.New(pos, "TS22", "%s has no id form, and no kind that it extends has one", kn))
 		return "", false
 	}
 	return owner.Name + engine.IDSuffix, true
@@ -387,7 +387,7 @@ func (x expectation) holds(g engine.Graph) bool {
 
 func expected(w lang.World, f facts.File, n *yaml.Node, noFacts bool, ds *[]diag.Diagnostic) []expectation {
 	if n.Kind != yaml.SequenceNode {
-		*ds = append(*ds, diag.New(source.PosOf(f.Path, n), "expected a list of facts and terms (TS15)"))
+		*ds = append(*ds, diag.New(source.PosOf(f.Path, n), "TS15", "expected a list of facts and terms"))
 		return nil
 	}
 	var out []expectation
@@ -401,7 +401,7 @@ func expected(w lang.World, f facts.File, n *yaml.Node, noFacts bool, ds *[]diag
 			continue
 		}
 		if isFact && noFacts {
-			*ds = append(*ds, diag.New(m.Pos, "a test with no facts lists only terms (TS15)"))
+			*ds = append(*ds, diag.New(m.Pos, "TS15", "a test with no facts lists only terms"))
 			continue
 		}
 		out = append(out, x)
@@ -450,7 +450,7 @@ func expectationOf(w lang.World, f facts.File, m source.Map, ds *[]diag.Diagnost
 		}
 		n, ok := source.Get(vm, "value")
 		if !ok || len(vm.Pairs) != 1 {
-			*ds = append(*ds, diag.New(vm.Pos, "set to in a test takes value: (TS15)"))
+			*ds = append(*ds, diag.New(vm.Pos, "TS15", "set to in a test takes value:"))
 			return expectation{}, true, false
 		}
 		v, ok := load.Value(f.Path, n, ds)
@@ -506,12 +506,12 @@ func expectationOf(w lang.World, f facts.File, m source.Map, ds *[]diag.Diagnost
 		cn, _ := source.Get(m, "chains")
 		want, ok := source.Bool(f.Path, cn, ds)
 		if !ok || !want {
-			*ds = append(*ds, diag.New(m.Pos, "a chains term is written chains: true (TS15)"))
+			*ds = append(*ds, diag.New(m.Pos, "TS15", "a chains term is written chains: true"))
 			return expectation{}, false, false
 		}
 		return expectation{term: func() bool { return w.Links[l.Q].Chains }, text: text("link") + " chains"}, false, true
 	default:
-		*ds = append(*ds, diag.New(m.Pos, "an expected item is a fact (link, from, to; node, becomes; node, field, set to) or a term (kind with is a, never is or can have; link with implies, chains or inverse of) (TS15)"))
+		*ds = append(*ds, diag.New(m.Pos, "TS15", "an expected item is a fact (link, from, to; node, becomes; node, field, set to) or a term (kind with is a, never is or can have; link with implies, chains or inverse of)"))
 		return expectation{}, false, false
 	}
 }

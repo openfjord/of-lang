@@ -54,7 +54,7 @@ func World(files source.Files, w lang.World) []diag.Diagnostic {
 			continue
 		}
 		if !upperCamel.MatchString(vt.Q.Name) {
-			ds = append(ds, diag.New(vt.Pos, "value type %s must be UpperCamelCase (FL7)", vt.Q.Name))
+			ds = append(ds, diag.New(vt.Pos, "FL7", "value type %s must be UpperCamelCase", vt.Q.Name))
 		}
 		ds = append(ds, checkSchema(w, vt.Schema, vt.Q.Name)...)
 	}
@@ -91,13 +91,13 @@ func checkDocDefinitions(files source.Files, w lang.World, pkg lang.Package) []d
 			continue
 		}
 		if !upperCamel.MatchString(d.Q.Name) {
-			ds = append(ds, diag.New(d.Pos, "doc %s must be UpperCamelCase (FL7)", d.Q.Name))
+			ds = append(ds, diag.New(d.Pos, "FL7", "doc %s must be UpperCamelCase", d.Q.Name))
 		}
 		if d.Path == "" {
 			continue
 		}
 		if other, ok := named[d.Path]; ok {
-			ds = append(ds, diag.New(d.Pos, "%s and %s name the same file (DC4)", other.Name, d.Q.Name))
+			ds = append(ds, diag.New(d.Pos, "DC4", "%s and %s name the same file", other.Name, d.Q.Name))
 			continue
 		}
 		named[d.Path] = d.Q
@@ -112,7 +112,7 @@ func checkDocDefinitions(files source.Files, w lang.World, pkg lang.Package) []d
 	}
 	for _, doc := range pkg.Docs {
 		if _, ok := named[doc]; !ok && !referred[doc] {
-			ds = append(ds, diag.New(diag.Pos{File: doc, Line: 1, Column: 1}, "no Doc names this file, and no other doc refers to it (DC5)"))
+			ds = append(ds, diag.New(diag.Pos{File: doc, Line: 1, Column: 1}, "DC5", "no Doc names this file, and no other doc refers to it"))
 		}
 	}
 	return ds
@@ -149,43 +149,43 @@ func sorted[V any](m map[lang.QName]V, pos func(V) diag.Pos) []V {
 
 func checkKind(w lang.World, k lang.Kind) []diag.Diagnostic {
 	var ds []diag.Diagnostic
-	add := func(format string, args ...any) { ds = append(ds, diag.New(k.Pos, format, args...)) }
+	add := func(rule, format string, args ...any) { ds = append(ds, diag.New(k.Pos, rule, format, args...)) }
 	if !upperCamel.MatchString(k.Q.Name) {
-		add("kind %s must be UpperCamelCase (FL7)", k.Q.Name)
+		add("FL7", "kind %s must be UpperCamelCase", k.Q.Name)
 	}
 	if k.Extends != nil {
 		switch {
 		case slices.Contains(world.Ancestors(w, *k.Extends), k.Q):
-			add("%s extends itself through %s (KD2)", k.Q.Name, k.Extends.Name)
+			add("KD2", "%s extends itself through %s", k.Q.Name, k.Extends.Name)
 		case world.IsUnion(w, *k.Extends):
-			add("%s extends %s, which is a union; no kind extends a union (KD9)", k.Q.Name, k.Extends.Name)
+			add("KD9", "%s extends %s, which is a union; no kind extends a union", k.Q.Name, k.Extends.Name)
 		}
 		if k.Extends.Pkg != k.Q.Pkg && k.Extends.Pkg != lang.BuiltinPkg && !opens(w, k.Extends.Pkg, func(p lang.OpenPoint) bool { return p.Extend == k.Extends.Name }) {
-			add("%s extends %s, which package %s does not open with openFor: extend (PK12)", k.Q.Name, k.Extends.Name, k.Extends.Pkg)
+			add("PK12", "%s extends %s, which package %s does not open with openFor: extend", k.Q.Name, k.Extends.Name, k.Extends.Pkg)
 		}
 	}
 	if len(k.OneOf) > 0 {
 		if len(k.OneOf) < 2 {
-			add("oneOf of %s lists one kind; a union lists two or more (KD7)", k.Q.Name)
+			add("KD7", "oneOf of %s lists one kind; a union lists two or more", k.Q.Name)
 		}
 		for _, a := range k.OneOf {
 			for _, b := range k.OneOf {
 				if a != b && slices.Contains(world.Ancestors(w, a), b) {
-					add("%s lists %s and %s, but %s extends %s, so a thing would be two listed kinds (KD7)", k.Q.Name, a.Name, b.Name, a.Name, b.Name)
+					add("KD7", "%s lists %s and %s, but %s extends %s, so a thing would be two listed kinds", k.Q.Name, a.Name, b.Name, a.Name, b.Name)
 				}
 			}
 		}
 		if len(k.Fields) > 0 {
-			add("%s is a union, so it has no fields; its listed kinds keep their own (KD8)", k.Q.Name)
+			add("KD8", "%s is a union, so it has no fields; its listed kinds keep their own", k.Q.Name)
 		}
 		if k.Extends != nil {
-			add("%s is a union, so it extends no kind (KD12)", k.Q.Name)
+			add("KD12", "%s is a union, so it extends no kind", k.Q.Name)
 		}
 		if slices.Contains(k.OneOf, lang.IdentityKind) {
-			add("%s lists Identity; a union lists identity kinds, never Identity itself (ID4)", k.Q.Name)
+			add("ID4", "%s lists Identity; a union lists identity kinds, never Identity itself", k.Q.Name)
 		}
 		if k.ID != nil {
-			ds = append(ds, diag.New(k.ID.Pos, "%s is a union, so it has no id; its listed kinds keep their own (KD22)", k.Q.Name))
+			ds = append(ds, diag.New(k.ID.Pos, "KD22", "%s is a union, so it has no id; its listed kinds keep their own", k.Q.Name))
 		}
 	}
 	var inherited []lang.Field
@@ -194,7 +194,7 @@ func checkKind(w lang.World, k lang.Kind) []diag.Diagnostic {
 	}
 	for _, f := range k.Fields {
 		if slices.ContainsFunc(inherited, func(i lang.Field) bool { return i.Name == f.Name }) {
-			ds = append(ds, diag.New(f.Pos, "%s declares %s, which it already has from a kind it extends; put a stricter rule in a constraint (KD13)", k.Q.Name, f.Name))
+			ds = append(ds, diag.New(f.Pos, "KD13", "%s declares %s, which it already has from a kind it extends; put a stricter rule in a constraint", k.Q.Name, f.Name))
 		}
 		ds = append(ds, checkSchema(w, f.Schema, k.Q.Name+"."+f.Name)...)
 	}
@@ -222,11 +222,11 @@ func checkLinkCounts(w lang.World, k lang.Kind) []diag.Diagnostic {
 				if c.Inverted {
 					end = "ends"
 				}
-				ds = append(ds, diag.New(c.Pos, "%s counts %s, which %s at %s, and %s is not a %s (KD15)", k.Q.Name, c.Name, end, start.Name, s.Name, start.Name))
+				ds = append(ds, diag.New(c.Pos, "KD15", "%s counts %s, which %s at %s, and %s is not a %s", k.Q.Name, c.Name, end, start.Name, s.Name, start.Name))
 			}
 		}
 		if slices.ContainsFunc(k.Links[:i], func(o lang.LinkCount) bool { return o.Link == c.Link && o.Inverted == c.Inverted }) {
-			ds = append(ds, diag.New(c.Pos, "%s counts %s twice (KD15)", k.Q.Name, c.Name))
+			ds = append(ds, diag.New(c.Pos, "KD15", "%s counts %s twice", k.Q.Name, c.Name))
 		}
 		for _, s := range world.Supers(w, k.Q) {
 			if s == k.Q {
@@ -239,7 +239,7 @@ func checkLinkCounts(w lang.World, k lang.Kind) []diag.Diagnostic {
 				fewest, most := c.Range()
 				oFewest, oMost := o.Range()
 				if fewest < oFewest || (oMost >= 0 && (most < 0 || most > oMost)) {
-					ds = append(ds, diag.New(c.Pos, "%s has %s of %s, but %s has %s; a narrower kind only makes a count stricter (KD18)", k.Q.Name, c.Text(), c.Name, s.Name, o.Text()))
+					ds = append(ds, diag.New(c.Pos, "KD18", "%s has %s of %s, but %s has %s; a narrower kind only makes a count stricter", k.Q.Name, c.Text(), c.Name, s.Name, o.Text()))
 				}
 			}
 		}
@@ -254,27 +254,27 @@ func opens(w lang.World, pkg string, match func(lang.OpenPoint) bool) bool {
 
 func checkLink(w lang.World, l lang.Link) []diag.Diagnostic {
 	var ds []diag.Diagnostic
-	add := func(format string, args ...any) { ds = append(ds, diag.New(l.Pos, format, args...)) }
+	add := func(rule, format string, args ...any) { ds = append(ds, diag.New(l.Pos, rule, format, args...)) }
 	if !linkName.MatchString(l.Q.Name) {
-		add("link %s needs two or more words in lowerCamelCase, such as usesRecipe (LK1)", l.Q.Name)
+		add("LK1", "link %s needs two or more words in lowerCamelCase, such as usesRecipe", l.Q.Name)
 	}
 	if l.Inverse != "" && !linkName.MatchString(l.Inverse) {
-		add("inverse %s needs two or more words in lowerCamelCase (LK1)", l.Inverse)
+		add("LK1", "inverse %s needs two or more words in lowerCamelCase", l.Inverse)
 	}
 	if l.Under != nil {
 		if *l.Under == l.Q || slices.Contains(world.SuperLinks(w, *l.Under), l.Q) {
-			add("%s is under itself through %s (LK4)", l.Q.Name, l.Under.Name)
+			add("LK4", "%s is under itself through %s", l.Q.Name, l.Under.Name)
 		} else if super, ok := w.Links[*l.Under]; ok {
 			if !world.IsA(w, l.From, super.From) || !world.IsA(w, l.To, super.To) {
-				add("%s joins %s to %s, which does not fit under %s, which joins %s to %s (LK4)", l.Q.Name, l.From.Name, l.To.Name, super.Q.Name, super.From.Name, super.To.Name)
+				add("LK4", "%s joins %s to %s, which does not fit under %s, which joins %s to %s", l.Q.Name, l.From.Name, l.To.Name, super.Q.Name, super.From.Name, super.To.Name)
 			}
 		}
 		if l.Under.Pkg != l.Q.Pkg && !opens(w, l.Under.Pkg, func(p lang.OpenPoint) bool { return p.Under == l.Under.Name }) {
-			add("%s is under %s, which package %s does not open with openFor: under (PK12)", l.Q.Name, l.Under.Name, l.Under.Pkg)
+			add("PK12", "%s is under %s, which package %s does not open with openFor: under", l.Q.Name, l.Under.Name, l.Under.Pkg)
 		}
 	}
 	if l.Chains && !world.IsA(w, l.To, l.From) {
-		add("%s chains, so its to must be its from or a kind that extends it; it joins %s to %s (LK5)", l.Q.Name, l.From.Name, l.To.Name)
+		add("LK5", "%s chains, so its to must be its from or a kind that extends it; it joins %s to %s", l.Q.Name, l.From.Name, l.To.Name)
 	}
 	return ds
 }
@@ -285,7 +285,7 @@ func checkSchema(w lang.World, s lang.Schema, owner string) []diag.Diagnostic {
 	base := lang.Schema{Type: full.Type, Ref: s.Ref, HasRef: s.HasRef}
 	for _, e := range s.Enum {
 		for _, msg := range value.Validate(w, base, e) {
-			ds = append(ds, diag.New(s.Pos, "%s: enum value %s (FD5)", owner, msg))
+			ds = append(ds, diag.New(s.Pos, "FD5", "%s: enum value %s", owner, msg))
 		}
 	}
 	for _, kv := range []struct {
@@ -296,7 +296,7 @@ func checkSchema(w lang.World, s lang.Schema, owner string) []diag.Diagnostic {
 			continue
 		}
 		for _, msg := range value.Validate(w, s, *kv.v) {
-			ds = append(ds, diag.New(s.Pos, "%s: %s %s (FD5)", owner, kv.name, msg))
+			ds = append(ds, diag.New(s.Pos, "FD5", "%s: %s %s", owner, kv.name, msg))
 		}
 	}
 	if s.HasRef {
@@ -304,7 +304,7 @@ func checkSchema(w lang.World, s lang.Schema, owner string) []diag.Diagnostic {
 		if vt, ok := w.ValueTypes[s.Ref]; ok && len(vt.Schema.OneOf) > 0 {
 			for _, k := range s.Keywords {
 				if !slices.Contains([]string{"type", "optional", "default"}, k) {
-					ds = append(ds, diag.New(s.Pos, "%s names %s, which has oneOf, so it adds only optional or default, not %s (VT6)", owner, vt.Q.Name, k))
+					ds = append(ds, diag.New(s.Pos, "VT6", "%s names %s, which has oneOf, so it adds only optional or default, not %s", owner, vt.Q.Name, k))
 				}
 			}
 		}
@@ -330,7 +330,7 @@ func checkNarrowing(w lang.World, s lang.Schema, owner string) []diag.Diagnostic
 	base := world.Resolved(w, vt.Schema)
 	var ds []diag.Diagnostic
 	widen := func(what string) {
-		ds = append(ds, diag.New(s.Pos, "%s widens the %s of %s; a field may only narrow a value type (VT3)", owner, what, vt.Q.Name))
+		ds = append(ds, diag.New(s.Pos, "VT3", "%s widens the %s of %s; a field may only narrow a value type", owner, what, vt.Q.Name))
 	}
 	if s.MinLength != nil && base.MinLength != nil && *s.MinLength < *base.MinLength {
 		widen("minLength")
@@ -361,13 +361,13 @@ func checkExports(w lang.World, pkg lang.Package) []diag.Diagnostic {
 			d, ok := pkg.Defs[n]
 			switch {
 			case !ok:
-				ds = append(ds, diag.New(pkg.Manifest.Pos, "exports %s, which the package does not define (PK11)", n))
+				ds = append(ds, diag.New(pkg.Manifest.Pos, "PK11", "exports %s, which the package does not define", n))
 			case d.Sort == lang.SortAction:
-				ds = append(ds, diag.New(pkg.Manifest.Pos, "exports %s, an action; an action is internal to its package (AC8)", n))
+				ds = append(ds, diag.New(pkg.Manifest.Pos, "AC8", "exports %s, an action; an action is internal to its package", n))
 			case d.InverseOf != "":
-				ds = append(ds, diag.New(pkg.Manifest.Pos, "exports %s, an inverse name; export its link %s, which exports both (PK11)", n, d.InverseOf))
+				ds = append(ds, diag.New(pkg.Manifest.Pos, "PK11", "exports %s, an inverse name; export its link %s, which exports both", n, d.InverseOf))
 			case d.Sort != list.sort:
-				ds = append(ds, diag.New(pkg.Manifest.Pos, "exports %s as a %s, but it is a %s (PK11)", n, list.sort, d.Sort))
+				ds = append(ds, diag.New(pkg.Manifest.Pos, "PK11", "exports %s as a %s, but it is a %s", n, list.sort, d.Sort))
 			}
 		}
 	}
@@ -377,14 +377,14 @@ func checkExports(w lang.World, pkg lang.Package) []diag.Diagnostic {
 			d, ok := pkg.Defs[p.Extend]
 			switch {
 			case !ok || d.Sort != lang.SortKind:
-				ds = append(ds, diag.New(p.Pos, "openFor: extend names %s, which is not a kind of the package (PK13)", p.Extend))
+				ds = append(ds, diag.New(p.Pos, "PK13", "openFor: extend names %s, which is not a kind of the package", p.Extend))
 			case world.IsUnion(w, lang.QName{Pkg: pkg.Name, Name: p.Extend}):
-				ds = append(ds, diag.New(p.Pos, "openFor: extend names %s, which is a union; no kind extends a union (PK13)", p.Extend))
+				ds = append(ds, diag.New(p.Pos, "PK13", "openFor: extend names %s, which is a union; no kind extends a union", p.Extend))
 			}
 		default:
 			d, ok := pkg.Defs[p.Under]
 			if !ok || d.Sort != lang.SortLink || d.InverseOf != "" {
-				ds = append(ds, diag.New(p.Pos, "openFor: under names %s, which is not a link of the package (PK13)", p.Under))
+				ds = append(ds, diag.New(p.Pos, "PK13", "openFor: under names %s, which is not a link of the package", p.Under))
 			}
 		}
 	}
@@ -396,7 +396,7 @@ func checkExports(w lang.World, pkg lang.Package) []diag.Diagnostic {
 func checkDoc(files source.Files, path string) []diag.Diagnostic {
 	data, err := files.ReadFile(path)
 	if err != nil {
-		return []diag.Diagnostic{diag.New(diag.Pos{File: path}, "cannot read: %v", err)}
+		return []diag.Diagnostic{diag.New(diag.Pos{File: path}, "", "cannot read: %v", err)}
 	}
 	var ds []diag.Diagnostic
 	for i, line := range strings.Split(string(data), "\n") {
@@ -409,14 +409,14 @@ func checkDoc(files source.Files, path string) []diag.Diagnostic {
 			file, name, _ := strings.Cut(target, "#")
 			full := source.Beside(path, file)
 			if !files.Exists(full) {
-				ds = append(ds, diag.New(pos, "%s does not exist (DC2)", file))
+				ds = append(ds, diag.New(pos, "DC2", "%s does not exist", file))
 				continue
 			}
 			if _, ok := source.FormOf(file); !ok || name == "" {
 				continue
 			}
 			if !definesName(files, full, name) {
-				ds = append(ds, diag.New(pos, "%s has no statement %s (DC2)", file, name))
+				ds = append(ds, diag.New(pos, "DC2", "%s has no statement %s", file, name))
 			}
 		}
 	}

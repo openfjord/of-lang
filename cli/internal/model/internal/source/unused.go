@@ -17,7 +17,7 @@ func unusedImports(f File) []diag.Diagnostic {
 	for _, imp := range f.Imports {
 		for _, u := range imp.Uses {
 			if _, ok := written[u.As]; !ok {
-				ds = append(ds, diag.New(u.Pos, "%s is imported and not used (FL20)", u.As))
+				ds = append(ds, diag.New(u.Pos, "FL20", "%s is imported and not used", u.As))
 			}
 		}
 	}

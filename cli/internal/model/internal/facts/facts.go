@@ -94,13 +94,13 @@ func Parse(l load.Loaded, c source.Content) (File, []diag.Diagnostic) {
 	var links []factLink
 	for _, e := range sf.Entries {
 		if other, ok := definitionNamed(pkg, e.Name); ok {
-			ds = append(ds, diag.New(e.Pos, "%s is the name of the definition %s in package %s, also when case is ignored; statements in a test file or a file of facts need their own names (FL8)", e.Name, other, pkg.Name))
+			ds = append(ds, diag.New(e.Pos, "FL8", "%s is the name of the definition %s in package %s, also when case is ignored; statements in a test file or a file of facts need their own names", e.Name, other, pkg.Name))
 			continue
 		}
 		sort := lang.Sort(e.Is)
 		switch {
 		case sort == lang.SortFact && inTests:
-			ds = append(ds, diag.New(e.Pos, "%s is a Fact; in tests/, a fact goes under facts: of the test that uses it, and a file of facts goes in examples/ (FL4)", e.Name))
+			ds = append(ds, diag.New(e.Pos, "FL4", "%s is a Fact; in tests/, a fact goes under facts: of the test that uses it, and a file of facts goes in examples/", e.Name))
 		case sort == lang.SortFact:
 			m, ok := source.AsMap(path, e.Node, &ds)
 			if !ok {
@@ -110,15 +110,15 @@ func Parse(l load.Loaded, c source.Content) (File, []diag.Diagnostic) {
 			out.Facts++
 			links = append(links, readFact(l.World, scope, path, &out.Graph, e.Name, e.Pos, m, &ds)...)
 		case sort == lang.SortTest && !inTests:
-			ds = append(ds, diag.New(e.Pos, "%s is a %s; those belong in tests/, and a file of facts holds only facts (FL4)", e.Name, sort))
+			ds = append(ds, diag.New(e.Pos, "FL4", "%s is a %s; those belong in tests/, and a file of facts holds only facts", e.Name, sort))
 		case sort == lang.SortTest:
 			out.Tests = append(out.Tests, readTest(l.World, pkg, scope, path, e, &ds))
 		case inTests && e.Is == "Question":
-			ds = append(ds, diag.New(e.Pos, "%s says is: Question; a statement in tests/ is a Test, and a test pins what a pattern finds with expect: matches: (FL4)", e.Name))
+			ds = append(ds, diag.New(e.Pos, "FL4", "%s says is: Question; a statement in tests/ is a Test, and a test pins what a pattern finds with expect: matches:", e.Name))
 		case inTests:
-			ds = append(ds, diag.New(e.Pos, "%s says is: %s; a statement in tests/ is a Test (FL4)", e.Name, e.Is))
+			ds = append(ds, diag.New(e.Pos, "FL4", "%s says is: %s; a statement in tests/ is a Test", e.Name, e.Is))
 		default:
-			ds = append(ds, diag.New(e.Pos, "%s says is: %s; a file of facts holds only facts (FL4)", e.Name, e.Is))
+			ds = append(ds, diag.New(e.Pos, "FL4", "%s says is: %s; a file of facts holds only facts", e.Name, e.Is))
 		}
 	}
 	addLinks(&out.Graph, links, "a fact in this file", &ds)
@@ -146,7 +146,7 @@ func readList(w lang.World, pkg lang.Package, scope map[string]lang.Ref, path, o
 	count := 0
 	pos := source.PosOf(path, n)
 	if n.Kind != yaml.SequenceNode {
-		*ds = append(*ds, diag.New(pos, "%s of %s is a list of facts, each with name, kind, fields and links (TS19)", key, owner))
+		*ds = append(*ds, diag.New(pos, "TS19", "%s of %s is a list of facts, each with name, kind, fields and links", key, owner))
 		return g, 0
 	}
 	var links []factLink
@@ -157,21 +157,21 @@ func readList(w lang.World, pkg lang.Package, scope map[string]lang.Ref, path, o
 			continue
 		}
 		if p, ok := pair(fm, "is"); ok {
-			*ds = append(*ds, diag.New(p.Pos, "a fact under %s needs no is:; everything under %s is a fact (TS19)", key, key))
+			*ds = append(*ds, diag.New(p.Pos, "TS19", "a fact under %s needs no is:; everything under %s is a fact", key, key))
 		}
 		allow(fm, []string{"is", "name", "kind", "fields", "links"}, "a fact of "+owner+" has name, kind, fields and links", "TS19", ds)
 		name, ok := source.GetScalar(fm, "name", ds)
 		if !ok || name == "" {
-			*ds = append(*ds, diag.New(fm.Pos, "a fact under %s needs name: (TS19)", key))
+			*ds = append(*ds, diag.New(fm.Pos, "TS19", "a fact under %s needs name:", key))
 			continue
 		}
 		if seen[name] {
-			*ds = append(*ds, diag.New(fm.Pos, "%s is already a fact of %s (TS19)", name, owner))
+			*ds = append(*ds, diag.New(fm.Pos, "TS19", "%s is already a fact of %s", name, owner))
 			continue
 		}
 		seen[name] = true
 		if other, ok := definitionNamed(pkg, name); ok {
-			*ds = append(*ds, diag.New(fm.Pos, "%s is the name of the definition %s in package %s, also when case is ignored; facts need their own names (FL8)", name, other, pkg.Name))
+			*ds = append(*ds, diag.New(fm.Pos, "FL8", "%s is the name of the definition %s in package %s, also when case is ignored; facts need their own names", name, other, pkg.Name))
 			continue
 		}
 		count++
@@ -184,7 +184,7 @@ func readList(w lang.World, pkg lang.Package, scope map[string]lang.Ref, path, o
 func allow(m source.Map, allowed []string, what, rule string, ds *[]diag.Diagnostic) {
 	for _, p := range m.Pairs {
 		if !slices.Contains(allowed, p.Key) {
-			*ds = append(*ds, diag.New(p.Pos, "%s is not allowed here; %s (%s)", p.Key, what, rule))
+			*ds = append(*ds, diag.New(p.Pos, rule, "%s is not allowed here; %s", p.Key, what))
 		}
 	}
 }
@@ -203,7 +203,7 @@ func pair(m source.Map, key string) (source.Pair, bool) {
 func addLinks(g *engine.Graph, links []factLink, where string, ds *[]diag.Diagnostic) {
 	for _, fl := range links {
 		if !engine.HasNode(*g, fl.to) {
-			*ds = append(*ds, diag.New(fl.pos, "%s is not %s (FC5)", fl.to, where))
+			*ds = append(*ds, diag.New(fl.pos, "FC5", "%s is not %s", fl.to, where))
 			continue
 		}
 		from, to := fl.from, fl.to
@@ -240,7 +240,7 @@ func readFact(w lang.World, scope map[string]lang.Ref, path string, g *engine.Gr
 	engine.AddNode(g, id, pos)
 	kindName, ok := source.GetScalar(m, "kind", ds)
 	if !ok {
-		*ds = append(*ds, diag.New(pos, "fact %s needs kind: (FC1)", id))
+		*ds = append(*ds, diag.New(pos, "FC1", "fact %s needs kind:", id))
 		return nil
 	}
 	kref, ok := load.Resolve(scope, kindName, lang.SortKind, pos, "FC1", ds)
@@ -248,11 +248,11 @@ func readFact(w lang.World, scope map[string]lang.Ref, path string, g *engine.Gr
 		return nil
 	}
 	if world.IsUnion(w, kref.Q) {
-		*ds = append(*ds, diag.New(pos, "%s is a union; a fact names one of its listed kinds (KD10)", kindName))
+		*ds = append(*ds, diag.New(pos, "KD10", "%s is a union; a fact names one of its listed kinds", kindName))
 		return nil
 	}
 	if kref.Q == lang.IdentityKind {
-		*ds = append(*ds, diag.New(pos, "fact %s names Identity; a fact names a kind that extends it (ID3)", id))
+		*ds = append(*ds, diag.New(pos, "ID3", "fact %s names Identity; a fact names a kind that extends it", id))
 		return nil
 	}
 	engine.Add(g, engine.KindFact(id, kref.Q), engine.Reason{Type: engine.ReasonStated, Pos: pos})
@@ -261,7 +261,7 @@ func readFact(w lang.World, scope map[string]lang.Ref, path string, g *engine.Gr
 			for _, p := range fm.Pairs {
 				f, _, ok := world.Field(w, kref.Q, p.Key)
 				if !ok {
-					*ds = append(*ds, diag.New(p.Pos, "%s is not a field of %s (FC2)", p.Key, kindName))
+					*ds = append(*ds, diag.New(p.Pos, "FC2", "%s is not a field of %s", p.Key, kindName))
 					continue
 				}
 				v, ok := load.Value(path, p.Value, ds)
@@ -269,7 +269,7 @@ func readFact(w lang.World, scope map[string]lang.Ref, path string, g *engine.Gr
 					continue
 				}
 				for _, msg := range value.Validate(w, f.Schema, v) {
-					*ds = append(*ds, diag.New(p.Pos, "%s: %s (FC4)", p.Key, msg))
+					*ds = append(*ds, diag.New(p.Pos, "FC4", "%s: %s", p.Key, msg))
 				}
 				engine.Add(g, engine.FieldFact(id, p.Key, v), engine.Reason{Type: engine.ReasonStated, Pos: p.Pos})
 			}
@@ -288,12 +288,12 @@ func readFact(w lang.World, scope map[string]lang.Ref, path string, g *engine.Gr
 	for _, p := range lm.Pairs {
 		ref, ok := scope[p.Key]
 		if !ok || ref.Sort != lang.SortLink {
-			*ds = append(*ds, diag.New(p.Pos, "%s is not a link that this file imports (FC2)", p.Key))
+			*ds = append(*ds, diag.New(p.Pos, "FC2", "%s is not a link that this file imports", p.Key))
 			continue
 		}
 		start, _ := world.LinkEnds(w, ref.Q, ref.Inverted)
 		if !world.IsA(w, kref.Q, start) {
-			*ds = append(*ds, diag.New(p.Pos, "%s starts at a %s, so a %s cannot have it (FC2)", p.Key, start.Name, kindName))
+			*ds = append(*ds, diag.New(p.Pos, "FC2", "%s starts at a %s, so a %s cannot have it", p.Key, start.Name, kindName))
 			continue
 		}
 		targets, ok := source.Strings(path, p.Value, ds)

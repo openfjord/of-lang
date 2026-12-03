@@ -33,25 +33,25 @@ func actorKind(w lang.World, k lang.QName) bool {
 func checkAction(w lang.World, a lang.Action) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	if !linkName.MatchString(a.Q.Name) {
-		ds = append(ds, diag.New(a.Pos, "action %s needs two or more words in lowerCamelCase, such as retireService (AC7)", a.Q.Name))
+		ds = append(ds, diag.New(a.Pos, "AC7", "action %s needs two or more words in lowerCamelCase, such as retireService", a.Q.Name))
 	}
 	if a.ActsOn == lang.IdentityKind {
-		ds = append(ds, diag.New(a.Pos, "%s acts on Identity; name the identity kind that it acts on (ID3)", a.Q.Name))
+		ds = append(ds, diag.New(a.Pos, "ID3", "%s acts on Identity; name the identity kind that it acts on", a.Q.Name))
 	}
 	ds = append(ds, checkTakes(w, a)...)
 	if !a.HasBy || len(a.By) == 0 {
-		ds = append(ds, diag.New(a.Pos, "action %s needs by, with one identity kind or more: an action that no identity can do is an error (AC4)", a.Q.Name))
+		ds = append(ds, diag.New(a.Pos, "AC4", "action %s needs by, with one identity kind or more: an action that no identity can do is an error", a.Q.Name))
 	}
 	for i, b := range a.By {
 		switch {
 		case slices.ContainsFunc(a.By[:i], func(o lang.ActionBy) bool { return o.Kind == b.Kind }):
-			ds = append(ds, diag.New(b.Pos, "%s names %s two times under by (AC5)", a.Q.Name, b.Kind.Name))
+			ds = append(ds, diag.New(b.Pos, "AC5", "%s names %s two times under by", a.Q.Name, b.Kind.Name))
 		case b.Kind == lang.IdentityKind:
-			ds = append(ds, diag.New(b.Pos, "%s names Identity under by; name the identity kinds that can do it (AC5)", a.Q.Name))
+			ds = append(ds, diag.New(b.Pos, "AC5", "%s names Identity under by; name the identity kinds that can do it", a.Q.Name))
 		case len(w.Kinds[b.Kind].OneOf) > 0 && !actorKind(w, b.Kind):
-			ds = append(ds, diag.New(b.Pos, "%s is a union with a kind that is not an identity, so it cannot do %s; each listed kind must extend Identity (AC5)", b.Kind.Name, a.Q.Name))
+			ds = append(ds, diag.New(b.Pos, "AC5", "%s is a union with a kind that is not an identity, so it cannot do %s; each listed kind must extend Identity", b.Kind.Name, a.Q.Name))
 		case !actorKind(w, b.Kind):
-			ds = append(ds, diag.New(b.Pos, "%s is not an identity, so it cannot do %s; a kind is an identity when it extends Identity (AC5)", b.Kind.Name, a.Q.Name))
+			ds = append(ds, diag.New(b.Pos, "AC5", "%s is not an identity, so it cannot do %s; a kind is an identity when it extends Identity", b.Kind.Name, a.Q.Name))
 		}
 	}
 	return ds
@@ -66,11 +66,11 @@ func checkTakes(w lang.World, a lang.Action) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	for i, t := range a.Takes {
 		if slices.ContainsFunc(a.Takes[:i], func(o lang.ActionTake) bool { return o.Name == t.Name }) {
-			ds = append(ds, diag.New(t.Pos, "%s takes %s two times (AC3)", a.Q.Name, t.Name))
+			ds = append(ds, diag.New(t.Pos, "AC3", "%s takes %s two times", a.Q.Name, t.Name))
 			continue
 		}
 		if !thingHas(w, a.ActsOn, t.Name) {
-			ds = append(ds, diag.New(t.Pos, "%s takes %s, which is not a field or a link of %s (AC3)", a.Q.Name, t.Name, a.ActsOn.Name))
+			ds = append(ds, diag.New(t.Pos, "AC3", "%s takes %s, which is not a field or a link of %s", a.Q.Name, t.Name, a.ActsOn.Name))
 		}
 	}
 	return ds
@@ -115,10 +115,10 @@ func checkIDForm(w lang.World, k lang.Kind) []diag.Diagnostic {
 			continue
 		}
 		if linkCounted(w, k.Q, s.Part) {
-			ds = append(ds, diag.New(k.ID.Pos, "the id of %s names %s, which %s does not count as exactly 1; a link part needs one thing at the other end (KD21)", k.Q.Name, s.Part, k.Q.Name))
+			ds = append(ds, diag.New(k.ID.Pos, "KD21", "the id of %s names %s, which %s does not count as exactly 1; a link part needs one thing at the other end", k.Q.Name, s.Part, k.Q.Name))
 			continue
 		}
-		ds = append(ds, diag.New(k.ID.Pos, "the id of %s names %s, which is not a field of %s and not a link that it counts as exactly 1 (KD20)", k.Q.Name, s.Part, k.Q.Name))
+		ds = append(ds, diag.New(k.ID.Pos, "KD20", "the id of %s names %s, which is not a field of %s and not a link that it counts as exactly 1", k.Q.Name, s.Part, k.Q.Name))
 	}
 	return ds
 }
@@ -129,10 +129,10 @@ func checkIDField(w lang.World, k lang.Kind, f lang.Field) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	s := world.Resolved(w, f.Schema)
 	if f.Optional && s.Default == nil {
-		ds = append(ds, diag.New(k.ID.Pos, "the id of %s names %s, which is optional and has no default; each part of an id needs a value (KD21)", k.Q.Name, f.Name))
+		ds = append(ds, diag.New(k.ID.Pos, "KD21", "the id of %s names %s, which is optional and has no default; each part of an id needs a value", k.Q.Name, f.Name))
 	}
 	if !idValue(s) {
-		ds = append(ds, diag.New(k.ID.Pos, "the id of %s names %s, which is not text or a whole number (KD21)", k.Q.Name, f.Name))
+		ds = append(ds, diag.New(k.ID.Pos, "KD21", "the id of %s names %s, which is not text or a whole number", k.Q.Name, f.Name))
 	}
 	return ds
 }

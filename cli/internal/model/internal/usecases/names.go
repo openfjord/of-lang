@@ -97,7 +97,7 @@ func find(w lang.World, name string, sorts ...lang.Sort) (lang.Ref, error) {
 	}
 	words := make([]string, 0, len(sorts))
 	for _, s := range sorts {
-		words = append(words, Article(string(s)))
+		words = append(words, article(string(s)))
 	}
 	return lang.Ref{}, fmt.Errorf("%s is not %s of the package or its dependencies", name, joinOr(words))
 }

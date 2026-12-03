@@ -28,7 +28,7 @@ var (
 func parseManifest(path string, data []byte) (lang.Manifest, []diag.Diagnostic) {
 	root, ds := source.Document(path, data)
 	if root == nil {
-		return lang.Manifest{}, append(ds, diag.New(diag.Pos{File: path}, "the manifest is empty (PK4)"))
+		return lang.Manifest{}, append(ds, diag.New(diag.Pos{File: path}, "PK4", "the manifest is empty"))
 	}
 	mm, ok := source.AsMap(path, root, &ds)
 	if !ok {
@@ -42,10 +42,10 @@ func parseManifest(path string, data []byte) (lang.Manifest, []diag.Diagnostic) 
 	m.Authors = parseAuthors(path, mm, &ds)
 	m.RDFNamespace = manifestText(mm, "rdfNamespace", &ds)
 	if m.Package != "" && !packageNamePattern.MatchString(m.Package) {
-		ds = append(ds, diag.New(mm.Pos, "package name %s must be lowercase letters, digits and hyphens, with a letter first, and an optional @namespace/ before it (PK6)", m.Package))
+		ds = append(ds, diag.New(mm.Pos, "PK6", "package name %s must be lowercase letters, digits and hyphens, with a letter first, and an optional @namespace/ before it", m.Package))
 	}
 	if m.Version != "" && !versionPattern.MatchString(m.Version) {
-		ds = append(ds, diag.New(mm.Pos, "version must be MAJOR.MINOR.PATCH, such as 1.2.3, not %q (PK5)", m.Version))
+		ds = append(ds, diag.New(mm.Pos, "PK5", "version must be MAJOR.MINOR.PATCH, such as 1.2.3, not %q", m.Version))
 	}
 	if n, ok := source.Get(mm, "dependsOn"); ok {
 		if dm, ok := source.AsMap(path, n, &ds); ok {
@@ -55,10 +55,10 @@ func parseManifest(path string, data []byte) (lang.Manifest, []diag.Diagnostic) 
 					continue
 				}
 				if !packageNamePattern.MatchString(p.Key) {
-					ds = append(ds, diag.New(p.Pos, "%s is not a full package name (PK7)", p.Key))
+					ds = append(ds, diag.New(p.Pos, "PK7", "%s is not a full package name", p.Key))
 				}
 				if !validRange(r) {
-					ds = append(ds, diag.New(p.Pos, "version range %q must be 1.2.3, ^1.2, ^1.2.3, ~1.2 or ~1.2.3 (PK9)", r))
+					ds = append(ds, diag.New(p.Pos, "PK9", "version range %q must be 1.2.3, ^1.2, ^1.2.3, ~1.2 or ~1.2.3", r))
 				}
 				m.DependsOn[p.Key] = r
 			}
@@ -86,7 +86,7 @@ func parseManifest(path string, data []byte) (lang.Manifest, []diag.Diagnostic) 
 func parseAuthors(path string, m source.Map, ds *[]diag.Diagnostic) []lang.Author {
 	n, ok := source.Get(m, "authors")
 	if !ok {
-		*ds = append(*ds, diag.New(m.Pos, "the manifest needs authors: (PK4)"))
+		*ds = append(*ds, diag.New(m.Pos, "PK4", "the manifest needs authors:"))
 		return nil
 	}
 	items, ok := sequence(path, n, ds)
@@ -94,7 +94,7 @@ func parseAuthors(path string, m source.Map, ds *[]diag.Diagnostic) []lang.Autho
 		return nil
 	}
 	if len(items) == 0 {
-		*ds = append(*ds, diag.New(source.PosOf(path, n), "authors lists one author or more (PK17)"))
+		*ds = append(*ds, diag.New(source.PosOf(path, n), "PK17", "authors lists one author or more"))
 	}
 	var out []lang.Author
 	for _, item := range items {
@@ -111,7 +111,7 @@ func parseAuthor(path string, n *yaml.Node, ds *[]diag.Diagnostic) (lang.Author,
 	if n.Kind == yaml.ScalarNode {
 		parts := authorPattern.FindStringSubmatch(n.Value)
 		if parts == nil || parts[1] == "" {
-			*ds = append(*ds, diag.New(a.Pos, "author %q must be a name, then an optional <email>, then an optional (web address) (PK17)", n.Value))
+			*ds = append(*ds, diag.New(a.Pos, "PK17", "author %q must be a name, then an optional <email>, then an optional (web address)", n.Value))
 			return a, false
 		}
 		a.Name, a.Email, a.URL = parts[1], parts[2], parts[3]
@@ -125,18 +125,18 @@ func parseAuthor(path string, n *yaml.Node, ds *[]diag.Diagnostic) (lang.Author,
 		a.Email, _ = source.GetScalar(am, "email", ds)
 		a.URL, _ = source.GetScalar(am, "url", ds)
 		if a.Name == "" {
-			*ds = append(*ds, diag.New(a.Pos, "an author needs a name (PK17)"))
+			*ds = append(*ds, diag.New(a.Pos, "PK17", "an author needs a name"))
 			return a, false
 		}
 	}
 	valid := true
 	if a.Email != "" && !emailPattern.MatchString(a.Email) {
-		*ds = append(*ds, diag.New(a.Pos, "%q is not an email address (PK17)", a.Email))
+		*ds = append(*ds, diag.New(a.Pos, "PK17", "%q is not an email address", a.Email))
 		valid = false
 	}
 	if a.URL != "" {
 		if u, err := url.Parse(a.URL); err != nil || !u.IsAbs() {
-			*ds = append(*ds, diag.New(a.Pos, "%q is not an absolute web address (PK17)", a.URL))
+			*ds = append(*ds, diag.New(a.Pos, "PK17", "%q is not an absolute web address", a.URL))
 			valid = false
 		}
 	}
@@ -146,7 +146,7 @@ func parseAuthor(path string, n *yaml.Node, ds *[]diag.Diagnostic) (lang.Author,
 func manifestText(m source.Map, key string, ds *[]diag.Diagnostic) string {
 	s, ok := source.GetScalar(m, key, ds)
 	if !ok || s == "" {
-		*ds = append(*ds, diag.New(m.Pos, "the manifest needs %s: (PK4)", key))
+		*ds = append(*ds, diag.New(m.Pos, "PK4", "the manifest needs %s:", key))
 		return ""
 	}
 	return s
@@ -168,7 +168,7 @@ func parseOpenFor(path string, n *yaml.Node, ds *[]diag.Diagnostic) []lang.OpenP
 		p.Extend, _ = source.GetScalar(om, "extend", ds)
 		p.Under, _ = source.GetScalar(om, "under", ds)
 		if (p.Extend == "") == (p.Under == "") {
-			*ds = append(*ds, diag.New(om.Pos, "an extension point is either extend: a kind or under: a link (PK13)"))
+			*ds = append(*ds, diag.New(om.Pos, "PK13", "an extension point is either extend: a kind or under: a link"))
 			continue
 		}
 		out = append(out, p)
@@ -194,13 +194,13 @@ func parseTags(path string, n *yaml.Node, ds *[]diag.Diagnostic) []lang.TagDecl 
 		t.Description, _ = source.GetScalar(tm, "description", ds)
 		switch {
 		case t.Name == "" || t.Description == "":
-			*ds = append(*ds, diag.New(tm.Pos, "a tag needs a name and a description (PK15)"))
+			*ds = append(*ds, diag.New(tm.Pos, "PK15", "a tag needs a name and a description"))
 			continue
 		case seen[t.Name]:
-			*ds = append(*ds, diag.New(tm.Pos, "the tag %s is declared twice (PK15)", t.Name))
+			*ds = append(*ds, diag.New(tm.Pos, "PK15", "the tag %s is declared twice", t.Name))
 			continue
 		case !tagNamePattern.MatchString(t.Name):
-			*ds = append(*ds, diag.New(tm.Pos, "the tag %s must be lowerCamelCase (TG2)", t.Name))
+			*ds = append(*ds, diag.New(tm.Pos, "TG2", "the tag %s must be lowerCamelCase", t.Name))
 		}
 		seen[t.Name] = true
 		out = append(out, t)

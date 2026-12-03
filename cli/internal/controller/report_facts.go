@@ -93,7 +93,7 @@ func (r reporter) result(w model.World, res model.Result) error {
 	if len(res.Problems) > 0 {
 		lines = append(lines, "problems:")
 		for _, d := range r.relative(res.Problems) {
-			lines = append(lines, "  "+model.FormatDiagnostic(d))
+			lines = append(lines, "  "+formatDiagnostic(d))
 		}
 	}
 	return writeLines(r.out, lines)

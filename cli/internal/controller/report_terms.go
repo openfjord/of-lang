@@ -324,9 +324,9 @@ func (r reporter) valueCheck(c model.ValueCheck) (int, error) {
 	if c.Value.Kind == model.ValueString {
 		shown = fmt.Sprintf("%q", c.Value.Text)
 	}
-	line := "✓ " + shown + " is " + model.Article(c.ValueType)
+	line := "✓ " + shown + " is " + article(c.ValueType)
 	if len(c.Reasons) > 0 {
-		line = "✗ " + shown + " is not " + model.Article(c.ValueType) + ": " + strings.Join(c.Reasons, "; ")
+		line = "✗ " + shown + " is not " + article(c.ValueType) + ": " + strings.Join(c.Reasons, "; ")
 	}
 	return code, writeLines(r.out, []string{line})
 }
@@ -346,7 +346,7 @@ func (r reporter) relation(x model.Relation) (int, error) {
 			"paths": orEmpty(x.Paths),
 		})
 	}
-	isA := "no: nothing makes " + model.Article(x.Kind) + " " + model.Article(x.Other)
+	isA := "no: nothing makes " + article(x.Kind) + " " + article(x.Other)
 	switch {
 	case x.Holds && x.Same:
 		isA = "yes: it is the same kind"

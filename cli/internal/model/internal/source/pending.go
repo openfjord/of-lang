@@ -55,17 +55,17 @@ func pendingMarks(path string, e Entry, m Map, ds *[]diag.Diagnostic) (string, *
 	if n, ok := Get(m, "pending"); ok {
 		s, ok := Scalar(path, n, ds)
 		if ok && !slices.Contains([]string{markAdded, markRemoved, markUpdated}, s) {
-			*ds = append(*ds, diag.New(PosOf(path, n), "pending is added, removed or updated, not %q (PD1)", s))
+			*ds = append(*ds, diag.New(PosOf(path, n), "PD1", "pending is added, removed or updated, not %q", s))
 		}
 		mark = s
 	}
 	was, hasWas := Get(m, "was")
 	switch {
 	case mark == markUpdated && !hasWas:
-		*ds = append(*ds, diag.New(e.Pos, "%s has pending: updated, so it needs was: with the version before the change (PD2)", e.Name))
+		*ds = append(*ds, diag.New(e.Pos, "PD2", "%s has pending: updated, so it needs was: with the version before the change", e.Name))
 		return mark, nil
 	case mark != markUpdated && hasWas:
-		*ds = append(*ds, diag.New(PosOf(path, was), "was belongs only on a statement with pending: updated (PD2)"))
+		*ds = append(*ds, diag.New(PosOf(path, was), "PD2", "was belongs only on a statement with pending: updated"))
 		return mark, nil
 	case !hasWas:
 		return mark, nil
@@ -77,9 +77,9 @@ func pendingMarks(path string, e Entry, m Map, ds *[]diag.Diagnostic) (string, *
 	for _, p := range wm.Pairs {
 		switch p.Key {
 		case "is":
-			*ds = append(*ds, diag.New(p.Pos, "was leaves out is: an update does not change what a statement is (PD3)"))
+			*ds = append(*ds, diag.New(p.Pos, "PD3", "was leaves out is: an update does not change what a statement is"))
 		case "pending", "was":
-			*ds = append(*ds, diag.New(p.Pos, "was holds the statement without pending and was (PD2)"))
+			*ds = append(*ds, diag.New(p.Pos, "PD2", "was holds the statement without pending and was"))
 		}
 	}
 	return mark, was

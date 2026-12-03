@@ -28,7 +28,7 @@ type decoder struct {
 func ruleType(path string, m source.Map, name string, ds *[]diag.Diagnostic) (lang.RuleType, bool) {
 	n, ok := source.Get(m, "type")
 	if !ok {
-		*ds = append(*ds, diag.New(m.Pos, "rule %s needs type: constraint or derivative (FL21)", name))
+		*ds = append(*ds, diag.New(m.Pos, "FL21", "rule %s needs type: constraint or derivative", name))
 		return "", false
 	}
 	s, ok := source.Scalar(path, n, ds)
@@ -38,7 +38,7 @@ func ruleType(path string, m source.Map, name string, ds *[]diag.Diagnostic) (la
 	if t := lang.RuleType(s); slices.Contains(lang.RuleTypes, t) {
 		return t, true
 	}
-	*ds = append(*ds, diag.New(source.PosOf(path, n), "the type of rule %s is constraint or derivative, not %q (FL21)", name, s))
+	*ds = append(*ds, diag.New(source.PosOf(path, n), "FL21", "the type of rule %s is constraint or derivative, not %q", name, s))
 	return "", false
 }
 
@@ -50,14 +50,14 @@ func statement(q lang.QName, t lang.RuleType, path string, m source.Map, scope m
 		allowed = []string{"is", "type", "tags", "says", "match", "filter", "unless", "message"}
 		special = []string{"derive"}
 		if p, ok := pairOf(m, "derive"); ok {
-			*ds = append(*ds, diag.New(p.Pos, "a constraint adds no facts, so it has no derive (CN13)"))
+			*ds = append(*ds, diag.New(p.Pos, "CN13", "a constraint adds no facts, so it has no derive"))
 		}
 	case lang.RuleDerivative:
 		allowed = []string{"is", "type", "tags", "says", "match", "filter", "derive"}
 		special = []string{"unless", "message"}
 		for _, key := range special {
 			if p, ok := pairOf(m, key); ok {
-				*ds = append(*ds, diag.New(p.Pos, "a derivative rejects nothing, so it has no %s (DV16)", key))
+				*ds = append(*ds, diag.New(p.Pos, "DV16", "a derivative rejects nothing, so it has no %s", key))
 			}
 		}
 	default:
@@ -65,14 +65,14 @@ func statement(q lang.QName, t lang.RuleType, path string, m source.Map, scope m
 	}
 	for _, p := range m.Pairs {
 		if !slices.Contains(allowed, p.Key) && !slices.Contains(special, p.Key) {
-			*ds = append(*ds, diag.New(p.Pos, "%s is not allowed here; allowed: %v (FL2)", p.Key, allowed))
+			*ds = append(*ds, diag.New(p.Pos, "FL2", "%s is not allowed here; allowed: %v", p.Key, allowed))
 		}
 	}
 	st := lang.Statement{Q: q, Type: t, Pos: m.Pos}
 	if t != lang.RuleMatches {
 		st.Says = strings.TrimSpace(requiredText(path, m, "says", q.Name, d.rules.Sentence, ds))
 		if v := varPattern.FindString(st.Says); v != "" {
-			*ds = append(*ds, diag.New(m.Pos, "says names %s; the sentence is plain words, and variables belong to the logic (%s)", v, d.rules.Sentence))
+			*ds = append(*ds, diag.New(m.Pos, d.rules.Sentence, "says names %s; the sentence is plain words, and variables belong to the logic", v))
 		}
 		st.Tags = decodeTags(path, m, ds)
 	}
@@ -83,7 +83,7 @@ func statement(q lang.QName, t lang.RuleType, path string, m source.Map, scope m
 		if fn, ok := source.Get(m, "filter"); ok {
 			st.Match.Filter = d.conditions(fn)
 		} else {
-			*ds = append(*ds, diag.New(m.Pos, "constraint %s has no match, so it needs filter: (CN20)", q.Name))
+			*ds = append(*ds, diag.New(m.Pos, "CN20", "constraint %s has no match, so it needs filter:", q.Name))
 		}
 	} else {
 		st.Match = d.block(m, m.Pos, false)
@@ -97,11 +97,11 @@ func statement(q lang.QName, t lang.RuleType, path string, m source.Map, scope m
 	case lang.RuleDerivative:
 		n, ok := source.Get(m, "derive")
 		if !ok {
-			*ds = append(*ds, diag.New(m.Pos, "derivative %s needs derive: (DV12)", q.Name))
+			*ds = append(*ds, diag.New(m.Pos, "DV12", "derivative %s needs derive:", q.Name))
 		} else {
 			st.Derive = d.derivations(n)
 			if len(st.Derive) == 0 {
-				*ds = append(*ds, diag.New(m.Pos, "derive of %s needs at least one item (DV12)", q.Name))
+				*ds = append(*ds, diag.New(m.Pos, "DV12", "derive of %s needs at least one item", q.Name))
 			}
 		}
 	default:
@@ -120,7 +120,7 @@ func pairOf(m source.Map, key string) (source.Pair, bool) {
 }
 
 func (d decoder) diag(pos diag.Pos, rule, format string, args ...any) {
-	*d.ds = append(*d.ds, diag.New(pos, format+" ("+rule+")", args...))
+	*d.ds = append(*d.ds, diag.New(pos, rule, format, args...))
 }
 
 // block reads the match and filter keys of a mapping: a statement or a

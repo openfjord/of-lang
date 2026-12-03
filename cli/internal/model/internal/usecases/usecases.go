@@ -69,11 +69,6 @@ func ListRules(ctx context.Context, deps definitions.Dependencies, args definiti
 	return listRules(ctx, deps, args)
 }
 
-// Article puts "a" or "an" before a word.
-func Article(word string) string {
-	return article(word)
-}
-
 // PackageInfoOf describes the package as a whole: its name, version and
 // authors, what it defines and exports, and what it uses from each of its
 // dependencies.

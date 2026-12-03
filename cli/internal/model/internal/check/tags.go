@@ -87,7 +87,7 @@ func checkTags(w lang.World) []diag.Diagnostic {
 	for _, d := range defs {
 		for _, t := range d.tags {
 			if !slices.ContainsFunc(root.Manifest.Tags, func(td lang.TagDecl) bool { return td.Name == t.Name }) {
-				ds = append(ds, diag.New(t.Pos, "the tag %s is not in the tags of the manifest (TG3)", t.Name))
+				ds = append(ds, diag.New(t.Pos, "TG3", "the tag %s is not in the tags of the manifest", t.Name))
 				continue
 			}
 			for _, r := range uniq(d.refs) {
@@ -97,7 +97,7 @@ func checkTags(w lang.World) []diag.Diagnostic {
 					continue
 				}
 				if !slices.ContainsFunc(tagsOf(w, r), func(rt lang.Tag) bool { return rt.Name == t.Name }) {
-					ds = append(ds, diag.New(t.Pos, "%s has the tag %s and refers to %s, which does not have it (TG5)", d.name, t.Name, r.Name))
+					ds = append(ds, diag.New(t.Pos, "TG5", "%s has the tag %s and refers to %s, which does not have it", d.name, t.Name, r.Name))
 				}
 			}
 		}

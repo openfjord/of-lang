@@ -32,7 +32,7 @@ type stmt struct {
 }
 
 func (c *stmt) add(pos diag.Pos, rule, format string, args ...any) {
-	c.ds = append(c.ds, diag.New(pos, format+" ("+rule+")", args...))
+	c.ds = append(c.ds, diag.New(pos, rule, format, args...))
 }
 
 func statement(w lang.World, st lang.Statement, expect []string) []diag.Diagnostic {
@@ -367,7 +367,7 @@ func checkFieldWriters(w lang.World) []diag.Diagnostic {
 			for _, prev := range writers[key] {
 				same := prev.value != nil && d.SetTo.Value != nil && value.Equal(*prev.value, *d.SetTo.Value)
 				if prev.deriv != q && !same {
-					ds = append(ds, diag.New(d.Pos, "%s and %s can both set %s of a %s, to different values; a field has one value (DV15)", prev.deriv.Name, q.Name, d.Field, owner.Name))
+					ds = append(ds, diag.New(d.Pos, "DV15", "%s and %s can both set %s of a %s, to different values; a field has one value", prev.deriv.Name, q.Name, d.Field, owner.Name))
 				}
 			}
 			writers[key] = append(writers[key], writer{deriv: q, value: d.SetTo.Value})

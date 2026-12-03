@@ -243,9 +243,6 @@ func ManifestNames() []string { return slices.Clone(load.ManifestNames) }
 // if it gives none.
 func PackageName(file string, data []byte) string { return load.PackageName(file, data) }
 
-// FormatDiagnostic returns a diagnostic as one line of text.
-func FormatDiagnostic(d Diagnostic) string { return diag.Format(d) }
-
 // SortedDiagnostics returns diagnostics in the order they are shown.
 func SortedDiagnostics(ds []Diagnostic) []Diagnostic { return diag.Sorted(ds) }
 
@@ -266,8 +263,3 @@ func Stated(r Reason) bool { return engine.Stated(r) }
 
 // Passed reports whether a test passed.
 func Passed(o Outcome) bool { return suite.Passed(o) }
-
-// Article puts "a" or "an" before a word.
-func Article(word string) string {
-	return usecases.Article(word)
-}

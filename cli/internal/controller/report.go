@@ -71,7 +71,7 @@ func (r reporter) diagnostics(ds []model.Diagnostic) error {
 	}
 	lines := make([]string, 0, len(ds)+1)
 	for _, d := range ds {
-		lines = append(lines, model.FormatDiagnostic(d))
+		lines = append(lines, formatDiagnostic(d))
 	}
 	if len(ds) == 0 {
 		lines = append(lines, "ok")
@@ -140,4 +140,28 @@ func orEmpty[T any](s []T) []T {
 		return []T{}
 	}
 	return s
+}
+
+// formatDiagnostic writes a diagnostic the way compilers do, so editors can
+// jump to it: file:line:column, the message, then the rule it breaks.
+func formatDiagnostic(d model.Diagnostic) string {
+	msg := d.Message
+	if d.Rule != "" {
+		msg += " (" + d.Rule + ")"
+	}
+	switch {
+	case d.Pos.File == "":
+		return msg
+	case d.Pos.Line == 0:
+		return d.Pos.File + ": " + msg
+	}
+	return fmt.Sprintf("%s:%d:%d: %s", d.Pos.File, d.Pos.Line, d.Pos.Column, msg)
+}
+
+// article puts "a" or "an" before a word.
+func article(word string) string {
+	if word != "" && strings.ContainsRune("AEIOUaeiou", rune(word[0])) {
+		return "an " + word
+	}
+	return "a " + word
 }

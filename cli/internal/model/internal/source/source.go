@@ -115,7 +115,7 @@ func Parse(path string, data []byte) (File, []diag.Diagnostic) {
 		}
 		is, ok := Get(em, "is")
 		if !ok {
-			ds = append(ds, diag.New(p.Pos, "%s does not say what it is: add an is: line (FL1)", p.Key))
+			ds = append(ds, diag.New(p.Pos, "FL1", "%s does not say what it is: add an is: line", p.Key))
 			continue
 		}
 		isText, ok := Scalar(path, is, &ds)
@@ -135,7 +135,7 @@ func Document(path string, data []byte) (*yaml.Node, []diag.Diagnostic) {
 		if errors.Is(err, io.EOF) {
 			return nil, nil
 		}
-		return nil, []diag.Diagnostic{diag.New(diag.Pos{File: path}, "not valid YAML: %v", err)}
+		return nil, []diag.Diagnostic{diag.New(diag.Pos{File: path}, "", "not valid YAML: %v", err)}
 	}
 	if len(doc.Content) == 0 {
 		return nil, nil
@@ -145,7 +145,7 @@ func Document(path string, data []byte) (*yaml.Node, []diag.Diagnostic) {
 
 func parseImports(path string, n *yaml.Node, ds *[]diag.Diagnostic) []Import {
 	if n.Kind != yaml.SequenceNode {
-		*ds = append(*ds, diag.New(PosOf(path, n), "import is a list of entries, each with from: and use:"))
+		*ds = append(*ds, diag.New(PosOf(path, n), "", "import is a list of entries, each with from: and use:"))
 		return nil
 	}
 	var out []Import
@@ -157,7 +157,7 @@ func parseImports(path string, n *yaml.Node, ds *[]diag.Diagnostic) []Import {
 		Allow(m, []string{"from", "use"}, ds)
 		fromNode, ok := Get(m, "from")
 		if !ok {
-			*ds = append(*ds, diag.New(m.Pos, "an import needs from:"))
+			*ds = append(*ds, diag.New(m.Pos, "", "an import needs from:"))
 			continue
 		}
 		from, ok := Scalar(path, fromNode, ds)
@@ -166,7 +166,7 @@ func parseImports(path string, n *yaml.Node, ds *[]diag.Diagnostic) []Import {
 		}
 		useNode, ok := Get(m, "use")
 		if !ok {
-			*ds = append(*ds, diag.New(m.Pos, "an import needs use: with the names it brings in"))
+			*ds = append(*ds, diag.New(m.Pos, "", "an import needs use: with the names it brings in"))
 			continue
 		}
 		out = append(out, Import{From: from, Uses: parseUses(path, useNode, ds), Pos: m.Pos})
@@ -176,7 +176,7 @@ func parseImports(path string, n *yaml.Node, ds *[]diag.Diagnostic) []Import {
 
 func parseUses(path string, n *yaml.Node, ds *[]diag.Diagnostic) []Use {
 	if n.Kind != yaml.SequenceNode {
-		*ds = append(*ds, diag.New(PosOf(path, n), "use: is a list of names"))
+		*ds = append(*ds, diag.New(PosOf(path, n), "", "use: is a list of names"))
 		return nil
 	}
 	var out []Use
@@ -193,7 +193,7 @@ func parseUses(path string, n *yaml.Node, ds *[]diag.Diagnostic) []Use {
 		name, okName := GetScalar(m, "name", ds)
 		as, okAs := GetScalar(m, "as", ds)
 		if !okName || !okAs {
-			*ds = append(*ds, diag.New(m.Pos, "a renamed import needs name: and as:"))
+			*ds = append(*ds, diag.New(m.Pos, "", "a renamed import needs name: and as:"))
 			continue
 		}
 		out = append(out, Use{Name: name, As: as, Pos: m.Pos})
@@ -210,7 +210,7 @@ func PosOf(path string, n *yaml.Node) diag.Pos {
 // shape.
 func AsMap(path string, n *yaml.Node, ds *[]diag.Diagnostic) (Map, bool) {
 	if n.Kind != yaml.MappingNode {
-		*ds = append(*ds, diag.New(PosOf(path, n), "expected a mapping of keys and values"))
+		*ds = append(*ds, diag.New(PosOf(path, n), "", "expected a mapping of keys and values"))
 		return Map{}, false
 	}
 	m := Map{File: path, Pos: PosOf(path, n)}
@@ -218,7 +218,7 @@ func AsMap(path string, n *yaml.Node, ds *[]diag.Diagnostic) (Map, bool) {
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		k := n.Content[i]
 		if seen[k.Value] {
-			*ds = append(*ds, diag.New(PosOf(path, k), "%s appears twice", k.Value))
+			*ds = append(*ds, diag.New(PosOf(path, k), "", "%s appears twice", k.Value))
 			continue
 		}
 		seen[k.Value] = true
@@ -250,7 +250,7 @@ func GetScalar(m Map, key string, ds *[]diag.Diagnostic) (string, bool) {
 func Allow(m Map, allowed []string, ds *[]diag.Diagnostic) {
 	for _, p := range m.Pairs {
 		if !slices.Contains(allowed, p.Key) {
-			*ds = append(*ds, diag.New(p.Pos, "%s is not allowed here; allowed: %v", p.Key, allowed))
+			*ds = append(*ds, diag.New(p.Pos, "", "%s is not allowed here; allowed: %v", p.Key, allowed))
 		}
 	}
 }
@@ -258,7 +258,7 @@ func Allow(m Map, allowed []string, ds *[]diag.Diagnostic) {
 // Scalar reads a single value as text.
 func Scalar(path string, n *yaml.Node, ds *[]diag.Diagnostic) (string, bool) {
 	if n.Kind != yaml.ScalarNode {
-		*ds = append(*ds, diag.New(PosOf(path, n), "expected a single value"))
+		*ds = append(*ds, diag.New(PosOf(path, n), "", "expected a single value"))
 		return "", false
 	}
 	return n.Value, true
@@ -270,7 +270,7 @@ func Strings(path string, n *yaml.Node, ds *[]diag.Diagnostic) ([]string, bool) 
 		return []string{n.Value}, true
 	}
 	if n.Kind != yaml.SequenceNode {
-		*ds = append(*ds, diag.New(PosOf(path, n), "expected a value or a list of values"))
+		*ds = append(*ds, diag.New(PosOf(path, n), "", "expected a value or a list of values"))
 		return nil, false
 	}
 	var out []string
@@ -287,7 +287,7 @@ func Strings(path string, n *yaml.Node, ds *[]diag.Diagnostic) ([]string, bool) 
 // Bool reads true or false.
 func Bool(path string, n *yaml.Node, ds *[]diag.Diagnostic) (bool, bool) {
 	if n.Kind != yaml.ScalarNode || n.ShortTag() != "!!bool" {
-		*ds = append(*ds, diag.New(PosOf(path, n), "expected true or false"))
+		*ds = append(*ds, diag.New(PosOf(path, n), "", "expected true or false"))
 		return false, false
 	}
 	return n.Value == "true", true

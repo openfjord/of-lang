@@ -56,7 +56,7 @@ func decodeDoc(files source.Files, q lang.QName, pkg lang.Package, path string, 
 	d := lang.Doc{Q: q, Pos: m.Pos}
 	p, ok := pairOf(m, "path")
 	if !ok {
-		*ds = append(*ds, diag.New(m.Pos, "doc %s needs path: (DC3)", q.Name))
+		*ds = append(*ds, diag.New(m.Pos, "DC3", "doc %s needs path:", q.Name))
 		return d
 	}
 	text, ok := source.Scalar(path, p.Value, ds)
@@ -65,18 +65,18 @@ func decodeDoc(files source.Files, q lang.QName, pkg lang.Package, path string, 
 	}
 	rel, found := strings.CutPrefix(text, "file:")
 	if !found {
-		*ds = append(*ds, diag.New(p.Pos, "path of %s starts with file: (DC3)", q.Name))
+		*ds = append(*ds, diag.New(p.Pos, "DC3", "path of %s starts with file:", q.Name))
 		return d
 	}
 	full := source.Beside(path, rel)
 	switch {
 	case !source.Within(pkg.Dir+"/docs", full):
-		*ds = append(*ds, diag.New(p.Pos, "%s is not in the docs/ folder of the package (DC3)", rel))
+		*ds = append(*ds, diag.New(p.Pos, "DC3", "%s is not in the docs/ folder of the package", rel))
 	case !strings.HasSuffix(full, ".md"):
-		*ds = append(*ds, diag.New(p.Pos, "%s is not a Markdown file (.md) (DC3)", rel))
+		*ds = append(*ds, diag.New(p.Pos, "DC3", "%s is not a Markdown file (.md)", rel))
 	default:
 		if !files.Exists(full) {
-			*ds = append(*ds, diag.New(p.Pos, "%s does not exist (DC3)", rel))
+			*ds = append(*ds, diag.New(p.Pos, "DC3", "%s does not exist", rel))
 		} else {
 			d.Path = full
 		}
@@ -88,7 +88,7 @@ func decodeDoc(files source.Files, q lang.QName, pkg lang.Package, path string, 
 func allow(m source.Map, allowed []string, rule string, ds *[]diag.Diagnostic) {
 	for _, p := range m.Pairs {
 		if !slices.Contains(allowed, p.Key) {
-			*ds = append(*ds, diag.New(p.Pos, "%s is not allowed here; allowed: %v (%s)", p.Key, allowed, rule))
+			*ds = append(*ds, diag.New(p.Pos, rule, "%s is not allowed here; allowed: %v", p.Key, allowed))
 		}
 	}
 }
@@ -145,7 +145,7 @@ func decodeDocs(path string, m source.Map, q lang.QName, what, rule string, scop
 		switch {
 		case !ok:
 		case ref.Q.Pkg != q.Pkg:
-			*ds = append(*ds, diag.New(source.PosOf(path, n), "%s is a doc of package %s; %s lists the docs of its own package (%s)", name, ref.Q.Pkg, what, rule))
+			*ds = append(*ds, diag.New(source.PosOf(path, n), rule, "%s is a doc of package %s; %s lists the docs of its own package", name, ref.Q.Pkg, what))
 		default:
 			out = append(out, ref.Q)
 		}
@@ -165,7 +165,7 @@ func parseIDForm(pos diag.Pos, text string, ds *[]diag.Diagnostic) lang.IDForm {
 			break
 		}
 		if rest[open] == '}' {
-			*ds = append(*ds, diag.New(pos, "id %q has a } with no { before it (KD20)", text))
+			*ds = append(*ds, diag.New(pos, "KD20", "id %q has a } with no { before it", text))
 			return lang.IDForm{Pos: pos, Text: text}
 		}
 		if open > 0 {
@@ -173,19 +173,19 @@ func parseIDForm(pos diag.Pos, text string, ds *[]diag.Diagnostic) lang.IDForm {
 		}
 		end := strings.IndexAny(rest[open+1:], "{}")
 		if end < 0 || rest[open+1+end] != '}' {
-			*ds = append(*ds, diag.New(pos, "id %q has a { with no } after it (KD20)", text))
+			*ds = append(*ds, diag.New(pos, "KD20", "id %q has a { with no } after it", text))
 			return lang.IDForm{Pos: pos, Text: text}
 		}
 		part := rest[open+1 : open+1+end]
 		if part == "" {
-			*ds = append(*ds, diag.New(pos, "id %q has an empty part {} (KD20)", text))
+			*ds = append(*ds, diag.New(pos, "KD20", "id %q has an empty part {}", text))
 			return lang.IDForm{Pos: pos, Text: text}
 		}
 		form.Segments = append(form.Segments, lang.IDSegment{Part: part})
 		rest = rest[open+1+end+1:]
 	}
 	if !slices.ContainsFunc(form.Segments, func(s lang.IDSegment) bool { return s.Part != "" }) {
-		*ds = append(*ds, diag.New(pos, "id %q has no part in braces; an id names one field or link or more (KD20)", text))
+		*ds = append(*ds, diag.New(pos, "KD20", "id %q has no part in braces; an id names one field or link or more", text))
 	}
 	return form
 }
@@ -198,7 +198,7 @@ func decodeAction(q lang.QName, path string, m source.Map, scope map[string]lang
 	a := lang.Action{Q: q, Pos: m.Pos}
 	a.Definition = requiredText(path, m, "definition", q.Name, "AC1", ds)
 	if n, ok := source.Get(m, "actsOn"); !ok {
-		*ds = append(*ds, diag.New(m.Pos, "action %s needs actsOn: the kind that it works on (AC2)", q.Name))
+		*ds = append(*ds, diag.New(m.Pos, "AC2", "action %s needs actsOn: the kind that it works on", q.Name))
 	} else if name, ok := source.Scalar(path, n, ds); ok {
 		if ref, ok := Resolve(scope, name, lang.SortKind, source.PosOf(path, n), "AC2", ds); ok {
 			a.ActsOn = ref.Q
@@ -242,14 +242,14 @@ func decodeLink(q lang.QName, path string, m source.Map, scope map[string]lang.R
 	l.To = kindRef(path, m, "to", q.Name, scope, ds)
 	l.Reads = requiredText(path, m, "reads", q.Name, "LK2", ds)
 	if p, ok := pairOf(m, "reads"); ok && l.Reads != "" && (!strings.Contains(l.Reads, "{from}") || !strings.Contains(l.Reads, "{to}")) {
-		*ds = append(*ds, diag.New(p.Pos, "the reads of %s must use both {from} and {to} (LK2)", q.Name))
+		*ds = append(*ds, diag.New(p.Pos, "LK2", "the reads of %s must use both {from} and {to}", q.Name))
 	}
 	l.Definition = requiredText(path, m, "definition", q.Name, "LK2", ds)
 	if n, ok := source.Get(m, "under"); ok {
 		if name, ok := source.Scalar(path, n, ds); ok {
 			if ref, ok := Resolve(scope, name, lang.SortLink, source.PosOf(path, n), "LK4", ds); ok {
 				if ref.Inverted {
-					*ds = append(*ds, diag.New(source.PosOf(path, n), "%s is an inverse name; under: names a declared link (LK4)", name))
+					*ds = append(*ds, diag.New(source.PosOf(path, n), "LK4", "%s is an inverse name; under: names a declared link", name))
 				}
 				l.Under = &ref.Q
 			}
@@ -266,7 +266,7 @@ func decodeLink(q lang.QName, path string, m source.Map, scope map[string]lang.R
 func kindRef(path string, m source.Map, key, owner string, scope map[string]lang.Ref, ds *[]diag.Diagnostic) lang.QName {
 	n, ok := source.Get(m, key)
 	if !ok {
-		*ds = append(*ds, diag.New(m.Pos, "%s needs %s: (LK3)", owner, key))
+		*ds = append(*ds, diag.New(m.Pos, "LK3", "%s needs %s:", owner, key))
 		return lang.QName{}
 	}
 	name, ok := source.Scalar(path, n, ds)
@@ -282,7 +282,7 @@ func kindRef(path string, m source.Map, key, owner string, scope map[string]lang
 
 func decodeValueType(q lang.QName, path string, m source.Map, scope map[string]lang.Ref, ds *[]diag.Diagnostic) lang.ValueType {
 	if slices.Contains(BuiltinTypes, q.Name) {
-		*ds = append(*ds, diag.New(m.Pos, "%s is a built-in type and cannot name a value type (VT2)", q.Name))
+		*ds = append(*ds, diag.New(m.Pos, "VT2", "%s is a built-in type and cannot name a value type", q.Name))
 	}
 	vt := lang.ValueType{Q: q, Pos: m.Pos}
 	vt.Definition = requiredText(path, m, "definition", q.Name, "VT1", ds)
@@ -314,7 +314,7 @@ func decodeLinkCounts(path string, n *yaml.Node, scope map[string]lang.Ref, ds *
 		}
 		sub := countPattern.FindStringSubmatch(text)
 		if sub == nil {
-			*ds = append(*ds, diag.New(source.PosOf(path, p.Value), "the count of %s is %q; a count is exactly N, at least N, at most N or none, where N is 1 or more (KD16)", p.Key, text))
+			*ds = append(*ds, diag.New(source.PosOf(path, p.Value), "KD16", "the count of %s is %q; a count is exactly N, at least N, at most N or none, where N is 1 or more", p.Key, text))
 			continue
 		}
 		c := lang.LinkCount{Pos: p.Pos, Name: p.Key, Link: ref.Q, Inverted: ref.Inverted, Word: lang.CountNone}
@@ -335,7 +335,7 @@ func decodeTags(path string, m source.Map, ds *[]diag.Diagnostic) []lang.Tag {
 		return nil
 	}
 	if n.Kind != yaml.SequenceNode {
-		*ds = append(*ds, diag.New(source.PosOf(path, n), "tags is a list of tag names (TG3)"))
+		*ds = append(*ds, diag.New(source.PosOf(path, n), "TG3", "tags is a list of tag names"))
 		return nil
 	}
 	var out []lang.Tag
@@ -345,7 +345,7 @@ func decodeTags(path string, m source.Map, ds *[]diag.Diagnostic) []lang.Tag {
 			continue
 		}
 		if slices.ContainsFunc(out, func(t lang.Tag) bool { return t.Name == name }) {
-			*ds = append(*ds, diag.New(source.PosOf(path, item), "the tag %s is listed twice (TG4)", name))
+			*ds = append(*ds, diag.New(source.PosOf(path, item), "TG4", "the tag %s is listed twice", name))
 			continue
 		}
 		out = append(out, lang.Tag{Name: name, Pos: source.PosOf(path, item)})
@@ -393,11 +393,11 @@ func decodeSchema(path string, m source.Map, scope map[string]lang.Ref, extra []
 	s := lang.Schema{Pos: m.Pos}
 	for _, p := range m.Pairs {
 		if why, ok := droppedKeys[p.Key]; ok {
-			*ds = append(*ds, diag.New(p.Pos, "%s is not part of the language: %s (FD2)", p.Key, why))
+			*ds = append(*ds, diag.New(p.Pos, "FD2", "%s is not part of the language: %s", p.Key, why))
 			continue
 		}
 		if !slices.Contains(schemaKeys, p.Key) && !slices.Contains(extra, p.Key) {
-			*ds = append(*ds, diag.New(p.Pos, "%s is not a schema keyword the language uses (FD1)", p.Key))
+			*ds = append(*ds, diag.New(p.Pos, "FD1", "%s is not a schema keyword the language uses", p.Key))
 			continue
 		}
 		if slices.Contains(schemaKeys, p.Key) || p.Key == "optional" {
@@ -415,7 +415,7 @@ func decodeSchema(path string, m source.Map, scope map[string]lang.Ref, extra []
 	}
 	if n, ok := source.Get(m, "enum"); ok {
 		if n.Kind != yaml.SequenceNode || len(n.Content) == 0 {
-			*ds = append(*ds, diag.New(source.PosOf(path, n), "enum is a list of allowed values (FD1)"))
+			*ds = append(*ds, diag.New(source.PosOf(path, n), "FD1", "enum is a list of allowed values"))
 		} else {
 			for _, item := range n.Content {
 				if v, ok := Value(path, item, ds); ok {
@@ -429,7 +429,7 @@ func decodeSchema(path string, m source.Map, scope map[string]lang.Ref, extra []
 	s.Pattern, _ = source.GetScalar(m, "pattern", ds)
 	if s.Pattern != "" {
 		if _, err := regexp.Compile(s.Pattern); err != nil {
-			*ds = append(*ds, diag.New(m.Pos, "pattern %q is not a valid regular expression: %v (FD4)", s.Pattern, err))
+			*ds = append(*ds, diag.New(m.Pos, "FD4", "pattern %q is not a valid regular expression: %v", s.Pattern, err))
 		}
 	}
 	s.MinLength = optionalInt(path, m, "minLength", ds)
@@ -438,7 +438,7 @@ func decodeSchema(path string, m source.Map, scope map[string]lang.Ref, extra []
 	s.Maximum = optionalNumber(path, m, "maximum", ds)
 	s.Format, _ = source.GetScalar(m, "format", ds)
 	if s.Format != "" && !slices.Contains([]string{"date", "date-time", "duration", "uri"}, s.Format) {
-		*ds = append(*ds, diag.New(m.Pos, "format %q is not one of date, date-time, duration, uri (FD4)", s.Format))
+		*ds = append(*ds, diag.New(m.Pos, "FD4", "format %q is not one of date, date-time, duration, uri", s.Format))
 	}
 	if n, ok := source.Get(m, "items"); ok {
 		if im, ok := source.AsMap(path, n, ds); ok {
@@ -470,7 +470,7 @@ func decodeChoices(path string, n *yaml.Node, scope map[string]lang.Ref, ds *[]d
 		}
 		for _, p := range cm.Pairs {
 			if p.Key == "optional" || p.Key == "default" {
-				*ds = append(*ds, diag.New(p.Pos, "a choice of oneOf has no %s (FD7)", p.Key))
+				*ds = append(*ds, diag.New(p.Pos, "FD7", "a choice of oneOf has no %s", p.Key))
 			}
 		}
 		out = append(out, decodeSchema(path, cm, scope, []string{"optional"}, ds))
@@ -484,21 +484,21 @@ func value(path string, n *yaml.Node, ds *[]diag.Diagnostic) (lang.Value, bool) 
 	case yaml.ScalarNode:
 		switch n.ShortTag() {
 		case "!!null":
-			*ds = append(*ds, diag.New(pos, "there is no null; leave the value out instead (FD6)"))
+			*ds = append(*ds, diag.New(pos, "FD6", "there is no null; leave the value out instead"))
 			return lang.Value{}, false
 		case "!!bool":
 			return lang.Value{Kind: lang.ValueBoolean, Bool: n.Value == "true"}, true
 		case "!!int":
 			r, ok := new(big.Rat).SetString(n.Value)
 			if !ok {
-				*ds = append(*ds, diag.New(pos, "%s is not a number", n.Value))
+				*ds = append(*ds, diag.New(pos, "", "%s is not a number", n.Value))
 				return lang.Value{}, false
 			}
 			return lang.Value{Kind: lang.ValueInteger, Num: r, Text: n.Value}, true
 		case "!!float":
 			r, ok := new(big.Rat).SetString(n.Value)
 			if !ok {
-				*ds = append(*ds, diag.New(pos, "%s is not an exact number", n.Value))
+				*ds = append(*ds, diag.New(pos, "", "%s is not an exact number", n.Value))
 				return lang.Value{}, false
 			}
 			return lang.Value{Kind: lang.ValueNumber, Num: r, Text: n.Value}, true
@@ -530,7 +530,7 @@ func value(path string, n *yaml.Node, ds *[]diag.Diagnostic) (lang.Value, bool) 
 		}
 		return v, true
 	default:
-		*ds = append(*ds, diag.New(pos, "expected a value"))
+		*ds = append(*ds, diag.New(pos, "", "expected a value"))
 		return lang.Value{}, false
 	}
 }
@@ -554,7 +554,7 @@ func optionalInt(path string, m source.Map, key string, ds *[]diag.Diagnostic) *
 	}
 	i, err := strconv.Atoi(n.Value)
 	if n.Kind != yaml.ScalarNode || err != nil || i < 0 {
-		*ds = append(*ds, diag.New(source.PosOf(path, n), "%s must be a whole number of zero or more (FD1)", key))
+		*ds = append(*ds, diag.New(source.PosOf(path, n), "FD1", "%s must be a whole number of zero or more", key))
 		return nil
 	}
 	return &i
@@ -567,7 +567,7 @@ func optionalNumber(path string, m source.Map, key string, ds *[]diag.Diagnostic
 	}
 	r, ok := new(big.Rat).SetString(n.Value)
 	if n.Kind != yaml.ScalarNode || !ok {
-		*ds = append(*ds, diag.New(source.PosOf(path, n), "%s must be a number (FD1)", key))
+		*ds = append(*ds, diag.New(source.PosOf(path, n), "FD1", "%s must be a number", key))
 		return nil
 	}
 	return r
@@ -576,7 +576,7 @@ func optionalNumber(path string, m source.Map, key string, ds *[]diag.Diagnostic
 func requiredText(path string, m source.Map, key, owner, rule string, ds *[]diag.Diagnostic) string {
 	n, ok := source.Get(m, key)
 	if !ok {
-		*ds = append(*ds, diag.New(m.Pos, "%s needs %s: (%s)", owner, key, rule))
+		*ds = append(*ds, diag.New(m.Pos, rule, "%s needs %s:", owner, key))
 		return ""
 	}
 	s, _ := source.Scalar(path, n, ds)
@@ -585,7 +585,7 @@ func requiredText(path string, m source.Map, key, owner, rule string, ds *[]diag
 
 func sequence(path string, n *yaml.Node, ds *[]diag.Diagnostic) ([]*yaml.Node, bool) {
 	if n.Kind != yaml.SequenceNode {
-		*ds = append(*ds, diag.New(source.PosOf(path, n), "expected a list"))
+		*ds = append(*ds, diag.New(source.PosOf(path, n), "", "expected a list"))
 		return nil, false
 	}
 	return n.Content, true
@@ -594,11 +594,11 @@ func sequence(path string, n *yaml.Node, ds *[]diag.Diagnostic) ([]*yaml.Node, b
 func resolve(scope map[string]lang.Ref, name string, sort lang.Sort, pos diag.Pos, rule string, ds *[]diag.Diagnostic) (lang.Ref, bool) {
 	ref, ok := scope[name]
 	if !ok {
-		*ds = append(*ds, diag.New(pos, "%s is not defined in this file or imported (FL9)", name))
+		*ds = append(*ds, diag.New(pos, "FL9", "%s is not defined in this file or imported", name))
 		return lang.Ref{}, false
 	}
 	if sort != "" && ref.Sort != sort {
-		*ds = append(*ds, diag.New(pos, "%s is a %s, not a %s (%s)", name, ref.Sort, sort, rule))
+		*ds = append(*ds, diag.New(pos, rule, "%s is a %s, not a %s", name, ref.Sort, sort))
 		return lang.Ref{}, false
 	}
 	return ref, true

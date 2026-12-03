@@ -121,7 +121,7 @@ func applyDerivative(w lang.World, g *Graph, st lang.Statement) (bool, []diag.Di
 					case SetDefault(g, f, reason):
 						added = true
 					default:
-						problems = append(problems, diag.New(d.Pos, "derivative %s sets %s of %s to %s, but it is already %s; a field has one value (DV15)", st.Q.Name, f.Field, f.Node, value.Format(f.Value), value.Format(cur)))
+						problems = append(problems, diag.New(d.Pos, "DV15", "derivative %s sets %s of %s to %s, but it is already %s; a field has one value", st.Q.Name, f.Field, f.Node, value.Format(f.Value), value.Format(cur)))
 					}
 					continue
 				}
@@ -280,7 +280,7 @@ func linkProblems(w lang.World, g Graph) []diag.Diagnostic {
 			want lang.QName
 		}{{e.From, link.From}, {e.To, link.To}} {
 			if !thingIsA(w, g, end.id, end.want) {
-				out = append(out, diag.New(g.Pos[end.id], "%s links %s to %s, but %s is not a %s (FC5)", e.Link.Name, e.From, e.To, end.id, end.want.Name))
+				out = append(out, diag.New(g.Pos[end.id], "FC5", "%s links %s to %s, but %s is not a %s", e.Link.Name, e.From, e.To, end.id, end.want.Name))
 			}
 		}
 	}
@@ -301,13 +301,13 @@ func fieldProblems(w lang.World, g Graph) []diag.Diagnostic {
 					continue
 				}
 				if _, ok := g.Fields[id][f.Name]; !ok {
-					out = append(out, diag.New(g.Pos[id], "%s needs %s, which every %s has (FC3)", id, f.Name, k.Name))
+					out = append(out, diag.New(g.Pos[id], "FC3", "%s needs %s, which every %s has", id, f.Name, k.Name))
 				}
 			}
 		}
 		for name := range g.Fields[id] {
 			if !listed[name] {
-				out = append(out, diag.New(g.Pos[id], "%s has %s, which none of its kinds lists (FC3)", id, name))
+				out = append(out, diag.New(g.Pos[id], "FC3", "%s has %s, which none of its kinds lists", id, name))
 			}
 		}
 	}
@@ -327,7 +327,7 @@ func unionProblems(w lang.World, g Graph) []diag.Diagnostic {
 				}
 			}
 			if len(is) > 1 {
-				out = append(out, diag.New(g.Pos[id], "%s is a %s, so it must be exactly one of its kinds, but it is %s (KD11)", id, u.Q.Name, strings.Join(is, " and ")))
+				out = append(out, diag.New(g.Pos[id], "KD11", "%s is a %s, so it must be exactly one of its kinds, but it is %s", id, u.Q.Name, strings.Join(is, " and ")))
 			}
 		}
 	}

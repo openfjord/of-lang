@@ -152,7 +152,7 @@ func loadPackage(st *state, src source.Package, wantName string, from diag.Pos, 
 		return "", fmt.Errorf("%s: package: is missing", file)
 	}
 	if wantName != "" && m.Package != wantName {
-		st.diags = append(st.diags, diag.New(from, "found %s, which is package %s, not %s (PK9)", dir, m.Package, wantName))
+		st.diags = append(st.diags, diag.New(from, "PK9", "found %s, which is package %s, not %s", dir, m.Package, wantName))
 	}
 	if _, ok := st.packages[m.Package]; ok {
 		return m.Package, nil
@@ -169,12 +169,12 @@ func loadPackage(st *state, src source.Package, wantName string, from diag.Pos, 
 	st.packages[m.Package] = pkg
 	for _, dep := range sortedKeys(m.DependsOn) {
 		if st.loading[dep] {
-			st.diags = append(st.diags, diag.New(m.Pos, "packages depend on each other in a circle through %s (PK10)", dep))
+			st.diags = append(st.diags, diag.New(m.Pos, "PK10", "packages depend on each other in a circle through %s", dep))
 			continue
 		}
 		depSrc, err := st.opts.ReadDependency(dep)
 		if errors.Is(err, source.ErrPackageNotFound) {
-			st.diags = append(st.diags, diag.New(m.Pos, "dependency %s %v (PK9)", dep, err))
+			st.diags = append(st.diags, diag.New(m.Pos, "PK9", "dependency %s %v", dep, err))
 			continue
 		}
 		if err != nil {
@@ -185,7 +185,7 @@ func loadPackage(st *state, src source.Package, wantName string, from diag.Pos, 
 		}
 		depVersion := st.packages[dep].Manifest.Version
 		if !versionMatches(m.DependsOn[dep], depVersion) {
-			st.diags = append(st.diags, diag.New(m.Pos, "%s needs %s %s, but found version %s (PK9)", m.Package, dep, m.DependsOn[dep], depVersion))
+			st.diags = append(st.diags, diag.New(m.Pos, "PK9", "%s needs %s %s, but found version %s", m.Package, dep, m.DependsOn[dep], depVersion))
 		}
 	}
 	st.loading[m.Package] = false
@@ -214,28 +214,28 @@ func collectFiles(st *state, pkg *lang.Package, version source.Version) (bool, e
 		case slices.Contains([]string{"defs", "docs", "examples", "tests"}, name) && e.IsDir():
 			// Read below.
 		default:
-			st.diags = append(st.diags, diag.New(diag.Pos{File: path.Join(pkg.Dir, name)}, "the top level of a package holds only the manifest, the lock file, defs/, docs/, examples/ and tests/ (PK1)"))
+			st.diags = append(st.diags, diag.New(diag.Pos{File: path.Join(pkg.Dir, name)}, "PK1", "the top level of a package holds only the manifest, the lock file, defs/, docs/, examples/ and tests/"))
 		}
 	}
 	if len(manifests) > 1 {
-		st.diags = append(st.diags, diag.New(diag.Pos{File: path.Join(pkg.Dir, manifests[1])}, "a package has package.yaml or package.yml, not both (PK1)"))
+		st.diags = append(st.diags, diag.New(diag.Pos{File: path.Join(pkg.Dir, manifests[1])}, "PK1", "a package has package.yaml or package.yml, not both"))
 	}
 	if len(locks) > 1 {
-		st.diags = append(st.diags, diag.New(diag.Pos{File: path.Join(pkg.Dir, locks[1])}, "a package has package.lock.yaml or package.lock.yml, not both (PK16)"))
+		st.diags = append(st.diags, diag.New(diag.Pos{File: path.Join(pkg.Dir, locks[1])}, "PK16", "a package has package.lock.yaml or package.lock.yml, not both"))
 	}
 	var form source.Form
 	var formPath string
 	languageFile := func(file string) bool {
 		f, ok := source.FormOf(file)
 		if !ok {
-			st.diags = append(st.diags, diag.New(diag.Pos{File: file}, "files in defs/, examples/ and tests/ end in .of.yaml, .of.yml or .of.json (FL15)"))
+			st.diags = append(st.diags, diag.New(diag.Pos{File: file}, "FL15", "files in defs/, examples/ and tests/ end in .of.yaml, .of.yml or .of.json"))
 			return false
 		}
 		switch {
 		case form == "":
 			form, formPath = f, file
 		case f != form:
-			st.diags = append(st.diags, diag.New(diag.Pos{File: file}, "this file is %s, but %s is %s; all the files of a package use one form (FL18)", f, relPath(pkg.Dir, formPath), form))
+			st.diags = append(st.diags, diag.New(diag.Pos{File: file}, "FL18", "this file is %s, but %s is %s; all the files of a package use one form", f, relPath(pkg.Dir, formPath), form))
 		}
 		return true
 	}
@@ -330,14 +330,14 @@ func addDefinition(st *state, pkg *lang.Package, e source.Entry, file string) {
 			if sort == lang.SortFact {
 				where = "examples/"
 			}
-			st.diags = append(st.diags, diag.New(e.Pos, "%s is a %s; those belong in %s (FL4)", e.Name, sort, where))
+			st.diags = append(st.diags, diag.New(e.Pos, "FL4", "%s is a %s; those belong in %s", e.Name, sort, where))
 			return
 		}
 		if e.Is == "Constraint" || e.Is == "Derivative" {
-			st.diags = append(st.diags, diag.New(e.Pos, "%s says is: %s; a constraint or a derivative is a Rule, with is: Rule and type: %s (FL1)", e.Name, e.Is, strings.ToLower(e.Is)))
+			st.diags = append(st.diags, diag.New(e.Pos, "FL1", "%s says is: %s; a constraint or a derivative is a Rule, with is: Rule and type: %s", e.Name, e.Is, strings.ToLower(e.Is)))
 			return
 		}
-		st.diags = append(st.diags, diag.New(e.Pos, "%s says is: %s; a statement in defs/ is one of %v (FL1)", e.Name, e.Is, lang.DefinitionSorts))
+		st.diags = append(st.diags, diag.New(e.Pos, "FL1", "%s says is: %s; a statement in defs/ is one of %v", e.Name, e.Is, lang.DefinitionSorts))
 		return
 	}
 	define(st, pkg, e.Name, lang.Definition{Sort: sort, Pos: e.Pos, File: file})
@@ -356,20 +356,20 @@ func addDefinition(st *state, pkg *lang.Package, e source.Entry, file string) {
 
 func define(st *state, pkg *lang.Package, name string, d lang.Definition) {
 	if name == "import" {
-		st.diags = append(st.diags, diag.New(d.Pos, "import cannot name a statement (FL5)"))
+		st.diags = append(st.diags, diag.New(d.Pos, "FL5", "import cannot name a statement"))
 		return
 	}
 	if strings.EqualFold(name, lang.IdentityKind.Name) {
-		st.diags = append(st.diags, diag.New(d.Pos, "%s is the name of a kind that the language gives; choose a different name (ID1)", name))
+		st.diags = append(st.diags, diag.New(d.Pos, "ID1", "%s is the name of a kind that the language gives; choose a different name", name))
 		return
 	}
 	if prev, ok := pkg.Defs[name]; ok {
-		st.diags = append(st.diags, diag.New(d.Pos, "%s is already defined at %s (FL6)", name, diag.FormatPos(prev.Pos)))
+		st.diags = append(st.diags, diag.New(d.Pos, "FL6", "%s is already defined at %s", name, diag.FormatPos(prev.Pos)))
 		return
 	}
 	for other, prev := range pkg.Defs {
 		if strings.EqualFold(other, name) {
-			st.diags = append(st.diags, diag.New(d.Pos, "%s differs from %s, defined at %s, only by case (FL6)", name, other, diag.FormatPos(prev.Pos)))
+			st.diags = append(st.diags, diag.New(d.Pos, "FL6", "%s differs from %s, defined at %s, only by case", name, other, diag.FormatPos(prev.Pos)))
 		}
 	}
 	pkg.Defs[name] = d
@@ -396,20 +396,20 @@ func Scope(files source.Files, pkgs map[string]lang.Package, pkg lang.Package, f
 			d, ok := target.Defs[u.Name]
 			switch {
 			case !ok && file != "":
-				ds = append(ds, diag.New(u.Pos, "%s is not defined in %s (FL10)", u.Name, imp.From))
+				ds = append(ds, diag.New(u.Pos, "FL10", "%s is not defined in %s", u.Name, imp.From))
 				continue
 			case !ok:
-				ds = append(ds, diag.New(u.Pos, "%s is not defined in package %s (FL11)", u.Name, target.Name))
+				ds = append(ds, diag.New(u.Pos, "FL11", "%s is not defined in package %s", u.Name, target.Name))
 				continue
 			case file != "" && d.File != file:
-				ds = append(ds, diag.New(u.Pos, "%s is not defined in %s; it is in %s (FL10)", u.Name, imp.From, relPath(pkg.Dir, d.File)))
+				ds = append(ds, diag.New(u.Pos, "FL10", "%s is not defined in %s; it is in %s", u.Name, imp.From, relPath(pkg.Dir, d.File)))
 				continue
 			case file == "" && !exported(target, u.Name, d):
-				ds = append(ds, diag.New(u.Pos, "%s is not exported by package %s (FL11)", u.Name, target.Name))
+				ds = append(ds, diag.New(u.Pos, "FL11", "%s is not exported by package %s", u.Name, target.Name))
 				continue
 			}
 			if prev, ok := scope[u.As]; ok && prev.Q != (lang.QName{Pkg: target.Name, Name: u.Name}) {
-				ds = append(ds, diag.New(u.Pos, "%s is already a name in this file; rename one with as: (FL12)", u.As))
+				ds = append(ds, diag.New(u.Pos, "FL12", "%s is already a name in this file; rename one with as:", u.As))
 				continue
 			}
 			scope[u.As] = refOf(target.Name, u.Name, d)
@@ -424,28 +424,28 @@ func importSource(files source.Files, pkgs map[string]lang.Package, pkg lang.Pac
 		rel := strings.TrimPrefix(imp.From, "file:")
 		target := path.Clean(path.Join(path.Dir(file), rel))
 		if !strings.HasPrefix(target, pkg.Dir+"/") {
-			*ds = append(*ds, diag.New(imp.Pos, "%s is outside package %s; import from another package with pkg: (FL10)", imp.From, pkg.Name))
+			*ds = append(*ds, diag.New(imp.Pos, "FL10", "%s is outside package %s; import from another package with pkg:", imp.From, pkg.Name))
 			return lang.Package{}, "", false
 		}
 		if !files.Exists(target) {
-			*ds = append(*ds, diag.New(imp.Pos, "%s does not exist (FL10)", imp.From))
+			*ds = append(*ds, diag.New(imp.Pos, "FL10", "%s does not exist", imp.From))
 			return lang.Package{}, "", false
 		}
 		return pkg, target, true
 	case strings.HasPrefix(imp.From, "pkg:"):
 		name := strings.TrimPrefix(imp.From, "pkg:")
 		if _, ok := pkg.Manifest.DependsOn[name]; !ok {
-			*ds = append(*ds, diag.New(imp.Pos, "package %s is not in dependsOn (FL11)", name))
+			*ds = append(*ds, diag.New(imp.Pos, "FL11", "package %s is not in dependsOn", name))
 			return lang.Package{}, "", false
 		}
 		target, ok := pkgs[name]
 		if !ok {
-			*ds = append(*ds, diag.New(imp.Pos, "package %s was not found (PK9)", name))
+			*ds = append(*ds, diag.New(imp.Pos, "PK9", "package %s was not found", name))
 			return lang.Package{}, "", false
 		}
 		return target, "", true
 	default:
-		*ds = append(*ds, diag.New(imp.Pos, "%s must start with a scheme: file: or pkg: (FL17)", imp.From))
+		*ds = append(*ds, diag.New(imp.Pos, "FL17", "%s must start with a scheme: file: or pkg:", imp.From))
 		return lang.Package{}, "", false
 	}
 }
