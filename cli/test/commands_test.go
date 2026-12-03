@@ -17,7 +17,9 @@ import (
 // steps is the folder of the packages of the tutorial, one for each step.
 const steps = "../../docs/introduction/steps"
 
-func stepDir(n string) string { return filepath.Join(steps, "step-"+n) }
+func findStepDir(n string) string {
+	return filepath.Join(steps, "step-"+n)
+}
 
 // The commands of the tutorial give the output that its pages show. These
 // tests change the folder, so they do not run in parallel.
@@ -152,7 +154,7 @@ exports value types:  Genre, Isbn
 		{"06", []string{"explain", "--rules"}, controller.ExitOK, "Loan: lentBook     exactly 1\nLoan: borrowedBy   exactly 1\n"},
 	}
 	for _, c := range cases {
-		args := append([]string{"-C", stepDir(c.step)}, c.args...)
+		args := append([]string{"-C", findStepDir(c.step)}, c.args...)
 		code, out := runTool(t, args...)
 		if code != c.code || out != c.want {
 			t.Errorf("step %s: of-lang %s: exit %d, want %d; output:\n%s\nwant:\n%s", c.step, strings.Join(c.args, " "), code, c.code, out, c.want)
@@ -167,25 +169,25 @@ func TestCommandErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{stepDir("02"), []string{"explain", "Shelf"}, "Shelf is not a Kind, a ValueType or an Action of the package or its dependencies"},
-		{stepDir("03"), []string{"explain", "Book", "--value", "x"}, "Book is not a ValueType of the package or its dependencies"},
-		{stepDir("08"), []string{"why", "book/atlas"}, "book/atlas is only in examples/atlas-lent.of.yaml, which the rules reject; use --facts examples/atlas-lent.of.yaml"},
-		{stepDir("08"), []string{"why", "book/emma"}, "book/emma is not a fact in the files of facts in examples/"},
-		{stepDir("08"), []string{"why", "member/ana", "hasBorrowed"}, "hasBorrowed is a link, so why needs the object too"},
-		{stepDir("08"), []string{"why", "member/ana", "Genre"}, "Genre is a ValueType; why takes a link or a kind"},
-		{stepDir("09"), []string{"ask", "whoHasBorrowedDune"}, "unexpected argument ask"},
-		{stepDir("02"), []string{"pkg", "info", "--tree"}, "unknown flag --tree"},
-		{stepDir("06"), []string{"check", "examples/busy-week.of.yaml"}, "check takes package folders; of-lang run examples/busy-week.of.yaml runs the rules over a file of facts"},
-		{stepDir("06"), []string{"run", "examples/busy-week.of.yaml", "."}, "unexpected argument ."},
-		{stepDir("02"), []string{"pkg"}, `expected one of "init", "info"`},
-		{stepDir("02"), []string{"package", "kinds"}, "unexpected argument kinds"},
-		{stepDir("02"), []string{"info"}, "unexpected argument info"},
-		{stepDir("02"), []string{"version"}, "unexpected argument version"},
-		{stepDir("05"), []string{"explain", "--rules", "Book"}, "explain --rules takes no name and no other flag"},
-		{stepDir("05"), []string{"explain", "--tree", "Book"}, "explain --tree takes no name"},
-		{stepDir("03"), []string{"explain", "--value", "1"}, "explain --value takes the name of one value type"},
-		{stepDir("06"), []string{"why", "loan/1", "--against", "x.yaml"}, "unknown flag --against"},
-		{stepDir("01"), []string{"pkg", "init", "-y"}, "is already a package: it has package.yaml"},
+		{findStepDir("02"), []string{"explain", "Shelf"}, "Shelf is not a Kind, a ValueType or an Action of the package or its dependencies"},
+		{findStepDir("03"), []string{"explain", "Book", "--value", "x"}, "Book is not a ValueType of the package or its dependencies"},
+		{findStepDir("08"), []string{"why", "book/atlas"}, "book/atlas is only in examples/atlas-lent.of.yaml, which the rules reject; use --facts examples/atlas-lent.of.yaml"},
+		{findStepDir("08"), []string{"why", "book/emma"}, "book/emma is not a fact in the files of facts in examples/"},
+		{findStepDir("08"), []string{"why", "member/ana", "hasBorrowed"}, "hasBorrowed is a link, so why needs the object too"},
+		{findStepDir("08"), []string{"why", "member/ana", "Genre"}, "Genre is a ValueType; why takes a link or a kind"},
+		{findStepDir("09"), []string{"ask", "whoHasBorrowedDune"}, "unexpected argument ask"},
+		{findStepDir("02"), []string{"pkg", "info", "--tree"}, "unknown flag --tree"},
+		{findStepDir("06"), []string{"check", "examples/busy-week.of.yaml"}, "check takes package folders; of-lang run examples/busy-week.of.yaml runs the rules over a file of facts"},
+		{findStepDir("06"), []string{"run", "examples/busy-week.of.yaml", "."}, "unexpected argument ."},
+		{findStepDir("02"), []string{"pkg"}, `expected one of "init", "info"`},
+		{findStepDir("02"), []string{"package", "kinds"}, "unexpected argument kinds"},
+		{findStepDir("02"), []string{"info"}, "unexpected argument info"},
+		{findStepDir("02"), []string{"version"}, "unexpected argument version"},
+		{findStepDir("05"), []string{"explain", "--rules", "Book"}, "explain --rules takes no name and no other flag"},
+		{findStepDir("05"), []string{"explain", "--tree", "Book"}, "explain --tree takes no name"},
+		{findStepDir("03"), []string{"explain", "--value", "1"}, "explain --value takes the name of one value type"},
+		{findStepDir("06"), []string{"why", "loan/1", "--against", "x.yaml"}, "unknown flag --against"},
+		{findStepDir("01"), []string{"pkg", "init", "-y"}, "is already a package: it has package.yaml"},
 		{os.TempDir(), []string{"pkg", "info"}, "no package.yaml in . or a folder above it; of-lang pkg init makes one"},
 	}
 	for _, c := range cases {
@@ -222,7 +224,7 @@ func TestRunWithABrokenFile(t *testing.T) {
 }
 
 func TestCommandsInASubfolder(t *testing.T) {
-	code, out := runTool(t, "-C", filepath.Join(stepDir("06"), "examples"), "why", "book/dune")
+	code, out := runTool(t, "-C", filepath.Join(findStepDir("06"), "examples"), "why", "book/dune")
 	want := `book/dune is a Book
   title: Dune
   isbn: 9780441013593
@@ -358,9 +360,9 @@ func TestInitWithDefaults(t *testing.T) {
 	}
 }
 
-func TestPackageInfoOfADependentPackage(t *testing.T) {
+func TestDescribeADependentPackage(t *testing.T) {
 	root := t.TempDir()
-	if err := os.CopyFS(filepath.Join(root, "library"), os.DirFS(stepDir("10"))); err != nil {
+	if err := os.CopyFS(filepath.Join(root, "library"), os.DirFS(findStepDir("10"))); err != nil {
 		t.Fatal(err)
 	}
 	loans := filepath.Join(root, "loans")
@@ -434,7 +436,7 @@ func TestJSONOutput(t *testing.T) {
 		{"10", []string{"pkg", "info"}, "exports"},
 		{"10", []string{"pkg", "info"}, "dependsOn"},
 	} {
-		_, out := runTool(t, append([]string{"-C", stepDir(c.step), "--format", "json"}, c.args...)...)
+		_, out := runTool(t, append([]string{"-C", findStepDir(c.step), "--format", "json"}, c.args...)...)
 		var v map[string]any
 		if err := json.Unmarshal([]byte(out), &v); err != nil {
 			t.Errorf("of-lang %s: not JSON: %v\n%s", strings.Join(c.args, " "), err, out)
@@ -449,8 +451,8 @@ func TestJSONOutput(t *testing.T) {
 // package is the long form of pkg, and --version replaces the version
 // command.
 func TestPackageAliasAndVersion(t *testing.T) {
-	_, short := runTool(t, "-C", stepDir("10"), "pkg", "info")
-	code, long := runTool(t, "-C", stepDir("10"), "package", "info")
+	_, short := runTool(t, "-C", findStepDir("10"), "pkg", "info")
+	code, long := runTool(t, "-C", findStepDir("10"), "package", "info")
 	if code != controller.ExitOK || long != short {
 		t.Errorf("package info: exit %d, output:\n%s\nwant:\n%s", code, long, short)
 	}

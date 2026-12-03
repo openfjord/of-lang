@@ -35,9 +35,9 @@ type File struct {
 	Unused []definitions.Diagnostic
 }
 
-// Blocking returns the problems in a file that keep the rules from running
-// over its facts: all of them except unused imports.
-func Blocking(f File, ds []definitions.Diagnostic) []definitions.Diagnostic {
+// FilterBlocking returns the problems in a file that keep the rules from
+// running over its facts: all of them except unused imports.
+func FilterBlocking(f File, ds []definitions.Diagnostic) []definitions.Diagnostic {
 	var out []definitions.Diagnostic
 	for _, d := range ds {
 		if !slices.Contains(f.Unused, d) {
@@ -54,14 +54,14 @@ type Test struct {
 	Facts int
 }
 
-// InTests reports whether a path is in a package's tests/ folder.
-func InTests(pkg definitions.LoadedPackage, path string) bool {
-	return source.Within(pkg.Dir+"/tests", path)
+// IsInTests reports whether a path is in a package's tests/ folder.
+func IsInTests(pkg definitions.LoadedPackage, path string) bool {
+	return source.IsWithin(pkg.Dir+"/tests", path)
 }
 
-// InExamples reports whether a path is in a package's examples/ folder.
-func InExamples(pkg definitions.LoadedPackage, path string) bool {
-	return source.Within(pkg.Dir+"/examples", path)
+// IsInExamples reports whether a path is in a package's examples/ folder.
+func IsInExamples(pkg definitions.LoadedPackage, path string) bool {
+	return source.IsWithin(pkg.Dir+"/examples", path)
 }
 
 // Read reads a file against a loaded world's root package, in the same
@@ -82,43 +82,43 @@ func Read(l load.Loaded, path string) (File, []definitions.Diagnostic, error) {
 func Parse(l load.Loaded, c definitions.Content) (File, []definitions.Diagnostic) {
 	path := c.Path
 	raw, ds := source.Parse(path, c.Data)
-	unused := source.UnusedImports(raw)
+	unused := source.FindUnusedImports(raw)
 	ds = append(ds, unused...)
 	sf, sds := source.Select(raw, l.Version)
 	ds = append(ds, sds...)
 	pkg := l.World.Packages[l.World.Root]
-	scope, sds := load.Scope(l.Source, l.World.Packages, pkg, sf)
+	scope, sds := load.ResolveScope(l.Source, l.World.Packages, pkg, sf)
 	ds = append(ds, sds...)
-	out := File{Path: path, Scope: scope, Graph: engine.NewGraph(), Unused: unused}
-	inTests := InTests(pkg, path)
+	out := File{Path: path, Scope: scope, Graph: engine.MakeGraph(), Unused: unused}
+	inTests := IsInTests(pkg, path)
 	var links []factLink
 	for _, e := range sf.Entries {
-		if other, ok := definitionNamed(pkg, e.Name); ok {
-			ds = append(ds, diag.New(e.Pos, "FL8", "%s is the name of the definition %s in package %s, also when case is ignored; statements in a test file or a file of facts need their own names", e.Name, other, pkg.Name))
+		if other, ok := findDefinitionNamed(pkg, e.Name); ok {
+			ds = append(ds, diag.Make(e.Pos, "FL8", "%s is the name of the definition %s in package %s, also when case is ignored; statements in a test file or a file of facts need their own names", e.Name, other, pkg.Name))
 			continue
 		}
 		sort := definitions.Sort(e.Is)
 		switch {
 		case sort == definitions.SortFact && inTests:
-			ds = append(ds, diag.New(e.Pos, "FL4", "%s is a Fact; in tests/, a fact goes under facts: of the test that uses it, and a file of facts goes in examples/", e.Name))
+			ds = append(ds, diag.Make(e.Pos, "FL4", "%s is a Fact; in tests/, a fact goes under facts: of the test that uses it, and a file of facts goes in examples/", e.Name))
 		case sort == definitions.SortFact:
-			m, ok := source.AsMap(path, e.Node, &ds)
+			m, ok := source.ReadMap(path, e.Node, &ds)
 			if !ok {
 				continue
 			}
-			allow(m, []string{"is", "kind", "fields", "links"}, "a fact has is, kind, fields and links", "FL2", &ds)
+			reportUnknownKeys(m, []string{"is", "kind", "fields", "links"}, "a fact has is, kind, fields and links", "FL2", &ds)
 			out.Facts++
 			links = append(links, readFact(l.World, scope, path, &out.Graph, e.Name, e.Pos, m, &ds)...)
 		case sort == definitions.SortTest && !inTests:
-			ds = append(ds, diag.New(e.Pos, "FL4", "%s is a %s; those belong in tests/, and a file of facts holds only facts", e.Name, sort))
+			ds = append(ds, diag.Make(e.Pos, "FL4", "%s is a %s; those belong in tests/, and a file of facts holds only facts", e.Name, sort))
 		case sort == definitions.SortTest:
 			out.Tests = append(out.Tests, readTest(l.World, pkg, scope, path, e, &ds))
 		case inTests && e.Is == "Question":
-			ds = append(ds, diag.New(e.Pos, "FL4", "%s says is: Question; a statement in tests/ is a Test, and a test pins what a pattern finds with expect: matches:", e.Name))
+			ds = append(ds, diag.Make(e.Pos, "FL4", "%s says is: Question; a statement in tests/ is a Test, and a test pins what a pattern finds with expect: matches:", e.Name))
 		case inTests:
-			ds = append(ds, diag.New(e.Pos, "FL4", "%s says is: %s; a statement in tests/ is a Test", e.Name, e.Is))
+			ds = append(ds, diag.Make(e.Pos, "FL4", "%s says is: %s; a statement in tests/ is a Test", e.Name, e.Is))
 		default:
-			ds = append(ds, diag.New(e.Pos, "FL4", "%s says is: %s; a file of facts holds only facts", e.Name, e.Is))
+			ds = append(ds, diag.Make(e.Pos, "FL4", "%s says is: %s; a file of facts holds only facts", e.Name, e.Is))
 		}
 	}
 	addLinks(&out.Graph, links, "a fact in this file", &ds)
@@ -128,8 +128,8 @@ func Parse(l load.Loaded, c definitions.Content) (File, []definitions.Diagnostic
 // readTest reads the facts listed under a test's facts: key. Each fact is a
 // mapping with a name and needs no is: key.
 func readTest(w definitions.World, pkg definitions.LoadedPackage, scope map[string]lang.Ref, path string, e source.Entry, ds *[]definitions.Diagnostic) Test {
-	t := Test{Entry: e, Graph: engine.NewGraph()}
-	m, ok := source.AsMap(path, e.Node, ds)
+	t := Test{Entry: e, Graph: engine.MakeGraph()}
+	m, ok := source.ReadMap(path, e.Node, ds)
 	if !ok {
 		return t
 	}
@@ -142,36 +142,36 @@ func readTest(w definitions.World, pkg definitions.LoadedPackage, scope map[stri
 }
 
 func readList(w definitions.World, pkg definitions.LoadedPackage, scope map[string]lang.Ref, path, owner, key string, n *yaml.Node, ds *[]definitions.Diagnostic) (definitions.Graph, int) {
-	g := engine.NewGraph()
+	g := engine.MakeGraph()
 	count := 0
-	pos := source.PosOf(path, n)
+	pos := source.Locate(path, n)
 	if n.Kind != yaml.SequenceNode {
-		*ds = append(*ds, diag.New(pos, "TS19", "%s of %s is a list of facts, each with name, kind, fields and links", key, owner))
+		*ds = append(*ds, diag.Make(pos, "TS19", "%s of %s is a list of facts, each with name, kind, fields and links", key, owner))
 		return g, 0
 	}
 	var links []factLink
 	seen := map[string]bool{}
 	for _, item := range n.Content {
-		fm, ok := source.AsMap(path, item, ds)
+		fm, ok := source.ReadMap(path, item, ds)
 		if !ok {
 			continue
 		}
-		if p, ok := pair(fm, "is"); ok {
-			*ds = append(*ds, diag.New(p.Pos, "TS19", "a fact under %s needs no is:; everything under %s is a fact", key, key))
+		if p, ok := findPair(fm, "is"); ok {
+			*ds = append(*ds, diag.Make(p.Pos, "TS19", "a fact under %s needs no is:; everything under %s is a fact", key, key))
 		}
-		allow(fm, []string{"is", "name", "kind", "fields", "links"}, "a fact of "+owner+" has name, kind, fields and links", "TS19", ds)
+		reportUnknownKeys(fm, []string{"is", "name", "kind", "fields", "links"}, "a fact of "+owner+" has name, kind, fields and links", "TS19", ds)
 		name, ok := source.GetScalar(fm, "name", ds)
 		if !ok || name == "" {
-			*ds = append(*ds, diag.New(fm.Pos, "TS19", "a fact under %s needs name:", key))
+			*ds = append(*ds, diag.Make(fm.Pos, "TS19", "a fact under %s needs name:", key))
 			continue
 		}
 		if seen[name] {
-			*ds = append(*ds, diag.New(fm.Pos, "TS19", "%s is already a fact of %s", name, owner))
+			*ds = append(*ds, diag.Make(fm.Pos, "TS19", "%s is already a fact of %s", name, owner))
 			continue
 		}
 		seen[name] = true
-		if other, ok := definitionNamed(pkg, name); ok {
-			*ds = append(*ds, diag.New(fm.Pos, "FL8", "%s is the name of the definition %s in package %s, also when case is ignored; facts need their own names", name, other, pkg.Name))
+		if other, ok := findDefinitionNamed(pkg, name); ok {
+			*ds = append(*ds, diag.Make(fm.Pos, "FL8", "%s is the name of the definition %s in package %s, also when case is ignored; facts need their own names", name, other, pkg.Name))
 			continue
 		}
 		count++
@@ -181,15 +181,15 @@ func readList(w definitions.World, pkg definitions.LoadedPackage, scope map[stri
 	return g, count
 }
 
-func allow(m source.Map, allowed []string, what, rule string, ds *[]definitions.Diagnostic) {
+func reportUnknownKeys(m source.Map, allowed []string, what, rule string, ds *[]definitions.Diagnostic) {
 	for _, p := range m.Pairs {
 		if !slices.Contains(allowed, p.Key) {
-			*ds = append(*ds, diag.New(p.Pos, rule, "%s is not allowed here; %s", p.Key, what))
+			*ds = append(*ds, diag.Make(p.Pos, rule, "%s is not allowed here; %s", p.Key, what))
 		}
 	}
 }
 
-func pair(m source.Map, key string) (source.Pair, bool) {
+func findPair(m source.Map, key string) (source.Pair, bool) {
 	for _, p := range m.Pairs {
 		if p.Key == key {
 			return p, true
@@ -203,20 +203,20 @@ func pair(m source.Map, key string) (source.Pair, bool) {
 func addLinks(g *definitions.Graph, links []factLink, where string, ds *[]definitions.Diagnostic) {
 	for _, fl := range links {
 		if !engine.HasNode(*g, fl.to) {
-			*ds = append(*ds, diag.New(fl.pos, "FC5", "%s is not %s", fl.to, where))
+			*ds = append(*ds, diag.Make(fl.pos, "FC5", "%s is not %s", fl.to, where))
 			continue
 		}
 		from, to := fl.from, fl.to
 		if fl.ref.Inverted {
 			from, to = to, from
 		}
-		engine.Add(g, engine.LinkFact(from, fl.ref.Q, to), definitions.Reason{Type: definitions.ReasonStated, Pos: fl.pos})
+		engine.Add(g, engine.MakeLinkFact(from, fl.ref.Q, to), definitions.Reason{Type: definitions.ReasonStated, Pos: fl.pos})
 	}
 }
 
-// definitionNamed finds the package's definition with a given name,
+// findDefinitionNamed finds the package's definition with a given name,
 // ignoring case.
-func definitionNamed(pkg definitions.LoadedPackage, name string) (string, bool) {
+func findDefinitionNamed(pkg definitions.LoadedPackage, name string) (string, bool) {
 	for other := range pkg.Defs {
 		if strings.EqualFold(other, name) {
 			return other, true
@@ -240,7 +240,7 @@ func readFact(w definitions.World, scope map[string]lang.Ref, path string, g *de
 	engine.AddNode(g, id, pos)
 	kindName, ok := source.GetScalar(m, "kind", ds)
 	if !ok {
-		*ds = append(*ds, diag.New(pos, "FC1", "fact %s needs kind:", id))
+		*ds = append(*ds, diag.Make(pos, "FC1", "fact %s needs kind:", id))
 		return nil
 	}
 	kref, ok := load.Resolve(scope, kindName, definitions.SortKind, pos, "FC1", ds)
@@ -248,30 +248,30 @@ func readFact(w definitions.World, scope map[string]lang.Ref, path string, g *de
 		return nil
 	}
 	if world.IsUnion(w, kref.Q) {
-		*ds = append(*ds, diag.New(pos, "KD10", "%s is a union; a fact names one of its listed kinds", kindName))
+		*ds = append(*ds, diag.Make(pos, "KD10", "%s is a union; a fact names one of its listed kinds", kindName))
 		return nil
 	}
 	if kref.Q == lang.IdentityKind {
-		*ds = append(*ds, diag.New(pos, "ID3", "fact %s names Identity; a fact names a kind that extends it", id))
+		*ds = append(*ds, diag.Make(pos, "ID3", "fact %s names Identity; a fact names a kind that extends it", id))
 		return nil
 	}
-	engine.Add(g, engine.KindFact(id, kref.Q), definitions.Reason{Type: definitions.ReasonStated, Pos: pos})
+	engine.Add(g, engine.MakeKindFact(id, kref.Q), definitions.Reason{Type: definitions.ReasonStated, Pos: pos})
 	if n, ok := source.Get(m, "fields"); ok {
-		if fm, ok := source.AsMap(path, n, ds); ok {
+		if fm, ok := source.ReadMap(path, n, ds); ok {
 			for _, p := range fm.Pairs {
-				f, _, ok := world.Field(w, kref.Q, p.Key)
+				f, _, ok := world.FindField(w, kref.Q, p.Key)
 				if !ok {
-					*ds = append(*ds, diag.New(p.Pos, "FC2", "%s is not a field of %s", p.Key, kindName))
+					*ds = append(*ds, diag.Make(p.Pos, "FC2", "%s is not a field of %s", p.Key, kindName))
 					continue
 				}
-				v, ok := load.Value(path, p.Value, ds)
+				v, ok := load.ReadValue(path, p.Value, ds)
 				if !ok {
 					continue
 				}
 				for _, msg := range value.Validate(w, f.Schema, v) {
-					*ds = append(*ds, diag.New(p.Pos, "FC4", "%s: %s", p.Key, msg))
+					*ds = append(*ds, diag.Make(p.Pos, "FC4", "%s: %s", p.Key, msg))
 				}
-				engine.Add(g, engine.FieldFact(id, p.Key, v), definitions.Reason{Type: definitions.ReasonStated, Pos: p.Pos})
+				engine.Add(g, engine.MakeFieldFact(id, p.Key, v), definitions.Reason{Type: definitions.ReasonStated, Pos: p.Pos})
 			}
 		}
 	}
@@ -280,7 +280,7 @@ func readFact(w definitions.World, scope map[string]lang.Ref, path string, g *de
 	if !ok {
 		return nil
 	}
-	lm, ok := source.AsMap(path, n, ds)
+	lm, ok := source.ReadMap(path, n, ds)
 	if !ok {
 		return nil
 	}
@@ -288,15 +288,15 @@ func readFact(w definitions.World, scope map[string]lang.Ref, path string, g *de
 	for _, p := range lm.Pairs {
 		ref, ok := scope[p.Key]
 		if !ok || ref.Sort != definitions.SortLink {
-			*ds = append(*ds, diag.New(p.Pos, "FC2", "%s is not a link that this file imports", p.Key))
+			*ds = append(*ds, diag.Make(p.Pos, "FC2", "%s is not a link that this file imports", p.Key))
 			continue
 		}
-		start, _ := world.LinkEnds(w, ref.Q, ref.Inverted)
+		start, _ := world.FindLinkEnds(w, ref.Q, ref.Inverted)
 		if !world.IsA(w, kref.Q, start) {
-			*ds = append(*ds, diag.New(p.Pos, "FC2", "%s starts at a %s, so a %s cannot have it", p.Key, start.Name, kindName))
+			*ds = append(*ds, diag.Make(p.Pos, "FC2", "%s starts at a %s, so a %s cannot have it", p.Key, start.Name, kindName))
 			continue
 		}
-		targets, ok := source.Strings(path, p.Value, ds)
+		targets, ok := source.ReadStrings(path, p.Value, ds)
 		if !ok {
 			continue
 		}

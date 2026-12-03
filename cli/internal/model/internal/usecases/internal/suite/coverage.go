@@ -9,7 +9,7 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/engine"
 )
 
-func coverage(w definitions.World, outcomes []definitions.Outcome) []definitions.RuleCoverage {
+func measureCoverage(w definitions.World, outcomes []definitions.Outcome) []definitions.RuleCoverage {
 	var out []definitions.RuleCoverage
 	for _, q := range w.Order {
 		if q.Pkg != w.Root {
@@ -22,17 +22,17 @@ func coverage(w definitions.World, outcomes []definitions.Outcome) []definitions
 			case st.Type == definitions.RuleConstraint:
 				if slices.Contains(o.Rejected, q.Name) {
 					c.BrokenBy = append(c.BrokenBy, o.Name)
-				} else if len(o.Rejected) == 0 && o.Facts != nil && looksAt(w, *o.Facts, st) {
+				} else if len(o.Rejected) == 0 && o.Facts != nil && hasMatches(w, *o.Facts, st) {
 					c.PassedBy = append(c.PassedBy, o.Name)
 				}
 			default:
-				if slices.ContainsFunc(o.Derived, func(f definitions.Fact) bool { return derives(st, f) }) {
+				if slices.ContainsFunc(o.Derived, func(f definitions.Fact) bool { return canDerive(st, f) }) {
 					c.DerivedBy = append(c.DerivedBy, o.Name)
 				}
-				if slices.ContainsFunc(o.NotDerived, func(f definitions.Fact) bool { return derives(st, f) }) {
+				if slices.ContainsFunc(o.NotDerived, func(f definitions.Fact) bool { return canDerive(st, f) }) {
 					c.NotDerivedBy = append(c.NotDerivedBy, o.Name)
 				}
-				if slices.ContainsFunc(o.Patterns, func(p definitions.Statement) bool { return patternUses(st, p) }) {
+				if slices.ContainsFunc(o.Patterns, func(p definitions.Statement) bool { return hasDerivedInPattern(st, p) }) {
 					c.MatchedBy = append(c.MatchedBy, o.Name)
 				}
 			}
@@ -42,18 +42,18 @@ func coverage(w definitions.World, outcomes []definitions.Outcome) []definitions
 	return out
 }
 
-// looksAt reports whether a constraint's match, without its filter and
+// hasMatches reports whether a constraint's match, without its filter and
 // unless, finds anything in a set of facts, which means the constraint looks
 // at those facts.
-func looksAt(w definitions.World, g definitions.Graph, st definitions.Statement) bool {
+func hasMatches(w definitions.World, g definitions.Graph, st definitions.Statement) bool {
 	b := st.Match
 	b.Filter = nil
 	return len(engine.Find(w, g, b, nil, false)) > 0
 }
 
-// derives reports whether a derivative can derive a fact: one of its derive
+// canDerive reports whether a derivative can derive a fact: one of its derive
 // items adds that link, kind or field.
-func derives(st definitions.Statement, f definitions.Fact) bool {
+func canDerive(st definitions.Statement, f definitions.Fact) bool {
 	return slices.ContainsFunc(st.Derive, func(d definitions.Derivation) bool {
 		switch {
 		case d.Type == definitions.DeriveLink && f.Type == definitions.FactLink:
@@ -68,16 +68,16 @@ func derives(st definitions.Statement, f definitions.Fact) bool {
 	})
 }
 
-// patternUses reports whether a pattern under matches uses something a
+// hasDerivedInPattern reports whether a pattern under matches uses something a
 // derivative can derive: a link, kind or field that one of the derivative's
 // derive items adds, appearing in the pattern's match, filter or unless.
-func patternUses(st definitions.Statement, p definitions.Statement) bool {
-	return blockUses(st, p.Match) || condsUse(st, p.Unless)
+func hasDerivedInPattern(st definitions.Statement, p definitions.Statement) bool {
+	return hasDerivedInBlock(st, p.Match) || hasDerivedInConditions(st, p.Unless)
 }
 
-func blockUses(st definitions.Statement, b definitions.Block) bool {
+func hasDerivedInBlock(st definitions.Statement, b definitions.Block) bool {
 	for _, k := range b.Kinds {
-		if derivesKind(st, k.Kind) {
+		if canDeriveKind(st, k.Kind) {
 			return true
 		}
 	}
@@ -88,28 +88,28 @@ func blockUses(st definitions.Statement, b definitions.Block) bool {
 			return true
 		}
 	}
-	return condsUse(st, b.Filter)
+	return hasDerivedInConditions(st, b.Filter)
 }
 
-func condsUse(st definitions.Statement, cs []definitions.Condition) bool {
+func hasDerivedInConditions(st definitions.Statement, cs []definitions.Condition) bool {
 	for _, c := range cs {
 		switch {
-		case c.Type == definitions.CondIsA && derivesKind(st, c.Kind):
+		case c.Type == definitions.CondIsA && canDeriveKind(st, c.Kind):
 			return true
 		case c.Field != "" && slices.ContainsFunc(st.Derive, func(d definitions.Derivation) bool {
 			return d.Type == definitions.DeriveField && d.Field == c.Field
 		}):
 			return true
-		case c.Block != nil && blockUses(st, *c.Block):
+		case c.Block != nil && hasDerivedInBlock(st, *c.Block):
 			return true
-		case condsUse(st, c.Any):
+		case hasDerivedInConditions(st, c.Any):
 			return true
 		}
 	}
 	return false
 }
 
-func derivesKind(st definitions.Statement, k definitions.QName) bool {
+func canDeriveKind(st definitions.Statement, k definitions.QName) bool {
 	return slices.ContainsFunc(st.Derive, func(d definitions.Derivation) bool {
 		return d.Type == definitions.DeriveKind && d.Kind == k
 	})

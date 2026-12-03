@@ -24,7 +24,7 @@ type prepared struct {
 // loadPackage reads the use case's package and every package it depends on,
 // in one version: with or without the pending change.
 func loadPackage(ctx context.Context, deps definitions.Dependencies, pkg definitions.Package, v source.Version) (load.Loaded, []definitions.Diagnostic, error) {
-	return load.Package(pkg, load.Options{
+	return load.Read(pkg, load.Options{
 		ReadDependency: func(name string) (definitions.Package, error) { return deps.ReadDependency(ctx, name) },
 		Version:        v,
 	})
@@ -37,11 +37,11 @@ func prepare(ctx context.Context, deps definitions.Dependencies, pkg definitions
 	if err != nil || len(ds) > 0 {
 		return prepared{loaded: l}, ds, err
 	}
-	if ds := check.World(l.Source, l.World); len(ds) > 0 {
+	if ds := check.Examine(l.Source, l.World); len(ds) > 0 {
 		return prepared{loaded: l}, ds, nil
 	}
 	strata, ds := engine.Stratify(l.World)
-	return prepared{loaded: l, strata: strata}, diag.Sorted(ds), nil
+	return prepared{loaded: l, strata: strata}, diag.Sort(ds), nil
 }
 
 // checkVersion loads and checks one version of the package: its definitions
@@ -52,7 +52,7 @@ func checkVersion(ctx context.Context, deps definitions.Dependencies, pkg defini
 	if err != nil || len(ds) > 0 {
 		return l, ds, err
 	}
-	ds = check.World(l.Source, l.World)
+	ds = check.Examine(l.Source, l.World)
 	for _, path := range l.World.Packages[l.World.Root].Examples {
 		_, fds, err := facts.Read(l, path)
 		if err != nil {
@@ -60,7 +60,7 @@ func checkVersion(ctx context.Context, deps definitions.Dependencies, pkg defini
 		}
 		ds = append(ds, fds...)
 	}
-	return l, diag.Sorted(ds), nil
+	return l, diag.Sort(ds), nil
 }
 
 // runRulesOver prepares the package and runs the rules over one file of
@@ -72,10 +72,10 @@ func runRulesOver(ctx context.Context, deps definitions.Dependencies, pkg defini
 		return p, facts.File{}, definitions.Result{}, ds, err
 	}
 	f, ds := facts.Parse(p.loaded, c)
-	if len(facts.Blocking(f, ds)) > 0 {
-		return p, f, definitions.Result{}, diag.Sorted(ds), nil
+	if len(facts.FilterBlocking(f, ds)) > 0 {
+		return p, f, definitions.Result{}, diag.Sort(ds), nil
 	}
 	res := engine.Run(p.loaded.World, p.strata, f.Graph)
-	res.Problems = diag.Sorted(append(slices.Clone(f.Unused), res.Problems...))
+	res.Problems = diag.Sort(append(slices.Clone(f.Unused), res.Problems...))
 	return p, f, res, nil, nil
 }

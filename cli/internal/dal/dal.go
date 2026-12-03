@@ -13,9 +13,10 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model"
 )
 
-// DefaultAuthor is the author that git knows, or else the user's login.
-func DefaultAuthor(ctx context.Context) string {
-	return defaultAuthor(ctx)
+// FindDefaultAuthor returns the author that git knows, or else the user's
+// login.
+func FindDefaultAuthor(ctx context.Context) string {
+	return findDefaultAuthor(ctx)
 }
 
 // ErrNoPackage is the error when no folder, from the start folder up, holds

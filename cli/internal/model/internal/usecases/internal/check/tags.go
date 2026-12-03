@@ -24,7 +24,7 @@ type tagged struct {
 func checkTags(w definitions.World) []definitions.Diagnostic {
 	root := w.Packages[w.Root]
 	var defs []tagged
-	for _, k := range sorted(w.Kinds, func(k definitions.Kind) definitions.Pos { return k.Pos }) {
+	for _, k := range sortByPos(w.Kinds, func(k definitions.Kind) definitions.Pos { return k.Pos }) {
 		if k.Q.Pkg != w.Root {
 			continue
 		}
@@ -33,14 +33,14 @@ func checkTags(w definitions.World) []definitions.Diagnostic {
 			refs = append(refs, *k.Extends)
 		}
 		for _, f := range k.Fields {
-			refs = append(refs, schemaRefs(f.Schema)...)
+			refs = append(refs, listSchemaRefs(f.Schema)...)
 		}
 		for _, c := range k.Links {
 			refs = append(refs, c.Link)
 		}
 		defs = append(defs, tagged{name: k.Q.Name, pos: k.Pos, tags: k.Tags, refs: refs})
 	}
-	for _, l := range sorted(w.Links, func(l definitions.Link) definitions.Pos { return l.Pos }) {
+	for _, l := range sortByPos(w.Links, func(l definitions.Link) definitions.Pos { return l.Pos }) {
 		if l.Q.Pkg != w.Root {
 			continue
 		}
@@ -50,9 +50,9 @@ func checkTags(w definitions.World) []definitions.Diagnostic {
 		}
 		defs = append(defs, tagged{name: l.Q.Name, pos: l.Pos, tags: l.Tags, refs: refs})
 	}
-	for _, vt := range sorted(w.ValueTypes, func(v definitions.ValueType) definitions.Pos { return v.Pos }) {
+	for _, vt := range sortByPos(w.ValueTypes, func(v definitions.ValueType) definitions.Pos { return v.Pos }) {
 		if vt.Q.Pkg == w.Root {
-			defs = append(defs, tagged{name: vt.Q.Name, pos: vt.Pos, tags: vt.Tags, refs: schemaRefs(vt.Schema)})
+			defs = append(defs, tagged{name: vt.Q.Name, pos: vt.Pos, tags: vt.Tags, refs: listSchemaRefs(vt.Schema)})
 		}
 	}
 	for _, q := range w.Order {
@@ -60,8 +60,8 @@ func checkTags(w definitions.World) []definitions.Diagnostic {
 			continue
 		}
 		st := w.Statements[q]
-		refs := blockRefs(st.Match)
-		refs = append(refs, conditionRefs(st.Unless)...)
+		refs := listBlockRefs(st.Match)
+		refs = append(refs, listConditionRefs(st.Unless)...)
 		for _, d := range st.Derive {
 			switch d.Type {
 			case definitions.DeriveLink:
@@ -74,7 +74,7 @@ func checkTags(w definitions.World) []definitions.Diagnostic {
 		}
 		defs = append(defs, tagged{name: q.Name, pos: st.Pos, tags: st.Tags, refs: refs})
 	}
-	for _, a := range sorted(w.Actions, func(a definitions.Action) definitions.Pos { return a.Pos }) {
+	for _, a := range sortByPos(w.Actions, func(a definitions.Action) definitions.Pos { return a.Pos }) {
 		if a.Q.Pkg != w.Root {
 			continue
 		}
@@ -88,17 +88,17 @@ func checkTags(w definitions.World) []definitions.Diagnostic {
 	for _, d := range defs {
 		for _, t := range d.tags {
 			if !slices.ContainsFunc(root.Manifest.Tags, func(td definitions.TagDecl) bool { return td.Name == t.Name }) {
-				ds = append(ds, diag.New(t.Pos, "TG3", "the tag %s is not in the tags of the manifest", t.Name))
+				ds = append(ds, diag.Make(t.Pos, "TG3", "the tag %s is not in the tags of the manifest", t.Name))
 				continue
 			}
-			for _, r := range uniq(d.refs) {
+			for _, r := range removeDuplicates(d.refs) {
 				// The language's built-in definitions belong to every
 				// export, so they need no tag.
 				if r.Pkg == lang.BuiltinPkg || r == (definitions.QName{}) {
 					continue
 				}
-				if !slices.ContainsFunc(tagsOf(w, r), func(rt definitions.Tag) bool { return rt.Name == t.Name }) {
-					ds = append(ds, diag.New(t.Pos, "TG5", "%s has the tag %s and refers to %s, which does not have it", d.name, t.Name, r.Name))
+				if !slices.ContainsFunc(listTags(w, r), func(rt definitions.Tag) bool { return rt.Name == t.Name }) {
+					ds = append(ds, diag.Make(t.Pos, "TG5", "%s has the tag %s and refers to %s, which does not have it", d.name, t.Name, r.Name))
 				}
 			}
 		}
@@ -106,7 +106,7 @@ func checkTags(w definitions.World) []definitions.Diagnostic {
 	return ds
 }
 
-func uniq(qs []definitions.QName) []definitions.QName {
+func removeDuplicates(qs []definitions.QName) []definitions.QName {
 	var out []definitions.QName
 	for _, q := range qs {
 		if q.Name != "" && !slices.Contains(out, q) {
@@ -116,9 +116,9 @@ func uniq(qs []definitions.QName) []definitions.QName {
 	return out
 }
 
-// tagsOf returns the tags of a kind, a link, a value type or a rule. Other
+// listTags returns the tags of a kind, a link, a value type or a rule. Other
 // definitions have none here.
-func tagsOf(w definitions.World, q definitions.QName) []definitions.Tag {
+func listTags(w definitions.World, q definitions.QName) []definitions.Tag {
 	if k, ok := w.Kinds[q]; ok {
 		return k.Tags
 	}
@@ -131,24 +131,24 @@ func tagsOf(w definitions.World, q definitions.QName) []definitions.Tag {
 	return w.Statements[q].Tags
 }
 
-func schemaRefs(s definitions.Schema) []definitions.QName {
+func listSchemaRefs(s definitions.Schema) []definitions.QName {
 	var out []definitions.QName
 	if s.HasRef {
 		out = append(out, s.Ref)
 	}
 	if s.Items != nil {
-		out = append(out, schemaRefs(*s.Items)...)
+		out = append(out, listSchemaRefs(*s.Items)...)
 	}
 	for _, p := range s.Properties {
-		out = append(out, schemaRefs(p.Schema)...)
+		out = append(out, listSchemaRefs(p.Schema)...)
 	}
 	for _, c := range s.OneOf {
-		out = append(out, schemaRefs(c)...)
+		out = append(out, listSchemaRefs(c)...)
 	}
 	return out
 }
 
-func blockRefs(b definitions.Block) []definitions.QName {
+func listBlockRefs(b definitions.Block) []definitions.QName {
 	var out []definitions.QName
 	for _, ki := range b.Kinds {
 		out = append(out, ki.Kind)
@@ -161,19 +161,19 @@ func blockRefs(b definitions.Block) []definitions.QName {
 			}
 		}
 	}
-	return append(out, conditionRefs(b.Filter)...)
+	return append(out, listConditionRefs(b.Filter)...)
 }
 
-func conditionRefs(conds []definitions.Condition) []definitions.QName {
+func listConditionRefs(conds []definitions.Condition) []definitions.QName {
 	var out []definitions.QName
 	for _, c := range conds {
 		switch c.Type {
 		case definitions.CondIsA:
 			out = append(out, c.Kind)
 		case definitions.CondAtLeastOne, definitions.CondNone, definitions.CondCount:
-			out = append(out, blockRefs(*c.Block)...)
+			out = append(out, listBlockRefs(*c.Block)...)
 		case definitions.CondAnyOf:
-			out = append(out, conditionRefs(c.Any)...)
+			out = append(out, listConditionRefs(c.Any)...)
 		default:
 			// A comparison names fields of kinds the match already names.
 		}

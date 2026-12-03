@@ -17,13 +17,13 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 )
 
-// Text makes a string value. A thing's id is compared as one.
-func Text(s string) definitions.Value {
+// MakeText makes a string value. A thing's id is compared as one.
+func MakeText(s string) definitions.Value {
 	return definitions.Value{Kind: definitions.ValueString, Text: s}
 }
 
-// Integer makes an integer value.
-func Integer(n int) definitions.Value {
+// MakeInteger makes an integer value.
+func MakeInteger(n int) definitions.Value {
 	return definitions.Value{Kind: definitions.ValueInteger, Num: big.NewRat(int64(n), 1), Text: fmt.Sprint(n)}
 }
 
@@ -64,8 +64,8 @@ func Format(v definitions.Value) string {
 	}
 }
 
-// Plain turns a value into plain Go data for JSON output.
-func Plain(v definitions.Value) any {
+// ConvertToPlain turns a value into plain Go data for JSON output.
+func ConvertToPlain(v definitions.Value) any {
 	switch v.Kind {
 	case definitions.ValueString:
 		return v.Text
@@ -76,13 +76,13 @@ func Plain(v definitions.Value) any {
 	case definitions.ValueArray:
 		out := make([]any, 0, len(v.Items))
 		for _, it := range v.Items {
-			out = append(out, Plain(it))
+			out = append(out, ConvertToPlain(it))
 		}
 		return out
 	case definitions.ValueObject:
 		out := make(map[string]any, len(v.Props))
 		for k, p := range v.Props {
-			out[k] = Plain(p)
+			out[k] = ConvertToPlain(p)
 		}
 		return out
 	default:
@@ -94,9 +94,9 @@ func isNumber(v definitions.Value) bool {
 	return v.Kind == definitions.ValueInteger || v.Kind == definitions.ValueNumber
 }
 
-// Equal reports whether two values are the same. Integers and numbers
+// IsEqual reports whether two values are the same. Integers and numbers
 // compare by value.
-func Equal(a, b definitions.Value) bool {
+func IsEqual(a, b definitions.Value) bool {
 	if isNumber(a) && isNumber(b) {
 		return a.Num.Cmp(b.Num) == 0
 	}
@@ -109,14 +109,14 @@ func Equal(a, b definitions.Value) bool {
 	case definitions.ValueBoolean:
 		return a.Bool == b.Bool
 	case definitions.ValueArray:
-		return slices.EqualFunc(a.Items, b.Items, Equal)
+		return slices.EqualFunc(a.Items, b.Items, IsEqual)
 	case definitions.ValueObject:
 		if len(a.Props) != len(b.Props) {
 			return false
 		}
 		for k, av := range a.Props {
 			bv, ok := b.Props[k]
-			if !ok || !Equal(av, bv) {
+			if !ok || !IsEqual(av, bv) {
 				return false
 			}
 		}
@@ -126,10 +126,10 @@ func Equal(a, b definitions.Value) bool {
 	}
 }
 
-// SameType reports whether two values have the same type, which a comparison
+// HasSameType reports whether two values have the same type, which a comparison
 // between them needs in order to hold. Integers and numbers count as one
 // type.
-func SameType(a, b definitions.Value) bool {
+func HasSameType(a, b definitions.Value) bool {
 	return isNumber(a) && isNumber(b) || a.Kind == b.Kind
 }
 
@@ -161,14 +161,14 @@ func Validate(w definitions.World, s definitions.Schema, v definitions.Value) []
 	if s.Type != "" && !hasType(s.Type, v) {
 		return append(errs, fmt.Sprintf("%s is not of type %s", Format(v), s.Type))
 	}
-	if len(s.Enum) > 0 && !slices.ContainsFunc(s.Enum, func(e definitions.Value) bool { return Equal(e, v) }) {
+	if len(s.Enum) > 0 && !slices.ContainsFunc(s.Enum, func(e definitions.Value) bool { return IsEqual(e, v) }) {
 		allowed := make([]string, 0, len(s.Enum))
 		for _, e := range s.Enum {
 			allowed = append(allowed, Format(e))
 		}
 		errs = append(errs, fmt.Sprintf("%s is not one of %s", Format(v), strings.Join(allowed, ", ")))
 	}
-	if s.Const != nil && !Equal(*s.Const, v) {
+	if s.Const != nil && !IsEqual(*s.Const, v) {
 		errs = append(errs, fmt.Sprintf("%s must be %s", Format(v), Format(*s.Const)))
 	}
 	if v.Kind == definitions.ValueString {

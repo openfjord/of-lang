@@ -40,9 +40,9 @@ func writeLines(w io.Writer, lines []string) error {
 	return nil
 }
 
-// relPath shortens a path to the working folder, so output reads the way the
-// user typed the paths. A path outside the working folder stays as it is.
-func (r reporter) relPath(path string) string {
+// shortenPath shortens a path to the working folder, so output reads the way
+// the user typed the paths. A path outside the working folder stays as it is.
+func (r reporter) shortenPath(path string) string {
 	if path == "" || r.wd == "" {
 		return path
 	}
@@ -53,16 +53,17 @@ func (r reporter) relPath(path string) string {
 	return rel
 }
 
-// relative shortens the paths of diagnostics to the working folder.
-func (r reporter) relative(ds []model.Diagnostic) []model.Diagnostic {
+// shortenDiagnosticPaths shortens the paths of diagnostics to the working
+// folder.
+func (r reporter) shortenDiagnosticPaths(ds []model.Diagnostic) []model.Diagnostic {
 	out := slices.Clone(ds)
 	for i := range out {
-		out[i].Pos.File = r.relPath(out[i].Pos.File)
+		out[i].Pos.File = r.shortenPath(out[i].Pos.File)
 	}
 	return out
 }
 
-func (r reporter) diagnostics(ds []model.Diagnostic) error {
+func (r reporter) printDiagnostics(ds []model.Diagnostic) error {
 	if r.json {
 		if ds == nil {
 			ds = []model.Diagnostic{}
@@ -79,9 +80,9 @@ func (r reporter) diagnostics(ds []model.Diagnostic) error {
 	return writeLines(r.out, lines)
 }
 
-// table lines up rows of cells: each column but the last is as wide as its
+// alignRows lines up rows of cells: each column but the last is as wide as its
 // widest cell, or as the column's minimum in mins, and then gap spaces.
-func table(rows [][]string, gap int, mins ...int) []string {
+func alignRows(rows [][]string, gap int, mins ...int) []string {
 	var widths []int
 	for _, row := range rows {
 		for i, cell := range row {
@@ -109,9 +110,9 @@ func table(rows [][]string, gap int, mins ...int) []string {
 	return out
 }
 
-// plural counts things: "1 test", "2 tests", or "none" for zero when none is
+// pluralize counts things: "1 test", "2 tests", or "none" for zero when none is
 // set.
-func plural(n int, one string, none string) string {
+func pluralize(n int, one string, none string) string {
 	switch {
 	case n == 0 && none != "":
 		return none
@@ -134,8 +135,8 @@ func joinAnd(words []string) string {
 	}
 }
 
-// orEmpty gives an empty list for nil, so JSON shows [] and not null.
-func orEmpty[T any](s []T) []T {
+// defaultToEmpty gives an empty list for nil, so JSON shows [] and not null.
+func defaultToEmpty[T any](s []T) []T {
 	if s == nil {
 		return []T{}
 	}
@@ -158,8 +159,8 @@ func formatDiagnostic(d model.Diagnostic) string {
 	return fmt.Sprintf("%s:%d:%d: %s", d.Pos.File, d.Pos.Line, d.Pos.Column, msg)
 }
 
-// article puts "a" or "an" before a word.
-func article(word string) string {
+// addArticle puts "a" or "an" before a word.
+func addArticle(word string) string {
 	if word != "" && strings.ContainsRune("AEIOUaeiou", rune(word[0])) {
 		return "an " + word
 	}

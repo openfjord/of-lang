@@ -8,7 +8,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-func unusedImports(f File) []definitions.Diagnostic {
+func findUnusedImports(f File) []definitions.Diagnostic {
 	written := map[string]struct{}{}
 	for _, e := range f.Entries {
 		collectScalars(e.Node, written)
@@ -17,7 +17,7 @@ func unusedImports(f File) []definitions.Diagnostic {
 	for _, imp := range f.Imports {
 		for _, u := range imp.Uses {
 			if _, ok := written[u.As]; !ok {
-				ds = append(ds, diag.New(u.Pos, "FL20", "%s is imported and not used", u.As))
+				ds = append(ds, diag.Make(u.Pos, "FL20", "%s is imported and not used", u.As))
 			}
 		}
 	}

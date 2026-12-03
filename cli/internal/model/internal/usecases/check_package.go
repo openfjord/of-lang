@@ -30,5 +30,5 @@ func checkPackage(ctx context.Context, deps definitions.Dependencies, args defin
 			all = append(all, d)
 		}
 	}
-	return diag.Sorted(all), nil
+	return diag.Sort(all), nil
 }

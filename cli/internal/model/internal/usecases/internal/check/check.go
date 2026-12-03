@@ -31,40 +31,42 @@ var (
 	docLink    = regexp.MustCompile(`!?\[[^\]]*\]\(([^)\s]+)\)`)
 )
 
-// LowerCamel reports whether a name is lowerCamelCase, as constraint,
+// IsLowerCamel reports whether a name is lowerCamelCase, as constraint,
 // derivative, test and question names must be.
-func LowerCamel(s string) bool { return lowerCamel.MatchString(s) }
+func IsLowerCamel(s string) bool {
+	return lowerCamel.MatchString(s)
+}
 
-// World checks every definition in the root package.
-func World(files source.Files, w definitions.World) []definitions.Diagnostic {
+// Examine checks every definition in the root package.
+func Examine(files source.Files, w definitions.World) []definitions.Diagnostic {
 	var ds []definitions.Diagnostic
 	root := w.Root
 	pkg := w.Packages[root]
-	for _, k := range sorted(w.Kinds, func(k definitions.Kind) definitions.Pos { return k.Pos }) {
+	for _, k := range sortByPos(w.Kinds, func(k definitions.Kind) definitions.Pos { return k.Pos }) {
 		if k.Q.Pkg == root {
 			ds = append(ds, checkKind(w, k)...)
 		}
 	}
-	for _, l := range sorted(w.Links, func(l definitions.Link) definitions.Pos { return l.Pos }) {
+	for _, l := range sortByPos(w.Links, func(l definitions.Link) definitions.Pos { return l.Pos }) {
 		if l.Q.Pkg == root {
 			ds = append(ds, checkLink(w, l)...)
 		}
 	}
-	for _, vt := range sorted(w.ValueTypes, func(v definitions.ValueType) definitions.Pos { return v.Pos }) {
+	for _, vt := range sortByPos(w.ValueTypes, func(v definitions.ValueType) definitions.Pos { return v.Pos }) {
 		if vt.Q.Pkg != root {
 			continue
 		}
 		if !upperCamel.MatchString(vt.Q.Name) {
-			ds = append(ds, diag.New(vt.Pos, "FL7", "value type %s must be UpperCamelCase", vt.Q.Name))
+			ds = append(ds, diag.Make(vt.Pos, "FL7", "value type %s must be UpperCamelCase", vt.Q.Name))
 		}
 		ds = append(ds, checkSchema(w, vt.Schema, vt.Q.Name)...)
 	}
 	for _, q := range w.Order {
 		if q.Pkg == root {
-			ds = append(ds, Statement(w, w.Statements[q], nil)...)
+			ds = append(ds, ExamineStatement(w, w.Statements[q], nil)...)
 		}
 	}
-	for _, a := range sorted(w.Actions, func(a definitions.Action) definitions.Pos { return a.Pos }) {
+	for _, a := range sortByPos(w.Actions, func(a definitions.Action) definitions.Pos { return a.Pos }) {
 		if a.Q.Pkg == root {
 			ds = append(ds, checkAction(w, a)...)
 		}
@@ -78,7 +80,7 @@ func World(files source.Files, w definitions.World) []definitions.Diagnostic {
 		ds = append(ds, checkDoc(files, doc)...)
 	}
 	ds = append(ds, checkDocDefinitions(files, w, pkg)...)
-	return diag.Sorted(ds)
+	return diag.Sort(ds)
 }
 
 // checkDocDefinitions reports a Doc whose name is not UpperCamelCase, two
@@ -87,25 +89,25 @@ func World(files source.Files, w definitions.World) []definitions.Diagnostic {
 func checkDocDefinitions(files source.Files, w definitions.World, pkg definitions.LoadedPackage) []definitions.Diagnostic {
 	var ds []definitions.Diagnostic
 	named := map[string]definitions.QName{}
-	for _, d := range sorted(w.Docs, func(d definitions.Doc) definitions.Pos { return d.Pos }) {
+	for _, d := range sortByPos(w.Docs, func(d definitions.Doc) definitions.Pos { return d.Pos }) {
 		if d.Q.Pkg != pkg.Name {
 			continue
 		}
 		if !upperCamel.MatchString(d.Q.Name) {
-			ds = append(ds, diag.New(d.Pos, "FL7", "doc %s must be UpperCamelCase", d.Q.Name))
+			ds = append(ds, diag.Make(d.Pos, "FL7", "doc %s must be UpperCamelCase", d.Q.Name))
 		}
 		if d.Path == "" {
 			continue
 		}
 		if other, ok := named[d.Path]; ok {
-			ds = append(ds, diag.New(d.Pos, "DC4", "%s and %s name the same file", other.Name, d.Q.Name))
+			ds = append(ds, diag.Make(d.Pos, "DC4", "%s and %s name the same file", other.Name, d.Q.Name))
 			continue
 		}
 		named[d.Path] = d.Q
 	}
 	referred := map[string]bool{}
 	for _, doc := range pkg.Docs {
-		for _, target := range docTargets(files, doc) {
+		for _, target := range listDocTargets(files, doc) {
 			if target != doc {
 				referred[target] = true
 			}
@@ -113,14 +115,14 @@ func checkDocDefinitions(files source.Files, w definitions.World, pkg definition
 	}
 	for _, doc := range pkg.Docs {
 		if _, ok := named[doc]; !ok && !referred[doc] {
-			ds = append(ds, diag.New(definitions.Pos{File: doc, Line: 1, Column: 1}, "DC5", "no Doc names this file, and no other doc refers to it"))
+			ds = append(ds, diag.Make(definitions.Pos{File: doc, Line: 1, Column: 1}, "DC5", "no Doc names this file, and no other doc refers to it"))
 		}
 	}
 	return ds
 }
 
-// docTargets lists the files that a doc's links and embeds point at.
-func docTargets(files source.Files, path string) []string {
+// listDocTargets lists the files that a doc's links and embeds point at.
+func listDocTargets(files source.Files, path string) []string {
 	data, err := files.ReadFile(path)
 	if err != nil {
 		return nil
@@ -131,12 +133,12 @@ func docTargets(files source.Files, path string) []string {
 		if file == "" || strings.Contains(file, "://") || strings.HasPrefix(file, "mailto:") {
 			continue
 		}
-		out = append(out, source.Beside(path, file))
+		out = append(out, source.ResolveBeside(path, file))
 	}
 	return out
 }
 
-func sorted[V any](m map[definitions.QName]V, pos func(V) definitions.Pos) []V {
+func sortByPos[V any](m map[definitions.QName]V, pos func(V) definitions.Pos) []V {
 	out := make([]V, 0, len(m))
 	for _, v := range m {
 		out = append(out, v)
@@ -150,18 +152,18 @@ func sorted[V any](m map[definitions.QName]V, pos func(V) definitions.Pos) []V {
 
 func checkKind(w definitions.World, k definitions.Kind) []definitions.Diagnostic {
 	var ds []definitions.Diagnostic
-	add := func(rule, format string, args ...any) { ds = append(ds, diag.New(k.Pos, rule, format, args...)) }
+	add := func(rule, format string, args ...any) { ds = append(ds, diag.Make(k.Pos, rule, format, args...)) }
 	if !upperCamel.MatchString(k.Q.Name) {
 		add("FL7", "kind %s must be UpperCamelCase", k.Q.Name)
 	}
 	if k.Extends != nil {
 		switch {
-		case slices.Contains(world.Ancestors(w, *k.Extends), k.Q):
+		case slices.Contains(world.ListAncestors(w, *k.Extends), k.Q):
 			add("KD2", "%s extends itself through %s", k.Q.Name, k.Extends.Name)
 		case world.IsUnion(w, *k.Extends):
 			add("KD9", "%s extends %s, which is a union; no kind extends a union", k.Q.Name, k.Extends.Name)
 		}
-		if k.Extends.Pkg != k.Q.Pkg && k.Extends.Pkg != lang.BuiltinPkg && !opens(w, k.Extends.Pkg, func(p definitions.OpenPoint) bool { return p.Extend == k.Extends.Name }) {
+		if k.Extends.Pkg != k.Q.Pkg && k.Extends.Pkg != lang.BuiltinPkg && !hasOpenPoint(w, k.Extends.Pkg, func(p definitions.OpenPoint) bool { return p.Extend == k.Extends.Name }) {
 			add("PK12", "%s extends %s, which package %s does not open with openFor: extend", k.Q.Name, k.Extends.Name, k.Extends.Pkg)
 		}
 	}
@@ -171,7 +173,7 @@ func checkKind(w definitions.World, k definitions.Kind) []definitions.Diagnostic
 		}
 		for _, a := range k.OneOf {
 			for _, b := range k.OneOf {
-				if a != b && slices.Contains(world.Ancestors(w, a), b) {
+				if a != b && slices.Contains(world.ListAncestors(w, a), b) {
 					add("KD7", "%s lists %s and %s, but %s extends %s, so a thing would be two listed kinds", k.Q.Name, a.Name, b.Name, a.Name, b.Name)
 				}
 			}
@@ -186,16 +188,16 @@ func checkKind(w definitions.World, k definitions.Kind) []definitions.Diagnostic
 			add("ID4", "%s lists Identity; a union lists identity kinds, never Identity itself", k.Q.Name)
 		}
 		if k.ID != nil {
-			ds = append(ds, diag.New(k.ID.Pos, "KD22", "%s is a union, so it has no id; its listed kinds keep their own", k.Q.Name))
+			ds = append(ds, diag.Make(k.ID.Pos, "KD22", "%s is a union, so it has no id; its listed kinds keep their own", k.Q.Name))
 		}
 	}
 	var inherited []definitions.Field
 	if k.Extends != nil {
-		inherited = world.Fields(w, *k.Extends)
+		inherited = world.ListFields(w, *k.Extends)
 	}
 	for _, f := range k.Fields {
 		if slices.ContainsFunc(inherited, func(i definitions.Field) bool { return i.Name == f.Name }) {
-			ds = append(ds, diag.New(f.Pos, "KD13", "%s declares %s, which it already has from a kind it extends; put a stricter rule in a constraint", k.Q.Name, f.Name))
+			ds = append(ds, diag.Make(f.Pos, "KD13", "%s declares %s, which it already has from a kind it extends; put a stricter rule in a constraint", k.Q.Name, f.Name))
 		}
 		ds = append(ds, checkSchema(w, f.Schema, k.Q.Name+"."+f.Name)...)
 	}
@@ -212,7 +214,7 @@ func checkKind(w definitions.World, k definitions.Kind) []definitions.Diagnostic
 func checkLinkCounts(w definitions.World, k definitions.Kind) []definitions.Diagnostic {
 	var ds []definitions.Diagnostic
 	for i, c := range k.Links {
-		start, _ := world.LinkEnds(w, c.Link, c.Inverted)
+		start, _ := world.FindLinkEnds(w, c.Link, c.Inverted)
 		starts := []definitions.QName{k.Q}
 		if len(k.OneOf) > 0 {
 			starts = k.OneOf
@@ -223,13 +225,13 @@ func checkLinkCounts(w definitions.World, k definitions.Kind) []definitions.Diag
 				if c.Inverted {
 					end = "ends"
 				}
-				ds = append(ds, diag.New(c.Pos, "KD15", "%s counts %s, which %s at %s, and %s is not a %s", k.Q.Name, c.Name, end, start.Name, s.Name, start.Name))
+				ds = append(ds, diag.Make(c.Pos, "KD15", "%s counts %s, which %s at %s, and %s is not a %s", k.Q.Name, c.Name, end, start.Name, s.Name, start.Name))
 			}
 		}
 		if slices.ContainsFunc(k.Links[:i], func(o definitions.LinkCount) bool { return o.Link == c.Link && o.Inverted == c.Inverted }) {
-			ds = append(ds, diag.New(c.Pos, "KD15", "%s counts %s twice", k.Q.Name, c.Name))
+			ds = append(ds, diag.Make(c.Pos, "KD15", "%s counts %s twice", k.Q.Name, c.Name))
 		}
-		for _, s := range world.Supers(w, k.Q) {
+		for _, s := range world.ListSupers(w, k.Q) {
 			if s == k.Q {
 				continue
 			}
@@ -240,7 +242,7 @@ func checkLinkCounts(w definitions.World, k definitions.Kind) []definitions.Diag
 				fewest, most := lang.CountRange(c)
 				oFewest, oMost := lang.CountRange(o)
 				if fewest < oFewest || (oMost >= 0 && (most < 0 || most > oMost)) {
-					ds = append(ds, diag.New(c.Pos, "KD18", "%s has %s of %s, but %s has %s; a narrower kind only makes a count stricter", k.Q.Name, lang.CountText(c), c.Name, s.Name, lang.CountText(o)))
+					ds = append(ds, diag.Make(c.Pos, "KD18", "%s has %s of %s, but %s has %s; a narrower kind only makes a count stricter", k.Q.Name, lang.CountText(c), c.Name, s.Name, lang.CountText(o)))
 				}
 			}
 		}
@@ -248,14 +250,14 @@ func checkLinkCounts(w definitions.World, k definitions.Kind) []definitions.Diag
 	return ds
 }
 
-// opens reports whether a package opens an extension point.
-func opens(w definitions.World, pkg string, match func(definitions.OpenPoint) bool) bool {
+// hasOpenPoint reports whether a package opens an extension point.
+func hasOpenPoint(w definitions.World, pkg string, match func(definitions.OpenPoint) bool) bool {
 	return slices.ContainsFunc(w.Packages[pkg].Manifest.OpenFor, match)
 }
 
 func checkLink(w definitions.World, l definitions.Link) []definitions.Diagnostic {
 	var ds []definitions.Diagnostic
-	add := func(rule, format string, args ...any) { ds = append(ds, diag.New(l.Pos, rule, format, args...)) }
+	add := func(rule, format string, args ...any) { ds = append(ds, diag.Make(l.Pos, rule, format, args...)) }
 	if !linkName.MatchString(l.Q.Name) {
 		add("LK1", "link %s needs two or more words in lowerCamelCase, such as usesRecipe", l.Q.Name)
 	}
@@ -263,14 +265,14 @@ func checkLink(w definitions.World, l definitions.Link) []definitions.Diagnostic
 		add("LK1", "inverse %s needs two or more words in lowerCamelCase", l.Inverse)
 	}
 	if l.Under != nil {
-		if *l.Under == l.Q || slices.Contains(world.SuperLinks(w, *l.Under), l.Q) {
+		if *l.Under == l.Q || slices.Contains(world.ListSuperLinks(w, *l.Under), l.Q) {
 			add("LK4", "%s is under itself through %s", l.Q.Name, l.Under.Name)
 		} else if super, ok := w.Links[*l.Under]; ok {
 			if !world.IsA(w, l.From, super.From) || !world.IsA(w, l.To, super.To) {
 				add("LK4", "%s joins %s to %s, which does not fit under %s, which joins %s to %s", l.Q.Name, l.From.Name, l.To.Name, super.Q.Name, super.From.Name, super.To.Name)
 			}
 		}
-		if l.Under.Pkg != l.Q.Pkg && !opens(w, l.Under.Pkg, func(p definitions.OpenPoint) bool { return p.Under == l.Under.Name }) {
+		if l.Under.Pkg != l.Q.Pkg && !hasOpenPoint(w, l.Under.Pkg, func(p definitions.OpenPoint) bool { return p.Under == l.Under.Name }) {
 			add("PK12", "%s is under %s, which package %s does not open with openFor: under", l.Q.Name, l.Under.Name, l.Under.Pkg)
 		}
 	}
@@ -282,11 +284,11 @@ func checkLink(w definitions.World, l definitions.Link) []definitions.Diagnostic
 
 func checkSchema(w definitions.World, s definitions.Schema, owner string) []definitions.Diagnostic {
 	var ds []definitions.Diagnostic
-	full := world.Resolved(w, s)
+	full := world.ResolveSchema(w, s)
 	base := definitions.Schema{Type: full.Type, Ref: s.Ref, HasRef: s.HasRef}
 	for _, e := range s.Enum {
 		for _, msg := range value.Validate(w, base, e) {
-			ds = append(ds, diag.New(s.Pos, "FD5", "%s: enum value %s", owner, msg))
+			ds = append(ds, diag.Make(s.Pos, "FD5", "%s: enum value %s", owner, msg))
 		}
 	}
 	for _, kv := range []struct {
@@ -297,7 +299,7 @@ func checkSchema(w definitions.World, s definitions.Schema, owner string) []defi
 			continue
 		}
 		for _, msg := range value.Validate(w, s, *kv.v) {
-			ds = append(ds, diag.New(s.Pos, "FD5", "%s: %s %s", owner, kv.name, msg))
+			ds = append(ds, diag.Make(s.Pos, "FD5", "%s: %s %s", owner, kv.name, msg))
 		}
 	}
 	if s.HasRef {
@@ -305,7 +307,7 @@ func checkSchema(w definitions.World, s definitions.Schema, owner string) []defi
 		if vt, ok := w.ValueTypes[s.Ref]; ok && len(vt.Schema.OneOf) > 0 {
 			for _, k := range s.Keywords {
 				if !slices.Contains([]string{"type", "optional", "default"}, k) {
-					ds = append(ds, diag.New(s.Pos, "VT6", "%s names %s, which has oneOf, so it adds only optional or default, not %s", owner, vt.Q.Name, k))
+					ds = append(ds, diag.Make(s.Pos, "VT6", "%s names %s, which has oneOf, so it adds only optional or default, not %s", owner, vt.Q.Name, k))
 				}
 			}
 		}
@@ -328,10 +330,10 @@ func checkNarrowing(w definitions.World, s definitions.Schema, owner string) []d
 	if !ok {
 		return nil
 	}
-	base := world.Resolved(w, vt.Schema)
+	base := world.ResolveSchema(w, vt.Schema)
 	var ds []definitions.Diagnostic
 	widen := func(what string) {
-		ds = append(ds, diag.New(s.Pos, "VT3", "%s widens the %s of %s; a field may only narrow a value type", owner, what, vt.Q.Name))
+		ds = append(ds, diag.Make(s.Pos, "VT3", "%s widens the %s of %s; a field may only narrow a value type", owner, what, vt.Q.Name))
 	}
 	if s.MinLength != nil && base.MinLength != nil && *s.MinLength < *base.MinLength {
 		widen("minLength")
@@ -362,13 +364,13 @@ func checkExports(w definitions.World, pkg definitions.LoadedPackage) []definiti
 			d, ok := pkg.Defs[n]
 			switch {
 			case !ok:
-				ds = append(ds, diag.New(pkg.Manifest.Pos, "PK11", "exports %s, which the package does not define", n))
+				ds = append(ds, diag.Make(pkg.Manifest.Pos, "PK11", "exports %s, which the package does not define", n))
 			case d.Sort == definitions.SortAction:
-				ds = append(ds, diag.New(pkg.Manifest.Pos, "AC8", "exports %s, an action; an action is internal to its package", n))
+				ds = append(ds, diag.Make(pkg.Manifest.Pos, "AC8", "exports %s, an action; an action is internal to its package", n))
 			case d.InverseOf != "":
-				ds = append(ds, diag.New(pkg.Manifest.Pos, "PK11", "exports %s, an inverse name; export its link %s, which exports both", n, d.InverseOf))
+				ds = append(ds, diag.Make(pkg.Manifest.Pos, "PK11", "exports %s, an inverse name; export its link %s, which exports both", n, d.InverseOf))
 			case d.Sort != list.sort:
-				ds = append(ds, diag.New(pkg.Manifest.Pos, "PK11", "exports %s as a %s, but it is a %s", n, list.sort, d.Sort))
+				ds = append(ds, diag.Make(pkg.Manifest.Pos, "PK11", "exports %s as a %s, but it is a %s", n, list.sort, d.Sort))
 			}
 		}
 	}
@@ -378,14 +380,14 @@ func checkExports(w definitions.World, pkg definitions.LoadedPackage) []definiti
 			d, ok := pkg.Defs[p.Extend]
 			switch {
 			case !ok || d.Sort != definitions.SortKind:
-				ds = append(ds, diag.New(p.Pos, "PK13", "openFor: extend names %s, which is not a kind of the package", p.Extend))
+				ds = append(ds, diag.Make(p.Pos, "PK13", "openFor: extend names %s, which is not a kind of the package", p.Extend))
 			case world.IsUnion(w, definitions.QName{Pkg: pkg.Name, Name: p.Extend}):
-				ds = append(ds, diag.New(p.Pos, "PK13", "openFor: extend names %s, which is a union; no kind extends a union", p.Extend))
+				ds = append(ds, diag.Make(p.Pos, "PK13", "openFor: extend names %s, which is a union; no kind extends a union", p.Extend))
 			}
 		default:
 			d, ok := pkg.Defs[p.Under]
 			if !ok || d.Sort != definitions.SortLink || d.InverseOf != "" {
-				ds = append(ds, diag.New(p.Pos, "PK13", "openFor: under names %s, which is not a link of the package", p.Under))
+				ds = append(ds, diag.Make(p.Pos, "PK13", "openFor: under names %s, which is not a link of the package", p.Under))
 			}
 		}
 	}
@@ -397,7 +399,7 @@ func checkExports(w definitions.World, pkg definitions.LoadedPackage) []definiti
 func checkDoc(files source.Files, path string) []definitions.Diagnostic {
 	data, err := files.ReadFile(path)
 	if err != nil {
-		return []definitions.Diagnostic{diag.New(definitions.Pos{File: path}, "", "cannot read: %v", err)}
+		return []definitions.Diagnostic{diag.Make(definitions.Pos{File: path}, "", "cannot read: %v", err)}
 	}
 	var ds []definitions.Diagnostic
 	for i, line := range strings.Split(string(data), "\n") {
@@ -408,23 +410,23 @@ func checkDoc(files source.Files, path string) []definitions.Diagnostic {
 			}
 			pos := definitions.Pos{File: path, Line: i + 1, Column: m[2] + 1}
 			file, name, _ := strings.Cut(target, "#")
-			full := source.Beside(path, file)
+			full := source.ResolveBeside(path, file)
 			if !files.Exists(full) {
-				ds = append(ds, diag.New(pos, "DC2", "%s does not exist", file))
+				ds = append(ds, diag.Make(pos, "DC2", "%s does not exist", file))
 				continue
 			}
-			if _, ok := source.FormOf(file); !ok || name == "" {
+			if _, ok := source.DetectForm(file); !ok || name == "" {
 				continue
 			}
-			if !definesName(files, full, name) {
-				ds = append(ds, diag.New(pos, "DC2", "%s has no statement %s", file, name))
+			if !hasNameDefined(files, full, name) {
+				ds = append(ds, diag.Make(pos, "DC2", "%s has no statement %s", file, name))
 			}
 		}
 	}
 	return ds
 }
 
-func definesName(files source.Files, path, name string) bool {
+func hasNameDefined(files source.Files, path, name string) bool {
 	data, err := files.ReadFile(path)
 	if err != nil {
 		return false
@@ -449,8 +451,8 @@ func IsIdentity(w definitions.World, k definitions.QName) bool {
 	return isIdentity(w, k)
 }
 
-// Statement checks a rule or a test's pattern. expect lists the variables
-// that a pattern's rows supply; these count as uses.
-func Statement(w definitions.World, st definitions.Statement, expect []string) []definitions.Diagnostic {
-	return statement(w, st, expect)
+// ExamineStatement checks a rule or a test's pattern. expect lists the
+// variables that a pattern's rows supply; these count as uses.
+func ExamineStatement(w definitions.World, st definitions.Statement, expect []string) []definitions.Diagnostic {
+	return examineStatement(w, st, expect)
 }

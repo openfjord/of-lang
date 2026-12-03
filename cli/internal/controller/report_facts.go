@@ -22,32 +22,32 @@ type jsonFact struct {
 	Value    any    `json:"value,omitzero"`
 }
 
-func factJSON(w model.World, f model.Fact) jsonFact {
-	j := jsonFact{Type: string(f.Type), Sentence: model.Sentence(w, f)}
+func encodeFact(w model.World, f model.Fact) jsonFact {
+	j := jsonFact{Type: string(f.Type), Sentence: model.DescribeFact(w, f)}
 	switch f.Type {
 	case model.FactLink:
 		j.From, j.Link, j.To = f.Edge.From, f.Edge.Link.Name, f.Edge.To
 	case model.FactKind:
 		j.Node, j.Kind = f.Node, f.Kind.Name
 	default:
-		j.Node, j.Field, j.Value = f.Node, f.Field, model.PlainValue(f.Value)
+		j.Node, j.Field, j.Value = f.Node, f.Field, model.ConvertValueToPlain(f.Value)
 	}
 	return j
 }
 
-func reasonText(r model.Reason) string {
+func describeReason(r model.Reason) string {
 	if r.Type == model.ReasonDerivative {
 		return "derivative " + r.Derivative.Name
 	}
 	return string(r.Type)
 }
 
-// derivedFacts lists the facts the run added, in the order it added them.
+// listDerivedFacts lists the facts the run added, in the order it added them.
 // Defaults of a stated thing's fields count as stated.
-func derivedFacts(g model.Graph) []model.Fact {
+func listDerivedFacts(g model.Graph) []model.Fact {
 	var out []model.Fact
 	for _, f := range g.Order {
-		if !model.Stated(g.Reasons[model.FactKey(f)]) {
+		if !model.IsStated(g.Reasons[model.IdentifyFact(f)]) {
 			out = append(out, f)
 		}
 	}
@@ -60,16 +60,16 @@ type jsonViolation struct {
 	Bindings   []model.Binding `json:"bindings"`
 }
 
-func (r reporter) result(w model.World, res model.Result) error {
-	derived := derivedFacts(res.Graph)
+func (r reporter) printResult(w model.World, res model.Result) error {
+	derived := listDerivedFacts(res.Graph)
 	if r.json {
 		out := struct {
 			Derived  []jsonFact         `json:"derived"`
 			Rejected []jsonViolation    `json:"rejected"`
 			Problems []model.Diagnostic `json:"problems"`
-		}{Derived: []jsonFact{}, Rejected: []jsonViolation{}, Problems: orEmpty(r.relative(res.Problems))}
+		}{Derived: []jsonFact{}, Rejected: []jsonViolation{}, Problems: defaultToEmpty(r.shortenDiagnosticPaths(res.Problems))}
 		for _, f := range derived {
-			out.Derived = append(out.Derived, factJSON(w, f))
+			out.Derived = append(out.Derived, encodeFact(w, f))
 		}
 		for _, v := range res.Violations {
 			out.Rejected = append(out.Rejected, jsonViolation{Constraint: v.Constraint.Name, Message: v.Message, Bindings: v.Bindings})
@@ -81,7 +81,7 @@ func (r reporter) result(w model.World, res model.Result) error {
 		lines = append(lines, "  nothing")
 	}
 	for _, f := range derived {
-		lines = append(lines, fmt.Sprintf("  %s  (%s)", model.Sentence(w, f), reasonText(res.Graph.Reasons[model.FactKey(f)])))
+		lines = append(lines, fmt.Sprintf("  %s  (%s)", model.DescribeFact(w, f), describeReason(res.Graph.Reasons[model.IdentifyFact(f)])))
 	}
 	lines = append(lines, "rejected:")
 	if len(res.Violations) == 0 {
@@ -92,7 +92,7 @@ func (r reporter) result(w model.World, res model.Result) error {
 	}
 	if len(res.Problems) > 0 {
 		lines = append(lines, "problems:")
-		for _, d := range r.relative(res.Problems) {
+		for _, d := range r.shortenDiagnosticPaths(res.Problems) {
 			lines = append(lines, "  "+formatDiagnostic(d))
 		}
 	}
@@ -104,7 +104,7 @@ type jsonChange struct {
 	Removed []string `json:"removed"`
 }
 
-func (r reporter) comparison(c model.Comparison) error {
+func (r reporter) printComparison(c model.Comparison) error {
 	if r.json {
 		return writeJSON(r.out, struct {
 			Stated   jsonChange `json:"stated"`
@@ -131,8 +131,9 @@ func (r reporter) comparison(c model.Comparison) error {
 	return writeLines(r.out, lines)
 }
 
-// reasonMark is what show writes after a fact that the file does not state.
-func reasonMark(t model.ReasonType) string {
+// findReasonMark returns what show writes after a fact that the file does not
+// state.
+func findReasonMark(t model.ReasonType) string {
 	switch t {
 	case model.ReasonStated:
 		return ""
@@ -143,9 +144,9 @@ func reasonMark(t model.ReasonType) string {
 	}
 }
 
-// withMark puts the mark of a reason six spaces after a column of text.
-func withMark(text string, reason model.ReasonType, width int) string {
-	mark := reasonMark(reason)
+// appendMark puts the mark of a reason six spaces after a column of text.
+func appendMark(text string, reason model.ReasonType, width int) string {
+	mark := findReasonMark(reason)
 	if mark == "" {
 		return text
 	}
@@ -164,14 +165,14 @@ func (r reporter) show(t model.ThingFacts) error {
 			Facts []jsonShown `json:"facts"`
 		}{ID: t.ID, Facts: []jsonShown{}}
 		for _, l := range slices.Concat(t.Kinds, t.Fields, t.Links) {
-			out.Facts = append(out.Facts, jsonShown{factJSON(t.World, l.Fact), string(l.Reason)})
+			out.Facts = append(out.Facts, jsonShown{encodeFact(t.World, l.Fact), string(l.Reason)})
 		}
 		return writeJSON(r.out, out)
 	}
 	var lines []string
 	for i, k := range t.Kinds {
 		if i == 0 || k.Reason != model.ReasonStated {
-			lines = append(lines, withMark(k.Text, k.Reason, len(k.Text)))
+			lines = append(lines, appendMark(k.Text, k.Reason, len(k.Text)))
 		}
 	}
 	if len(t.Kinds) == 0 {
@@ -182,16 +183,16 @@ func (r reporter) show(t model.ThingFacts) error {
 		width = max(width, len(l.Text))
 	}
 	for _, l := range slices.Concat(t.Fields, t.Links) {
-		lines = append(lines, "  "+withMark(l.Text, l.Reason, width))
+		lines = append(lines, "  "+appendMark(l.Text, l.Reason, width))
 	}
 	return writeLines(r.out, lines)
 }
 
-func (r reporter) notHeld(w model.World, f model.Fact) error {
+func (r reporter) printNotHeld(w model.World, f model.Fact) error {
 	if r.json {
-		return writeJSON(r.out, map[string]any{"fact": factJSON(w, f), "holds": false})
+		return writeJSON(r.out, map[string]any{"fact": encodeFact(w, f), "holds": false})
 	}
-	return writeLines(r.out, []string{"does not hold: " + model.Sentence(w, f)})
+	return writeLines(r.out, []string{"does not hold: " + model.DescribeFact(w, f)})
 }
 
 type jsonExplanation struct {
@@ -204,19 +205,19 @@ type jsonExplanation struct {
 	Because    []jsonExplanation `json:"because,omitzero"`
 }
 
-func (r reporter) explanationJSON(w model.World, e model.Explanation) jsonExplanation {
-	j := jsonExplanation{Fact: factJSON(w, e.Fact), Reason: string(e.Reason), Derivative: e.Derivative, Says: e.Says, Bindings: e.Bindings}
+func (r reporter) encodeExplanation(w model.World, e model.Explanation) jsonExplanation {
+	j := jsonExplanation{Fact: encodeFact(w, e.Fact), Reason: string(e.Reason), Derivative: e.Derivative, Says: e.Says, Bindings: e.Bindings}
 	if e.At.File != "" {
-		j.At = fmt.Sprintf("%s:%d:%d", r.relPath(e.At.File), e.At.Line, e.At.Column)
+		j.At = fmt.Sprintf("%s:%d:%d", r.shortenPath(e.At.File), e.At.Line, e.At.Column)
 	}
 	for _, c := range e.Because {
-		j.Because = append(j.Because, r.explanationJSON(w, c))
+		j.Because = append(j.Because, r.encodeExplanation(w, c))
 	}
 	return j
 }
 
-func (r reporter) explanation(w model.World, x model.Explanation) error {
-	e := r.explanationJSON(w, x)
+func (r reporter) printExplanation(w model.World, x model.Explanation) error {
+	e := r.encodeExplanation(w, x)
 	if r.json {
 		return writeJSON(r.out, e)
 	}

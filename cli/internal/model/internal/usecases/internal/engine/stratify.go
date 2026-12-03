@@ -26,13 +26,13 @@ func stratify(w definitions.World) ([][]definitions.QName, []definitions.Diagnos
 	reads := map[definitions.QName][]read{}
 	for _, q := range derivs {
 		st := w.Statements[q]
-		for _, p := range writes(w, st) {
+		for _, p := range listWrites(w, st) {
 			writers[p] = append(writers[p], q)
 		}
-		rs := blockReads(st.Match, false)
+		rs := listBlockReads(st.Match, false)
 		for _, d := range st.Derive {
 			if d.Type == definitions.DeriveField && d.SetTo.Field != "" {
-				rs = append(rs, read{pred: fieldPred(d.SetTo.Field)})
+				rs = append(rs, read{pred: nameFieldPred(d.SetTo.Field)})
 			}
 		}
 		reads[q] = rs
@@ -63,7 +63,7 @@ func stratify(w definitions.World) ([][]definitions.QName, []definitions.Diagnos
 	var strata [][]definitions.QName
 	for _, q := range derivs {
 		if level[q] > limit {
-			ds = append(ds, diag.New(w.Statements[q].Pos, "DV17", "derivative %s depends, through none, count or is not set, on what it adds itself; it can never settle", q.Name))
+			ds = append(ds, diag.Make(w.Statements[q].Pos, "DV17", "derivative %s depends, through none, count or is not set, on what it adds itself; it can never settle", q.Name))
 			continue
 		}
 		for len(strata) <= level[q] {
@@ -74,21 +74,29 @@ func stratify(w definitions.World) ([][]definitions.QName, []definitions.Diagnos
 	return strata, ds
 }
 
-func linkPred(q definitions.QName) string { return "link:" + q.Pkg + "." + q.Name }
-func kindPred(q definitions.QName) string { return "kind:" + q.Pkg + "." + q.Name }
-func fieldPred(f string) string           { return "field:" + f }
+func nameLinkPred(q definitions.QName) string {
+	return "link:" + q.Pkg + "." + q.Name
+}
 
-// writes lists what a derivative can add, including what links and kinds
+func nameKindPred(q definitions.QName) string {
+	return "kind:" + q.Pkg + "." + q.Name
+}
+
+func nameFieldPred(f string) string {
+	return "field:" + f
+}
+
+// listWrites lists what a derivative can add, including what links and kinds
 // imply: the links a derived link sits under, and a derived kind with every
 // kind it extends.
-func writes(w definitions.World, st definitions.Statement) []string {
+func listWrites(w definitions.World, st definitions.Statement) []string {
 	var out []string
 	for _, d := range st.Derive {
 		switch d.Type {
 		case definitions.DeriveLink:
-			out = append(out, linkPred(d.Link))
-			for _, s := range world.SuperLinks(w, d.Link) {
-				out = append(out, linkPred(s))
+			out = append(out, nameLinkPred(d.Link))
+			for _, s := range world.ListSuperLinks(w, d.Link) {
+				out = append(out, nameLinkPred(s))
 			}
 		case definitions.DeriveKind:
 			// The node already has the kind of its kind item and every kind
@@ -99,56 +107,56 @@ func writes(w definitions.World, st definitions.Statement) []string {
 					has = ki.Kind
 				}
 			}
-			for _, k := range world.Supers(w, d.Kind) {
+			for _, k := range world.ListSupers(w, d.Kind) {
 				if has == (definitions.QName{}) || !world.IsA(w, has, k) {
-					out = append(out, kindPred(k))
+					out = append(out, nameKindPred(k))
 				}
 			}
 		case definitions.DeriveField:
-			out = append(out, fieldPred(d.Field))
+			out = append(out, nameFieldPred(d.Field))
 		}
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
 }
 
-func blockReads(b definitions.Block, negative bool) []read {
+func listBlockReads(b definitions.Block, negative bool) []read {
 	var out []read
 	for _, ki := range b.Kinds {
-		out = append(out, read{pred: kindPred(ki.Kind), negative: negative})
+		out = append(out, read{pred: nameKindPred(ki.Kind), negative: negative})
 	}
 	for _, li := range b.Links {
-		out = append(out, read{pred: linkPred(li.Link), negative: negative})
+		out = append(out, read{pred: nameLinkPred(li.Link), negative: negative})
 		for _, e := range []definitions.End{li.From, li.To} {
 			if e.Var == "" && e.ID == "" {
-				out = append(out, read{pred: kindPred(e.Kind), negative: negative})
+				out = append(out, read{pred: nameKindPred(e.Kind), negative: negative})
 			}
 		}
 	}
-	return append(out, conditionReads(b.Filter, negative)...)
+	return append(out, listConditionReads(b.Filter, negative)...)
 }
 
-func conditionReads(conds []definitions.Condition, negative bool) []read {
+func listConditionReads(conds []definitions.Condition, negative bool) []read {
 	var out []read
 	for _, c := range conds {
 		switch c.Type {
 		case definitions.CondCompare:
 			if c.Field != "" {
-				out = append(out, read{pred: fieldPred(c.Field), negative: negative})
+				out = append(out, read{pred: nameFieldPred(c.Field), negative: negative})
 			}
 			if c.Than.Field != "" {
-				out = append(out, read{pred: fieldPred(c.Than.Field), negative: negative})
+				out = append(out, read{pred: nameFieldPred(c.Than.Field), negative: negative})
 			}
 		case definitions.CondIsA:
-			out = append(out, read{pred: kindPred(c.Kind), negative: negative})
+			out = append(out, read{pred: nameKindPred(c.Kind), negative: negative})
 		case definitions.CondIsSet:
-			out = append(out, read{pred: fieldPred(c.Field), negative: negative})
+			out = append(out, read{pred: nameFieldPred(c.Field), negative: negative})
 		case definitions.CondIsNotSet:
-			out = append(out, read{pred: fieldPred(c.Field), negative: true})
+			out = append(out, read{pred: nameFieldPred(c.Field), negative: true})
 		case definitions.CondAtLeastOne, definitions.CondNone, definitions.CondCount:
-			out = append(out, blockReads(*c.Block, negative || c.Type != definitions.CondAtLeastOne)...)
+			out = append(out, listBlockReads(*c.Block, negative || c.Type != definitions.CondAtLeastOne)...)
 		case definitions.CondAnyOf:
-			out = append(out, conditionReads(c.Any, negative)...)
+			out = append(out, listConditionReads(c.Any, negative)...)
 		}
 	}
 	return out

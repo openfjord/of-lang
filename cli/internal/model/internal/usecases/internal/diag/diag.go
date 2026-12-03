@@ -13,8 +13,8 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 )
 
-// New builds a diagnostic for a rule, with a formatted message.
-func New(pos definitions.Pos, rule, format string, args ...any) definitions.Diagnostic {
+// Make builds a diagnostic for a rule, with a formatted message.
+func Make(pos definitions.Pos, rule, format string, args ...any) definitions.Diagnostic {
 	return definitions.Diagnostic{Pos: pos, Rule: rule, Message: fmt.Sprintf(format, args...)}
 }
 
@@ -40,9 +40,9 @@ func FormatPos(p definitions.Pos) string {
 	return fmt.Sprintf("%s:%d:%d", p.File, p.Line, p.Column)
 }
 
-// Sorted returns the diagnostics in file and line order, without duplicates,
+// Sort returns the diagnostics in file and line order, without duplicates,
 // so output is stable from run to run.
-func Sorted(ds []definitions.Diagnostic) []definitions.Diagnostic {
+func Sort(ds []definitions.Diagnostic) []definitions.Diagnostic {
 	out := slices.Clone(ds)
 	slices.SortFunc(out, func(a, b definitions.Diagnostic) int {
 		return cmp.Or(

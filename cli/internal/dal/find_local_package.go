@@ -24,7 +24,7 @@ func findLocalPackage(start string) (string, error) {
 }
 
 func hasManifest(dir string) bool {
-	for _, name := range model.ManifestNames() {
+	for _, name := range model.ListManifestNames() {
 		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
 			return true
 		}

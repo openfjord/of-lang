@@ -41,12 +41,12 @@ func ExplainName(ctx context.Context, deps definitions.Dependencies, args defini
 	return explainName(ctx, deps, args)
 }
 
-// InitDefaultsOf returns the answers a new package is offered by default: a
-// name built from its place and the place that contains it, the first version,
-// the author the caller gives, and a namespace built from the name. It returns
-// an error if the package already has a manifest.
-func InitDefaultsOf(ctx context.Context, deps definitions.Dependencies, args definitions.InitDefaultsArgs) (definitions.InitDefaults, error) {
-	return initDefaultsOf(ctx, deps, args)
+// SuggestInitDefaults returns the answers a new package is offered by default:
+// a name built from its place and the place that contains it, the first
+// version, the author the caller gives, and a namespace built from the name. It
+// returns an error if the package already has a manifest.
+func SuggestInitDefaults(ctx context.Context, deps definitions.Dependencies, args definitions.SuggestInitDefaultsArgs) (definitions.InitDefaults, error) {
+	return suggestInitDefaults(ctx, deps, args)
 }
 
 // InitPackage writes package.yaml, creates the defs/, examples/ and tests/
@@ -55,10 +55,10 @@ func InitPackage(ctx context.Context, deps definitions.Dependencies, args defini
 	return initPackage(ctx, deps, args)
 }
 
-// KindTreeOf returns how the package's kinds extend one another, and which
+// BuildKindTree returns how the package's kinds extend one another, and which
 // kinds each union lists.
-func KindTreeOf(ctx context.Context, deps definitions.Dependencies, args definitions.KindTreeArgs) (definitions.KindTree, []definitions.Diagnostic, error) {
-	return kindTreeOf(ctx, deps, args)
+func BuildKindTree(ctx context.Context, deps definitions.Dependencies, args definitions.BuildKindTreeArgs) (definitions.KindTree, []definitions.Diagnostic, error) {
+	return buildKindTree(ctx, deps, args)
 }
 
 // ListKinds returns every kind in the package, in the order its files define
@@ -73,11 +73,11 @@ func ListRules(ctx context.Context, deps definitions.Dependencies, args definiti
 	return listRules(ctx, deps, args)
 }
 
-// PackageInfoOf describes the package as a whole: its name, version and
+// DescribePackage describes the package as a whole: its name, version and
 // authors, what it defines and exports, and what it uses from each of its
 // dependencies.
-func PackageInfoOf(ctx context.Context, deps definitions.Dependencies, args definitions.PackageInfoArgs) (definitions.PackageInfo, []definitions.Diagnostic, error) {
-	return packageInfoOf(ctx, deps, args)
+func DescribePackage(ctx context.Context, deps definitions.Dependencies, args definitions.DescribePackageArgs) (definitions.PackageInfo, []definitions.Diagnostic, error) {
+	return describePackage(ctx, deps, args)
 }
 
 // RelateKinds reports how one kind relates to another: whether it is that kind,
@@ -104,42 +104,60 @@ func TestPackage(ctx context.Context, deps definitions.Dependencies, args defini
 	return testPackage(ctx, deps, args)
 }
 
-// TestCoverage runs the package's tests and reports, for each rule, which tests
-// cover it.
-func TestCoverage(ctx context.Context, deps definitions.Dependencies, args definitions.TestCoverageArgs) ([]definitions.RuleCoverage, []definitions.Diagnostic, error) {
-	return testCoverage(ctx, deps, args)
+// MeasureTestCoverage runs the package's tests and reports, for each rule,
+// which tests cover it.
+func MeasureTestCoverage(ctx context.Context, deps definitions.Dependencies, args definitions.MeasureTestCoverageArgs) ([]definitions.RuleCoverage, []definitions.Diagnostic, error) {
+	return measureTestCoverage(ctx, deps, args)
 }
 
-// WhyFact reports whether a fact holds and why: where it is written, or which
-// rule derived it and from which facts.
-func WhyFact(ctx context.Context, deps definitions.Dependencies, args definitions.WhyFactArgs) (definitions.FactAnswer, []definitions.Diagnostic, error) {
-	return whyFact(ctx, deps, args)
+// ExplainFact reports whether a fact holds and why: where it is written, or
+// which rule derived it and from which facts.
+func ExplainFact(ctx context.Context, deps definitions.Dependencies, args definitions.ExplainFactArgs) (definitions.FactAnswer, []definitions.Diagnostic, error) {
+	return explainFact(ctx, deps, args)
 }
 
-// ManifestNames returns the file names a package manifest may have.
-func ManifestNames() []string { return slices.Clone(load.ManifestNames) }
+// ListManifestNames returns the file names a package manifest may have.
+func ListManifestNames() []string {
+	return slices.Clone(load.ManifestNames)
+}
 
-// PackageName returns the name a manifest gives its package, or an empty string
-// if it gives none.
-func PackageName(file string, data []byte) string { return load.PackageName(file, data) }
+// ReadPackageName returns the name a manifest gives its package, or an empty
+// string if it gives none.
+func ReadPackageName(file string, data []byte) string {
+	return load.ReadPackageName(file, data)
+}
 
-// SortedDiagnostics returns diagnostics in the order they are shown.
-func SortedDiagnostics(ds []definitions.Diagnostic) []definitions.Diagnostic { return diag.Sorted(ds) }
+// SortDiagnostics returns diagnostics in the order they are shown.
+func SortDiagnostics(ds []definitions.Diagnostic) []definitions.Diagnostic {
+	return diag.Sort(ds)
+}
 
 // FormatValue returns a value as text.
-func FormatValue(v definitions.Value) string { return value.Format(v) }
+func FormatValue(v definitions.Value) string {
+	return value.Format(v)
+}
 
-// PlainValue returns a value as plain Go data, for JSON output.
-func PlainValue(v definitions.Value) any { return value.Plain(v) }
+// ConvertValueToPlain returns a value as plain Go data, for JSON output.
+func ConvertValueToPlain(v definitions.Value) any {
+	return value.ConvertToPlain(v)
+}
 
-// Sentence returns a fact as an English sentence.
-func Sentence(w definitions.World, f definitions.Fact) string { return engine.Sentence(w, f) }
+// DescribeFact returns a fact as an English sentence.
+func DescribeFact(w definitions.World, f definitions.Fact) string {
+	return engine.DescribeFact(w, f)
+}
 
-// FactKey returns a key that identifies a fact uniquely.
-func FactKey(f definitions.Fact) string { return engine.Key(f) }
+// IdentifyFact returns a key that identifies a fact uniquely.
+func IdentifyFact(f definitions.Fact) string {
+	return engine.IdentifyFact(f)
+}
 
-// Stated reports whether a fact holds because the facts state it.
-func Stated(r definitions.Reason) bool { return engine.Stated(r) }
+// IsStated reports whether a fact holds because the facts state it.
+func IsStated(r definitions.Reason) bool {
+	return engine.IsStated(r)
+}
 
-// Passed reports whether a test passed.
-func Passed(o definitions.Outcome) bool { return suite.Passed(o) }
+// HasPassed reports whether a test passed.
+func HasPassed(o definitions.Outcome) bool {
+	return suite.HasPassed(o)
+}

@@ -43,12 +43,12 @@ func ExplainName(ctx context.Context, deps Dependencies, args ExplainNameArgs) (
 	return usecases.ExplainName(ctx, deps, args)
 }
 
-// InitDefaultsOf returns the answers a new package is offered by default: a
-// name built from its place and the place that contains it, the first version,
-// the author the caller gives, and a namespace built from the name. It returns
-// an error if the package already has a manifest.
-func InitDefaultsOf(ctx context.Context, deps Dependencies, args InitDefaultsArgs) (InitDefaults, error) {
-	return usecases.InitDefaultsOf(ctx, deps, args)
+// SuggestInitDefaults returns the answers a new package is offered by default:
+// a name built from its place and the place that contains it, the first
+// version, the author the caller gives, and a namespace built from the name. It
+// returns an error if the package already has a manifest.
+func SuggestInitDefaults(ctx context.Context, deps Dependencies, args SuggestInitDefaultsArgs) (InitDefaults, error) {
+	return usecases.SuggestInitDefaults(ctx, deps, args)
 }
 
 // InitPackage writes package.yaml, creates the defs/, examples/ and tests/
@@ -57,10 +57,10 @@ func InitPackage(ctx context.Context, deps Dependencies, args InitPackageArgs) (
 	return usecases.InitPackage(ctx, deps, args)
 }
 
-// KindTreeOf returns how the package's kinds extend one another, and which
+// BuildKindTree returns how the package's kinds extend one another, and which
 // kinds each union lists.
-func KindTreeOf(ctx context.Context, deps Dependencies, args KindTreeArgs) (KindTree, []Diagnostic, error) {
-	return usecases.KindTreeOf(ctx, deps, args)
+func BuildKindTree(ctx context.Context, deps Dependencies, args BuildKindTreeArgs) (KindTree, []Diagnostic, error) {
+	return usecases.BuildKindTree(ctx, deps, args)
 }
 
 // ListKinds returns every kind in the package, in the order its files define
@@ -75,11 +75,11 @@ func ListRules(ctx context.Context, deps Dependencies, args ListRulesArgs) ([]Ru
 	return usecases.ListRules(ctx, deps, args)
 }
 
-// PackageInfoOf describes the package as a whole: its name, version and
+// DescribePackage describes the package as a whole: its name, version and
 // authors, what it defines and exports, and what it uses from each of its
 // dependencies.
-func PackageInfoOf(ctx context.Context, deps Dependencies, args PackageInfoArgs) (PackageInfo, []Diagnostic, error) {
-	return usecases.PackageInfoOf(ctx, deps, args)
+func DescribePackage(ctx context.Context, deps Dependencies, args DescribePackageArgs) (PackageInfo, []Diagnostic, error) {
+	return usecases.DescribePackage(ctx, deps, args)
 }
 
 // RelateKinds reports how one kind relates to another: whether it is that kind,
@@ -106,16 +106,16 @@ func TestPackage(ctx context.Context, deps Dependencies, args TestPackageArgs) (
 	return usecases.TestPackage(ctx, deps, args)
 }
 
-// TestCoverage runs the package's tests and reports, for each rule, which tests
-// cover it.
-func TestCoverage(ctx context.Context, deps Dependencies, args TestCoverageArgs) ([]RuleCoverage, []Diagnostic, error) {
-	return usecases.TestCoverage(ctx, deps, args)
+// MeasureTestCoverage runs the package's tests and reports, for each rule,
+// which tests cover it.
+func MeasureTestCoverage(ctx context.Context, deps Dependencies, args MeasureTestCoverageArgs) ([]RuleCoverage, []Diagnostic, error) {
+	return usecases.MeasureTestCoverage(ctx, deps, args)
 }
 
-// WhyFact reports whether a fact holds and why: where it is written, or which
-// rule derived it and from which facts.
-func WhyFact(ctx context.Context, deps Dependencies, args WhyFactArgs) (FactAnswer, []Diagnostic, error) {
-	return usecases.WhyFact(ctx, deps, args)
+// ExplainFact reports whether a fact holds and why: where it is written, or
+// which rule derived it and from which facts.
+func ExplainFact(ctx context.Context, deps Dependencies, args ExplainFactArgs) (FactAnswer, []Diagnostic, error) {
+	return usecases.ExplainFact(ctx, deps, args)
 }
 
 // The dependencies: every way the model reaches outside itself. The caller
@@ -129,22 +129,22 @@ type (
 
 // What the use cases take.
 type (
-	CheckPackageArgs = definitions.CheckPackageArgs
-	KindTreeArgs     = definitions.KindTreeArgs
-	ListKindsArgs    = definitions.ListKindsArgs
-	ListRulesArgs    = definitions.ListRulesArgs
-	PackageInfoArgs  = definitions.PackageInfoArgs
-	TestPackageArgs  = definitions.TestPackageArgs
-	TestCoverageArgs = definitions.TestCoverageArgs
-	CheckValueArgs   = definitions.CheckValueArgs
-	CompareFactsArgs = definitions.CompareFactsArgs
-	ExplainNameArgs  = definitions.ExplainNameArgs
-	InitDefaultsArgs = definitions.InitDefaultsArgs
-	InitPackageArgs  = definitions.InitPackageArgs
-	RelateKindsArgs  = definitions.RelateKindsArgs
-	RunFactsArgs     = definitions.RunFactsArgs
-	ShowThingArgs    = definitions.ShowThingArgs
-	WhyFactArgs      = definitions.WhyFactArgs
+	CheckPackageArgs        = definitions.CheckPackageArgs
+	BuildKindTreeArgs       = definitions.BuildKindTreeArgs
+	ListKindsArgs           = definitions.ListKindsArgs
+	ListRulesArgs           = definitions.ListRulesArgs
+	DescribePackageArgs     = definitions.DescribePackageArgs
+	TestPackageArgs         = definitions.TestPackageArgs
+	MeasureTestCoverageArgs = definitions.MeasureTestCoverageArgs
+	CheckValueArgs          = definitions.CheckValueArgs
+	CompareFactsArgs        = definitions.CompareFactsArgs
+	ExplainNameArgs         = definitions.ExplainNameArgs
+	SuggestInitDefaultsArgs = definitions.SuggestInitDefaultsArgs
+	InitPackageArgs         = definitions.InitPackageArgs
+	RelateKindsArgs         = definitions.RelateKindsArgs
+	RunFactsArgs            = definitions.RunFactsArgs
+	ShowThingArgs           = definitions.ShowThingArgs
+	ExplainFactArgs         = definitions.ExplainFactArgs
 )
 
 // What the use cases return, and the errors they return.
@@ -228,30 +228,48 @@ const (
 // have the package asked for.
 var ErrPackageNotFound = definitions.ErrPackageNotFound
 
-// ManifestNames returns the file names a package manifest may have.
-func ManifestNames() []string { return usecases.ManifestNames() }
+// ListManifestNames returns the file names a package manifest may have.
+func ListManifestNames() []string {
+	return usecases.ListManifestNames()
+}
 
-// PackageName returns the name a manifest gives its package, or an empty string
-// if it gives none.
-func PackageName(file string, data []byte) string { return usecases.PackageName(file, data) }
+// ReadPackageName returns the name a manifest gives its package, or an empty
+// string if it gives none.
+func ReadPackageName(file string, data []byte) string {
+	return usecases.ReadPackageName(file, data)
+}
 
-// SortedDiagnostics returns diagnostics in the order they are shown.
-func SortedDiagnostics(ds []Diagnostic) []Diagnostic { return usecases.SortedDiagnostics(ds) }
+// SortDiagnostics returns diagnostics in the order they are shown.
+func SortDiagnostics(ds []Diagnostic) []Diagnostic {
+	return usecases.SortDiagnostics(ds)
+}
 
 // FormatValue returns a value as text.
-func FormatValue(v definitions.Value) string { return usecases.FormatValue(v) }
+func FormatValue(v definitions.Value) string {
+	return usecases.FormatValue(v)
+}
 
-// PlainValue returns a value as plain Go data, for JSON output.
-func PlainValue(v definitions.Value) any { return usecases.PlainValue(v) }
+// ConvertValueToPlain returns a value as plain Go data, for JSON output.
+func ConvertValueToPlain(v definitions.Value) any {
+	return usecases.ConvertValueToPlain(v)
+}
 
-// Sentence returns a fact as an English sentence.
-func Sentence(w World, f Fact) string { return usecases.Sentence(w, f) }
+// DescribeFact returns a fact as an English sentence.
+func DescribeFact(w World, f Fact) string {
+	return usecases.DescribeFact(w, f)
+}
 
-// FactKey returns a key that identifies a fact uniquely.
-func FactKey(f Fact) string { return usecases.FactKey(f) }
+// IdentifyFact returns a key that identifies a fact uniquely.
+func IdentifyFact(f Fact) string {
+	return usecases.IdentifyFact(f)
+}
 
-// Stated reports whether a fact holds because the facts state it.
-func Stated(r Reason) bool { return usecases.Stated(r) }
+// IsStated reports whether a fact holds because the facts state it.
+func IsStated(r Reason) bool {
+	return usecases.IsStated(r)
+}
 
-// Passed reports whether a test passed.
-func Passed(o Outcome) bool { return usecases.Passed(o) }
+// HasPassed reports whether a test passed.
+func HasPassed(o Outcome) bool {
+	return usecases.HasPassed(o)
+}

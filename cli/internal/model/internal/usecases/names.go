@@ -12,9 +12,9 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/load"
 )
 
-// defined returns the names the root package defines, in the order its
+// listDefined returns the names the root package defines, in the order its
 // files define them, each with what it is.
-func defined(l load.Loaded) []lang.Ref {
+func listDefined(l load.Loaded) []lang.Ref {
 	w := l.World
 	root := w.Packages[w.Root]
 	var out []lang.Ref
@@ -25,7 +25,7 @@ func defined(l load.Loaded) []lang.Ref {
 				continue
 			}
 			q := definitions.QName{Pkg: w.Root, Name: e.Name}
-			if !inWorld(w, d.Sort, q) {
+			if !isInWorld(w, d.Sort, q) {
 				continue
 			}
 			out = append(out, lang.Ref{Sort: d.Sort, Q: q})
@@ -34,9 +34,9 @@ func defined(l load.Loaded) []lang.Ref {
 	return out
 }
 
-// inWorld reports whether a definition is in the world. A pending change can
+// isInWorld reports whether a definition is in the world. A pending change can
 // remove a definition that a file still names.
-func inWorld(w definitions.World, s definitions.Sort, q definitions.QName) bool {
+func isInWorld(w definitions.World, s definitions.Sort, q definitions.QName) bool {
 	var ok bool
 	switch s {
 	case definitions.SortKind:
@@ -55,11 +55,11 @@ func inWorld(w definitions.World, s definitions.Sort, q definitions.QName) bool 
 	return ok
 }
 
-// definedOf returns the names of one sort that the root package defines, in
-// the order its files define them.
-func definedOf(l load.Loaded, s definitions.Sort) []definitions.QName {
+// listDefinedOfSort returns the names of one sort that the root package
+// defines, in the order its files define them.
+func listDefinedOfSort(l load.Loaded, s definitions.Sort) []definitions.QName {
 	var out []definitions.QName
-	for _, r := range defined(l) {
+	for _, r := range listDefined(l) {
 		if r.Sort == s {
 			out = append(out, r.Q)
 		}
@@ -67,9 +67,9 @@ func definedOf(l load.Loaded, s definitions.Sort) []definitions.QName {
 	return out
 }
 
-// packageRef looks up a name among the root package's definitions, for a
+// findPackageRef looks up a name among the root package's definitions, for a
 // derived link or kind that a file of facts need not import.
-func packageRef(w definitions.World, name string) (lang.Ref, bool) {
+func findPackageRef(w definitions.World, name string) (lang.Ref, bool) {
 	d, ok := w.Packages[w.Root].Defs[name]
 	switch {
 	case !ok:
@@ -88,22 +88,22 @@ func find(w definitions.World, name string, sorts ...definitions.Sort) (lang.Ref
 	if name == lang.IdentityKind.Name && slices.Contains(sorts, definitions.SortKind) {
 		return lang.Ref{Sort: definitions.SortKind, Q: lang.IdentityKind}, nil
 	}
-	if ref, ok := packageRef(w, name); ok && slices.Contains(sorts, ref.Sort) {
+	if ref, ok := findPackageRef(w, name); ok && slices.Contains(sorts, ref.Sort) {
 		return ref, nil
 	}
-	for _, pkg := range sortedNames(w.Packages) {
+	for _, pkg := range sortNames(w.Packages) {
 		if d, ok := w.Packages[pkg].Defs[name]; ok && d.InverseOf == "" && slices.Contains(sorts, d.Sort) {
 			return lang.Ref{Sort: d.Sort, Q: definitions.QName{Pkg: pkg, Name: name}}, nil
 		}
 	}
 	words := make([]string, 0, len(sorts))
 	for _, s := range sorts {
-		words = append(words, article(string(s)))
+		words = append(words, addArticle(string(s)))
 	}
 	return lang.Ref{}, fmt.Errorf("%s is not %s of the package or its dependencies", name, joinOr(words))
 }
 
-func sortedNames[V any](m map[string]V) []string {
+func sortNames[V any](m map[string]V) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {
 		out = append(out, k)
@@ -119,7 +119,7 @@ func joinOr(words []string) string {
 	return strings.Join(words[:len(words)-1], ", ") + " or " + words[len(words)-1]
 }
 
-func article(word string) string {
+func addArticle(word string) string {
 	if word != "" && strings.ContainsRune("AEIOUaeiou", rune(word[0])) {
 		return "an " + word
 	}

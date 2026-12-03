@@ -18,13 +18,13 @@ func listRules(ctx context.Context, deps definitions.Dependencies, args definiti
 	}
 	w := pr.loaded.World
 	var out []definitions.RuleRow
-	for _, q := range definedOf(pr.loaded, definitions.SortRule) {
+	for _, q := range listDefinedOfSort(pr.loaded, definitions.SortRule) {
 		if w.Statements[q].Type != definitions.RuleConstraint {
 			continue
 		}
 		out = append(out, definitions.RuleRow{Type: definitions.RuleRowConstraint, Name: q.Name, Says: strings.TrimSpace(w.Statements[q].Says)})
 	}
-	kinds := definedOf(pr.loaded, definitions.SortKind)
+	kinds := listDefinedOfSort(pr.loaded, definitions.SortKind)
 	for _, q := range kinds {
 		for _, c := range w.Kinds[q].Links {
 			out = append(out, definitions.RuleRow{Type: definitions.RuleRowCount, Name: q.Name + "." + c.Name, Kind: q.Name, Link: c.Name, Count: lang.CountText(c)})

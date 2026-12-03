@@ -10,8 +10,8 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model"
 )
 
-// passText tells what a test that passed showed.
-func passText(o model.Outcome) string {
+// describePass tells what a test that passed showed.
+func describePass(o model.Outcome) string {
 	var words []string
 	if len(o.Derived)+len(o.NotDerived) > 0 || o.Terms {
 		words = append(words, "derived")
@@ -31,16 +31,16 @@ func passText(o model.Outcome) string {
 	}
 }
 
-func (r reporter) tests(outcomes []model.Outcome) error {
+func (r reporter) printTests(outcomes []model.Outcome) error {
 	if r.json {
-		return writeJSON(r.out, map[string]any{"tests": orEmpty(outcomes)})
+		return writeJSON(r.out, map[string]any{"tests": defaultToEmpty(outcomes)})
 	}
 	var rows [][]string
 	var more [][]string
 	failed := 0
 	for _, o := range outcomes {
-		if model.Passed(o) {
-			rows = append(rows, []string{"✓ " + o.Name, passText(o)})
+		if model.HasPassed(o) {
+			rows = append(rows, []string{"✓ " + o.Name, describePass(o)})
 			more = append(more, nil)
 			continue
 		}
@@ -48,7 +48,7 @@ func (r reporter) tests(outcomes []model.Outcome) error {
 		rows = append(rows, []string{"✗ " + o.Name, o.Failures[0]})
 		more = append(more, o.Failures[1:])
 	}
-	lines := table(rows, 3)
+	lines := alignRows(rows, 3)
 	width := 0
 	for _, row := range rows {
 		width = max(width, utf8.RuneCountInString(row[0]))
@@ -64,23 +64,23 @@ func (r reporter) tests(outcomes []model.Outcome) error {
 	return writeLines(r.out, all)
 }
 
-func (r reporter) coverage(cs []model.RuleCoverage) error {
+func (r reporter) printCoverage(cs []model.RuleCoverage) error {
 	if r.json {
-		return writeJSON(r.out, map[string]any{"rules": orEmpty(cs)})
+		return writeJSON(r.out, map[string]any{"rules": defaultToEmpty(cs)})
 	}
 	rows := make([][]string, 0, len(cs))
 	for _, c := range cs {
 		var text string
 		switch {
 		case c.Type == string(model.RuleConstraint) && len(c.BrokenBy)+len(c.PassedBy) > 0:
-			text = "broken by " + plural(len(c.BrokenBy), "test", "none") + ", passed by " + plural(len(c.PassedBy), "test", "none")
+			text = "broken by " + pluralize(len(c.BrokenBy), "test", "none") + ", passed by " + pluralize(len(c.PassedBy), "test", "none")
 		case c.Type == string(model.RuleDerivative) && len(c.DerivedBy)+len(c.NotDerivedBy) > 0:
-			text = "derived by " + plural(len(c.DerivedBy), "test", "none") + ", not derived by " + plural(len(c.NotDerivedBy), "test", "none")
+			text = "derived by " + pluralize(len(c.DerivedBy), "test", "none") + ", not derived by " + pluralize(len(c.NotDerivedBy), "test", "none")
 			if len(c.MatchedBy) > 0 {
-				text += ", matched by " + plural(len(c.MatchedBy), "test", "none")
+				text += ", matched by " + pluralize(len(c.MatchedBy), "test", "none")
 			}
 		case c.Type == string(model.RuleDerivative) && len(c.MatchedBy) > 0:
-			text = "matched by " + plural(len(c.MatchedBy), "test", "none")
+			text = "matched by " + pluralize(len(c.MatchedBy), "test", "none")
 		default:
 			text = "no tests"
 		}
@@ -89,5 +89,5 @@ func (r reporter) coverage(cs []model.RuleCoverage) error {
 	if len(rows) == 0 {
 		return writeLines(r.out, []string{"no rules"})
 	}
-	return writeLines(r.out, table(rows, 3))
+	return writeLines(r.out, alignRows(rows, 3))
 }

@@ -12,21 +12,21 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 )
 
-// Stated reports whether a reason comes from the file itself: the fact is
+// IsStated reports whether a reason comes from the file itself: the fact is
 // written in it, or it is the default of a field the file leaves out.
-func Stated(r definitions.Reason) bool {
-	return stated(r)
+func IsStated(r definitions.Reason) bool {
+	return isStated(r)
 }
 
-// NewGraph returns an empty graph.
-func NewGraph() definitions.Graph {
-	return newGraph()
+// MakeGraph returns an empty graph.
+func MakeGraph() definitions.Graph {
+	return makeGraph()
 }
 
-// Key returns a string that identifies a fact, so facts can be looked up and
-// compared across runs.
-func Key(f definitions.Fact) string {
-	return key(f)
+// IdentifyFact returns a string that identifies a fact, so facts can be looked
+// up and compared across runs.
+func IdentifyFact(f definitions.Fact) string {
+	return identifyFact(f)
 }
 
 // AddNode records a thing. Recording the same thing again does nothing.
@@ -58,19 +58,19 @@ func Has(g definitions.Graph, f definitions.Fact) bool {
 	return has(g, f)
 }
 
-// LinkFact returns a link fact.
-func LinkFact(from string, link definitions.QName, to string) definitions.Fact {
-	return linkFact(from, link, to)
+// MakeLinkFact returns a link fact.
+func MakeLinkFact(from string, link definitions.QName, to string) definitions.Fact {
+	return makeLinkFact(from, link, to)
 }
 
-// KindFact returns a kind fact.
-func KindFact(node string, kind definitions.QName) definitions.Fact {
-	return kindFact(node, kind)
+// MakeKindFact returns a kind fact.
+func MakeKindFact(node string, kind definitions.QName) definitions.Fact {
+	return makeKindFact(node, kind)
 }
 
-// FieldFact returns a field fact.
-func FieldFact(node string, field string, v definitions.Value) definitions.Fact {
-	return fieldFact(node, field, v)
+// MakeFieldFact returns a field fact.
+func MakeFieldFact(node string, field string, v definitions.Value) definitions.Fact {
+	return makeFieldFact(node, field, v)
 }
 
 // IDSuffix ends the name of the rule that a kind's id form creates: the
@@ -94,9 +94,9 @@ func Find(w definitions.World, g definitions.Graph, b definitions.Block, start m
 	return find(w, g, b, start, withAnonymous)
 }
 
-// BlockVars returns the variables of a block's own kind items.
-func BlockVars(b definitions.Block) []string {
-	return blockVars(b)
+// ListBlockVars returns the variables of a block's own kind items.
+func ListBlockVars(b definitions.Block) []string {
+	return listBlockVars(b)
 }
 
 // MessageVar matches the variables a message quotes: {$var} or
@@ -116,10 +116,10 @@ func AddDefaults(w definitions.World, g *definitions.Graph, id string, kind defi
 	return addDefaults(w, g, id, kind, r)
 }
 
-// Rows returns the rows of a test's pattern: each row its match block and
+// FindRows returns the rows of a test's pattern: each row its match block and
 // filter give, except the rows its unless conditions hold for.
-func Rows(w definitions.World, g definitions.Graph, st definitions.Statement) []map[string]string {
-	return rows(w, g, st)
+func FindRows(w definitions.World, g definitions.Graph, st definitions.Statement) []map[string]string {
+	return findRows(w, g, st)
 }
 
 // Render fills in a message's {$var} and {$var: field} from the row: the
@@ -128,15 +128,15 @@ func Render(g definitions.Graph, msg string, env map[string]string) string {
 	return render(g, msg, env)
 }
 
-// Sentence returns a fact in plain words, using the link's reads sentence
+// DescribeFact returns a fact in plain words, using the link's reads sentence
 // for a link fact.
-func Sentence(w definitions.World, f definitions.Fact) string {
-	return sentence(w, f)
+func DescribeFact(w definitions.World, f definitions.Fact) string {
+	return describeFact(w, f)
 }
 
-// BindingsText returns bindings as text, in $var = id pairs.
-func BindingsText(bs []definitions.Binding) string {
-	return bindingsText(bs)
+// FormatBindings returns bindings as text, in $var = id pairs.
+func FormatBindings(bs []definitions.Binding) string {
+	return formatBindings(bs)
 }
 
 // Stratify orders the derivatives so that a derivative that applies none,

@@ -10,11 +10,11 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/value"
 )
 
-func stated(r definitions.Reason) bool {
+func isStated(r definitions.Reason) bool {
 	return r.Type == definitions.ReasonStated || r.Type == definitions.ReasonDefault
 }
 
-func newGraph() definitions.Graph {
+func makeGraph() definitions.Graph {
 	return definitions.Graph{
 		Pos:     map[string]definitions.Pos{},
 		Kinds:   map[string][]definitions.QName{},
@@ -27,7 +27,7 @@ func newGraph() definitions.Graph {
 	}
 }
 
-func key(f definitions.Fact) string {
+func identifyFact(f definitions.Fact) string {
 	switch f.Type {
 	case definitions.FactLink:
 		return strings.Join([]string{"link", f.Edge.From, f.Edge.Link.Pkg, f.Edge.Link.Name, f.Edge.To}, "\x00")
@@ -52,7 +52,7 @@ func hasNode(g definitions.Graph, id string) bool {
 }
 
 func add(g *definitions.Graph, f definitions.Fact, r definitions.Reason) bool {
-	k := Key(f)
+	k := IdentifyFact(f)
 	if _, ok := g.Reasons[k]; ok {
 		return false
 	}
@@ -83,14 +83,14 @@ func add(g *definitions.Graph, f definitions.Fact, r definitions.Reason) bool {
 }
 
 func setDefault(g *definitions.Graph, f definitions.Fact, r definitions.Reason) bool {
-	k := Key(f)
+	k := IdentifyFact(f)
 	if cur, ok := g.Reasons[k]; !ok || cur.Type != definitions.ReasonDefault {
 		return false
 	}
 	g.Fields[f.Node][f.Field] = f.Value
 	g.Reasons[k] = r
 	for i, o := range g.Order {
-		if Key(o) == k {
+		if IdentifyFact(o) == k {
 			g.Order[i] = f
 		}
 	}
@@ -100,25 +100,25 @@ func setDefault(g *definitions.Graph, f definitions.Fact, r definitions.Reason) 
 func has(g definitions.Graph, f definitions.Fact) bool {
 	if f.Type == definitions.FactField {
 		v, ok := g.Fields[f.Node][f.Field]
-		return ok && value.Equal(v, f.Value)
+		return ok && value.IsEqual(v, f.Value)
 	}
-	_, ok := g.Reasons[Key(f)]
+	_, ok := g.Reasons[IdentifyFact(f)]
 	return ok
 }
 
-func linkFact(from string, link definitions.QName, to string) definitions.Fact {
+func makeLinkFact(from string, link definitions.QName, to string) definitions.Fact {
 	return definitions.Fact{Type: definitions.FactLink, Edge: definitions.Edge{From: from, Link: link, To: to}}
 }
 
-func kindFact(node string, kind definitions.QName) definitions.Fact {
+func makeKindFact(node string, kind definitions.QName) definitions.Fact {
 	return definitions.Fact{Type: definitions.FactKind, Node: node, Kind: kind}
 }
 
-func fieldFact(node, field string, v definitions.Value) definitions.Fact {
+func makeFieldFact(node, field string, v definitions.Value) definitions.Fact {
 	return definitions.Fact{Type: definitions.FactField, Node: node, Field: field, Value: v}
 }
 
-func sortedBindings(env map[string]string, vars []string) []definitions.Binding {
+func sortBindings(env map[string]string, vars []string) []definitions.Binding {
 	var out []definitions.Binding
 	for _, v := range vars {
 		if id, ok := env[v]; ok {

@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-func defaultAuthor(ctx context.Context) string {
+func findDefaultAuthor(ctx context.Context) string {
 	ask := func(key string) string {
 		ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()

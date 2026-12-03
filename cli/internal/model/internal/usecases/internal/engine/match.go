@@ -23,9 +23,11 @@ type item struct {
 	repeated bool
 }
 
-// anonymous reports whether a variable is one made for an end that gives
+// isAnonymous reports whether a variable is one made for an end that gives
 // only a kind or an id.
-func anonymous(v string) bool { return strings.HasPrefix(v, "#") }
+func isAnonymous(v string) bool {
+	return strings.HasPrefix(v, "#")
+}
 
 func find(w definitions.World, g definitions.Graph, b definitions.Block, start map[string]string, withAnonymous bool) []Match {
 	kinds := map[string]definitions.QName{}
@@ -39,19 +41,19 @@ func find(w definitions.World, g definitions.Graph, b definitions.Block, start m
 	}
 	for i, li := range b.Links {
 		it := item{link: li.Link, inverted: li.Inverted, repeated: li.Repeated}
-		it.from = endVar(li.From, fmt.Sprintf("#%d.from", i), kinds, env)
-		it.to = endVar(li.To, fmt.Sprintf("#%d.to", i), kinds, env)
+		it.from = resolveEndVar(li.From, fmt.Sprintf("#%d.from", i), kinds, env)
+		it.to = resolveEndVar(li.To, fmt.Sprintf("#%d.to", i), kinds, env)
 		items = append(items, it)
 	}
 	var out []Match
 	seen := map[string]bool{}
 	for _, m := range matchItems(w, g, items, kinds, Match{Env: env}) {
 		for _, m := range bindRest(w, g, m, b.Kinds) {
-			fm, ok := allHold(w, g, b.Filter, m)
+			fm, ok := evaluateConditions(w, g, b.Filter, m)
 			if !ok {
 				continue
 			}
-			k := rowKey(fm.Env, withAnonymous)
+			k := makeRowKey(fm.Env, withAnonymous)
 			if seen[k] {
 				continue
 			}
@@ -62,9 +64,9 @@ func find(w definitions.World, g definitions.Graph, b definitions.Block, start m
 	return out
 }
 
-// endVar returns an end's variable. An end that gives a fact's id gets a
+// resolveEndVar returns an end's variable. An end that gives a fact's id gets a
 // variable of its own that already stands for that fact.
-func endVar(e definitions.End, anon string, kinds map[string]definitions.QName, env map[string]string) string {
+func resolveEndVar(e definitions.End, anon string, kinds map[string]definitions.QName, env map[string]string) string {
 	switch {
 	case e.Var != "":
 		return e.Var
@@ -76,10 +78,10 @@ func endVar(e definitions.End, anon string, kinds map[string]definitions.QName, 
 	return anon
 }
 
-func rowKey(env map[string]string, withAnonymous bool) string {
+func makeRowKey(env map[string]string, withAnonymous bool) string {
 	var b strings.Builder
 	for _, k := range slices.Sorted(maps.Keys(env)) {
-		if anonymous(k) && !withAnonymous {
+		if isAnonymous(k) && !withAnonymous {
 			continue
 		}
 		b.WriteString(k + "=" + env[k] + "\x00")
@@ -87,21 +89,21 @@ func rowKey(env map[string]string, withAnonymous bool) string {
 	return b.String()
 }
 
-// thingIsA reports whether a thing has a kind, stated or derived, that is
+// isThingA reports whether a thing has a kind, stated or derived, that is
 // the wanted kind.
-func thingIsA(w definitions.World, g definitions.Graph, id string, want definitions.QName) bool {
+func isThingA(w definitions.World, g definitions.Graph, id string, want definitions.QName) bool {
 	return slices.ContainsFunc(g.Kinds[id], func(k definitions.QName) bool { return world.IsA(w, k, want) })
 }
 
-// kindPremise returns the kind fact through which a thing has the wanted
+// findKindPremise returns the kind fact through which a thing has the wanted
 // kind.
-func kindPremise(w definitions.World, g definitions.Graph, id string, want definitions.QName) definitions.Fact {
+func findKindPremise(w definitions.World, g definitions.Graph, id string, want definitions.QName) definitions.Fact {
 	for _, k := range g.Kinds[id] {
 		if world.IsA(w, k, want) {
-			return KindFact(id, k)
+			return MakeKindFact(id, k)
 		}
 	}
-	return KindFact(id, want)
+	return MakeKindFact(id, want)
 }
 
 func bindRest(w definitions.World, g definitions.Graph, m Match, kis []definitions.KindItem) []Match {
@@ -111,7 +113,7 @@ func bindRest(w definitions.World, g definitions.Graph, m Match, kis []definitio
 		}
 		var out []Match
 		for _, id := range g.Nodes {
-			if !thingIsA(w, g, id, ki.Kind) {
+			if !isThingA(w, g, id, ki.Kind) {
 				continue
 			}
 			env, _ := bind(m.Env, ki.Var, id)
@@ -122,10 +124,10 @@ func bindRest(w definitions.World, g definitions.Graph, m Match, kis []definitio
 	return []Match{m}
 }
 
-func allHold(w definitions.World, g definitions.Graph, conds []definitions.Condition, m Match) (Match, bool) {
+func evaluateConditions(w definitions.World, g definitions.Graph, conds []definitions.Condition, m Match) (Match, bool) {
 	premises := slices.Clone(m.Premises)
 	for _, c := range conds {
-		ok, ps := holds(w, g, c, m.Env)
+		ok, ps := evaluateCondition(w, g, c, m.Env)
 		if !ok {
 			return Match{}, false
 		}
@@ -138,16 +140,16 @@ func matchItems(w definitions.World, g definitions.Graph, items []item, kinds ma
 	if len(items) == 0 {
 		return []Match{m}
 	}
-	i := mostBound(items, m.Env)
+	i := findMostBound(items, m.Env)
 	rest := slices.Delete(slices.Clone(items), i, i+1)
 	var out []Match
-	for _, step := range stepMatches(w, g, items[i], kinds, m) {
+	for _, step := range extendByStep(w, g, items[i], kinds, m) {
 		out = append(out, matchItems(w, g, rest, kinds, step)...)
 	}
 	return out
 }
 
-func mostBound(items []item, env map[string]string) int {
+func findMostBound(items []item, env map[string]string) int {
 	best, bestScore := 0, -1
 	for i, it := range items {
 		score := 0
@@ -164,8 +166,8 @@ func mostBound(items []item, env map[string]string) int {
 	return best
 }
 
-// stepMatches extends a row by one link item.
-func stepMatches(w definitions.World, g definitions.Graph, it item, kinds map[string]definitions.QName, m Match) []Match {
+// extendByStep extends a row by one link item.
+func extendByStep(w definitions.World, g definitions.Graph, it item, kinds map[string]definitions.QName, m Match) []Match {
 	fromVar, toVar := it.from, it.to
 	if it.inverted {
 		fromVar, toVar = toVar, fromVar
@@ -175,7 +177,7 @@ func stepMatches(w definitions.World, g definitions.Graph, it item, kinds map[st
 	var paths [][]definitions.Edge
 	switch {
 	case it.repeated:
-		paths = repeatedPaths(g, it.link, from, fromBound, to, toBound)
+		paths = findRepeatedPaths(g, it.link, from, fromBound, to, toBound)
 	case fromBound && toBound:
 		if g.Edges[definitions.Edge{From: from, Link: it.link, To: to}] {
 			paths = append(paths, []definitions.Edge{{From: from, Link: it.link, To: to}})
@@ -196,7 +198,7 @@ func stepMatches(w definitions.World, g definitions.Graph, it item, kinds map[st
 	var out []Match
 	for _, path := range paths {
 		first, last := path[0].From, path[len(path)-1].To
-		if !fits(w, g, kinds, fromVar, first) || !fits(w, g, kinds, toVar, last) {
+		if !canFit(w, g, kinds, fromVar, first) || !canFit(w, g, kinds, toVar, last) {
 			continue
 		}
 		env, ok := bind(m.Env, fromVar, first)
@@ -209,19 +211,19 @@ func stepMatches(w definitions.World, g definitions.Graph, it item, kinds map[st
 		}
 		premises := slices.Clone(m.Premises)
 		for _, e := range path {
-			premises = append(premises, LinkFact(e.From, e.Link, e.To))
+			premises = append(premises, MakeLinkFact(e.From, e.Link, e.To))
 		}
 		out = append(out, Match{Env: env, Premises: premises})
 	}
 	return out
 }
 
-// fits reports whether a thing can stand for a variable: the thing must have
+// canFit reports whether a thing can stand for a variable: the thing must have
 // the kind of the variable's kind item, or the kind its end gives. A
 // variable with no kind fits any thing.
-func fits(w definitions.World, g definitions.Graph, kinds map[string]definitions.QName, v, id string) bool {
+func canFit(w definitions.World, g definitions.Graph, kinds map[string]definitions.QName, v, id string) bool {
 	k, ok := kinds[v]
-	return !ok || thingIsA(w, g, id, k)
+	return !ok || isThingA(w, g, id, k)
 }
 
 func bind(env map[string]string, v, id string) (map[string]string, bool) {
@@ -236,8 +238,8 @@ func bind(env map[string]string, v, id string) (map[string]string, bool) {
 	return out, true
 }
 
-// repeatedPaths finds paths of one or more steps along a link.
-func repeatedPaths(g definitions.Graph, link definitions.QName, from string, fromBound bool, to string, toBound bool) [][]definitions.Edge {
+// findRepeatedPaths finds paths of one or more steps along a link.
+func findRepeatedPaths(g definitions.Graph, link definitions.QName, from string, fromBound bool, to string, toBound bool) [][]definitions.Edge {
 	var starts []string
 	switch {
 	case fromBound:
@@ -299,30 +301,30 @@ func reversePaths(paths [][]definitions.Edge) [][]definitions.Edge {
 	return out
 }
 
-// holds evaluates one condition and returns the facts it relied on.
-func holds(w definitions.World, g definitions.Graph, c definitions.Condition, env map[string]string) (bool, []definitions.Fact) {
+// evaluateCondition evaluates one condition and returns the facts it relied on.
+func evaluateCondition(w definitions.World, g definitions.Graph, c definitions.Condition, env map[string]string) (bool, []definitions.Fact) {
 	switch c.Type {
 	case definitions.CondCompare:
-		left, lp, ok := nodeValue(g, env, c.Node, c.Field, c.Part)
+		left, lp, ok := readNodeValue(g, env, c.Node, c.Field, c.Part)
 		if !ok {
 			return false, nil
 		}
-		rights, rp, ok := operandValues(g, env, c.Than)
-		if !ok || !compare(c.Op, left, rights) {
+		rights, rp, ok := readOperandValues(g, env, c.Than)
+		if !ok || !isComparisonTrue(c.Op, left, rights) {
 			return false, nil
 		}
 		return true, append(lp, rp...)
 	case definitions.CondIsA:
 		id := env[c.Node]
-		if !thingIsA(w, g, id, c.Kind) {
+		if !isThingA(w, g, id, c.Kind) {
 			return false, nil
 		}
-		return true, []definitions.Fact{kindPremise(w, g, id, c.Kind)}
+		return true, []definitions.Fact{findKindPremise(w, g, id, c.Kind)}
 	case definitions.CondIsSet:
-		_, ps, ok := nodeValue(g, env, c.Node, c.Field, c.Part)
+		_, ps, ok := readNodeValue(g, env, c.Node, c.Field, c.Part)
 		return ok, ps
 	case definitions.CondIsNotSet:
-		_, _, ok := nodeValue(g, env, c.Node, c.Field, c.Part)
+		_, _, ok := readNodeValue(g, env, c.Node, c.Field, c.Part)
 		return !ok, nil
 	case definitions.CondAtLeastOne:
 		ms := Find(w, g, *c.Block, env, true)
@@ -334,11 +336,11 @@ func holds(w definitions.World, g definitions.Graph, c definitions.Condition, en
 		return len(Find(w, g, *c.Block, env, true)) == 0, nil
 	case definitions.CondCount:
 		n := len(Find(w, g, *c.Block, env, true))
-		rights, _, ok := operandValues(g, env, c.Than)
-		return ok && compare(c.Op, value.Integer(n), rights), nil
+		rights, _, ok := readOperandValues(g, env, c.Than)
+		return ok && isComparisonTrue(c.Op, value.MakeInteger(n), rights), nil
 	case definitions.CondAnyOf:
 		for _, a := range c.Any {
-			if ok, ps := holds(w, g, a, env); ok {
+			if ok, ps := evaluateCondition(w, g, a, env); ok {
 				return true, ps
 			}
 		}
@@ -348,22 +350,22 @@ func holds(w definitions.World, g definitions.Graph, c definitions.Condition, en
 	}
 }
 
-// nodeValue returns the value a condition reads: a thing's id, the value of
+// readNodeValue returns the value a condition reads: a thing's id, the value of
 // one of its fields, or a part of that value. It returns false if the
 // variable is not bound or the field or the part has no value.
-func nodeValue(g definitions.Graph, env map[string]string, node, field string, part []string) (definitions.Value, []definitions.Fact, bool) {
+func readNodeValue(g definitions.Graph, env map[string]string, node, field string, part []string) (definitions.Value, []definitions.Fact, bool) {
 	id, ok := env[node]
 	if !ok {
 		return definitions.Value{}, nil, false
 	}
 	if field == "" {
-		return value.Text(id), nil, true
+		return value.MakeText(id), nil, true
 	}
 	v, ok := g.Fields[id][field]
 	if !ok {
 		return definitions.Value{}, nil, false
 	}
-	premise := FieldFact(id, field, v)
+	premise := MakeFieldFact(id, field, v)
 	for _, p := range part {
 		next, ok := v.Props[p]
 		if v.Kind != definitions.ValueObject || !ok {
@@ -374,33 +376,34 @@ func nodeValue(g definitions.Graph, env map[string]string, node, field string, p
 	return v, []definitions.Fact{premise}, true
 }
 
-func operandValues(g definitions.Graph, env map[string]string, o definitions.Operand) ([]definitions.Value, []definitions.Fact, bool) {
+func readOperandValues(g definitions.Graph, env map[string]string, o definitions.Operand) ([]definitions.Value, []definitions.Fact, bool) {
 	switch {
 	case o.Value != nil:
 		return []definitions.Value{*o.Value}, nil, true
 	case o.Node != "":
-		v, ps, ok := nodeValue(g, env, o.Node, o.Field, nil)
+		v, ps, ok := readNodeValue(g, env, o.Node, o.Field, nil)
 		return []definitions.Value{v}, ps, ok
 	default:
 		return o.Values, nil, true
 	}
 }
 
-// compare applies a comparison word. Except for is one of, a comparison
-// holds only if the two values have the same type.
-func compare(op definitions.Op, left definitions.Value, rights []definitions.Value) bool {
+// isComparisonTrue reports whether a comparison word holds between two values.
+// Except for is one of, a comparison holds only if the two values have the same
+// type.
+func isComparisonTrue(op definitions.Op, left definitions.Value, rights []definitions.Value) bool {
 	if op == definitions.OpIsOneOf {
-		return slices.ContainsFunc(rights, func(r definitions.Value) bool { return value.Equal(left, r) })
+		return slices.ContainsFunc(rights, func(r definitions.Value) bool { return value.IsEqual(left, r) })
 	}
-	if len(rights) != 1 || !value.SameType(left, rights[0]) {
+	if len(rights) != 1 || !value.HasSameType(left, rights[0]) {
 		return false
 	}
 	right := rights[0]
 	switch op {
 	case definitions.OpEquals:
-		return value.Equal(left, right)
+		return value.IsEqual(left, right)
 	case definitions.OpDoesNotEqual:
-		return !value.Equal(left, right)
+		return !value.IsEqual(left, right)
 	default:
 		c, ok := value.Compare(left, right)
 		if !ok {
@@ -421,7 +424,7 @@ func compare(op definitions.Op, left definitions.Value, rights []definitions.Val
 	}
 }
 
-func blockVars(b definitions.Block) []string {
+func listBlockVars(b definitions.Block) []string {
 	out := make([]string, 0, len(b.Kinds))
 	for _, ki := range b.Kinds {
 		out = append(out, ki.Var)

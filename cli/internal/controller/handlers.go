@@ -34,9 +34,9 @@ func bind[T any](h func(env, T) (int, error), cmd *T) handler {
 	return func(e env) (int, error) { return h(e, *cmd) }
 }
 
-// routes maps each command, as kong names it without its arguments, to its
+// buildRoutes maps each command, as kong names it without its arguments, to its
 // handler. package is the long form of pkg.
-func routes(c *cli) map[string]handler {
+func buildRoutes(c *cli) map[string]handler {
 	return map[string]handler{
 		"pkg init":     bind(handlePkgInit, &c.Pkg.Init),
 		"package init": bind(handlePkgInit, &c.Package.Init),
@@ -52,7 +52,7 @@ func routes(c *cli) map[string]handler {
 
 func serve(ctx context.Context, req Request, io IO) (int, error) {
 	c := req.cli
-	h, ok := routes(&c)[req.Name]
+	h, ok := buildRoutes(&c)[req.Name]
 	if !ok {
 		return ExitBroken, fmt.Errorf("unknown command %q", req.Name)
 	}
@@ -69,24 +69,24 @@ func serve(ctx context.Context, req Request, io IO) (int, error) {
 	})
 }
 
-// failed is the exit code and the error of a use case that could not run,
-// in the words of the command line.
-func failed(r reporter, err error) (int, error) {
+// describeFailure returns the exit code and the error of a use case that could
+// not run, in the words of the command line.
+func describeFailure(r reporter, err error) (int, error) {
 	var nf model.NotFoundError
 	switch {
 	case errors.Is(err, dal.ErrNoPackage):
 		return ExitBroken, fmt.Errorf("%w; of-lang pkg init makes one", err)
 	case errors.As(err, &nf) && nf.OnlyIn != "":
-		rel := r.relPath(nf.OnlyIn)
+		rel := r.shortenPath(nf.OnlyIn)
 		return ExitBroken, fmt.Errorf("%s is only in %s, which the rules reject; use --facts %s", nf.ID, rel, rel)
 	default:
 		return ExitBroken, err
 	}
 }
 
-// problems prints the diagnostics that kept a use case from running.
-func problems(r reporter, ds []model.Diagnostic) (int, error) {
-	return ExitProblems, r.diagnostics(r.relative(ds))
+// printProblems prints the diagnostics that kept a use case from running.
+func printProblems(r reporter, ds []model.Diagnostic) (int, error) {
+	return ExitProblems, r.printDiagnostics(r.shortenDiagnosticPaths(ds))
 }
 
 // question is one thing that pkg init asks, with the answer that Enter gives.
@@ -97,13 +97,13 @@ type question struct {
 
 func handlePkgInit(e env, c pkgInitCmd) (int, error) {
 	dir := e.wd
-	pkg, deps := localPackage(dir, e.searchDirs)
-	d, err := model.InitDefaultsOf(e.ctx, deps, model.InitDefaultsArgs{
-		Package: pkg, Author: dal.DefaultAuthor(e.ctx),
+	pkg, deps := bindLocalPackage(dir, e.searchDirs)
+	d, err := model.SuggestInitDefaults(e.ctx, deps, model.SuggestInitDefaultsArgs{
+		Package: pkg, Author: dal.FindDefaultAuthor(e.ctx),
 		Place: filepath.Base(dir), AroundPlace: filepath.Base(filepath.Dir(dir)),
 	})
 	if err != nil {
-		return failed(e.r, err)
+		return describeFailure(e.r, err)
 	}
 	qs := []question{
 		{"package name", d.Name},
@@ -133,12 +133,12 @@ func handlePkgInit(e env, c pkgInitCmd) (int, error) {
 		Name:    qs[0].answer, Version: qs[1].answer, Authors: authors, Namespace: qs[3].answer,
 	})
 	if err != nil {
-		return failed(e.r, err)
+		return describeFailure(e.r, err)
 	}
 	if len(ds) > 0 {
-		return problems(e.r, ds)
+		return printProblems(e.r, ds)
 	}
-	return ExitOK, e.r.made(qs[0].answer)
+	return ExitOK, e.r.printMadePackage(qs[0].answer)
 }
 
 // ask asks one question. Enter, or the end of the input, takes the default.
@@ -164,18 +164,18 @@ func ask(out io.Writer, lines *bufio.Scanner, q *question) error {
 }
 
 func handlePkgInfo(e env, _ pkgInfoCmd) (int, error) {
-	pkg, deps, err := packageHere(e)
+	pkg, deps, err := readPackageHere(e)
 	if err != nil {
-		return failed(e.r, err)
+		return describeFailure(e.r, err)
 	}
-	info, ds, err := model.PackageInfoOf(e.ctx, deps, model.PackageInfoArgs{Package: pkg})
+	info, ds, err := model.DescribePackage(e.ctx, deps, model.DescribePackageArgs{Package: pkg})
 	switch {
 	case err != nil:
-		return failed(e.r, err)
+		return describeFailure(e.r, err)
 	case len(ds) > 0:
-		return problems(e.r, ds)
+		return printProblems(e.r, ds)
 	}
-	return ExitOK, e.r.packageInfo(info)
+	return ExitOK, e.r.printPackageInfo(info)
 }
 
 // handleCheck checks each package it is given, or else the package of the
@@ -188,7 +188,7 @@ func handleCheck(e env, c checkCmd) (int, error) {
 	if len(dirs) == 0 {
 		found, err := findPackage(e, e.wd)
 		if err != nil {
-			return failed(e.r, err)
+			return describeFailure(e.r, err)
 		}
 		dirs = []string{found}
 	}
@@ -199,15 +199,15 @@ func handleCheck(e env, c checkCmd) (int, error) {
 	}
 	var all []model.Diagnostic
 	for _, d := range dirs {
-		pkg, deps := localPackage(d, e.searchDirs)
+		pkg, deps := bindLocalPackage(d, e.searchDirs)
 		ds, err := model.CheckPackage(e.ctx, deps, model.CheckPackageArgs{Package: pkg})
 		if err != nil {
-			return failed(e.r, err)
+			return describeFailure(e.r, err)
 		}
 		all = append(all, ds...)
 	}
-	ds := model.SortedDiagnostics(all)
-	if err := e.r.diagnostics(e.r.relative(ds)); err != nil {
+	ds := model.SortDiagnostics(all)
+	if err := e.r.printDiagnostics(e.r.shortenDiagnosticPaths(ds)); err != nil {
 		return ExitBroken, err
 	}
 	if len(ds) > 0 {
@@ -217,36 +217,36 @@ func handleCheck(e env, c checkCmd) (int, error) {
 }
 
 func handleTest(e env, c testCmd) (int, error) {
-	pkg, deps, err := packageAt(e, c.Dir)
+	pkg, deps, err := readPackageAt(e, c.Dir)
 	if err != nil {
-		return failed(e.r, err)
+		return describeFailure(e.r, err)
 	}
 	if c.Coverage {
-		cs, ds, err := model.TestCoverage(e.ctx, deps, model.TestCoverageArgs{Package: pkg})
+		cs, ds, err := model.MeasureTestCoverage(e.ctx, deps, model.MeasureTestCoverageArgs{Package: pkg})
 		switch {
 		case err != nil:
-			return failed(e.r, err)
+			return describeFailure(e.r, err)
 		case len(ds) > 0:
-			return problems(e.r, ds)
+			return printProblems(e.r, ds)
 		}
-		return ExitOK, e.r.coverage(cs)
+		return ExitOK, e.r.printCoverage(cs)
 	}
 	run, ds, err := model.TestPackage(e.ctx, deps, model.TestPackageArgs{Package: pkg})
 	switch {
 	case err != nil:
-		return failed(e.r, err)
+		return describeFailure(e.r, err)
 	case len(ds) > 0:
-		return problems(e.r, ds)
+		return printProblems(e.r, ds)
 	}
 	outcomes := run.Outcomes
 	for i := range outcomes {
-		outcomes[i].File = e.r.relPath(outcomes[i].File)
+		outcomes[i].File = e.r.shortenPath(outcomes[i].File)
 	}
-	if err := e.r.tests(outcomes); err != nil {
+	if err := e.r.printTests(outcomes); err != nil {
 		return ExitBroken, err
 	}
 	for _, o := range outcomes {
-		if !model.Passed(o) {
+		if !model.HasPassed(o) {
 			return ExitProblems, nil
 		}
 	}
@@ -272,41 +272,41 @@ func handleExplain(e env, c explainCmd) (int, error) {
 	if err := explainForm(c); err != nil {
 		return ExitBroken, err
 	}
-	pkg, deps, err := packageHere(e)
+	pkg, deps, err := readPackageHere(e)
 	if err != nil {
-		return failed(e.r, err)
+		return describeFailure(e.r, err)
 	}
 	names := c.Names
 	switch {
 	case c.Rules:
 		rules, ds, err := model.ListRules(e.ctx, deps, model.ListRulesArgs{Package: pkg})
-		return answer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.rules(rules) })
+		return printAnswer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.printRules(rules) })
 	case len(names) == 0 && c.Tree:
-		tree, ds, err := model.KindTreeOf(e.ctx, deps, model.KindTreeArgs{Package: pkg})
-		return answer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.kindTree(tree) })
+		tree, ds, err := model.BuildKindTree(e.ctx, deps, model.BuildKindTreeArgs{Package: pkg})
+		return printAnswer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.printKindTree(tree) })
 	case len(names) == 0:
 		kinds, ds, err := model.ListKinds(e.ctx, deps, model.ListKindsArgs{Package: pkg})
-		return answer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.kinds(kinds) })
+		return printAnswer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.printKinds(kinds) })
 	case len(names) == 2:
 		rel, ds, err := model.RelateKinds(e.ctx, deps, model.RelateKindsArgs{Package: pkg, Kind: names[0], Other: names[1]})
-		return answer(e.r, ds, err, func() (int, error) { return e.r.relation(rel) })
+		return printAnswer(e.r, ds, err, func() (int, error) { return e.r.printRelation(rel) })
 	case c.Value != nil:
 		vc, ds, err := model.CheckValue(e.ctx, deps, model.CheckValueArgs{Package: pkg, ValueType: names[0], Text: *c.Value})
-		return answer(e.r, ds, err, func() (int, error) { return e.r.valueCheck(vc) })
+		return printAnswer(e.r, ds, err, func() (int, error) { return e.r.printValueCheck(vc) })
 	default:
 		x, ds, err := model.ExplainName(e.ctx, deps, model.ExplainNameArgs{Package: pkg, Name: names[0]})
-		return answer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.explained(x) })
+		return printAnswer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.printExplained(x) })
 	}
 }
 
-// answer prints what a use case returned: its error, the diagnostics that
+// printAnswer prints what a use case returned: its error, the diagnostics that
 // kept it from running, or else its answer.
-func answer(r reporter, ds []model.Diagnostic, err error, print func() (int, error)) (int, error) {
+func printAnswer(r reporter, ds []model.Diagnostic, err error, print func() (int, error)) (int, error) {
 	switch {
 	case err != nil:
-		return failed(r, err)
+		return describeFailure(r, err)
 	case len(ds) > 0:
-		return problems(r, ds)
+		return printProblems(r, ds)
 	default:
 		return print()
 	}
@@ -315,25 +315,25 @@ func answer(r reporter, ds []model.Diagnostic, err error, print func() (int, err
 // handleRun runs a file of facts in the nearest package from the folder of
 // the file up.
 func handleRun(e env, c runCmd) (int, error) {
-	pkg, deps, err := packageAround(e, filepath.Dir(c.Facts))
+	pkg, deps, err := readPackageAround(e, filepath.Dir(c.Facts))
 	if err != nil {
-		return failed(e.r, err)
+		return describeFailure(e.r, err)
 	}
 	after, err := readFacts(e, c.Facts)
 	if err != nil {
-		return failed(e.r, err)
+		return describeFailure(e.r, err)
 	}
 	if c.Against != "" {
 		before, err := readFacts(e, c.Against)
 		if err != nil {
-			return failed(e.r, err)
+			return describeFailure(e.r, err)
 		}
 		cmp, ds, err := model.CompareFacts(e.ctx, deps, model.CompareFactsArgs{Package: pkg, Before: before, After: after})
-		return answer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.comparison(cmp) })
+		return printAnswer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.printComparison(cmp) })
 	}
 	out, ds, err := model.RunFacts(e.ctx, deps, model.RunFactsArgs{Package: pkg, Facts: after})
-	return answer(e.r, ds, err, func() (int, error) {
-		if err := e.r.result(out.World, out.Result); err != nil {
+	return printAnswer(e.r, ds, err, func() (int, error) {
+		if err := e.r.printResult(out.World, out.Result); err != nil {
 			return ExitBroken, err
 		}
 		if len(out.Result.Violations) > 0 || len(out.Result.Problems) > 0 {
@@ -344,31 +344,31 @@ func handleRun(e env, c runCmd) (int, error) {
 }
 
 func handleWhy(e env, c whyCmd) (int, error) {
-	pkg, deps, err := packageHere(e)
+	pkg, deps, err := readPackageHere(e)
 	if err != nil {
-		return failed(e.r, err)
+		return describeFailure(e.r, err)
 	}
 	var given model.Content
 	if c.Facts != "" {
 		if given, err = readFacts(e, c.Facts); err != nil {
-			return failed(e.r, err)
+			return describeFailure(e.r, err)
 		}
 	}
 	if c.LinkOrKind == "" {
 		t, ds, err := model.ShowThing(e.ctx, deps, model.ShowThingArgs{Package: pkg, Thing: c.Thing, Facts: given})
-		return answer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.show(t) })
+		return printAnswer(e.r, ds, err, func() (int, error) { return ExitOK, e.r.show(t) })
 	}
-	a, ds, err := model.WhyFact(e.ctx, deps, model.WhyFactArgs{
+	a, ds, err := model.ExplainFact(e.ctx, deps, model.ExplainFactArgs{
 		Package: pkg,
 		Thing:   c.Thing, LinkOrKind: c.LinkOrKind, Object: c.Object, Facts: given,
 	})
-	return answer(e.r, ds, err, func() (int, error) {
+	return printAnswer(e.r, ds, err, func() (int, error) {
 		if !a.Holds {
-			if err := e.r.notHeld(a.World, a.Fact); err != nil {
+			if err := e.r.printNotHeld(a.World, a.Fact); err != nil {
 				return ExitBroken, err
 			}
 			return ExitProblems, nil
 		}
-		return ExitOK, e.r.explanation(a.World, a.Explanation)
+		return ExitOK, e.r.printExplanation(a.World, a.Explanation)
 	})
 }

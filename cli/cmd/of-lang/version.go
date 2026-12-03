@@ -7,12 +7,14 @@ import (
 	"strings"
 )
 
-// version is set at release build time with -ldflags "-X main.version=<version>".
+// version is set at release build time with -ldflags "-X
+// main.version=<version>".
 var version = ""
 
-// toolVersion is the version a release build was stamped with; failing that, the
-// module version Go recorded (for go install ...@v0.1.0); failing that, "dev".
-func toolVersion() string {
+// findToolVersion returns the version a release build was stamped with; failing
+// that, the module version Go recorded (for go install ...@v0.1.0); failing
+// that, "dev".
+func findToolVersion() string {
 	if version != "" {
 		return version
 	}

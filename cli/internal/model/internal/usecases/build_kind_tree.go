@@ -9,13 +9,13 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 )
 
-func kindTreeOf(ctx context.Context, deps definitions.Dependencies, args definitions.KindTreeArgs) (definitions.KindTree, []definitions.Diagnostic, error) {
+func buildKindTree(ctx context.Context, deps definitions.Dependencies, args definitions.BuildKindTreeArgs) (definitions.KindTree, []definitions.Diagnostic, error) {
 	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.KindTree{}, ds, err
 	}
 	w := pr.loaded.World
-	kinds := definedOf(pr.loaded, definitions.SortKind)
+	kinds := listDefinedOfSort(pr.loaded, definitions.SortKind)
 	var node func(q definitions.QName) definitions.KindNode
 	node = func(q definitions.QName) definitions.KindNode {
 		n := definitions.KindNode{Name: q.Name}
@@ -27,7 +27,7 @@ func kindTreeOf(ctx context.Context, deps definitions.Dependencies, args definit
 		return n
 	}
 	var tree definitions.KindTree
-	for _, q := range treeRoots(w, kinds) {
+	for _, q := range findTreeRoots(w, kinds) {
 		tree.Roots = append(tree.Roots, node(q))
 	}
 	for _, q := range kinds {
@@ -42,10 +42,10 @@ func kindTreeOf(ctx context.Context, deps definitions.Dependencies, args definit
 	return tree, nil, nil
 }
 
-// treeRoots returns the kinds at the top of the tree: every kind that is not
-// a union and extends no kind in the package, in the order the files define
+// findTreeRoots returns the kinds at the top of the tree: every kind that is
+// not a union and extends no kind in the package, in the order the files define
 // them. The kinds a union lists are kept together, after the first of them.
-func treeRoots(w definitions.World, kinds []definitions.QName) []definitions.QName {
+func findTreeRoots(w definitions.World, kinds []definitions.QName) []definitions.QName {
 	var roots []definitions.QName
 	for _, q := range kinds {
 		k := w.Kinds[q]

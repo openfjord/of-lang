@@ -10,7 +10,7 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/source"
 )
 
-func packageInfoOf(ctx context.Context, deps definitions.Dependencies, args definitions.PackageInfoArgs) (definitions.PackageInfo, []definitions.Diagnostic, error) {
+func describePackage(ctx context.Context, deps definitions.Dependencies, args definitions.DescribePackageArgs) (definitions.PackageInfo, []definitions.Diagnostic, error) {
 	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.PackageInfo{}, ds, err
@@ -23,16 +23,16 @@ func packageInfoOf(ctx context.Context, deps definitions.Dependencies, args defi
 		Exports: man.Exports, DependsOn: []definitions.Dependency{},
 	}
 	for _, a := range man.Authors {
-		info.Authors = append(info.Authors, authorText(a))
+		info.Authors = append(info.Authors, formatAuthor(a))
 	}
-	for _, r := range defined(pr.loaded) {
+	for _, r := range listDefined(pr.loaded) {
 		info.Defines[r.Sort]++
 		if r.Sort == definitions.SortRule {
 			info.RuleTypes[w.Statements[r.Q].Type]++
 		}
 	}
-	for _, name := range sortedNames(man.DependsOn) {
-		uses, err := uses(pr, name)
+	for _, name := range sortNames(man.DependsOn) {
+		uses, err := listUses(pr, name)
 		if err != nil {
 			return definitions.PackageInfo{}, nil, err
 		}
@@ -44,7 +44,7 @@ func packageInfoOf(ctx context.Context, deps definitions.Dependencies, args defi
 	return info, nil, nil
 }
 
-func authorText(a definitions.Author) string {
+func formatAuthor(a definitions.Author) string {
 	s := a.Name
 	if a.Email != "" {
 		s += " <" + a.Email + ">"
@@ -55,9 +55,9 @@ func authorText(a definitions.Author) string {
 	return s
 }
 
-// uses returns the names that the root package's files (definitions,
+// listUses returns the names that the root package's files (definitions,
 // examples and tests) import from another package, in file order.
-func uses(pr prepared, pkg string) ([]string, error) {
+func listUses(pr prepared, pkg string) ([]string, error) {
 	w := pr.loaded.World
 	root := w.Packages[w.Root]
 	var out []string

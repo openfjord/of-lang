@@ -4,7 +4,7 @@ package lang
 
 import "github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 
-func rulesFor(t definitions.RuleType) Rules {
+func findRules(t definitions.RuleType) Rules {
 	switch t {
 	case definitions.RuleDerivative:
 		return Rules{

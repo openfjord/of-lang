@@ -21,7 +21,7 @@ func readLocalDependency(searchDirs []string, name string) (model.Package, error
 				continue
 			}
 			candidate := filepath.Join(dir, e.Name())
-			if manifestName(candidate) == name {
+			if readManifestName(candidate) == name {
 				return ReadLocalPackage(candidate), nil
 			}
 		}
@@ -29,14 +29,14 @@ func readLocalDependency(searchDirs []string, name string) (model.Package, error
 	return model.Package{}, fmt.Errorf("%w in %v", model.ErrPackageNotFound, searchDirs)
 }
 
-// manifestName is the name that the manifest in a folder gives its package,
-// or nothing.
-func manifestName(dir string) string {
-	for _, file := range model.ManifestNames() {
+// readManifestName returns the name that the manifest in a folder gives its
+// package, or nothing.
+func readManifestName(dir string) string {
+	for _, file := range model.ListManifestNames() {
 		path := filepath.Join(dir, file)
 		data, err := os.ReadFile(path)
 		if err == nil {
-			return model.PackageName(path, data)
+			return model.ReadPackageName(path, data)
 		}
 	}
 	return ""

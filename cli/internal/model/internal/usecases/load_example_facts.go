@@ -9,11 +9,11 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/facts"
 )
 
-// exampleFacts returns the facts that ShowThing and WhyFact look in: the
-// file of facts the user names, if any, or else all the files in examples/
+// loadExampleFacts returns the facts that ShowThing and ExplainFact look in:
+// the file of facts the user names, if any, or else all the files in examples/
 // that the rules accept, merged. rejected lists the files the rules reject,
 // which are left out.
-func exampleFacts(p prepared, given definitions.Content) (g definitions.Graph, rejected []string, ds []definitions.Diagnostic, err error) {
+func loadExampleFacts(p prepared, given definitions.Content) (g definitions.Graph, rejected []string, ds []definitions.Diagnostic, err error) {
 	if given.Path != "" {
 		f, ds := facts.Parse(p.loaded, given)
 		if len(ds) > 0 {
@@ -21,7 +21,7 @@ func exampleFacts(p prepared, given definitions.Content) (g definitions.Graph, r
 		}
 		return engine.Run(p.loaded.World, p.strata, f.Graph).Graph, nil, nil, nil
 	}
-	all := engine.NewGraph()
+	all := engine.MakeGraph()
 	for _, file := range p.loaded.World.Packages[p.loaded.World.Root].Examples {
 		f, fds, err := facts.Read(p.loaded, file)
 		if err != nil {
@@ -40,18 +40,18 @@ func exampleFacts(p prepared, given definitions.Content) (g definitions.Graph, r
 			engine.AddNode(&all, id, f.Graph.Pos[id])
 		}
 		for _, fact := range f.Graph.Order {
-			engine.Add(&all, fact, f.Graph.Reasons[engine.Key(fact)])
+			engine.Add(&all, fact, f.Graph.Reasons[engine.IdentifyFact(fact)])
 		}
 	}
 	if len(ds) > 0 {
-		return g, nil, diag.Sorted(ds), nil
+		return g, nil, diag.Sort(ds), nil
 	}
 	return engine.Run(p.loaded.World, p.strata, all).Graph, rejected, nil, nil
 }
 
-// notFound returns the error for a thing the facts do not have, naming a
+// reportNotFound returns the error for a thing the facts do not have, naming a
 // rejected file in examples/ that has it, if there is one.
-func notFound(p prepared, id string, given definitions.Content, rejected []string) error {
+func reportNotFound(p prepared, id string, given definitions.Content, rejected []string) error {
 	if given.Path != "" {
 		return definitions.NotFoundError{ID: id, Path: given.Path}
 	}

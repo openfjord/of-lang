@@ -302,11 +302,11 @@ type ExplainNameArgs struct {
 	Name    string
 }
 
-// InitDefaultsArgs gives the new package, the words its name is built
+// SuggestInitDefaultsArgs gives the new package, the words its name is built
 // from, and the author to offer. The words are the place where the package
 // lives, as its caller sees it, and the place that contains it. For a package
 // in a folder, these are the names of the folder and of its parent folder.
-type InitDefaultsArgs struct {
+type SuggestInitDefaultsArgs struct {
 	// Package is the package to work on.
 	Package     Package
 	Place       string
@@ -350,10 +350,10 @@ type ShowThingArgs struct {
 	Facts   Content
 }
 
-// WhyFactArgs names a fact: a thing and a kind, or a thing, a link and the
+// ExplainFactArgs names a fact: a thing and a kind, or a thing, a link and the
 // thing at the link's other end. Facts is the file of facts to look in; with
-// none, WhyFact looks in the files in examples/ that the rules accept.
-type WhyFactArgs struct {
+// none, ExplainFact looks in the files in examples/ that the rules accept.
+type ExplainFactArgs struct {
 	// Package is the package to work on.
 	Package    Package
 	Thing      string
@@ -368,8 +368,8 @@ type CheckPackageArgs struct {
 	Package Package
 }
 
-// KindTreeArgs gives the package whose kinds to show.
-type KindTreeArgs struct {
+// BuildKindTreeArgs gives the package whose kinds to show.
+type BuildKindTreeArgs struct {
 	// Package is the package to work on.
 	Package Package
 }
@@ -386,8 +386,8 @@ type ListRulesArgs struct {
 	Package Package
 }
 
-// PackageInfoArgs gives the package to describe.
-type PackageInfoArgs struct {
+// DescribePackageArgs gives the package to describe.
+type DescribePackageArgs struct {
 	// Package is the package to work on.
 	Package Package
 }
@@ -398,8 +398,8 @@ type TestPackageArgs struct {
 	Package Package
 }
 
-// TestCoverageArgs gives the package whose test coverage to report.
-type TestCoverageArgs struct {
+// MeasureTestCoverageArgs gives the package whose test coverage to report.
+type MeasureTestCoverageArgs struct {
 	// Package is the package to work on.
 	Package Package
 }

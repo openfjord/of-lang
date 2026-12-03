@@ -26,15 +26,15 @@ func explainName(ctx context.Context, deps definitions.Dependencies, args defini
 	}
 	switch ref.Sort {
 	case definitions.SortKind:
-		return definitions.Explained{Sort: ref.Sort, Kind: kindInfo(w, w.Kinds[ref.Q])}, nil, nil
+		return definitions.Explained{Sort: ref.Sort, Kind: describeKind(w, w.Kinds[ref.Q])}, nil, nil
 	case definitions.SortAction:
-		return definitions.Explained{Sort: ref.Sort, Action: actionInfo(w.Actions[ref.Q])}, nil, nil
+		return definitions.Explained{Sort: ref.Sort, Action: describeAction(w.Actions[ref.Q])}, nil, nil
 	default:
-		return definitions.Explained{Sort: ref.Sort, ValueType: valueTypeInfo(w, w.ValueTypes[ref.Q])}, nil, nil
+		return definitions.Explained{Sort: ref.Sort, ValueType: describeValueType(w, w.ValueTypes[ref.Q])}, nil, nil
 	}
 }
 
-func kindInfo(w definitions.World, k definitions.Kind) definitions.KindInfo {
+func describeKind(w definitions.World, k definitions.Kind) definitions.KindInfo {
 	info := definitions.KindInfo{
 		Name: k.Q.Name, Definition: k.Definition, Examples: k.Examples, NotExamples: k.NotExamples,
 		Identity: check.IsIdentity(w, k.Q), IsIdentity: k.Q == lang.IdentityKind,
@@ -45,54 +45,54 @@ func kindInfo(w definitions.World, k definitions.Kind) definitions.KindInfo {
 	for _, l := range k.OneOf {
 		info.OneOf = append(info.OneOf, l.Name)
 	}
-	if form, owner, ok := world.IDOf(w, k.Q); ok {
+	if form, owner, ok := world.FindIDForm(w, k.Q); ok {
 		info.ID = form.Text
 		if owner != k.Q {
 			info.IDFrom = owner.Name
 		}
 	}
-	for _, f := range world.Fields(w, k.Q) {
-		info.Fields = append(info.Fields, definitions.FieldInfo{Name: f.Name, Type: fieldType(f.Schema), Optional: f.Optional, Default: f.Schema.Default})
+	for _, f := range world.ListFields(w, k.Q) {
+		info.Fields = append(info.Fields, definitions.FieldInfo{Name: f.Name, Type: describeFieldType(f.Schema), Optional: f.Optional, Default: f.Schema.Default})
 	}
 	for _, c := range k.Links {
-		info.Links = append(info.Links, definitions.CountInfo{Link: c.Name, Count: lang.CountText(c), Sentence: countSentence(w, k, c)})
+		info.Links = append(info.Links, definitions.CountInfo{Link: c.Name, Count: lang.CountText(c), Sentence: describeCount(w, k, c)})
 	}
 	return info
 }
 
-// fieldType returns the name explain gives a field's type: its value type,
-// its built-in type, or the type of the values it lists.
-func fieldType(s definitions.Schema) string {
+// describeFieldType returns the name explain gives a field's type: its value
+// type, its built-in type, or the type of the values it lists.
+func describeFieldType(s definitions.Schema) string {
 	switch {
 	case s.HasRef:
 		return s.Ref.Name
 	case s.Type != "":
 		return s.Type
 	}
-	if t, ok := world.TypeOf(s); ok {
-		return world.TypeText(t)
+	if t, ok := world.DetectType(s); ok {
+		return world.FormatType(t)
 	}
 	return "any"
 }
 
-// countSentence reads a count's link as a sentence about a thing of each
+// describeCount reads a count's link as a sentence about a thing of each
 // kind: "a Loan is borrowed by a Member".
-func countSentence(w definitions.World, k definitions.Kind, c definitions.LinkCount) string {
-	_, far := world.LinkEnds(w, c.Link, c.Inverted)
-	from, to := article(k.Q.Name), article(far.Name)
+func describeCount(w definitions.World, k definitions.Kind, c definitions.LinkCount) string {
+	_, far := world.FindLinkEnds(w, c.Link, c.Inverted)
+	from, to := addArticle(k.Q.Name), addArticle(far.Name)
 	if c.Inverted {
 		from, to = to, from
 	}
-	return world.Reads(w, c.Link, from, to)
+	return world.RenderReads(w, c.Link, from, to)
 }
 
-func valueTypeInfo(w definitions.World, vt definitions.ValueType) definitions.ValueTypeInfo {
-	return definitions.ValueTypeInfo{Name: vt.Q.Name, Definition: vt.Definition, Limits: limits(world.Resolved(w, vt.Schema))}
+func describeValueType(w definitions.World, vt definitions.ValueType) definitions.ValueTypeInfo {
+	return definitions.ValueTypeInfo{Name: vt.Q.Name, Definition: vt.Definition, Limits: listLimits(world.ResolveSchema(w, vt.Schema))}
 }
 
-// limits returns what a schema allows, one row for each keyword that limits
+// listLimits returns what a schema allows, one row for each keyword that limits
 // it.
-func limits(s definitions.Schema) []definitions.Limit {
+func listLimits(s definitions.Schema) []definitions.Limit {
 	var out []definitions.Limit
 	if s.Type != "" && len(s.Enum) == 0 && s.Const == nil {
 		out = append(out, definitions.Limit{Key: "type", Text: s.Type})
@@ -131,7 +131,7 @@ func limits(s definitions.Schema) []definitions.Limit {
 	return out
 }
 
-func actionInfo(a definitions.Action) definitions.ActionInfo {
+func describeAction(a definitions.Action) definitions.ActionInfo {
 	info := definitions.ActionInfo{
 		Name: a.Q.Name, Definition: a.Definition, ActsOn: a.ActsOn.Name,
 		Takes: []string{}, By: []string{}, Examples: a.Examples, NotExamples: a.NotExamples,

@@ -33,16 +33,16 @@ type stmt struct {
 }
 
 func (c *stmt) add(pos definitions.Pos, rule, format string, args ...any) {
-	c.ds = append(c.ds, diag.New(pos, rule, format, args...))
+	c.ds = append(c.ds, diag.Make(pos, rule, format, args...))
 }
 
-func statement(w definitions.World, st definitions.Statement, expect []string) []definitions.Diagnostic {
-	c := &stmt{w: w, st: st, rules: lang.RulesFor(st.Type), declared: map[string]*use{}}
+func examineStatement(w definitions.World, st definitions.Statement, expect []string) []definitions.Diagnostic {
+	c := &stmt{w: w, st: st, rules: lang.FindRules(st.Type), declared: map[string]*use{}}
 	if st.Type != definitions.RuleMatches && !lowerCamel.MatchString(st.Q.Name) {
 		c.add(st.Pos, "FL7", "%s must be lowerCamelCase", st.Q.Name)
 	}
-	env := c.block(st.Match, nil)
-	c.conditions(st.Unless, env)
+	env := c.checkBlock(st.Match, nil)
+	c.checkConditions(st.Unless, env)
 	if st.NoMatch {
 		if m := engine.MessageVar.FindString(st.Message); m != "" {
 			c.add(st.Pos, "CN20", "the message names %s, but a constraint with no match has no variables; its message has no placeholders", m)
@@ -52,18 +52,18 @@ func statement(w definitions.World, st definitions.Statement, expect []string) [
 		if st.NoMatch {
 			break
 		}
-		kind, ok := c.lookup(st.Pos, m[1], env, c.rules.Vars)
+		kind, ok := c.lookUp(st.Pos, m[1], env, c.rules.Vars)
 		if !ok {
 			continue
 		}
 		if m[2] != "" {
-			if _, _, ok := world.Field(w, kind, m[2]); !ok {
+			if _, _, ok := world.FindField(w, kind, m[2]); !ok {
 				c.add(st.Pos, c.rules.Fields, "the message names %s of %s, which is not a field of %s", m[2], m[1], kind.Name)
 			}
 		}
 	}
 	for _, d := range st.Derive {
-		c.derivation(d, env)
+		c.checkDerivation(d, env)
 	}
 	for _, v := range expect {
 		if u, ok := c.declared[v]; ok {
@@ -79,8 +79,8 @@ func statement(w definitions.World, st definitions.Statement, expect []string) [
 	return c.ds
 }
 
-// lookup finds the kind of a variable in scope and records the use.
-func (c *stmt) lookup(pos definitions.Pos, v string, env map[string]definitions.QName, rule string) (definitions.QName, bool) {
+// lookUp finds the kind of a variable in scope and records the use.
+func (c *stmt) lookUp(pos definitions.Pos, v string, env map[string]definitions.QName, rule string) (definitions.QName, bool) {
 	kind, ok := env[v]
 	switch {
 	case ok:
@@ -94,9 +94,9 @@ func (c *stmt) lookup(pos definitions.Pos, v string, env map[string]definitions.
 	return definitions.QName{}, false
 }
 
-// block checks a match and its filter, and returns the variables in scope
+// checkBlock checks a match and its filter, and returns the variables in scope
 // inside it: the enclosing ones and its own.
-func (c *stmt) block(b definitions.Block, outer map[string]definitions.QName) map[string]definitions.QName {
+func (c *stmt) checkBlock(b definitions.Block, outer map[string]definitions.QName) map[string]definitions.QName {
 	env := maps.Clone(outer)
 	if env == nil {
 		env = map[string]definitions.QName{}
@@ -113,7 +113,7 @@ func (c *stmt) block(b definitions.Block, outer map[string]definitions.QName) ma
 	}
 	for _, li := range b.Links {
 		var want [2]definitions.QName
-		want[0], want[1] = world.LinkEnds(c.w, li.Link, li.Inverted)
+		want[0], want[1] = world.FindLinkEnds(c.w, li.Link, li.Inverted)
 		for i, e := range []definitions.End{li.From, li.To} {
 			if e.ID != "" {
 				// A fact's id; the tool looks it up among the test's facts.
@@ -138,61 +138,61 @@ func (c *stmt) block(b definitions.Block, outer map[string]definitions.QName) ma
 			}
 		}
 	}
-	c.conditions(b.Filter, env)
+	c.checkConditions(b.Filter, env)
 	return env
 }
 
-func (c *stmt) conditions(conds []definitions.Condition, env map[string]definitions.QName) {
+func (c *stmt) checkConditions(conds []definitions.Condition, env map[string]definitions.QName) {
 	for _, cond := range conds {
-		c.condition(cond, env)
+		c.checkCondition(cond, env)
 	}
 }
 
-func (c *stmt) condition(cond definitions.Condition, env map[string]definitions.QName) {
+func (c *stmt) checkCondition(cond definitions.Condition, env map[string]definitions.QName) {
 	switch cond.Type {
 	case definitions.CondAnyOf:
-		c.conditions(cond.Any, env)
+		c.checkConditions(cond.Any, env)
 		return
 	case definitions.CondAtLeastOne, definitions.CondNone, definitions.CondCount:
-		c.block(*cond.Block, env)
+		c.checkBlock(*cond.Block, env)
 		return
 	default:
 		// A condition on a node, checked below.
 	}
-	kind, ok := c.lookup(cond.Pos, cond.Node, env, c.rules.Vars)
+	kind, ok := c.lookUp(cond.Pos, cond.Node, env, c.rules.Vars)
 	if !ok {
 		return
 	}
 	var schema *definitions.Schema
 	var choices []definitions.Schema
 	if cond.Field != "" {
-		f, _, ok := world.Field(c.w, kind, cond.Field)
+		f, _, ok := world.FindField(c.w, kind, cond.Field)
 		if !ok {
 			c.add(cond.Pos, c.rules.Fields, "%s is not a field of %s", cond.Field, kind.Name)
 			return
 		}
 		s := f.Schema
 		if len(cond.Part) > 0 {
-			ps, ok := world.Part(c.w, s, cond.Part)
+			ps, ok := world.FindPart(c.w, s, cond.Part)
 			if !ok {
 				c.add(cond.Pos, c.rules.Parts, "the schema of %s has no part %v", cond.Field, cond.Part)
 				return
 			}
 			s = ps
-			choices = world.Parts(c.w, f.Schema, cond.Part)
+			choices = world.ListParts(c.w, f.Schema, cond.Part)
 		}
 		schema = &s
 	}
 	if cond.Type != definitions.CondCompare {
 		return
 	}
-	c.compared(cond, kind, schema, choices, env)
+	c.checkComparison(cond, kind, schema, choices, env)
 }
 
-// allowed returns the reasons a schema does not allow a value, or nothing if
-// it does. A part that several choices of a oneOf define allows any value
-// that one of those choices allows.
-func (c *stmt) allowed(schema definitions.Schema, choices []definitions.Schema, v definitions.Value) []string {
+// explainNotAllowed returns the reasons a schema does not allow a value, or
+// nothing if it does. A part that several choices of a oneOf define allows any
+// value that one of those choices allows.
+func (c *stmt) explainNotAllowed(schema definitions.Schema, choices []definitions.Schema, v definitions.Value) []string {
 	if len(choices) < 2 {
 		return value.Validate(c.w, schema, v)
 	}
@@ -204,9 +204,9 @@ func (c *stmt) allowed(schema definitions.Schema, choices []definitions.Schema, 
 	return []string{"no choice of oneOf allows it"}
 }
 
-// compared checks what a comparison compares against. When the condition
+// checkComparison checks what a comparison compares against. When the condition
 // names a part, choices holds every schema the part can have.
-func (c *stmt) compared(cond definitions.Condition, kind definitions.QName, schema *definitions.Schema, choices []definitions.Schema, env map[string]definitions.QName) {
+func (c *stmt) checkComparison(cond definitions.Condition, kind definitions.QName, schema *definitions.Schema, choices []definitions.Schema, env map[string]definitions.QName) {
 	than := cond.Than
 	literals := than.Values
 	if than.Value != nil {
@@ -215,7 +215,7 @@ func (c *stmt) compared(cond definitions.Condition, kind definitions.QName, sche
 	for _, v := range literals {
 		switch {
 		case schema != nil:
-			for _, msg := range c.allowed(*schema, choices, v) {
+			for _, msg := range c.explainNotAllowed(*schema, choices, v) {
 				c.add(than.Pos, c.rules.Types, "%s does not allow %s: %s", cond.Field, value.Format(v), msg)
 			}
 		case v.Kind != definitions.ValueString:
@@ -225,13 +225,13 @@ func (c *stmt) compared(cond definitions.Condition, kind definitions.QName, sche
 	if than.Node == "" {
 		return
 	}
-	otherKind, ok := c.lookup(than.Pos, than.Node, env, c.rules.Vars)
+	otherKind, ok := c.lookUp(than.Pos, than.Node, env, c.rules.Vars)
 	if !ok {
 		return
 	}
 	var other *definitions.Schema
 	if than.Field != "" {
-		f, _, ok := world.Field(c.w, otherKind, than.Field)
+		f, _, ok := world.FindField(c.w, otherKind, than.Field)
 		if !ok {
 			c.add(than.Pos, c.rules.Fields, "%s is not a field of %s", than.Field, otherKind.Name)
 			return
@@ -240,21 +240,21 @@ func (c *stmt) compared(cond definitions.Condition, kind definitions.QName, sche
 	}
 	switch {
 	case schema == nil && other == nil:
-		if !world.Compatible(c.w, kind, otherKind) {
+		if !world.IsCompatible(c.w, kind, otherKind) {
 			c.add(cond.Pos, c.rules.NodeKinds, "%s is a %s and %s is a %s, and neither kind is the other", cond.Node, kind.Name, than.Node, otherKind.Name)
 		}
 	case schema == nil || other == nil:
 		c.add(cond.Pos, c.rules.Types, "a comparison compares a thing with a thing, or a field with a field")
 	default:
-		a, okA := world.TypeOf(*schema)
-		b, okB := world.TypeOf(*other)
+		a, okA := world.DetectType(*schema)
+		b, okB := world.DetectType(*other)
 		if okA && okB && a != b {
-			c.add(cond.Pos, c.rules.Types, "%s is a %s and %s is a %s; compare values of one type", cond.Field, world.TypeText(a), than.Field, world.TypeText(b))
+			c.add(cond.Pos, c.rules.Types, "%s is a %s and %s is a %s; compare values of one type", cond.Field, world.FormatType(a), than.Field, world.FormatType(b))
 		}
 	}
 }
 
-func (c *stmt) derivation(d definitions.Derivation, env map[string]definitions.QName) {
+func (c *stmt) checkDerivation(d definitions.Derivation, env map[string]definitions.QName) {
 	kindOf := func(v string) (definitions.QName, bool) {
 		k, ok := env[v]
 		switch {
@@ -278,7 +278,7 @@ func (c *stmt) derivation(d definitions.Derivation, env map[string]definitions.Q
 		if !okF || !okT {
 			return
 		}
-		wantFrom, wantTo := world.LinkEnds(c.w, d.Link, d.Inv)
+		wantFrom, wantTo := world.FindLinkEnds(c.w, d.Link, d.Inv)
 		if !world.IsA(c.w, from, wantFrom) || !world.IsA(c.w, to, wantTo) {
 			c.add(d.Pos, "DV13", "%s joins a %s to a %s, not a %s to a %s", d.Name, wantFrom.Name, wantTo.Name, from.Name, to.Name)
 		}
@@ -295,7 +295,7 @@ func (c *stmt) derivation(d definitions.Derivation, env map[string]definitions.Q
 			c.add(d.Pos, "KD10", "%s is a union; becomes names one of its listed kinds", d.Kind.Name)
 			return
 		}
-		if ok && (d.Kind == kind || !slices.Contains(world.Ancestors(c.w, d.Kind), kind)) {
+		if ok && (d.Kind == kind || !slices.Contains(world.ListAncestors(c.w, d.Kind), kind)) {
 			c.add(d.Pos, "DV13", "%s does not extend %s, the kind of %s", d.Kind.Name, kind.Name, d.Node)
 		}
 	case definitions.DeriveField:
@@ -303,7 +303,7 @@ func (c *stmt) derivation(d definitions.Derivation, env map[string]definitions.Q
 		if !ok {
 			return
 		}
-		f, owner, ok := world.Field(c.w, kind, d.Field)
+		f, owner, ok := world.FindField(c.w, kind, d.Field)
 		if !ok {
 			c.add(d.Pos, "DV13", "%s is not a field of %s", d.Field, kind.Name)
 			return
@@ -317,7 +317,7 @@ func (c *stmt) derivation(d definitions.Derivation, env map[string]definitions.Q
 			}
 			return
 		}
-		otherKind, ok := c.lookup(d.Pos, d.SetTo.Node, env, "DV5")
+		otherKind, ok := c.lookUp(d.Pos, d.SetTo.Node, env, "DV5")
 		if !ok {
 			return
 		}
@@ -325,15 +325,15 @@ func (c *stmt) derivation(d definitions.Derivation, env map[string]definitions.Q
 			c.add(d.Pos, "DV13", "set to with same as names a field of %s", d.SetTo.Node)
 			return
 		}
-		of, _, ok := world.Field(c.w, otherKind, d.SetTo.Field)
+		of, _, ok := world.FindField(c.w, otherKind, d.SetTo.Field)
 		if !ok {
 			c.add(d.Pos, "DV9", "%s is not a field of %s", d.SetTo.Field, otherKind.Name)
 			return
 		}
-		a, okA := world.TypeOf(f.Schema)
-		b, okB := world.TypeOf(of.Schema)
+		a, okA := world.DetectType(f.Schema)
+		b, okB := world.DetectType(of.Schema)
 		if okA && okB && a != b {
-			c.add(d.Pos, "DV13", "%s is a %s and %s is a %s; a field takes a value of its own type", d.Field, world.TypeText(a), d.SetTo.Field, world.TypeText(b))
+			c.add(d.Pos, "DV13", "%s is a %s and %s is a %s; a field takes a value of its own type", d.Field, world.FormatType(a), d.SetTo.Field, world.FormatType(b))
 		}
 	}
 }
@@ -360,15 +360,15 @@ func checkFieldWriters(w definitions.World) []definitions.Diagnostic {
 			if d.Type != definitions.DeriveField {
 				continue
 			}
-			_, owner, ok := world.Field(w, env[d.Node], d.Field)
+			_, owner, ok := world.FindField(w, env[d.Node], d.Field)
 			if !ok {
 				continue
 			}
 			key := owner.Pkg + "." + owner.Name + "." + d.Field
 			for _, prev := range writers[key] {
-				same := prev.value != nil && d.SetTo.Value != nil && value.Equal(*prev.value, *d.SetTo.Value)
+				same := prev.value != nil && d.SetTo.Value != nil && value.IsEqual(*prev.value, *d.SetTo.Value)
 				if prev.deriv != q && !same {
-					ds = append(ds, diag.New(d.Pos, "DV15", "%s and %s can both set %s of a %s, to different values; a field has one value", prev.deriv.Name, q.Name, d.Field, owner.Name))
+					ds = append(ds, diag.Make(d.Pos, "DV15", "%s and %s can both set %s of a %s, to different values; a field has one value", prev.deriv.Name, q.Name, d.Field, owner.Name))
 				}
 			}
 			writers[key] = append(writers[key], writer{deriv: q, value: d.SetTo.Value})

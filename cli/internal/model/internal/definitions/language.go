@@ -26,7 +26,8 @@ const (
 	SortTest      Sort = "Test"
 )
 
-// RuleType says what a rule does with each match, as given by its type: key.
+// ReadRuleType says what a rule does with each match, as given by its type:
+// key.
 type RuleType string
 
 // The types of rule, plus the type of a test's pattern.

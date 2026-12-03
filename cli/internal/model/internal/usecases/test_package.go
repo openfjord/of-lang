@@ -14,14 +14,6 @@ func testPackage(ctx context.Context, deps definitions.Dependencies, args defini
 	return run, ds, err
 }
 
-func testCoverage(ctx context.Context, deps definitions.Dependencies, args definitions.TestCoverageArgs) ([]definitions.RuleCoverage, []definitions.Diagnostic, error) {
-	w, run, ds, err := runTests(ctx, deps, args.Package)
-	if err != nil || len(ds) > 0 {
-		return nil, ds, err
-	}
-	return suite.Coverage(w, run.Outcomes), nil, nil
-}
-
 func runTests(ctx context.Context, deps definitions.Dependencies, pkg definitions.Package) (definitions.World, definitions.TestRun, []definitions.Diagnostic, error) {
 	pr, ds, err := prepare(ctx, deps, pkg)
 	if err != nil || len(ds) > 0 {

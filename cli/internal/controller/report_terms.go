@@ -9,14 +9,14 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model"
 )
 
-func (r reporter) made(pkg string) error {
+func (r reporter) printMadePackage(pkg string) error {
 	if r.json {
 		return writeJSON(r.out, map[string]any{"package": pkg, "made": []string{"package.yaml", "defs/", "examples/", "tests/"}})
 	}
 	return writeLines(r.out, []string{"made package.yaml, defs/, examples/ and tests/"})
 }
 
-func (r reporter) kinds(kinds []model.KindSummary) error {
+func (r reporter) printKinds(kinds []model.KindSummary) error {
 	if r.json {
 		out := []map[string]string{}
 		for _, k := range kinds {
@@ -31,7 +31,7 @@ func (r reporter) kinds(kinds []model.KindSummary) error {
 	for _, k := range kinds {
 		rows = append(rows, []string{k.Name, strings.TrimSpace(k.Definition)})
 	}
-	return writeLines(r.out, table(rows, 3))
+	return writeLines(r.out, alignRows(rows, 3))
 }
 
 type jsonKindNode struct {
@@ -39,22 +39,22 @@ type jsonKindNode struct {
 	Extended []jsonKindNode `json:"extendedBy,omitzero"`
 }
 
-func kindNodeJSON(n model.KindNode) jsonKindNode {
+func encodeKindNode(n model.KindNode) jsonKindNode {
 	j := jsonKindNode{Name: n.Name}
 	for _, c := range n.ExtendedBy {
-		j.Extended = append(j.Extended, kindNodeJSON(c))
+		j.Extended = append(j.Extended, encodeKindNode(c))
 	}
 	return j
 }
 
-func (r reporter) kindTree(tree model.KindTree) error {
+func (r reporter) printKindTree(tree model.KindTree) error {
 	if r.json {
 		out := struct {
 			Kinds  []jsonKindNode      `json:"kinds"`
 			Unions map[string][]string `json:"unions"`
 		}{Kinds: []jsonKindNode{}, Unions: map[string][]string{}}
 		for _, n := range tree.Roots {
-			out.Kinds = append(out.Kinds, kindNodeJSON(n))
+			out.Kinds = append(out.Kinds, encodeKindNode(n))
 		}
 		for _, u := range tree.Unions {
 			out.Unions[u.Name] = u.OneOf
@@ -86,7 +86,7 @@ func (r reporter) kindTree(tree model.KindTree) error {
 	return writeLines(r.out, lines)
 }
 
-func (r reporter) rules(rules []model.RuleRow) error {
+func (r reporter) printRules(rules []model.RuleRow) error {
 	type jsonRule struct {
 		Name  string `json:"name"`
 		Type  string `json:"type"`
@@ -117,17 +117,17 @@ func (r reporter) rules(rules []model.RuleRow) error {
 			rows = append(rows, []string{x.Name, x.Says})
 		}
 	}
-	return writeLines(r.out, table(rows, 3))
+	return writeLines(r.out, alignRows(rows, 3))
 }
 
-func (r reporter) explained(x model.Explained) error {
+func (r reporter) printExplained(x model.Explained) error {
 	switch x.Sort {
 	case model.SortKind:
-		return r.kind(x.Kind)
+		return r.printKind(x.Kind)
 	case model.SortAction:
-		return r.action(x.Action)
+		return r.printAction(x.Action)
 	default:
-		return r.valueType(x.ValueType)
+		return r.printValueType(x.ValueType)
 	}
 }
 
@@ -144,7 +144,7 @@ type jsonCount struct {
 	Sentence string `json:"sentence"`
 }
 
-func fieldNeed(f model.FieldInfo) string {
+func describeFieldNeed(f model.FieldInfo) string {
 	switch {
 	case f.Default != nil:
 		return "default " + model.FormatValue(*f.Default)
@@ -155,7 +155,7 @@ func fieldNeed(f model.FieldInfo) string {
 	}
 }
 
-func (r reporter) kind(k model.KindInfo) error {
+func (r reporter) printKind(k model.KindInfo) error {
 	if r.json {
 		out := struct {
 			Name        string      `json:"name"`
@@ -177,7 +177,7 @@ func (r reporter) kind(k model.KindInfo) error {
 		for _, f := range k.Fields {
 			j := jsonField{Name: f.Name, Type: f.Type, Optional: f.Optional}
 			if f.Default != nil {
-				j.Default = model.PlainValue(*f.Default)
+				j.Default = model.ConvertValueToPlain(*f.Default)
 			}
 			out.Fields = append(out.Fields, j)
 		}
@@ -213,7 +213,7 @@ func (r reporter) kind(k model.KindInfo) error {
 	if len(k.NotExamples) > 0 {
 		about = append(about, []string{"not examples:", strings.Join(k.NotExamples, "; ")})
 	}
-	for _, l := range table(about, 2) {
+	for _, l := range alignRows(about, 2) {
 		lines = append(lines, "  "+l)
 	}
 	nameWidth := 0
@@ -227,11 +227,11 @@ func (r reporter) kind(k model.KindInfo) error {
 		lines = append(lines, "  fields:")
 		rows := make([][]string, 0, len(k.Fields))
 		for _, f := range k.Fields {
-			rows = append(rows, []string{f.Name, f.Type, fieldNeed(f)})
+			rows = append(rows, []string{f.Name, f.Type, describeFieldNeed(f)})
 		}
 		// The type column is at least as wide as the widest built-in type,
 		// integer, so the columns of different kinds line up.
-		for _, l := range table(rows, 3, nameWidth, len("integer")) {
+		for _, l := range alignRows(rows, 3, nameWidth, len("integer")) {
 			lines = append(lines, "    "+l)
 		}
 	}
@@ -241,14 +241,14 @@ func (r reporter) kind(k model.KindInfo) error {
 		for _, c := range k.Links {
 			rows = append(rows, []string{c.Link, c.Count, c.Sentence})
 		}
-		for _, l := range table(rows, 3, nameWidth) {
+		for _, l := range alignRows(rows, 3, nameWidth) {
 			lines = append(lines, "    "+l)
 		}
 	}
 	return writeLines(r.out, lines)
 }
 
-func (r reporter) valueType(vt model.ValueTypeInfo) error {
+func (r reporter) printValueType(vt model.ValueTypeInfo) error {
 	if r.json {
 		allows := map[string]string{}
 		for _, l := range vt.Limits {
@@ -267,13 +267,13 @@ func (r reporter) valueType(vt model.ValueTypeInfo) error {
 	for _, l := range vt.Limits {
 		rows = append(rows, []string{l.Key + ":", l.Text})
 	}
-	for _, l := range table(rows, 2) {
+	for _, l := range alignRows(rows, 2) {
 		lines = append(lines, "  "+l)
 	}
 	return writeLines(r.out, lines)
 }
 
-func (r reporter) action(a model.ActionInfo) error {
+func (r reporter) printAction(a model.ActionInfo) error {
 	if r.json {
 		return writeJSON(r.out, struct {
 			Name        string   `json:"name"`
@@ -304,37 +304,37 @@ func (r reporter) action(a model.ActionInfo) error {
 	if len(a.NotExamples) > 0 {
 		about = append(about, []string{"not examples:", strings.Join(a.NotExamples, "; ")})
 	}
-	for _, l := range table(about, 2) {
+	for _, l := range alignRows(about, 2) {
 		lines = append(lines, "  "+l)
 	}
 	return writeLines(r.out, lines)
 }
 
-// valueCheck prints whether a value is a value of a value type. The exit
+// printValueCheck prints whether a value is a value of a value type. The exit
 // code is ExitProblems when it is not.
-func (r reporter) valueCheck(c model.ValueCheck) (int, error) {
+func (r reporter) printValueCheck(c model.ValueCheck) (int, error) {
 	code := ExitOK
 	if len(c.Reasons) > 0 {
 		code = ExitProblems
 	}
 	if r.json {
-		return code, writeJSON(r.out, map[string]any{"valueType": c.ValueType, "value": model.PlainValue(c.Value), "valid": len(c.Reasons) == 0, "reasons": orEmpty(c.Reasons)})
+		return code, writeJSON(r.out, map[string]any{"valueType": c.ValueType, "value": model.ConvertValueToPlain(c.Value), "valid": len(c.Reasons) == 0, "reasons": defaultToEmpty(c.Reasons)})
 	}
 	shown := model.FormatValue(c.Value)
 	if c.Value.Kind == model.ValueString {
 		shown = fmt.Sprintf("%q", c.Value.Text)
 	}
-	line := "✓ " + shown + " is " + article(c.ValueType)
+	line := "✓ " + shown + " is " + addArticle(c.ValueType)
 	if len(c.Reasons) > 0 {
-		line = "✗ " + shown + " is not " + article(c.ValueType) + ": " + strings.Join(c.Reasons, "; ")
+		line = "✗ " + shown + " is not " + addArticle(c.ValueType) + ": " + strings.Join(c.Reasons, "; ")
 	}
 	return code, writeLines(r.out, []string{line})
 }
 
-// relation prints how one kind relates to another. The exit code is
+// printRelation prints how one kind relates to another. The exit code is
 // ExitProblems when the kinds are unrelated: neither is the other, and no
 // links connect them.
-func (r reporter) relation(x model.Relation) (int, error) {
+func (r reporter) printRelation(x model.Relation) (int, error) {
 	code := ExitOK
 	if !x.Holds && len(x.Paths) == 0 {
 		code = ExitProblems
@@ -342,11 +342,11 @@ func (r reporter) relation(x model.Relation) (int, error) {
 	if r.json {
 		return code, writeJSON(r.out, map[string]any{
 			"kind": x.Kind, "other": x.Other,
-			"isA":   map[string]any{"holds": x.Holds, "because": orEmpty(x.Because)},
-			"paths": orEmpty(x.Paths),
+			"isA":   map[string]any{"holds": x.Holds, "because": defaultToEmpty(x.Because)},
+			"paths": defaultToEmpty(x.Paths),
 		})
 	}
-	isA := "no: nothing makes " + article(x.Kind) + " " + article(x.Other)
+	isA := "no: nothing makes " + addArticle(x.Kind) + " " + addArticle(x.Other)
 	switch {
 	case x.Holds && x.Same:
 		isA = "yes: it is the same kind"
@@ -364,7 +364,7 @@ func (r reporter) relation(x model.Relation) (int, error) {
 	if len(x.Paths) == 0 {
 		rows = append(rows, []string{"links:", "no links connect " + x.Kind + " to " + x.Other})
 	}
-	return code, writeLines(r.out, table(rows, 2))
+	return code, writeLines(r.out, alignRows(rows, 2))
 }
 
 type jsonDependency struct {
@@ -373,7 +373,7 @@ type jsonDependency struct {
 	Uses    []string `json:"uses"`
 }
 
-func (r reporter) packageInfo(info model.PackageInfo) error {
+func (r reporter) printPackageInfo(info model.PackageInfo) error {
 	e := info.Exports
 	if r.json {
 		deps := []jsonDependency{}
@@ -382,7 +382,7 @@ func (r reporter) packageInfo(info model.PackageInfo) error {
 		}
 		return writeJSON(r.out, map[string]any{
 			"package": info.Package, "version": info.Version, "authors": info.Authors, "defines": info.Defines,
-			"exports":   map[string]any{"kinds": orEmpty(e.Kinds), "links": orEmpty(e.Links), "valueTypes": orEmpty(e.ValueTypes)},
+			"exports":   map[string]any{"kinds": defaultToEmpty(e.Kinds), "links": defaultToEmpty(e.Links), "valueTypes": defaultToEmpty(e.ValueTypes)},
 			"dependsOn": deps,
 		})
 	}
@@ -400,7 +400,7 @@ func (r reporter) packageInfo(info model.PackageInfo) error {
 		{info.Defines[model.SortDoc], "doc"},
 	} {
 		if s.n > 0 {
-			defines = append(defines, plural(s.n, s.word, ""))
+			defines = append(defines, pluralize(s.n, s.word, ""))
 		}
 	}
 	text := strings.Join(defines, ", ")
@@ -428,5 +428,5 @@ func (r reporter) packageInfo(info model.PackageInfo) error {
 		}
 		rows = append(rows, []string{"depends on:", d.Package + " " + d.Range + ", " + uses})
 	}
-	return writeLines(r.out, append([]string{info.Package + " " + info.Version}, table(rows, 2)...))
+	return writeLines(r.out, append([]string{info.Package + " " + info.Version}, alignRows(rows, 2)...))
 }

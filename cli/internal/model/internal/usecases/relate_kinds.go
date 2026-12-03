@@ -30,14 +30,14 @@ func relateKinds(ctx context.Context, deps definitions.Dependencies, args defini
 		Kind: a.Q.Name, Other: b.Q.Name,
 		Holds: world.IsA(w, a.Q, b.Q), Same: a.Q == b.Q,
 		Because: isAReasons(w, a.Q, b.Q),
-		Paths:   paths(pr.loaded, a.Q, b.Q),
+		Paths:   findPaths(pr.loaded, a.Q, b.Q),
 	}, nil, nil
 }
 
-// allLinks returns the root package's links in the order its files define
+// listAllLinks returns the root package's links in the order its files define
 // them, then the other packages' links.
-func allLinks(l load.Loaded) []definitions.QName {
-	out := definedOf(l, definitions.SortLink)
+func listAllLinks(l load.Loaded) []definitions.QName {
+	out := listDefinedOfSort(l, definitions.SortLink)
 	var rest []definitions.QName
 	for q := range l.World.Links {
 		if !slices.Contains(out, q) {
@@ -48,10 +48,10 @@ func allLinks(l load.Loaded) []definitions.QName {
 	return append(out, rest...)
 }
 
-// steps returns the links a thing of a kind can follow: in the link's
+// listSteps returns the links a thing of a kind can follow: in the link's
 // direction, by its inverse name, or backward along a link that has no
 // inverse name.
-func steps(w definitions.World, links []definitions.QName, k definitions.QName) []step {
+func listSteps(w definitions.World, links []definitions.QName, k definitions.QName) []step {
 	var out []step
 	for _, q := range links {
 		l := w.Links[q]
@@ -69,12 +69,12 @@ func steps(w definitions.World, links []definitions.QName, k definitions.QName) 
 	return out
 }
 
-// paths returns the shortest chains of links that connect one kind to
+// findPaths returns the shortest chains of links that connect one kind to
 // another, each as its kinds and links in turn.
-func paths(l load.Loaded, from, to definitions.QName) [][]string {
+func findPaths(l load.Loaded, from, to definitions.QName) [][]string {
 	w := l.World
-	links := allLinks(l)
-	reached := func(k definitions.QName) bool { return world.Compatible(w, k, to) }
+	links := listAllLinks(l)
+	reached := func(k definitions.QName) bool { return world.IsCompatible(w, k, to) }
 	// Find the length of the shortest path, then each path of that length.
 	var out [][]string
 	frontier := [][]step{{{text: "", to: from}}}
@@ -82,7 +82,7 @@ func paths(l load.Loaded, from, to definitions.QName) [][]string {
 		var next [][]step
 		for _, p := range frontier {
 			last := p[len(p)-1].to
-			for _, s := range steps(w, links, last) {
+			for _, s := range listSteps(w, links, last) {
 				if slices.ContainsFunc(p, func(o step) bool { return o.to == s.to }) {
 					continue
 				}
@@ -122,7 +122,7 @@ func isAReasons(w definitions.World, a, b definitions.QName) []string {
 		if e := w.Kinds[n.q].Extends; e != nil {
 			next = append(next, node{*e, append(slices.Clone(n.why), n.q.Name+" extends "+e.Name)})
 		}
-		for _, u := range world.Unions(w) {
+		for _, u := range world.ListUnions(w) {
 			if slices.Contains(u.OneOf, n.q) {
 				next = append(next, node{u.Q, append(slices.Clone(n.why), u.Q.Name+" lists "+n.q.Name)})
 			}

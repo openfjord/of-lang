@@ -45,7 +45,7 @@ func parse(args []string, out io.Writer, version string) (req Request, err error
 	if err != nil {
 		return Request{}, err
 	}
-	return Request{Name: commandName(ctx), Dir: c.Dir, cli: c}, nil
+	return Request{Name: findCommandName(ctx), Dir: c.Dir, cli: c}, nil
 }
 
 func printUsage(err error, w io.Writer) bool {
@@ -58,9 +58,9 @@ func printUsage(err error, w io.Writer) bool {
 	return true
 }
 
-// commandName is the command that kong found, without its arguments, such
-// as "pkg info".
-func commandName(ctx *kong.Context) string {
+// findCommandName returns the command that kong found, without its arguments,
+// such as "pkg info".
+func findCommandName(ctx *kong.Context) string {
 	var words []string
 	for _, w := range strings.Fields(ctx.Command()) {
 		if !strings.HasPrefix(w, "<") {

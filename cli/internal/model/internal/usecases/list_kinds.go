@@ -15,7 +15,7 @@ func listKinds(ctx context.Context, deps definitions.Dependencies, args definiti
 	}
 	w := pr.loaded.World
 	var out []definitions.KindSummary
-	for _, q := range definedOf(pr.loaded, definitions.SortKind) {
+	for _, q := range listDefinedOfSort(pr.loaded, definitions.SortKind) {
 		out = append(out, definitions.KindSummary{Name: q.Name, Definition: w.Kinds[q].Definition})
 	}
 	return out, nil, nil

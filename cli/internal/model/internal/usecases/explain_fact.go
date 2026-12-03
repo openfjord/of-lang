@@ -11,18 +11,18 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/engine"
 )
 
-func whyFact(ctx context.Context, deps definitions.Dependencies, args definitions.WhyFactArgs) (definitions.FactAnswer, []definitions.Diagnostic, error) {
+func explainFact(ctx context.Context, deps definitions.Dependencies, args definitions.ExplainFactArgs) (definitions.FactAnswer, []definitions.Diagnostic, error) {
 	pr, ds, err := prepare(ctx, deps, args.Package)
 	if err != nil || len(ds) > 0 {
 		return definitions.FactAnswer{}, ds, err
 	}
-	g, rejected, ds, err := exampleFacts(pr, args.Facts)
+	g, rejected, ds, err := loadExampleFacts(pr, args.Facts)
 	if err != nil || len(ds) > 0 {
 		return definitions.FactAnswer{}, ds, err
 	}
 	w := pr.loaded.World
 	name := args.LinkOrKind
-	ref, ok := packageRef(w, name)
+	ref, ok := findPackageRef(w, name)
 	if !ok {
 		return definitions.FactAnswer{}, nil, fmt.Errorf("%s is not a link or a kind of the package", name)
 	}
@@ -36,31 +36,31 @@ func whyFact(ctx context.Context, deps definitions.Dependencies, args definition
 		if ref.Inverted {
 			from, to = to, from
 		}
-		fact = engine.LinkFact(from, ref.Q, to)
+		fact = engine.MakeLinkFact(from, ref.Q, to)
 	case definitions.SortKind:
 		if args.Object != "" {
 			return definitions.FactAnswer{}, nil, fmt.Errorf("%s is a kind, so why takes no object", name)
 		}
-		fact = engine.KindFact(args.Thing, ref.Q)
+		fact = engine.MakeKindFact(args.Thing, ref.Q)
 	default:
 		return definitions.FactAnswer{}, nil, fmt.Errorf("%s is a %s; why takes a link or a kind", name, ref.Sort)
 	}
 	if !engine.HasNode(g, args.Thing) {
-		return definitions.FactAnswer{}, nil, notFound(pr, args.Thing, args.Facts, rejected)
+		return definitions.FactAnswer{}, nil, reportNotFound(pr, args.Thing, args.Facts, rejected)
 	}
 	if !engine.Has(g, fact) {
 		return definitions.FactAnswer{World: w, Fact: fact}, nil, nil
 	}
-	return definitions.FactAnswer{World: w, Fact: fact, Holds: true, Explanation: explanation(w, g, fact, nil)}, nil, nil
+	return definitions.FactAnswer{World: w, Fact: fact, Holds: true, Explanation: traceFact(w, g, fact, nil)}, nil, nil
 }
 
-// explanation explains why a fact holds, down to the stated facts. seen
+// traceFact explains why a fact holds, down to the stated facts. seen
 // stops the recursion at a fact that a cycle of rules derives from itself.
-func explanation(w definitions.World, g definitions.Graph, f definitions.Fact, seen []string) definitions.Explanation {
-	k := engine.Key(f)
+func traceFact(w definitions.World, g definitions.Graph, f definitions.Fact, seen []string) definitions.Explanation {
+	k := engine.IdentifyFact(f)
 	r := g.Reasons[k]
 	e := definitions.Explanation{Fact: f, Reason: r.Type}
-	if engine.Stated(r) && r.Pos.File != "" {
+	if engine.IsStated(r) && r.Pos.File != "" {
 		e.At = r.Pos
 	}
 	if r.Type == definitions.ReasonDerivative {
@@ -71,7 +71,7 @@ func explanation(w definitions.World, g definitions.Graph, f definitions.Fact, s
 	}
 	seen = append(seen, k)
 	for _, p := range r.Premises {
-		e.Because = append(e.Because, explanation(w, g, p, seen))
+		e.Because = append(e.Because, traceFact(w, g, p, seen))
 	}
 	return e
 }

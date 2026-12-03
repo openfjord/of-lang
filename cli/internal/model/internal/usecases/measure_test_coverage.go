@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package usecases
+
+import (
+	"context"
+
+	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/suite"
+)
+
+func measureTestCoverage(ctx context.Context, deps definitions.Dependencies, args definitions.MeasureTestCoverageArgs) ([]definitions.RuleCoverage, []definitions.Diagnostic, error) {
+	w, run, ds, err := runTests(ctx, deps, args.Package)
+	if err != nil || len(ds) > 0 {
+		return nil, ds, err
+	}
+	return suite.MeasureCoverage(w, run.Outcomes), nil, nil
+}

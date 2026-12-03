@@ -61,10 +61,10 @@ func locate(pkgs []definitions.Package, path string) (definitions.Package, strin
 	return found, rel, ok
 }
 
-func beside(file, rel string) string {
+func resolveBeside(file, rel string) string {
 	return path.Join(path.Dir(file), rel)
 }
 
-func within(dir, file string) bool {
+func isWithin(dir, file string) bool {
 	return strings.HasPrefix(file, dir+"/")
 }

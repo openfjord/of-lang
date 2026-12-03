@@ -24,14 +24,14 @@ func checkValue(ctx context.Context, deps definitions.Dependencies, args definit
 	if err != nil {
 		return definitions.ValueCheck{}, nil, err
 	}
-	s := world.Resolved(w, w.ValueTypes[ref.Q].Schema)
+	s := world.ResolveSchema(w, w.ValueTypes[ref.Q].Schema)
 	v, err := parseValue(s, args.Text)
 	if err != nil {
 		return definitions.ValueCheck{}, nil, err
 	}
 	c := definitions.ValueCheck{ValueType: args.ValueType, Value: v}
 	if len(value.Validate(w, s, v)) > 0 {
-		c.Reasons = mustText(w, s, v)
+		c.Reasons = listRequirements(w, s, v)
 	}
 	return c, nil, nil
 }
@@ -39,28 +39,28 @@ func checkValue(ctx context.Context, deps definitions.Dependencies, args definit
 // parseValue reads a value as the user wrote it. For a string value type,
 // the text is taken as the string even when YAML would read it as a number.
 func parseValue(s definitions.Schema, text string) (definitions.Value, error) {
-	if t, ok := world.TypeOf(s); ok && t.Builtin == "string" {
-		return value.Text(text), nil
+	if t, ok := world.DetectType(s); ok && t.Builtin == "string" {
+		return value.MakeText(text), nil
 	}
 	var n yaml.Node
 	if err := yaml.Unmarshal([]byte(text), &n); err != nil || len(n.Content) == 0 {
-		return value.Text(text), nil // text that is not YAML is a string
+		return value.MakeText(text), nil // text that is not YAML is a string
 	}
 	var ds []definitions.Diagnostic
-	v, ok := load.Value("command line", n.Content[0], &ds)
+	v, ok := load.ReadValue("command line", n.Content[0], &ds)
 	if !ok {
 		return definitions.Value{}, fmt.Errorf("%s is not a value", text)
 	}
 	return v, nil
 }
 
-// mustText returns, for each schema keyword that a value breaks, what the
-// value must be.
-func mustText(w definitions.World, s definitions.Schema, v definitions.Value) []string {
+// listRequirements returns, for each schema keyword that a value breaks, what
+// the value must be.
+func listRequirements(w definitions.World, s definitions.Schema, v definitions.Value) []string {
 	breaks := func(one definitions.Schema) bool { return len(value.Validate(w, one, v)) > 0 }
 	var out []string
 	if s.Type != "" && breaks(definitions.Schema{Type: s.Type}) {
-		return []string{"it must be " + article(s.Type)}
+		return []string{"it must be " + addArticle(s.Type)}
 	}
 	if len(s.Enum) > 0 && breaks(definitions.Schema{Enum: s.Enum}) {
 		vals := make([]string, 0, len(s.Enum))
@@ -76,7 +76,7 @@ func mustText(w definitions.World, s definitions.Schema, v definitions.Value) []
 		out = append(out, "it must match "+s.Pattern)
 	}
 	if s.Format != "" && breaks(definitions.Schema{Format: s.Format}) {
-		out = append(out, "it must be "+article(s.Format))
+		out = append(out, "it must be "+addArticle(s.Format))
 	}
 	if s.MinLength != nil && breaks(definitions.Schema{MinLength: s.MinLength}) {
 		out = append(out, fmt.Sprintf("it must have at least %d characters", *s.MinLength))

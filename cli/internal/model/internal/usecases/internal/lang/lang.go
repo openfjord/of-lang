@@ -84,7 +84,7 @@ type Rules struct {
 	Count       string // count has one comparison word with a whole number
 }
 
-// RulesFor returns the rule names for a type of rule, or for a pattern.
-func RulesFor(t definitions.RuleType) Rules {
-	return rulesFor(t)
+// FindRules returns the rule names for a type of rule, or for a pattern.
+func FindRules(t definitions.RuleType) Rules {
+	return findRules(t)
 }

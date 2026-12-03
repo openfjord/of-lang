@@ -50,9 +50,9 @@ const (
 	FormJSON Form = "JSON"
 )
 
-// FormOf returns the form a file name's ending indicates: .of.yaml or
+// DetectForm returns the form a file name's ending indicates: .of.yaml or
 // .of.yml for YAML, .of.json for JSON. It returns false for any other name.
-func FormOf(path string) (Form, bool) {
+func DetectForm(path string) (Form, bool) {
 	switch {
 	case strings.HasSuffix(path, ".of.yaml"), strings.HasSuffix(path, ".of.yml"):
 		return FormYAML, true
@@ -97,11 +97,11 @@ func ReadFile(files Files, path string) (File, []definitions.Diagnostic, error) 
 
 // Parse splits a file into its import block and its entries.
 func Parse(path string, data []byte) (File, []definitions.Diagnostic) {
-	root, ds := Document(path, data)
+	root, ds := ParseDocument(path, data)
 	if root == nil {
 		return File{Path: path}, ds
 	}
-	m, ok := AsMap(path, root, &ds)
+	m, ok := ReadMap(path, root, &ds)
 	if !ok {
 		return File{Path: path}, ds
 	}
@@ -111,16 +111,16 @@ func Parse(path string, data []byte) (File, []definitions.Diagnostic) {
 			f.Imports = parseImports(path, p.Value, &ds)
 			continue
 		}
-		em, ok := AsMap(path, p.Value, &ds)
+		em, ok := ReadMap(path, p.Value, &ds)
 		if !ok {
 			continue
 		}
 		is, ok := Get(em, "is")
 		if !ok {
-			ds = append(ds, diag.New(p.Pos, "FL1", "%s does not say what it is: add an is: line", p.Key))
+			ds = append(ds, diag.Make(p.Pos, "FL1", "%s does not say what it is: add an is: line", p.Key))
 			continue
 		}
-		isText, ok := Scalar(path, is, &ds)
+		isText, ok := ReadScalar(path, is, &ds)
 		if !ok {
 			continue
 		}
@@ -129,15 +129,15 @@ func Parse(path string, data []byte) (File, []definitions.Diagnostic) {
 	return f, ds
 }
 
-// Document parses YAML text into its single top-level node.
-func Document(path string, data []byte) (*yaml.Node, []definitions.Diagnostic) {
+// ParseDocument parses YAML text into its single top-level node.
+func ParseDocument(path string, data []byte) (*yaml.Node, []definitions.Diagnostic) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	var doc yaml.Node
 	if err := dec.Decode(&doc); err != nil {
 		if errors.Is(err, io.EOF) {
 			return nil, nil
 		}
-		return nil, []definitions.Diagnostic{diag.New(definitions.Pos{File: path}, "", "not valid YAML: %v", err)}
+		return nil, []definitions.Diagnostic{diag.Make(definitions.Pos{File: path}, "", "not valid YAML: %v", err)}
 	}
 	if len(doc.Content) == 0 {
 		return nil, nil
@@ -147,28 +147,28 @@ func Document(path string, data []byte) (*yaml.Node, []definitions.Diagnostic) {
 
 func parseImports(path string, n *yaml.Node, ds *[]definitions.Diagnostic) []Import {
 	if n.Kind != yaml.SequenceNode {
-		*ds = append(*ds, diag.New(PosOf(path, n), "", "import is a list of entries, each with from: and use:"))
+		*ds = append(*ds, diag.Make(Locate(path, n), "", "import is a list of entries, each with from: and use:"))
 		return nil
 	}
 	var out []Import
 	for _, item := range n.Content {
-		m, ok := AsMap(path, item, ds)
+		m, ok := ReadMap(path, item, ds)
 		if !ok {
 			continue
 		}
-		Allow(m, []string{"from", "use"}, ds)
+		ReportUnknownKeys(m, []string{"from", "use"}, ds)
 		fromNode, ok := Get(m, "from")
 		if !ok {
-			*ds = append(*ds, diag.New(m.Pos, "", "an import needs from:"))
+			*ds = append(*ds, diag.Make(m.Pos, "", "an import needs from:"))
 			continue
 		}
-		from, ok := Scalar(path, fromNode, ds)
+		from, ok := ReadScalar(path, fromNode, ds)
 		if !ok {
 			continue
 		}
 		useNode, ok := Get(m, "use")
 		if !ok {
-			*ds = append(*ds, diag.New(m.Pos, "", "an import needs use: with the names it brings in"))
+			*ds = append(*ds, diag.Make(m.Pos, "", "an import needs use: with the names it brings in"))
 			continue
 		}
 		out = append(out, Import{From: from, Uses: parseUses(path, useNode, ds), Pos: m.Pos})
@@ -178,24 +178,24 @@ func parseImports(path string, n *yaml.Node, ds *[]definitions.Diagnostic) []Imp
 
 func parseUses(path string, n *yaml.Node, ds *[]definitions.Diagnostic) []Use {
 	if n.Kind != yaml.SequenceNode {
-		*ds = append(*ds, diag.New(PosOf(path, n), "", "use: is a list of names"))
+		*ds = append(*ds, diag.Make(Locate(path, n), "", "use: is a list of names"))
 		return nil
 	}
 	var out []Use
 	for _, item := range n.Content {
 		if item.Kind == yaml.ScalarNode {
-			out = append(out, Use{Name: item.Value, As: item.Value, Pos: PosOf(path, item)})
+			out = append(out, Use{Name: item.Value, As: item.Value, Pos: Locate(path, item)})
 			continue
 		}
-		m, ok := AsMap(path, item, ds)
+		m, ok := ReadMap(path, item, ds)
 		if !ok {
 			continue
 		}
-		Allow(m, []string{"name", "as"}, ds)
+		ReportUnknownKeys(m, []string{"name", "as"}, ds)
 		name, okName := GetScalar(m, "name", ds)
 		as, okAs := GetScalar(m, "as", ds)
 		if !okName || !okAs {
-			*ds = append(*ds, diag.New(m.Pos, "", "a renamed import needs name: and as:"))
+			*ds = append(*ds, diag.Make(m.Pos, "", "a renamed import needs name: and as:"))
 			continue
 		}
 		out = append(out, Use{Name: name, As: as, Pos: m.Pos})
@@ -203,28 +203,28 @@ func parseUses(path string, n *yaml.Node, ds *[]definitions.Diagnostic) []Use {
 	return out
 }
 
-// PosOf returns where a node starts.
-func PosOf(path string, n *yaml.Node) definitions.Pos {
+// Locate returns where a node starts.
+func Locate(path string, n *yaml.Node) definitions.Pos {
 	return definitions.Pos{File: path, Line: n.Line, Column: n.Column}
 }
 
-// AsMap reads a mapping node, reporting a duplicate key or a node of another
+// ReadMap reads a mapping node, reporting a duplicate key or a node of another
 // shape.
-func AsMap(path string, n *yaml.Node, ds *[]definitions.Diagnostic) (Map, bool) {
+func ReadMap(path string, n *yaml.Node, ds *[]definitions.Diagnostic) (Map, bool) {
 	if n.Kind != yaml.MappingNode {
-		*ds = append(*ds, diag.New(PosOf(path, n), "", "expected a mapping of keys and values"))
+		*ds = append(*ds, diag.Make(Locate(path, n), "", "expected a mapping of keys and values"))
 		return Map{}, false
 	}
-	m := Map{File: path, Pos: PosOf(path, n)}
+	m := Map{File: path, Pos: Locate(path, n)}
 	seen := map[string]bool{}
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		k := n.Content[i]
 		if seen[k.Value] {
-			*ds = append(*ds, diag.New(PosOf(path, k), "", "%s appears twice", k.Value))
+			*ds = append(*ds, diag.Make(Locate(path, k), "", "%s appears twice", k.Value))
 			continue
 		}
 		seen[k.Value] = true
-		m.Pairs = append(m.Pairs, Pair{Key: k.Value, Pos: PosOf(path, k), Value: n.Content[i+1]})
+		m.Pairs = append(m.Pairs, Pair{Key: k.Value, Pos: Locate(path, k), Value: n.Content[i+1]})
 	}
 	return m, true
 }
@@ -245,39 +245,39 @@ func GetScalar(m Map, key string, ds *[]definitions.Diagnostic) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	return Scalar(m.File, n, ds)
+	return ReadScalar(m.File, n, ds)
 }
 
-// Allow reports every key that is not in the allowed list.
-func Allow(m Map, allowed []string, ds *[]definitions.Diagnostic) {
+// ReportUnknownKeys reports every key that is not in the allowed list.
+func ReportUnknownKeys(m Map, allowed []string, ds *[]definitions.Diagnostic) {
 	for _, p := range m.Pairs {
 		if !slices.Contains(allowed, p.Key) {
-			*ds = append(*ds, diag.New(p.Pos, "", "%s is not allowed here; allowed: %v", p.Key, allowed))
+			*ds = append(*ds, diag.Make(p.Pos, "", "%s is not allowed here; allowed: %v", p.Key, allowed))
 		}
 	}
 }
 
-// Scalar reads a single value as text.
-func Scalar(path string, n *yaml.Node, ds *[]definitions.Diagnostic) (string, bool) {
+// ReadScalar reads a single value as text.
+func ReadScalar(path string, n *yaml.Node, ds *[]definitions.Diagnostic) (string, bool) {
 	if n.Kind != yaml.ScalarNode {
-		*ds = append(*ds, diag.New(PosOf(path, n), "", "expected a single value"))
+		*ds = append(*ds, diag.Make(Locate(path, n), "", "expected a single value"))
 		return "", false
 	}
 	return n.Value, true
 }
 
-// Strings reads one value or a list of values as text.
-func Strings(path string, n *yaml.Node, ds *[]definitions.Diagnostic) ([]string, bool) {
+// ReadStrings reads one value or a list of values as text.
+func ReadStrings(path string, n *yaml.Node, ds *[]definitions.Diagnostic) ([]string, bool) {
 	if n.Kind == yaml.ScalarNode {
 		return []string{n.Value}, true
 	}
 	if n.Kind != yaml.SequenceNode {
-		*ds = append(*ds, diag.New(PosOf(path, n), "", "expected a value or a list of values"))
+		*ds = append(*ds, diag.Make(Locate(path, n), "", "expected a value or a list of values"))
 		return nil, false
 	}
 	var out []string
 	for _, item := range n.Content {
-		s, ok := Scalar(path, item, ds)
+		s, ok := ReadScalar(path, item, ds)
 		if !ok {
 			return nil, false
 		}
@@ -286,10 +286,10 @@ func Strings(path string, n *yaml.Node, ds *[]definitions.Diagnostic) ([]string,
 	return out, true
 }
 
-// Bool reads true or false.
-func Bool(path string, n *yaml.Node, ds *[]definitions.Diagnostic) (bool, bool) {
+// ReadBool reads true or false.
+func ReadBool(path string, n *yaml.Node, ds *[]definitions.Diagnostic) (bool, bool) {
 	if n.Kind != yaml.ScalarNode || n.ShortTag() != "!!bool" {
-		*ds = append(*ds, diag.New(PosOf(path, n), "", "expected true or false"))
+		*ds = append(*ds, diag.Make(Locate(path, n), "", "expected true or false"))
 		return false, false
 	}
 	return n.Value == "true", true
@@ -318,15 +318,15 @@ func View(pkgs ...definitions.Package) Files {
 	return view(pkgs...)
 }
 
-// Beside returns the path that rel names relative to file's folder, the way
-// a link or a file: import resolves it.
-func Beside(file string, rel string) string {
-	return beside(file, rel)
+// ResolveBeside returns the path that rel names relative to file's folder, the
+// way a link or a file: import resolves it.
+func ResolveBeside(file string, rel string) string {
+	return resolveBeside(file, rel)
 }
 
-// Within reports whether file is inside the folder dir.
-func Within(dir string, file string) bool {
-	return within(dir, file)
+// IsWithin reports whether file is inside the folder dir.
+func IsWithin(dir string, file string) bool {
+	return isWithin(dir, file)
 }
 
 // Version picks one version of a package that has a pending change.
@@ -351,12 +351,12 @@ func Select(f File, v Version) (File, []definitions.Diagnostic) {
 	return selectVersion(f, v)
 }
 
-// UnusedImports reports each name a file imports but does not use (FL20).
+// FindUnusedImports reports each name a file imports but does not use (FL20).
 // It reads the file as written, before either version of a pending change is
 // selected, so a name that only one of the two versions uses counts as used.
 // A name counts as used if a statement in the file holds it as a key or a
 // value; that is where every use of a kind, a link, a value type, a
 // constraint, a derivative or a doc is written.
-func UnusedImports(f File) []definitions.Diagnostic {
-	return unusedImports(f)
+func FindUnusedImports(f File) []definitions.Diagnostic {
+	return findUnusedImports(f)
 }
