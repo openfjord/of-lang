@@ -4,9 +4,9 @@ package usecases
 
 import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/engine"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/facts"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/facts"
 )
 
 // loadExampleFacts returns the facts that ShowThing and ExplainFact look in:

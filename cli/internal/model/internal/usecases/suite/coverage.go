@@ -6,7 +6,7 @@ import (
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/engine"
 )
 
 func measureCoverage(w definitions.World, outcomes []definitions.Outcome) []definitions.RuleCoverage {

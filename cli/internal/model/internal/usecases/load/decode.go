@@ -10,9 +10,9 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/lang"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/source"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/source"
 	"go.yaml.in/yaml/v3"
 )
 

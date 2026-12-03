@@ -8,7 +8,7 @@ import (
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/engine"
 )
 
 func explainFact(ctx context.Context, deps definitions.Dependencies, args definitions.ExplainFactArgs) (definitions.FactAnswer, []definitions.Diagnostic, error) {

@@ -6,8 +6,8 @@ import (
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/lang"
 )
 
 // tagged is a definition in the root package, with its tags and the

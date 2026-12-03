@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/load"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/world"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/load"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/world"
 )
 
 func relateKinds(ctx context.Context, deps definitions.Dependencies, args definitions.RelateKindsArgs) (definitions.Relation, []definitions.Diagnostic, error) {

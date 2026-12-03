@@ -6,9 +6,9 @@ import (
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/lang"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/world"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/world"
 )
 
 func isIdentity(w definitions.World, k definitions.QName) bool {

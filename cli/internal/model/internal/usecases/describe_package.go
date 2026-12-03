@@ -7,7 +7,7 @@ import (
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/source"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/source"
 )
 
 func describePackage(ctx context.Context, deps definitions.Dependencies, args definitions.DescribePackageArgs) (definitions.PackageInfo, []definitions.Diagnostic, error) {

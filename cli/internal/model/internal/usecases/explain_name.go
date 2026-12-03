@@ -8,10 +8,10 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/check"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/lang"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/value"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/world"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/check"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/value"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/world"
 )
 
 func explainName(ctx context.Context, deps definitions.Dependencies, args definitions.ExplainNameArgs) (definitions.Explained, []definitions.Diagnostic, error) {

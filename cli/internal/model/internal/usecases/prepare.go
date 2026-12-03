@@ -7,12 +7,12 @@ import (
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/check"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/engine"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/facts"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/load"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/source"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/check"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/facts"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/load"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/source"
 )
 
 // prepared is a loaded package ready to run.

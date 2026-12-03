@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/lang"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/load"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/load"
 )
 
 // listDefined returns the names the root package defines, in the order its

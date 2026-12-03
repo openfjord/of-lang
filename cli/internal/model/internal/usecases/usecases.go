@@ -7,11 +7,11 @@ import (
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/engine"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/load"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/suite"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/value"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/load"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/suite"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/value"
 )
 
 // CheckPackage checks a package: its definitions, its docs, and the files of

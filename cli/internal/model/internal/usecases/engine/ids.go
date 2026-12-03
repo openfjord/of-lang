@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/value"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/world"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/value"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/world"
 )
 
 // findIDViolations reports each thing whose id does not follow its kind's id

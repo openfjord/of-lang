@@ -6,7 +6,7 @@ import (
 	"context"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/suite"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/suite"
 )
 
 func measureTestCoverage(ctx context.Context, deps definitions.Dependencies, args definitions.MeasureTestCoverageArgs) ([]definitions.RuleCoverage, []definitions.Diagnostic, error) {

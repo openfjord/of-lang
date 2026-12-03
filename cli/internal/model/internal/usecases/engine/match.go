@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/value"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/world"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/value"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/world"
 )
 
 // item is a link item with a variable at each end. An end that gives only a

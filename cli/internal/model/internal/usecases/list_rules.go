@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/engine"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/lang"
 )
 
 func listRules(ctx context.Context, deps definitions.Dependencies, args definitions.ListRulesArgs) ([]definitions.RuleRow, []definitions.Diagnostic, error) {

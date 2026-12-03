@@ -7,8 +7,8 @@ import (
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/internal/source"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases/source"
 )
 
 func checkPackage(ctx context.Context, deps definitions.Dependencies, args definitions.CheckPackageArgs) ([]definitions.Diagnostic, error) {
