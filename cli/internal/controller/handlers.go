@@ -18,7 +18,6 @@ import (
 // env is what every handler gets, whatever its command. Its working folder
 // and its search folders are absolute.
 type env struct {
-	ctx        context.Context
 	r          reporter
 	in         io.Reader
 	wd         string
@@ -26,12 +25,12 @@ type env struct {
 }
 
 // handler runs one command and returns its exit code.
-type handler func(env) (int, error)
+type handler func(env, context.Context) (int, error)
 
 // bind makes a handler from the handler function of a command and the
 // arguments and flags that kong filled for it.
-func bind[T any](h func(env, T) (int, error), cmd *T) handler {
-	return func(e env) (int, error) { return h(e, *cmd) }
+func bind[T any](h func(env, context.Context, T) (int, error), cmd *T) handler {
+	return func(e env, ctx context.Context) (int, error) { return h(e, ctx, *cmd) }
 }
 
 // buildRoutes maps each command, as kong names it without its arguments, to its
@@ -61,12 +60,11 @@ func serve(ctx context.Context, req Request, io IO) (int, error) {
 		searchDirs = append(searchDirs, resolve(io.WorkingDir, d))
 	}
 	return h(env{
-		ctx:        ctx,
 		r:          reporter{out: io.Out, json: c.Format == "json", wd: io.WorkingDir},
 		in:         io.In,
 		wd:         io.WorkingDir,
 		searchDirs: searchDirs,
-	})
+	}, ctx)
 }
 
 // describeFailure returns the exit code and the error of a use case that could
@@ -95,11 +93,11 @@ type question struct {
 	answer string
 }
 
-func handlePkgInit(e env, c pkgInitCmd) (int, error) {
+func handlePkgInit(e env, ctx context.Context, c pkgInitCmd) (int, error) {
 	dir := e.wd
 	pkg, deps := bindLocalPackage(dir, e.searchDirs)
-	d, err := model.SuggestInitDefaults(deps, e.ctx, model.SuggestInitDefaultsArgs{
-		Package: pkg, Author: dal.FindDefaultAuthor(e.ctx),
+	d, err := model.SuggestInitDefaults(deps, ctx, model.SuggestInitDefaultsArgs{
+		Package: pkg, Author: dal.FindDefaultAuthor(ctx),
 		Place: filepath.Base(dir), AroundPlace: filepath.Base(filepath.Dir(dir)),
 	})
 	if err != nil {
@@ -128,7 +126,7 @@ func handlePkgInit(e env, c pkgInitCmd) (int, error) {
 			authors = append(authors, a)
 		}
 	}
-	made, err := model.InitPackage(deps, e.ctx, model.InitPackageArgs{
+	made, err := model.InitPackage(deps, ctx, model.InitPackageArgs{
 		Package: pkg,
 		Name:    qs[0].answer, Version: qs[1].answer, Authors: authors, Namespace: qs[3].answer,
 	})
@@ -163,12 +161,12 @@ func ask(out io.Writer, lines *bufio.Scanner, q *question) error {
 	return err
 }
 
-func handlePkgInfo(e env, _ pkgInfoCmd) (int, error) {
+func handlePkgInfo(e env, ctx context.Context, _ pkgInfoCmd) (int, error) {
 	pkg, deps, err := readPackageHere(e)
 	if err != nil {
 		return describeFailure(e.r, err)
 	}
-	info, err := model.DescribePackage(deps, e.ctx, model.DescribePackageArgs{Package: pkg})
+	info, err := model.DescribePackage(deps, ctx, model.DescribePackageArgs{Package: pkg})
 	switch {
 	case err != nil:
 		return describeFailure(e.r, err)
@@ -180,7 +178,7 @@ func handlePkgInfo(e env, _ pkgInfoCmd) (int, error) {
 
 // handleCheck checks each package it is given, or else the package of the
 // working folder.
-func handleCheck(e env, c checkCmd) (int, error) {
+func handleCheck(e env, ctx context.Context, c checkCmd) (int, error) {
 	var dirs []string
 	for _, d := range c.Dirs {
 		dirs = append(dirs, resolve(e.wd, d))
@@ -200,7 +198,7 @@ func handleCheck(e env, c checkCmd) (int, error) {
 	var all []model.Diagnostic
 	for _, d := range dirs {
 		pkg, deps := bindLocalPackage(d, e.searchDirs)
-		checked, err := model.CheckPackage(deps, e.ctx, model.CheckPackageArgs{Package: pkg})
+		checked, err := model.CheckPackage(deps, ctx, model.CheckPackageArgs{Package: pkg})
 		if err != nil {
 			return describeFailure(e.r, err)
 		}
@@ -216,13 +214,13 @@ func handleCheck(e env, c checkCmd) (int, error) {
 	return ExitOK, nil
 }
 
-func handleTest(e env, c testCmd) (int, error) {
+func handleTest(e env, ctx context.Context, c testCmd) (int, error) {
 	pkg, deps, err := readPackageAt(e, c.Dir)
 	if err != nil {
 		return describeFailure(e.r, err)
 	}
 	if c.Coverage {
-		cov, err := model.MeasureTestCoverage(deps, e.ctx, model.MeasureTestCoverageArgs{Package: pkg})
+		cov, err := model.MeasureTestCoverage(deps, ctx, model.MeasureTestCoverageArgs{Package: pkg})
 		switch {
 		case err != nil:
 			return describeFailure(e.r, err)
@@ -231,7 +229,7 @@ func handleTest(e env, c testCmd) (int, error) {
 		}
 		return ExitOK, e.r.printCoverage(cov.Coverage)
 	}
-	run, err := model.TestPackage(deps, e.ctx, model.TestPackageArgs{Package: pkg})
+	run, err := model.TestPackage(deps, ctx, model.TestPackageArgs{Package: pkg})
 	switch {
 	case err != nil:
 		return describeFailure(e.r, err)
@@ -268,7 +266,7 @@ func explainForm(c explainCmd) error {
 	return nil
 }
 
-func handleExplain(e env, c explainCmd) (int, error) {
+func handleExplain(e env, ctx context.Context, c explainCmd) (int, error) {
 	if err := explainForm(c); err != nil {
 		return ExitBroken, err
 	}
@@ -279,22 +277,22 @@ func handleExplain(e env, c explainCmd) (int, error) {
 	names := c.Names
 	switch {
 	case c.Rules:
-		rules, err := model.ListRules(deps, e.ctx, model.ListRulesArgs{Package: pkg})
+		rules, err := model.ListRules(deps, ctx, model.ListRulesArgs{Package: pkg})
 		return printAnswer(e.r, rules.Diagnostics, err, func() (int, error) { return ExitOK, e.r.printRules(rules.Rules) })
 	case len(names) == 0 && c.Tree:
-		tree, err := model.BuildKindTree(deps, e.ctx, model.BuildKindTreeArgs{Package: pkg})
+		tree, err := model.BuildKindTree(deps, ctx, model.BuildKindTreeArgs{Package: pkg})
 		return printAnswer(e.r, tree.Diagnostics, err, func() (int, error) { return ExitOK, e.r.printKindTree(tree) })
 	case len(names) == 0:
-		kinds, err := model.ListKinds(deps, e.ctx, model.ListKindsArgs{Package: pkg})
+		kinds, err := model.ListKinds(deps, ctx, model.ListKindsArgs{Package: pkg})
 		return printAnswer(e.r, kinds.Diagnostics, err, func() (int, error) { return ExitOK, e.r.printKinds(kinds.Kinds) })
 	case len(names) == 2:
-		rel, err := model.RelateKinds(deps, e.ctx, model.RelateKindsArgs{Package: pkg, Kind: names[0], Other: names[1]})
+		rel, err := model.RelateKinds(deps, ctx, model.RelateKindsArgs{Package: pkg, Kind: names[0], Other: names[1]})
 		return printAnswer(e.r, rel.Diagnostics, err, func() (int, error) { return e.r.printRelation(rel) })
 	case c.Value != nil:
-		vc, err := model.CheckValue(deps, e.ctx, model.CheckValueArgs{Package: pkg, ValueType: names[0], Text: *c.Value})
+		vc, err := model.CheckValue(deps, ctx, model.CheckValueArgs{Package: pkg, ValueType: names[0], Text: *c.Value})
 		return printAnswer(e.r, vc.Diagnostics, err, func() (int, error) { return e.r.printValueCheck(vc) })
 	default:
-		x, err := model.ExplainName(deps, e.ctx, model.ExplainNameArgs{Package: pkg, Name: names[0]})
+		x, err := model.ExplainName(deps, ctx, model.ExplainNameArgs{Package: pkg, Name: names[0]})
 		return printAnswer(e.r, x.Diagnostics, err, func() (int, error) { return ExitOK, e.r.printExplained(x) })
 	}
 }
@@ -314,7 +312,7 @@ func printAnswer(r reporter, ds []model.Diagnostic, err error, print func() (int
 
 // handleRun runs a file of facts in the nearest package from the folder of
 // the file up.
-func handleRun(e env, c runCmd) (int, error) {
+func handleRun(e env, ctx context.Context, c runCmd) (int, error) {
 	pkg, deps, err := readPackageAround(e, filepath.Dir(c.Facts))
 	if err != nil {
 		return describeFailure(e.r, err)
@@ -328,10 +326,10 @@ func handleRun(e env, c runCmd) (int, error) {
 		if err != nil {
 			return describeFailure(e.r, err)
 		}
-		cmp, err := model.CompareFacts(deps, e.ctx, model.CompareFactsArgs{Package: pkg, Before: before, After: after})
+		cmp, err := model.CompareFacts(deps, ctx, model.CompareFactsArgs{Package: pkg, Before: before, After: after})
 		return printAnswer(e.r, cmp.Diagnostics, err, func() (int, error) { return ExitOK, e.r.printComparison(cmp) })
 	}
-	out, err := model.RunFacts(deps, e.ctx, model.RunFactsArgs{Package: pkg, Facts: after})
+	out, err := model.RunFacts(deps, ctx, model.RunFactsArgs{Package: pkg, Facts: after})
 	return printAnswer(e.r, out.Diagnostics, err, func() (int, error) {
 		if err := e.r.printResult(out.World, out.Result); err != nil {
 			return ExitBroken, err
@@ -343,7 +341,7 @@ func handleRun(e env, c runCmd) (int, error) {
 	})
 }
 
-func handleWhy(e env, c whyCmd) (int, error) {
+func handleWhy(e env, ctx context.Context, c whyCmd) (int, error) {
 	pkg, deps, err := readPackageHere(e)
 	if err != nil {
 		return describeFailure(e.r, err)
@@ -355,10 +353,10 @@ func handleWhy(e env, c whyCmd) (int, error) {
 		}
 	}
 	if c.LinkOrKind == "" {
-		t, err := model.ShowThing(deps, e.ctx, model.ShowThingArgs{Package: pkg, Thing: c.Thing, Facts: given})
+		t, err := model.ShowThing(deps, ctx, model.ShowThingArgs{Package: pkg, Thing: c.Thing, Facts: given})
 		return printAnswer(e.r, t.Diagnostics, err, func() (int, error) { return ExitOK, e.r.show(t) })
 	}
-	a, err := model.ExplainFact(deps, e.ctx, model.ExplainFactArgs{
+	a, err := model.ExplainFact(deps, ctx, model.ExplainFactArgs{
 		Package: pkg,
 		Thing:   c.Thing, LinkOrKind: c.LinkOrKind, Object: c.Object, Facts: given,
 	})
