@@ -1,16 +1,15 @@
 Job:
   is: Kind
-  pending: added
   definition: A program that runs on a schedule.
+  pending: { added: true }
 
 Script:
   is: Kind
-  pending: removed
   definition: A program that a person starts by hand.
+  pending: { removed: true }
 
 Service:
   is: Kind
-  pending: updated
   definition: A program that runs in production and answers requests.
   fields:
     name:
@@ -18,8 +17,9 @@ Service:
     tier:
       enum: [critical, standard]
       default: standard
-  was:
-    definition: A program that runs in production and answers requests.
-    fields:
-      name:
-        type: string
+  pending:
+    updated:
+      definition: A program that runs in production and answers requests.
+      fields:
+        name:
+          type: string

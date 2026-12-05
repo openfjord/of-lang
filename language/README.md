@@ -153,4 +153,4 @@ takes, and the requirements that the tool checks.
 | [Derivative rules](reference/derivative.md) | `is: Rule` with `type: derivative`: `match`, `filter`, `derive`, how they run, explanations | DV |
 | [Facts](reference/fact.md) | files of facts, facts in tests, derived facts | FC |
 | [Tests](reference/test.md) | tests that hold their own facts, derived terms, and `matches`: what a pattern must find in the facts | TS |
-| [Pending changes](reference/pending.md) | `pending` and `was`: a change that nobody has accepted yet | PD |
+| [Pending changes](reference/pending.md) | `pending`: a change that nobody has accepted yet | PD |

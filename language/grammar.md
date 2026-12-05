@@ -141,16 +141,17 @@ The `is:` key of a statement tells which production it matches.
 
 ## Pending changes
 
-Each statement in `defs/`, `examples/` and `tests/` can carry the marks of a
+Each statement in `defs/`, `examples/` and `tests/` can carry a
 [pending change](reference/pending.md). In the productions below, a
-statement is its `is:` key, its body, and the marks:
+statement is its `is:` key, its body, and its `pending` object:
 
 ```ebnf
-Pending(Body) ::= { pending?: "added" | "removed" }
-                | { pending: "updated", was: Body }
+Pending(Body) ::= { pending?: { added: "true" }
+                            | { removed: "true" }
+                            | { updated: Body } }
 ```
 
-`was` holds the body only: the statement without `is`, `pending` and `was`.
+`updated` holds the body only: the statement without `is` and `pending`.
 
 ## Definitions
 

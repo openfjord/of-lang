@@ -7,14 +7,14 @@ title: Pending changes — The OpenFjord modeling language by example
 > Part of [the language by example](README.md).
 
 A pending change is a change to a package that nobody has accepted yet. The
-change is in the files of the package, as marks on the statements that it
-adds, removes or updates.
+change is in the files of the package, as a `pending` object on each
+statement that it adds, removes or updates.
 
 <table>
 <tr>
 <td>
 
-`pending: added` marks a statement that the change adds. The package
+`pending: { added: true }` marks a statement that the change adds. The package
 without the change does not include it.
 
 </td>
@@ -24,8 +24,8 @@ without the change does not include it.
 # defs/programs.of.yaml
 Job:
   is: Kind
-  pending: added
   definition: A program that runs on a schedule.
+  pending: { added: true }
 ```
 
 </td>
@@ -33,7 +33,7 @@ Job:
 <tr>
 <td>
 
-`pending: removed` marks a statement that the change removes. The statement
+`pending: { removed: true }` marks a statement that the change removes. The statement
 stays in the file, as written, until somebody accepts the change.
 
 </td>
@@ -42,8 +42,8 @@ stays in the file, as written, until somebody accepts the change.
 ```yaml
 Script:
   is: Kind
-  pending: removed
   definition: A program that a person starts by hand.
+  pending: { removed: true }
 ```
 
 </td>
@@ -51,8 +51,8 @@ Script:
 <tr>
 <td>
 
-`pending: updated` marks a statement that the change updates. The statement
-shows its version with the change: here, a service has a `tier`.
+A statement that the change updates shows its version with the change: here,
+a service has a `tier`.
 
 </td>
 <td>
@@ -60,7 +60,6 @@ shows its version with the change: here, a service has a `tier`.
 ```yaml
 Service:
   is: Kind
-  pending: updated
   definition: A program that runs in production and answers requests.
   fields:
     name:
@@ -75,18 +74,19 @@ Service:
 <tr>
 <td>
 
-`was` keeps the whole statement as it was before the change, without `is`.
-Only an updated statement has `was`.
+`pending: { updated: … }` marks the update, and holds the whole statement as
+it was before the change, without `is`.
 
 </td>
 <td>
 
 ```yaml
-  was:
-    definition: A program that runs in production and answers requests.
-    fields:
-      name:
-        type: string
+  pending:
+    updated:
+      definition: A program that runs in production and answers requests.
+      fields:
+        name:
+          type: string
 ```
 
 </td>
@@ -138,8 +138,8 @@ The test expects that the package with the change rejects nothing.
 </tr>
 </table>
 
-All the marks in a package together are its pending change: a package has
-one pending change or none. To accept the change is to apply all the marks
+All the `pending` objects in a package together are its pending change: a package has
+one pending change or none. To accept the change is to apply them all
 in one step, and to reject it is to undo them all. `test` runs the package
 with the change:
 

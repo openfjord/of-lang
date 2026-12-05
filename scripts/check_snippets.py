@@ -256,19 +256,20 @@ def apply(package: Path, file: SnippetFile) -> None:
 def as_before_change(value: Yaml) -> Yaml:
     """Return a statement as it is without its pending change.
 
-    A removed statement is the statement without its mark, and an updated
-    statement is its ``was`` version. Any other value stays as it is.
+    A removed statement is the statement without its ``pending`` object, and an
+    updated statement is the version under ``updated``. Any other value stays
+    as it is.
     """
     if not isinstance(value, dict):
         return value
     statement = cast("Mapping[str, Yaml]", value)
     match statement.get("pending"):
-        case "removed":
+        case {"removed": True}:
             return {k: v for k, v in statement.items() if k != "pending"}
-        case "updated":
+        case {"updated": dict() as before}:
             return {
                 "is": statement.get("is"),
-                **cast("Mapping[str, Yaml]", statement.get("was", {})),
+                **cast("Mapping[str, Yaml]", before),
             }
         case _:
             return value
@@ -283,7 +284,7 @@ def is_added(value: Yaml) -> bool:
     """Tell if a value is a statement that a pending change adds."""
     return (
         isinstance(value, dict)
-        and cast("Mapping[str, Yaml]", value).get("pending") == "added"
+        and cast("Mapping[str, Yaml]", value).get("pending") == {"added": True}
     )
 
 

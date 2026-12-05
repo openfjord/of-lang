@@ -345,8 +345,8 @@ func HasChange(f File) bool {
 
 // Select returns a file as it reads in one version of its package. With the
 // change, it leaves out removed statements; without the change, it leaves
-// out added statements and reads each updated statement as its was version.
-// Either way, the statements it returns carry no pending or was key.
+// out added statements and reads each updated statement as it was before the
+// change. Either way, the statements it returns carry no pending key.
 func Select(f File, v Version) (File, []definitions.Diagnostic) {
 	return selectVersion(f, v)
 }

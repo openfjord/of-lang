@@ -316,12 +316,11 @@ checkoutNeedsOrdersAndTheDatabase:
 ```yaml
 Cache:
   is: Kind
-  pending: added                         # or removed, or updated
   definition: A copy of rows that a service keeps in memory.
+  pending: { added: true }               # or { removed: true }
 
 Service:
   is: Kind
-  pending: updated
   tags: [privacy]
   definition: A program that runs in production and gives answers to other programs.   # the new version
   examples:
@@ -338,26 +337,27 @@ Service:
     timeoutSeconds:
       type: Seconds
       optional: true
-  was:                                   # the whole old version, without is
-    tags: [privacy]
-    definition: A program that runs in production and answers requests.
-    examples:
-      - the checkout service
-      - the catalog service
-    notExamples:
-      - a table, which holds data and answers no requests
-      - a script that a developer runs one time and does not keep
-    fields:
-      name:
-        type: Name
-      repository:
-        type: URL
-      timeoutSeconds:
-        type: Seconds
-        optional: true
+  pending:
+    updated:                             # the whole old version, without is
+      tags: [privacy]
+      definition: A program that runs in production and answers requests.
+      examples:
+        - the checkout service
+        - the catalog service
+      notExamples:
+        - a table, which holds data and answers no requests
+        - a script that a developer runs one time and does not keep
+      fields:
+        name:
+          type: Name
+        repository:
+          type: URL
+        timeoutSeconds:
+          type: Seconds
+          optional: true
 ```
 
-A package has one pending change or none. Accept applies all marks in one
+A package has one pending change or none. Accept applies all `pending` objects in one
 step, and reject undoes them. Other packages see the package without the
 change.
 

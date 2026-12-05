@@ -10,7 +10,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// The values the pending key can take.
+// The keys a pending object can have: the sort of change it marks.
 const (
 	markAdded   = "added"
 	markRemoved = "removed"
@@ -36,57 +36,78 @@ func selectVersion(f File, v Version) (File, []definitions.Diagnostic) {
 		if !ok {
 			continue
 		}
-		mark, was := readPendingMarks(f.Path, e, m, &ds)
+		mark, was := readPending(f.Path, m, &ds)
 		switch {
 		case v == WithChange && mark == markRemoved, v == WithoutChange && mark == markAdded:
 			continue
 		case v == WithoutChange && mark == markUpdated && was != nil:
 			e.Node = buildBeforeNode(e.Node, was)
 		default:
-			e.Node = dropKeys(e.Node, "pending", "was")
+			e.Node = dropKeys(e.Node, "pending")
 		}
 		out.Entries = append(out.Entries, e)
 	}
 	return out, ds
 }
 
-func readPendingMarks(path string, e Entry, m Map, ds *[]definitions.Diagnostic) (string, *yaml.Node) {
-	mark := ""
-	if n, ok := Get(m, "pending"); ok {
-		s, ok := ReadScalar(path, n, ds)
-		if ok && !slices.Contains([]string{markAdded, markRemoved, markUpdated}, s) {
-			*ds = append(*ds, diag.Make(Locate(path, n), "PD1", "pending is added, removed or updated, not %q", s))
-		}
-		mark = s
-	}
-	was, hasWas := Get(m, "was")
-	switch {
-	case mark == markUpdated && !hasWas:
-		*ds = append(*ds, diag.Make(e.Pos, "PD2", "%s has pending: updated, so it needs was: with the version before the change", e.Name))
-		return mark, nil
-	case mark != markUpdated && hasWas:
-		*ds = append(*ds, diag.Make(Locate(path, was), "PD2", "was belongs only on a statement with pending: updated"))
-		return mark, nil
-	case !hasWas:
-		return mark, nil
-	}
-	wm, ok := ReadMap(path, was, ds)
+// readPending reads a statement's pending object: the sort of change it
+// marks, and for an update, the statement as it was before the change.
+func readPending(path string, m Map, ds *[]definitions.Diagnostic) (string, *yaml.Node) {
+	n, ok := Get(m, "pending")
 	if !ok {
-		return mark, nil
+		return "", nil
+	}
+	if n.Kind != yaml.MappingNode {
+		*ds = append(*ds, diag.Make(Locate(path, n), "PD1", "pending is an object with one key, such as pending: { added: true }"))
+		return "", nil
+	}
+	pm, ok := ReadMap(path, n, ds)
+	if !ok {
+		return "", nil
+	}
+	if len(pm.Pairs) != 1 {
+		*ds = append(*ds, diag.Make(pm.Pos, "PD1", "pending has one key: added, removed or updated"))
+		return "", nil
+	}
+	p := pm.Pairs[0]
+	switch p.Key {
+	case markAdded, markRemoved:
+		if p.Value.Kind != yaml.ScalarNode || p.Value.Value != "true" {
+			*ds = append(*ds, diag.Make(Locate(path, p.Value), "PD1", "pending: { %s: true } takes only true", p.Key))
+			return "", nil
+		}
+		return p.Key, nil
+	case markUpdated:
+		return p.Key, readBefore(path, p.Value, ds)
+	default:
+		*ds = append(*ds, diag.Make(p.Pos, "PD1", "pending is added, removed or updated, not %q", p.Key))
+		return "", nil
+	}
+}
+
+// readBefore checks the statement as it was before an update, and returns it.
+func readBefore(path string, n *yaml.Node, ds *[]definitions.Diagnostic) *yaml.Node {
+	if n.Kind != yaml.MappingNode {
+		*ds = append(*ds, diag.Make(Locate(path, n), "PD2", "pending: updated: holds the whole statement as it was before the change"))
+		return nil
+	}
+	wm, ok := ReadMap(path, n, ds)
+	if !ok {
+		return nil
 	}
 	for _, p := range wm.Pairs {
 		switch p.Key {
 		case "is":
-			*ds = append(*ds, diag.Make(p.Pos, "PD3", "was leaves out is: an update does not change what a statement is"))
-		case "pending", "was":
-			*ds = append(*ds, diag.Make(p.Pos, "PD2", "was holds the statement without pending and was"))
+			*ds = append(*ds, diag.Make(p.Pos, "PD3", "pending: updated: leaves out is: an update does not change what a statement is"))
+		case "pending":
+			*ds = append(*ds, diag.Make(p.Pos, "PD2", "pending: updated: holds the statement without pending"))
 		}
 	}
-	return mark, was
+	return n
 }
 
 // buildBeforeNode builds the version of an updated statement from before the
-// change: its is key, then the keys under was.
+// change: its is key, then the keys under pending: updated.
 func buildBeforeNode(n, was *yaml.Node) *yaml.Node {
 	out := &yaml.Node{Kind: yaml.MappingNode, Tag: n.Tag, Line: n.Line, Column: n.Column}
 	for i := 0; i+1 < len(n.Content); i += 2 {
@@ -95,7 +116,7 @@ func buildBeforeNode(n, was *yaml.Node) *yaml.Node {
 		}
 	}
 	for i := 0; i+1 < len(was.Content); i += 2 {
-		if !slices.Contains([]string{"is", "pending", "was"}, was.Content[i].Value) {
+		if !slices.Contains([]string{"is", "pending"}, was.Content[i].Value) {
 			out.Content = append(out.Content, was.Content[i], was.Content[i+1])
 		}
 	}
