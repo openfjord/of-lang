@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package controller
+package operator
 
 import (
 	"errors"
@@ -11,11 +11,22 @@ import (
 	"github.com/alecthomas/kong"
 )
 
-// exited is what the exit function that Parse gives kong panics with, so
-// that --help and --version return from Parse instead of ending the process.
+// request is one command line, as kong read it.
+type request struct {
+	// name is the command without its arguments, such as "pkg info".
+	name string
+	// done says that kong answered the command line itself, with the help or
+	// the version, so nothing is left to run.
+	done bool
+	cli  cli
+}
+
+// exited is what the exit function that parse gives kong panics with, so
+// that --help and --version return from parse instead of ending the process.
 type exited int
 
-func parse(args []string, out io.Writer, version string) (req Request, err error) {
+// parse reads a command line. The help and the version go to out.
+func parse(args []string, out io.Writer, version string) (req request, err error) {
 	var c cli
 	parser, err := kong.New(&c,
 		kong.Name("of-lang"),
@@ -31,23 +42,25 @@ func parse(args []string, out io.Writer, version string) (req Request, err error
 		kong.ConfigureHelp(kong.HelpOptions{Compact: true}),
 	)
 	if err != nil {
-		return Request{}, fmt.Errorf("the command line: %w", err)
+		return request{}, fmt.Errorf("the command line: %w", err)
 	}
 	defer func() {
 		if r := recover(); r != nil {
 			if _, ok := r.(exited); !ok {
 				panic(r)
 			}
-			req, err = Request{Done: true}, nil
+			req, err = request{done: true}, nil
 		}
 	}()
 	ctx, err := parser.Parse(args)
 	if err != nil {
-		return Request{}, err
+		return request{}, err
 	}
-	return Request{Name: findCommandName(ctx), Dir: c.Dir, cli: c}, nil
+	return request{name: findCommandName(ctx), cli: c}, nil
 }
 
+// printUsage writes the usage of the command that a parse error is about. It
+// says whether err is such an error.
 func printUsage(err error, w io.Writer) bool {
 	var pe *kong.ParseError
 	if !errors.As(err, &pe) {

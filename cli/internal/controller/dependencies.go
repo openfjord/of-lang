@@ -51,37 +51,37 @@ func resolvePackageFile(pkg model.Package, file string) string {
 
 // readPackageHere reads the package of the working folder: the nearest folder
 // with a manifest, from there up.
-func readPackageHere(e env) (model.Package, model.Dependencies, error) {
-	return readPackageAround(e, e.wd)
+func readPackageHere(e Env) (model.Package, model.Dependencies, error) {
+	return readPackageAround(e, e.WorkingDir)
 }
 
 // readPackageAt reads the package in a folder, or, with no folder, the package
 // of the working folder.
-func readPackageAt(e env, dir string) (model.Package, model.Dependencies, error) {
+func readPackageAt(e Env, dir string) (model.Package, model.Dependencies, error) {
 	if dir == "" {
 		return readPackageHere(e)
 	}
-	pkg, deps := bindLocalPackage(resolve(e.wd, dir), e.searchDirs)
+	pkg, deps := bindLocalPackage(resolve(e.WorkingDir, dir), e.Packages)
 	return pkg, deps, nil
 }
 
 // readPackageAround reads the nearest package from a folder up.
-func readPackageAround(e env, dir string) (model.Package, model.Dependencies, error) {
+func readPackageAround(e Env, dir string) (model.Package, model.Dependencies, error) {
 	found, err := findPackage(e, dir)
 	if err != nil {
 		return model.Package{}, model.Dependencies{}, err
 	}
-	pkg, deps := bindLocalPackage(found, e.searchDirs)
+	pkg, deps := bindLocalPackage(found, e.Packages)
 	return pkg, deps, nil
 }
 
 // findPackage finds the nearest folder with a manifest from a folder up, and
 // names the folder the way the user would when there is none.
-func findPackage(e env, dir string) (string, error) {
-	abs := resolve(e.wd, dir)
+func findPackage(e Env, dir string) (string, error) {
+	abs := resolve(e.WorkingDir, dir)
 	found, err := dal.FindLocalPackage(abs)
 	if err != nil {
-		return "", fmt.Errorf("%w in %s or a folder above it", err, e.r.shortenPath(abs))
+		return "", fmt.Errorf("%w in %s or a folder above it", err, reporter{out: e.Out, json: e.JSON, wd: e.WorkingDir}.shortenPath(abs))
 	}
 	return found, nil
 }
@@ -89,8 +89,8 @@ func findPackage(e env, dir string) (string, error) {
 // readFacts reads a file of facts that the command line names, to give it to
 // the model whole. Its path is named as the model names the files of a local
 // package.
-func readFacts(e env, path string) (model.Content, error) {
-	abs := resolve(e.wd, path)
+func readFacts(e Env, path string) (model.Content, error) {
+	abs := resolve(e.WorkingDir, path)
 	data, err := dal.ReadFile(abs)
 	if err != nil {
 		return model.Content{}, fmt.Errorf("read %s: %w", abs, err)

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package controller
+package operator
 
 import "github.com/alecthomas/kong"
 
@@ -14,7 +14,9 @@ holds its file of facts.
 Exit codes: 0 everything passes, 1 problems found, 2 the tool could not run.`
 
 // cli is the command line: the flags that each command takes, and the
-// commands. kong fills it from the arguments.
+// commands. kong fills it from the arguments. Each command's struct has the
+// fields of the controller's Args for the command, so one converts to the
+// other.
 type cli struct {
 	Dir      string           `short:"C" placeholder:"<dir>" help:"Run as if in <dir>."`
 	Packages []string         `sep:"none" placeholder:"<dir>" help:"Where to look for dependencies; repeatable (default: the package's parent folder)."`
