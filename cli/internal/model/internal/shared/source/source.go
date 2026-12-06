@@ -220,7 +220,7 @@ func ReadMap(path string, n *yaml.Node, ds *[]definitions.Diagnostic) (Map, bool
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		k := n.Content[i]
 		if seen[k.Value] {
-			*ds = append(*ds, diag.Make(Locate(path, k), "", "%s appears twice", k.Value))
+			*ds = append(*ds, diag.Make(Locate(path, k), "FL3", "%s appears twice", k.Value))
 			continue
 		}
 		seen[k.Value] = true

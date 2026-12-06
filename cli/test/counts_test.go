@@ -95,7 +95,7 @@ func TestLinkCounts(t *testing.T) {
 			name: "union states a count", file: defs,
 			old:         "ownedBy:\n  is: Link\n",
 			replacement: "Owned:\n  is: Kind\n  definition: A thing that a team owns.\n  oneOf: [Service, Team]\n  links:\n    ownedBy: at most 1\n\nownedBy:\n  is: Link\n",
-			command:     "check", wantCode: controller.ExitProblems, want: "Owned counts ownedBy, which starts at Service, and Team is not a Service (KD15)",
+			command:     "check", wantCode: controller.ExitProblems, want: "Owned counts ownedBy, which starts at Service, and Team is not a Service (KD19)",
 		},
 		{
 			name: "two teams own one service", file: example,

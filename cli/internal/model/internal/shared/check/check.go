@@ -209,15 +209,17 @@ func checkKind(w definitions.World, k definitions.Kind) []definitions.Diagnostic
 }
 
 // checkLinkCounts reports a count on a link that does not start at the kind
-// (KD15), a link the kind counts twice (KD15), and a count that allows a
+// (KD15) or at each kind a union lists (KD19), a link the kind counts twice
+// (KD15), and a count that allows a
 // number that a broader kind's count of the same link does not (KD18).
 func checkLinkCounts(w definitions.World, k definitions.Kind) []definitions.Diagnostic {
 	var ds []definitions.Diagnostic
 	for i, c := range k.Links {
 		start, _ := world.FindLinkEnds(w, c.Link, c.Inverted)
-		starts := []definitions.QName{k.Q}
+		// A union counts a link for each of its listed kinds (KD19).
+		starts, rule := []definitions.QName{k.Q}, "KD15"
 		if len(k.OneOf) > 0 {
-			starts = k.OneOf
+			starts, rule = k.OneOf, "KD19"
 		}
 		for _, s := range starts {
 			if s != start && !world.IsA(w, s, start) {
@@ -225,7 +227,7 @@ func checkLinkCounts(w definitions.World, k definitions.Kind) []definitions.Diag
 				if c.Inverted {
 					end = "ends"
 				}
-				ds = append(ds, diag.Make(c.Pos, "KD15", "%s counts %s, which %s at %s, and %s is not a %s", k.Q.Name, c.Name, end, start.Name, s.Name, start.Name))
+				ds = append(ds, diag.Make(c.Pos, rule, "%s counts %s, which %s at %s, and %s is not a %s", k.Q.Name, c.Name, end, start.Name, s.Name, start.Name))
 			}
 		}
 		if slices.ContainsFunc(k.Links[:i], func(o definitions.LinkCount) bool { return o.Link == c.Link && o.Inverted == c.Inverted }) {

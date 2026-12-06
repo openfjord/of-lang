@@ -23,6 +23,26 @@ entry becomes the release notes, so links in it must be full URLs. A new major
 version starts a new file, and gets a line in
 [`changelog/README.md`](changelog/README.md).
 
+## Tests of the rules
+
+Each numbered rule of the [reference](language/README.md#reference), such
+as **CN1.**, has cases in `cli/test/rules_*_test.go`, one file for
+each page: a case that breaks the rule and expects its message, and a case
+that keeps the rule and expects the package to pass. The cases change the
+small library package of `tests_test.go`. A constraint, a derivative and a
+pattern of a test share most of their rules, so `sharedCases` in
+`rules_rule_test.go` changes the same block of each of the three.
+
+[`cli/RULES.md`](cli/RULES.md) tells, for each rule, where the tool checks
+it and how many cases break it and keep it. `TestEveryRuleHasTests` fails
+when a MUST rule has no case of each sort and is not in `unenforced`, with
+the reason, or when the page is not up to date. After a change to a rule or
+to its cases, write the page again:
+
+```bash
+cd cli && go test ./test -run TestEveryRuleHasTests -update
+```
+
 ## Snippets in the reference
 
 Every YAML snippet in `language/reference/` is a file of the platform

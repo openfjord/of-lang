@@ -8,6 +8,7 @@ package load
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"path"
 	"slices"
 	"strings"
@@ -215,6 +216,8 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage, version source.Vers
 			locks = append(locks, name)
 		case slices.Contains([]string{"defs", "docs", "examples", "tests"}, name) && e.IsDir():
 			// Read below.
+		case e.IsDir() && !hasFiles(st.view, path.Join(pkg.Dir, name)):
+			// A folder with no files is the same as no folder (PK1).
 		default:
 			st.diags = append(st.diags, diag.Make(definitions.Pos{File: path.Join(pkg.Dir, name)}, "PK1", "the top level of a package holds only the manifest, the lock file, defs/, docs/, examples/ and tests/"))
 		}
@@ -514,4 +517,15 @@ func DecodeStatement(q definitions.QName, t definitions.RuleType, path string, m
 // then letters and digits.
 func IsVariable(s string) bool {
 	return isVariable(s)
+}
+
+// hasFiles says whether a folder holds a file, in it or in a folder in it.
+func hasFiles(files source.Files, dir string) bool {
+	entries, err := files.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(entries, func(e fs.DirEntry) bool {
+		return !e.IsDir() || hasFiles(files, path.Join(dir, e.Name()))
+	})
 }

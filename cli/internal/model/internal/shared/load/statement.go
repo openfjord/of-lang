@@ -45,6 +45,7 @@ func readRuleType(path string, m source.Map, name string, ds *[]definitions.Diag
 func decodeStatement(q definitions.QName, t definitions.RuleType, path string, m source.Map, scope map[string]lang.Ref, ds *[]definitions.Diagnostic) definitions.Statement {
 	d := decoder{path: path, scope: scope, rules: lang.FindRules(t), ds: ds, ids: t == definitions.RuleMatches}
 	var allowed, special []string
+	keysRule := "FL2"
 	switch t {
 	case definitions.RuleConstraint:
 		allowed = []string{"is", "type", "tags", "says", "match", "filter", "unless", "message"}
@@ -61,11 +62,13 @@ func decodeStatement(q definitions.QName, t definitions.RuleType, path string, m
 			}
 		}
 	default:
-		allowed = []string{"match", "filter", "unless", "are"}
+		// A pattern of a test is not a statement; its keys have a rule of
+		// their own.
+		allowed, keysRule = []string{"match", "filter", "unless", "are"}, "TS21"
 	}
 	for _, p := range m.Pairs {
 		if !slices.Contains(allowed, p.Key) && !slices.Contains(special, p.Key) {
-			*ds = append(*ds, diag.Make(p.Pos, "FL2", "%s is not allowed here; allowed: %v", p.Key, allowed))
+			*ds = append(*ds, diag.Make(p.Pos, keysRule, "%s is not allowed here; allowed: %v", p.Key, allowed))
 		}
 	}
 	st := definitions.Statement{Q: q, Type: t, Pos: m.Pos}
@@ -346,6 +349,10 @@ func (d decoder) decodeCondition(n *yaml.Node) (definitions.Condition, bool) {
 		}
 	}
 	reportUnknownKeys(m, append([]string{"node", "field", "part", "is a", "is set", "is not set"}, listOpNames()...), d.rules.Conds, d.ds)
+	if words := listConditionWords(m); len(words) > 1 && slices.ContainsFunc(words, isWordAlone) {
+		d.addDiagnostic(m.Pos, d.rules.Conds, "a condition has one comparison word, not %v", words)
+		return c, false
+	}
 	if kn, ok := source.Get(m, "is a"); ok {
 		c.Type = definitions.CondIsA
 		name, ok := source.ReadScalar(d.path, kn, d.ds)
@@ -382,6 +389,22 @@ func (d decoder) decodeCondition(n *yaml.Node) (definitions.Condition, bool) {
 	c.Type, c.Op, c.Than = definitions.CondCompare, op, than
 	return c, true
 }
+
+// listConditionWords lists the comparison words of a condition.
+func listConditionWords(m source.Map) []string {
+	var out []string
+	for _, w := range append([]string{"is a", "is set", "is not set"}, listOpNames()...) {
+		if has(m, w) {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// isWordAlone says whether a comparison word takes no value to compare
+// with: is a, is set and is not set. Two words that compare with a value
+// are reported where the comparison is read.
+func isWordAlone(w string) bool { return w == "is a" || w == "is set" || w == "is not set" }
 
 func listOpNames() []string {
 	out := make([]string, 0, len(lang.Ops))

@@ -158,9 +158,12 @@ whoHasBorrowedDune:
 `,
 }
 
+// removed, as the new text of a whole file, removes the file.
+const removed = "\x00removed"
+
 // writeLibrary writes the library package to a temporary folder, with each
 // change applied: a replacement of one text in one file, or a whole new file
-// when old is empty.
+// when old is empty. A file name that ends in / is a folder with no files.
 func writeLibrary(t *testing.T, changes ...[3]string) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "library")
@@ -170,6 +173,10 @@ func writeLibrary(t *testing.T, changes ...[3]string) string {
 	}
 	for _, c := range changes {
 		file, old, replacement := c[0], c[1], c[2]
+		if old == "" && replacement == removed {
+			delete(files, file)
+			continue
+		}
 		if old == "" {
 			files[file] = replacement
 			continue
@@ -181,6 +188,13 @@ func writeLibrary(t *testing.T, changes ...[3]string) string {
 	}
 	for name, text := range files {
 		path := filepath.Join(dir, name)
+		if strings.HasSuffix(name, "/") {
+			// A folder with no files.
+			if err := os.MkdirAll(path, 0o750); err != nil {
+				t.Fatalf("make %s: %v", name, err)
+			}
+			continue
+		}
 		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 			t.Fatalf("make %s: %v", name, err)
 		}
@@ -326,7 +340,7 @@ func TestTestsAndExamples(t *testing.T) {
 		},
 		{
 			name: "pattern with a key of a rule", change: [3]string{tests, "        are:\n", "        message: Ana.\n        are:\n"},
-			command: "test", want: "message is not allowed here; allowed: [match filter unless are] (FL2)",
+			command: "test", want: "message is not allowed here; allowed: [match filter unless are] (TS21)",
 		},
 		{
 			name: "matches that is not a list", change: [3]string{tests, "    matches:\n      - match:", "    matches:\n      x:\n      - match:"},
