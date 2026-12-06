@@ -1,0 +1,68 @@
+# DV17 (language/reference/derivative.md):
+# Derivatives MUST NOT depend on each other in a circle through `none`,
+# `count` or `is not set`. Such derivatives can never become stable, so the
+# tool rejects them.
+
+rule: DV17
+case: derivatives that wait for each other
+command: check
+fails with:
+  DV17: derivative readerIsTrusted depends, through none, count or is not set, on what it adds itself; it can never settle
+  DV17: derivative trustedMemberHasBorrowedEachBook depends, through none, count or is not set, on what it adds itself; it can never settle
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+hasBorrowed:
+  is: Link
+  from: Member
+  to: Book
+  reads: "{from} has borrowed {to}"
+  definition: The member took the book home on a loan.
+
+readerIsTrusted:
+  is: Rule  # breaks DV17
+  type: derivative
+  says: A member who has borrowed nothing is a trusted member.
+  match:
+    - kind: { name: Member, as: $member }
+  filter:
+    - none:
+        match:
+          - link: hasBorrowed
+            from: $member
+            to:   Book
+  derive:
+    - node: $member
+      becomes: TrustedMember
+
+TrustedMember:
+  is: Kind
+  extends: Member
+  definition: A member whom the desk trusts.
+
+trustedMemberHasBorrowedEachBook:
+  is: Rule  # breaks DV17
+  type: derivative
+  says: A member who is not trusted has borrowed each book.
+  match:
+    - kind: { name: Member, as: $member }
+    - kind: { name: Book, as: $book }
+  filter:
+    - none:
+        match:
+          - kind: { name: TrustedMember, as: $trusted }
+        filter:
+          - node: $trusted
+            equals:
+              same as: $member
+  derive:
+    - link: hasBorrowed
+      from: $member
+      to:   $book

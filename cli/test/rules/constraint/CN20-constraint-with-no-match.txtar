@@ -1,0 +1,27 @@
+# CN20 (language/reference/constraint.md):
+# A constraint with no `match` MUST have `filter`. Its message MUST NOT
+# quote a variable, because it has none. The tool checks it one time against
+# all the facts, and the facts break it one time when each condition of its
+# `filter` holds.
+
+rule: CN20
+case: constraint with no match
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+atLeastOneBook:
+  is: Rule
+  type: constraint
+  says: The library must hold one book or more.
+  filter:
+    - count:
+        match:
+          - kind: { name: Book }
+      is below:
+        value: 1
+  message: The library must hold one book or more.

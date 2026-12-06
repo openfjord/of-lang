@@ -1,0 +1,42 @@
+# KD15 (language/reference/kind.md):
+# Each name under `links` MUST be a link or an inverse name that the file
+# defines or imports. A link MUST start at the kind, at a kind that it
+# extends, or at a union that lists one of them. A link with an inverse name
+# MUST end there. A kind MUST NOT name the same link two times.
+
+rule: KD15
+case: count of a link that starts at a broader kind
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+borrowedBy:
+  is: Link
+  from: Loan
+  to: Member
+  reads: "{from} is borrowed by {to}"
+  definition: The member who took the book home.
+
+ReferenceBook:
+  is: Kind
+  extends: Book
+  definition: A book that stays in the reading room.
+
+ShortLoan:
+  is: Kind
+  extends: Loan
+  definition: A loan of one day.
+  links:
+    borrowedBy: exactly 1

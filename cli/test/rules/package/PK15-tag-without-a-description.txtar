@@ -1,0 +1,18 @@
+# PK15 (language/reference/package.md):
+# Each item in `tags` MUST have a `name` and a `description`, and no other
+# key. Two items MUST NOT have the same `name`.
+
+rule: PK15
+case: tag without a description
+command: check
+fails with:
+  PK15: a tag needs a name and a description
+
+-- package.yaml --
+package: "@acme/library"
+version: 0.1.0
+authors:
+  - Ana Lima <ana@acme.example>
+rdfNamespace: library
+tags:
+  - name: lending  # breaks PK15

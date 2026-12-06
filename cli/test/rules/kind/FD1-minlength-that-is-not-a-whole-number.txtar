@@ -1,0 +1,18 @@
+# FD1 (language/reference/kind.md):
+# A field MUST use only the keywords in the table above.
+
+rule: FD1
+case: minLength that is not a whole number
+command: check
+fails with:
+  FD1: minLength must be a whole number of zero or more
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    isbn:
+      type: string
+      minLength: -1  # breaks FD1

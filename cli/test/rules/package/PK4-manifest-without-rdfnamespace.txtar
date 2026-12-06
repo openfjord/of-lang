@@ -1,0 +1,15 @@
+# PK4 (language/reference/package.md):
+# The manifest MUST have `package`, `version`, `authors` and `rdfNamespace`,
+# and MUST NOT have a key that is not in the table.
+
+rule: PK4
+case: manifest without rdfNamespace
+command: check
+fails with:
+  PK4: the manifest needs rdfNamespace:
+
+-- package.yaml --
+package: "@acme/library"  # breaks PK4
+version: 0.1.0
+authors:
+  - Ana Lima <ana@acme.example>

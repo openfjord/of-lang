@@ -52,6 +52,10 @@ type Test struct {
 	Entry source.Entry
 	Graph definitions.Graph
 	Facts int
+	// Listed is true when facts is not an empty list: it lists facts, even
+	// facts with problems, or it is not a list. Such a test is not a test of
+	// terms; its facts have the problems.
+	Listed bool
 }
 
 // IsInTests reports whether a path is in a package's tests/ folder.
@@ -82,13 +86,13 @@ func Read(l load.Loaded, path string) (File, []definitions.Diagnostic, error) {
 func Parse(l load.Loaded, c definitions.Content) (File, []definitions.Diagnostic) {
 	path := c.Path
 	raw, ds := source.Parse(path, c.Data)
-	unused := source.FindUnusedImports(raw)
-	ds = append(ds, unused...)
 	sf, sds := source.Select(raw, l.Version)
 	ds = append(ds, sds...)
 	pkg := l.World.Packages[l.World.Root]
 	scope, sds := load.ResolveScope(l.Source, l.World.Packages, pkg, sf)
 	ds = append(ds, sds...)
+	unused := load.DropUnusedOfFailed(source.FindUnusedImports(raw), sds, sf)
+	ds = append(ds, unused...)
 	out := File{Path: path, Scope: scope, Graph: engine.MakeGraph(), Unused: unused}
 	inTests := IsInTests(pkg, path)
 	var links []factLink
@@ -138,6 +142,7 @@ func readTest(w definitions.World, pkg definitions.LoadedPackage, scope map[stri
 		return t
 	}
 	t.Graph, t.Facts = readList(w, pkg, scope, path, e.Name, "facts", n, ds)
+	t.Listed = n.Kind != yaml.SequenceNode || len(n.Content) > 0
 	return t
 }
 
@@ -287,6 +292,9 @@ func readFact(w definitions.World, scope map[string]lang.Ref, path string, g *de
 	var links []factLink
 	for _, p := range lm.Pairs {
 		ref, ok := scope[p.Key]
+		if ref.Broken {
+			continue
+		}
 		if !ok || ref.Sort != definitions.SortLink {
 			*ds = append(*ds, diag.Make(p.Pos, "FC2", "%s is not a link that this file imports", p.Key))
 			continue

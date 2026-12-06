@@ -1,0 +1,48 @@
+# KD10 (language/reference/kind.md):
+# A fact MUST NOT name a kind with `oneOf` as its `kind`, and a derivative
+# MUST NOT name it in `becomes`. They name one of the listed kinds.
+
+rule: KD10
+case: fact of a listed kind, linked as the union
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+PartnerLibrary:
+  is: Kind
+  definition: A library that borrows books from this one.
+
+Reader:
+  is: Kind
+  definition: Anyone who can take a loan.
+  oneOf: [Member, PartnerLibrary]
+
+reservesBook:
+  is: Link
+  from: Reader
+  to: Book
+  reads: "{from} reserves {to}"
+  definition: The reader asks the desk to keep the book for them.
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book, Member, reservesBook]
+
+book/dune:
+  is: Fact
+  kind: Book
+
+member/ana:
+  is: Fact
+  kind: Member
+  links:
+    reservesBook: book/dune

@@ -1,0 +1,15 @@
+# FL7 (language/reference/files.md):
+# Kind, value type and doc names MUST be UpperCamelCase; rule, action and
+# test names MUST be lowerCamelCase. LK1 gives the rule for link names.
+
+rule: FL7
+case: value type in lowerCamelCase
+command: check
+fails with:
+  FL7: value type title must be UpperCamelCase
+
+-- defs/library.of.yaml --
+title:
+  is: ValueType  # breaks FL7
+  definition: The title of a book.
+  type: string

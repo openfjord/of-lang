@@ -9,27 +9,31 @@
 package operator
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/controller"
 )
 
 // Run runs one command line and returns the exit code of the process. A
 // command that cannot run writes why to errOut, with the usage of the
-// command when the command line is wrong. -C names the working folder that
-// the command gets; the working folder of the process never changes.
+// command when the command line is wrong; with --format json, as one JSON
+// object. -C names the working folder that the command gets; the working
+// folder of the process never changes.
 func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer, version string) int {
+	asJSON := wantsJSON(args)
 	fail := func(err error) int {
-		fmt.Fprintln(errOut, "of-lang:", err)
-		printUsage(err, errOut)
+		writeError(errOut, err, asJSON)
 		return controller.ExitBroken
 	}
 
-	req, err := parse(args, out, version)
+	req, err := parse(args, out, version, asJSON)
 	if err != nil {
 		return fail(err)
 	}
@@ -80,4 +84,40 @@ func resolve(wd, path string) string {
 		return filepath.Clean(path)
 	}
 	return filepath.Join(wd, path)
+}
+
+// wantsJSON says whether the command line asks for JSON. It reads the
+// arguments itself, because an error can come before kong has read them.
+func wantsJSON(args []string) bool {
+	for i, a := range args {
+		switch {
+		case a == "--":
+			return false
+		case a == "--format=json":
+			return true
+		case a == "--format" && i+1 < len(args) && args[i+1] == "json":
+			return true
+		}
+	}
+	return false
+}
+
+// writeError writes why a command cannot run, with the usage of the command
+// when the command line is wrong: as text, or as a JSON object with error
+// and usage.
+func writeError(w io.Writer, err error, asJSON bool) {
+	var usage bytes.Buffer
+	printUsage(err, &usage)
+	if !asJSON {
+		fmt.Fprintln(w, "of-lang:", err)
+		_, _ = usage.WriteTo(w)
+		return
+	}
+	body := struct {
+		Error string `json:"error"`
+		Usage string `json:"usage,omitzero"`
+	}{Error: err.Error(), Usage: strings.TrimSpace(usage.String())}
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(body)
 }

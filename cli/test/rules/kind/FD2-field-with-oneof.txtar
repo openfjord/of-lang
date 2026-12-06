@@ -1,0 +1,32 @@
+# FD2 (language/reference/kind.md):
+# `required`, `$ref`, `null`, `anyOf`, `allOf`, `not`, `if`, `then`, `else`
+# and `additionalProperties` MUST NOT appear. The error tells what to write
+# instead.
+
+rule: FD2
+case: field with oneOf
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    binding:
+      oneOf:
+        - { type: string }
+        - { type: integer }
+      optional: true
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book]
+
+book/dune:
+  is: Fact
+  kind: Book
+  fields:
+    title: Dune

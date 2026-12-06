@@ -1,0 +1,20 @@
+# PK17 (language/reference/package.md):
+# `authors` MUST list one author or more. An author written as text MUST
+# start with a name, then MAY have `<` an email `>`, then MAY have `(` a web
+# address `)`. An author written as a mapping MUST have `name`, MAY have
+# `email` and `url`, and MUST NOT have other keys. An email MUST have one
+# `@`. A web address MUST be an absolute URI, with a scheme such as
+# `https:`.
+
+rule: PK17
+case: author without a name
+command: check
+fails with:
+  PK17: author "<ana@acme.example>" must be a name, then an optional <email>, then an optional (web address)
+
+-- package.yaml --
+package: "@acme/library"
+version: 0.1.0
+authors:
+  - <ana@acme.example>  # breaks PK17
+rdfNamespace: library

@@ -1,0 +1,67 @@
+# CN6 (language/reference/constraint.md):
+# A variable belongs to the `match` that has its kind item: the constraint's
+# own `match`, or the `match` of a nested block. A variable of a nested
+# block MUST NOT be used outside that block, and this includes the message.
+
+rule: CN6
+case: The kind item of $reader is in the nested block under none, and the message of loanWithoutAMember quotes {$reader} outside that block, so check fails.
+command: check
+fails with:
+  CN6: $reader belongs to a nested block and is not used outside it
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+  fields:
+    name: { type: string }
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+borrowedBy:
+  is: Link
+  from: Loan
+  to: Member
+  reads: "{from} is borrowed by {to}"
+  definition: The member who took the book home.
+
+hasBorrowed:
+  is: Link
+  from: Member
+  to: Book
+  reads: "{from} has borrowed {to}"
+  definition: The member took the book home on a loan.
+
+loanWithoutAMember:
+  is: Rule
+  type: constraint
+  says: Each loan must be borrowed by a member with a name.
+  match:
+    - kind: { name: Loan, as: $loan }
+  filter:
+    - none:
+        match:
+          - kind: { name: Member, as: $reader }
+          - link: borrowedBy
+            from: $loan
+            to:   $reader
+        filter:
+          - node: $reader
+            field: name
+            is set: true
+  message: "{$loan} must be borrowed by {$reader}, who has a name."  # breaks CN6

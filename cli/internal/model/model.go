@@ -211,6 +211,7 @@ type (
 	Graph        = definitions.Graph
 	Result       = definitions.Result
 	Outcome      = definitions.Outcome
+	Failure      = definitions.Failure
 	RuleCoverage = definitions.RuleCoverage
 )
 

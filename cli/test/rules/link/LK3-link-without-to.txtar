@@ -1,0 +1,22 @@
+# LK3 (language/reference/link.md):
+# `from` and `to` MUST each name a kind that the file defines or imports. A
+# name that is not a kind, or that names nothing, is an error. `from` and
+# `to` are checks: the language rejects a fact that links a team with
+# `dependsOn`. A link never gives a thing a kind.
+
+rule: LK3
+case: link without to
+command: check
+fails with:
+  LK3: holdsBook needs to:
+
+-- defs/library.of.yaml --
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+holdsBook:
+  is: Link  # breaks LK3
+  from: Member
+  reads: "{from} holds {to}"
+  definition: A member holds a book.

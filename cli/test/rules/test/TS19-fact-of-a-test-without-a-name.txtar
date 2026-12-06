@@ -1,0 +1,29 @@
+# TS19 (language/reference/test.md):
+# `facts` MUST be a list. Each item MUST have `name` and `kind`, MAY have
+# `fields` and `links`, and MUST NOT have `is` or other keys. Two facts of
+# one test MUST NOT have the same `name`. The rules for facts apply to each
+# item, and a link names a fact of the same test (FC5).
+
+rule: TS19
+case: The test aBookIsLent lists a fact with a kind and no name, so test fails.
+command: test
+fails with:
+  TS19: a fact under facts needs name:
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+-- tests/books.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book]
+
+aBookIsLent:
+  is: Test
+  says: The library holds a book, and nothing rejects it.
+  facts:
+    - kind: Book  # breaks TS19
+  expect:
+    rejected: []

@@ -1,0 +1,61 @@
+# FC5 (language/reference/fact.md):
+# The value of a link MUST be the id of a fact, or a list of such ids. In a
+# file of facts, each of these facts MUST be in the same file. In a test,
+# each of these facts MUST be a fact of the same test. Each of these facts
+# MUST be of the kind where the link ends, of a kind that extends it, or of
+# a kind that a union there lists. A fact MAY use an inverse name under
+# `links`: `ownsService: service/accounts` on a team states the same fact as
+# `ownedBy: team/core` on the service.
+
+rule: FC5
+case: link to a fact that is not in the file
+command: check
+fails with:
+  FC5: member/ben is not a fact in this file
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+borrowedBy:
+  is: Link
+  from: Loan
+  to: Member
+  reads: "{from} is borrowed by {to}"
+  definition: The member who took the book home.
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book, Member, Loan, lentBook, borrowedBy]
+
+book/dune:
+  is: Fact
+  kind: Book
+
+member/ana:
+  is: Fact
+  kind: Member
+
+loan/1:
+  is: Fact
+  kind: Loan
+  links:
+    lentBook: book/dune
+    borrowedBy: member/ben  # breaks FC5

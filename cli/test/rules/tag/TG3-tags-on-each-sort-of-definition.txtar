@@ -1,0 +1,97 @@
+# TG3 (language/reference/tag.md):
+# `tags` MAY appear only on a definition: a kind, a link, a value type, a
+# constraint or a derivative. Each tag in the list MUST be the `name` of a
+# tag in the `tags` of the package manifest.
+
+rule: TG3
+case: tags on each sort of definition
+command: check
+passes
+
+-- package.yaml --
+package: "@acme/library"
+version: 0.1.0
+authors:
+  - Ana Lima <ana@acme.example>
+rdfNamespace: library
+tags:
+  - name: lending
+    description: What the desk needs to lend books.
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  tags: [lending]
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+
+Member:
+  is: Kind
+  tags: [lending]
+  definition: A person with a library card.
+
+Loan:
+  is: Kind
+  tags: [lending]
+  definition: One book lent to one member.
+  links:
+    lentBook: exactly 1
+
+lentBook:
+  is: Link
+  tags: [lending]
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+borrowedBy:
+  is: Link
+  from: Loan
+  to: Member
+  reads: "{from} is borrowed by {to}"
+  definition: The member who took the book home.
+
+Title:
+  is: ValueType
+  tags: [lending]
+  definition: The title of a book.
+  type: string
+
+loanIsForABook:
+  is: Rule
+  type: constraint
+  tags: [lending]
+  says: A loan must lend a book.
+  match:
+    - kind: { name: Loan, as: $loan }
+  filter:
+    - none:
+        match:
+          - link: lentBook
+            from: $loan
+            to:   Book
+  message: "{$loan} must lend a book."
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book, Member, Loan, lentBook, borrowedBy]
+
+book/dune:
+  is: Fact
+  kind: Book
+  fields:
+    title: Dune
+
+member/ana:
+  is: Fact
+  kind: Member
+
+loan/1:
+  is: Fact
+  kind: Loan
+  links:
+    lentBook: book/dune
+    borrowedBy: member/ana

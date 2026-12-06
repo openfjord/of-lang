@@ -196,7 +196,7 @@ A union has no `extends` and no `fields` ([KD8](reference/kind.md#unions),
 Field        ::= Schema & { optional?: "true", default?: Value }
 
 Schema       ::= { type?: TypeName,
-                   enum?: list1(Value),
+                   enum?: list1(Text) | list1(Number),     (* all text or all numbers *)
                    const?: Value,
                    pattern?: Text,                       (* a regular expression *)
                    minLength?: Nat,

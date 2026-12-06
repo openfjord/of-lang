@@ -1,0 +1,41 @@
+# KD14 (language/reference/kind.md):
+# Each name in `docs` MUST be a `Doc` of the same package, which the file
+# defines or imports.
+
+rule: KD14
+case: docs that names a Doc
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+  docs: [LendingRules]
+
+LendingRules:
+  is: Doc
+  path: file:../docs/lending.md
+
+-- docs/fines.md --
+# Fines
+
+A late book costs a fine.
+
+-- docs/lending.md --
+# Lending
+
+A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Member]
+
+member/ana:
+  is: Fact
+  kind: Member

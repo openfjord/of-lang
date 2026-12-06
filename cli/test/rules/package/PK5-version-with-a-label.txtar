@@ -1,0 +1,15 @@
+# PK5 (language/reference/package.md):
+# `version` MUST be `MAJOR.MINOR.PATCH`, three whole numbers.
+
+rule: PK5
+case: version with a label
+command: check
+fails with:
+  PK5: version must be MAJOR.MINOR.PATCH, such as 1.2.3, not "1.0.0-beta"
+
+-- package.yaml --
+package: "@acme/library"  # breaks PK5
+version: 1.0.0-beta
+authors:
+  - Ana Lima <ana@acme.example>
+rdfNamespace: library

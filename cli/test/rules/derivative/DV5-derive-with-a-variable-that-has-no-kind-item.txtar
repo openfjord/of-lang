@@ -1,0 +1,63 @@
+# DV5 (language/reference/derivative.md):
+# Conditions and `derive` MUST write a variable alone (`$service`), and
+# every variable that they use MUST have a kind item.
+
+rule: DV5
+case: The match of memberHasBorrowedBook gives the member end of borrowedBy as the kind Member alone, so $member has no kind item; derive uses $member, so check fails.
+command: check
+fails with:
+  DV5: $member has no kind item
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+borrowedBy:
+  is: Link
+  from: Loan
+  to: Member
+  reads: "{from} is borrowed by {to}"
+  definition: The member who took the book home.
+
+hasBorrowed:
+  is: Link
+  from: Member
+  to: Book
+  reads: "{from} has borrowed {to}"
+  definition: The member took the book home on a loan.
+
+memberHasBorrowedBook:
+  is: Rule
+  type: derivative
+  says: A member has borrowed each book that one of their loans lends.
+  match:
+    - kind: { name: Book, as: $book }
+    - kind: { name: Loan, as: $loan }
+    - link: borrowedBy
+      from: $loan
+      to:   Member
+    - link: lentBook
+      from: $loan
+      to:   $book
+  derive:
+    - link: hasBorrowed  # breaks DV5
+      from: $member
+      to:   $book

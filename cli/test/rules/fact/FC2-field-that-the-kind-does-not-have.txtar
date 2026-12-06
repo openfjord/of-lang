@@ -1,0 +1,30 @@
+# FC2 (language/reference/fact.md):
+# Each key under `fields` MUST be a field of the kind (inherited fields
+# included). Each key under `links` MUST be a link that the file imports,
+# and the thing MUST be able to have the link (links of a thing). Fields do
+# not need an import, but links do.
+
+rule: FC2
+case: field that the kind does not have
+command: check
+fails with:
+  FC2: color is not a field of Book
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book]
+
+book/dune:
+  is: Fact
+  kind: Book
+  fields:
+    title: Dune
+    color: red  # breaks FC2

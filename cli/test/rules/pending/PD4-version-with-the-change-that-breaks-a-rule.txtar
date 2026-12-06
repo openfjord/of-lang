@@ -1,0 +1,26 @@
+# PD4 (language/reference/pending.md):
+# The version without the change and the version with the change MUST each
+# pass every rule in this specification.
+
+rule: PD4
+case: version with the change that breaks a rule
+command: check
+fails with:
+  FL9: Shelf is not defined in this file or imported
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Shelf:
+  is: Kind
+  pending: { removed: true }
+  definition: A shelf in the reading room.
+
+holdsBook:
+  is: Link
+  from: Shelf  # breaks PD4
+  to: Book
+  reads: "{from} holds {to}"
+  definition: The book stands on the shelf.

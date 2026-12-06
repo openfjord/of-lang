@@ -1,0 +1,35 @@
+# AC6 (language/reference/action.md):
+# An action MUST be a statement in `defs/`. A fact never names an action.
+
+rule: AC6
+case: action among the definitions
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+Librarian:
+  is: Kind
+  extends: Identity
+  definition: A person who works at the desk.
+
+renewLoan:
+  is: Action
+  definition: Gives a loan more time.
+  actsOn: Loan
+  takes: [lentBook]
+  by: [Librarian]

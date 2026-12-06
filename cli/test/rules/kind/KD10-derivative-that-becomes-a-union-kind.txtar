@@ -1,0 +1,33 @@
+# KD10 (language/reference/kind.md):
+# A fact MUST NOT name a kind with `oneOf` as its `kind`, and a derivative
+# MUST NOT name it in `becomes`. They name one of the listed kinds.
+
+rule: KD10
+case: derivative that becomes a union kind
+command: check
+fails with:
+  KD10: Reader is a union; becomes names one of its listed kinds
+
+-- defs/library.of.yaml --
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+PartnerLibrary:
+  is: Kind
+  definition: A library that borrows books from this one.
+
+Reader:
+  is: Kind
+  definition: Anyone who can take a loan.
+  oneOf: [Member, PartnerLibrary]
+
+everyMemberIsAReader:
+  is: Rule
+  type: derivative
+  says: Each member is a reader.
+  match:
+    - kind: { name: Member, as: $member }
+  derive:
+    - node: $member  # breaks KD10
+      becomes: Reader

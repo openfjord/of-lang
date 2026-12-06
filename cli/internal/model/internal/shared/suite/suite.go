@@ -51,7 +51,7 @@ func Run(l load.Loaded, strata [][]definitions.QName) ([]definitions.Outcome, []
 
 func runTest(w definitions.World, f facts.File, t facts.Test, res definitions.Result, ds *[]definitions.Diagnostic) definitions.Outcome {
 	e := t.Entry
-	o := definitions.Outcome{Name: e.Name, Sort: string(definitions.SortTest), File: f.Path, Failures: []string{}, Facts: &t.Graph}
+	o := definitions.Outcome{Name: e.Name, Sort: string(definitions.SortTest), File: f.Path, Failures: []definitions.Failure{}, Facts: &t.Graph}
 	m, ok := source.ReadMap(f.Path, e.Node, ds)
 	if !ok {
 		return o
@@ -67,7 +67,7 @@ func runTest(w definitions.World, f facts.File, t facts.Test, res definitions.Re
 	}
 	o.Says = strings.TrimSpace(says)
 	for _, p := range res.Problems {
-		o.Failures = append(o.Failures, "problem: "+diag.Format(p))
+		o.Failures = append(o.Failures, definitions.Failure{Pos: p.Pos, Rule: p.Rule, Message: p.Message, Problem: true})
 	}
 	en, ok := source.Get(m, "expect")
 	if !ok {
@@ -83,7 +83,7 @@ func runTest(w definitions.World, f facts.File, t facts.Test, res definitions.Re
 			*ds = append(*ds, diag.Make(p.Pos, "FL2", "%s is not allowed here; expect has derived, notDerived, rejected and matches", p.Key))
 		}
 	}
-	noFacts := t.Facts == 0
+	noFacts := t.Facts == 0 && !t.Listed
 	for _, key := range []string{"derived", "notDerived"} {
 		n, ok := source.Get(em, key)
 		if !ok {
@@ -101,9 +101,9 @@ func runTest(w definitions.World, f facts.File, t facts.Test, res definitions.Re
 			holds := x.isMetIn(res.Graph)
 			switch {
 			case key == "derived" && !holds:
-				o.Failures = append(o.Failures, "expected derived, but not: "+x.text)
+				o.Failures = append(o.Failures, definitions.Failure{Pos: x.pos, Message: "expected derived, but not: " + x.text})
 			case key == "notDerived" && holds:
-				o.Failures = append(o.Failures, "expected not derived, but was: "+x.text)
+				o.Failures = append(o.Failures, definitions.Failure{Pos: x.pos, Message: "expected not derived, but was: " + x.text})
 			}
 		}
 	}
@@ -128,12 +128,12 @@ func runTest(w definitions.World, f facts.File, t facts.Test, res definitions.Re
 			got = append(got, v.Constraint.Name)
 		}
 		if !slices.Contains(want, v.Constraint.Name) {
-			o.Failures = append(o.Failures, "rejected unexpectedly by "+v.Constraint.Name+": "+v.Message)
+			o.Failures = append(o.Failures, definitions.Failure{Message: "rejected unexpectedly by " + v.Constraint.Name + ": " + v.Message})
 		}
 	}
 	for _, name := range want {
 		if !slices.Contains(got, name) {
-			o.Failures = append(o.Failures, "expected rejection by "+name+", but nothing broke it")
+			o.Failures = append(o.Failures, definitions.Failure{Message: "expected rejection by " + name + ", but nothing broke it"})
 		}
 	}
 	if p, ok := findPair(em, "matches"); ok {
@@ -173,6 +173,10 @@ func runMatches(w definitions.World, f facts.File, t facts.Test, p source.Pair, 
 			*ds = append(*ds, diag.Make(m.Pos, "TS21", "a pattern under matches needs are: with the rows that it must find, or are: []"))
 			continue
 		}
+		if !canRun(st.Match) {
+			// The match has a problem, so its rows cannot be read against it.
+			continue
+		}
 		want, ok := readExpectedRows(f, ap, vars, ds)
 		if !ok {
 			continue
@@ -184,16 +188,30 @@ func runMatches(w definitions.World, f facts.File, t facts.Test, p source.Pair, 
 		got := FindRows(w, g, st, vars)
 		for _, r := range want {
 			if !slices.Contains(got, r) {
-				o.Failures = append(o.Failures, prefix+"expected a match with "+r+", but there is none")
+				o.Failures = append(o.Failures, definitions.Failure{Pos: ap.Pos, Message: prefix + "expected a match with " + r + ", but there is none"})
 			}
 		}
 		for _, r := range got {
 			if !slices.Contains(want, r) {
-				o.Failures = append(o.Failures, prefix+"matched unexpectedly: "+r)
+				o.Failures = append(o.Failures, definitions.Failure{Pos: ap.Pos, Message: prefix + "matched unexpectedly: " + r})
 			}
 		}
 	}
 	return len(items)
+}
+
+// canRun says whether a pattern can run: its match has items, and each kind
+// item has a kind and, outside a nested block, a variable.
+func canRun(b definitions.Block) bool {
+	if b.Unknown {
+		return false
+	}
+	for _, ki := range b.Kinds {
+		if ki.Broken || ki.Unnamed {
+			return false
+		}
+	}
+	return true
 }
 
 // readExpectedRows reads the rows under are. Each row gives every variable in
@@ -350,6 +368,8 @@ type expectation struct {
 	fact *definitions.Fact
 	term func() bool
 	text string
+	// pos is where the test states it.
+	pos definitions.Pos
 }
 
 func (x expectation) isMetIn(g definitions.Graph) bool {
@@ -378,6 +398,7 @@ func readExpected(w definitions.World, f facts.File, n *yaml.Node, noFacts bool,
 			*ds = append(*ds, diag.Make(m.Pos, "TS15", "a test with no facts lists only terms"))
 			continue
 		}
+		x.pos = m.Pos
 		out = append(out, x)
 	}
 	return out

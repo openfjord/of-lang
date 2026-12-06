@@ -1,0 +1,33 @@
+# TS22 (language/reference/test.md):
+# A wrong id under `rejected` MUST have `kind` and `id: true`, and no other
+# key. The kind MUST have `id`, or extend a kind that has it (ids of
+# things).
+
+rule: TS22
+case: test that expects a wrong id
+command: test
+passes
+
+-- defs/library.of.yaml --
+Shelf:
+  is: Kind
+  definition: A shelf in the reading room.
+  id: "shelf/{code}"
+  fields:
+    code: { type: string }
+
+-- tests/shelves.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Shelf]
+
+shelfWithAWrongID:
+  is: Test
+  says: The id of a shelf comes from its code.
+  facts:
+    - name: shelf/1
+      kind: Shelf
+      fields: { code: A }
+  expect:
+    rejected:
+      - { kind: Shelf, id: true }

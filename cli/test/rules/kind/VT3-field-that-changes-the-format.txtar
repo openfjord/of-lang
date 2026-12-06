@@ -1,0 +1,27 @@
+# VT3 (language/reference/kind.md):
+# A field that names a value type MAY narrow it, but MUST NOT widen it. For
+# example, `type: Name` with `maxLength: 30` is allowed, but with
+# `maxLength: 100` it is an error. This rule also applies to `minLength`,
+# `minimum`, `maximum` and `format`.
+
+rule: VT3
+case: field that changes the format
+command: check
+fails with:
+  VT3: Book.printed widens the format of Day; a field may only narrow a value type
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    printed:
+      type: Day  # breaks VT3
+      format: date-time
+
+Day:
+  is: ValueType
+  definition: A day of the calendar.
+  type: string
+  format: date

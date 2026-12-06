@@ -1,0 +1,93 @@
+# TS16 (language/reference/test.md):
+# A condition MUST be one of the forms above. `is set` and `is not set` MUST
+# name a field. `is a` MUST name a kind.
+
+rule: TS16
+case: condition without a comparison word
+command: test
+fails with:
+  TS16: a condition needs a comparison word: one of [equals does not equal is above is below is at least is at most is one of], is a, is set or is not set
+  TS16: looks like is not allowed here; allowed: [node field part is a is set is not set equals does not equal is above is below is at least is at most is one of]
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    pages: { type: integer, optional: true }
+    shelf:
+      optional: true
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+  fields:
+    name: { type: Name, optional: true }
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+borrowedBy:
+  is: Link
+  from: Loan
+  to: Member
+  reads: "{from} is borrowed by {to}"
+  definition: The member who took the book home.
+
+ReferenceBook:
+  is: Kind
+  extends: Book
+  definition: A book that stays in the reading room.
+
+Name:
+  is: ValueType
+  definition: The name of a person.
+
+-- tests/pattern.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book, ReferenceBook, Member, Loan, lentBook, borrowedBy]
+
+anaBorrowsTheAtlas:
+  is: Test
+  says: Ana borrows the atlas. Nobody borrows Dune.
+  facts:
+    - name: member/ana
+      kind: Member
+      fields: { name: ana }
+    - name: book/dune
+      kind: Book
+      fields: { title: Dune }
+    - name: book/atlas
+      kind: ReferenceBook
+      fields: { title: Atlas, pages: 600, shelf: { room: A } }
+    - name: loan/1
+      kind: Loan
+      links: { lentBook: book/atlas, borrowedBy: member/ana }
+  expect:
+    matches:
+      - are:
+          - { $member: member/ana, $book: book/atlas, $loan: loan/1 }
+        match:
+          - kind: { name: Member, as: $member }
+          - kind: { name: Book, as: $book }
+          - kind: { name: Loan, as: $loan }
+          - link: borrowedBy
+            from: $loan
+            to:   $member
+          - link: lentBook
+            from: $loan
+            to:   $book
+        filter:
+          - node: $book  # breaks TS16
+            field: title
+            looks like: Dune  # breaks TS16

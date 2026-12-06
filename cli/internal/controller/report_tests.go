@@ -4,6 +4,7 @@ package controller
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -32,6 +33,7 @@ func describePass(o model.Outcome) string {
 }
 
 func (r reporter) printTests(outcomes []model.Outcome) error {
+	outcomes = r.shortenFailurePaths(outcomes)
 	if r.json {
 		return writeJSON(r.out, map[string]any{"tests": defaultToEmpty(outcomes)})
 	}
@@ -45,8 +47,12 @@ func (r reporter) printTests(outcomes []model.Outcome) error {
 			continue
 		}
 		failed++
-		rows = append(rows, []string{"✗ " + o.Name, o.Failures[0]})
-		more = append(more, o.Failures[1:])
+		texts := make([]string, 0, len(o.Failures))
+		for _, f := range o.Failures {
+			texts = append(texts, formatFailure(f))
+		}
+		rows = append(rows, []string{"✗ " + o.Name, texts[0]})
+		more = append(more, texts[1:])
 	}
 	lines := alignRows(rows, 3)
 	width := 0
@@ -90,4 +96,27 @@ func (r reporter) printCoverage(cs []model.RuleCoverage) error {
 		return writeLines(r.out, []string{"no rules"})
 	}
 	return writeLines(r.out, alignRows(rows, 3))
+}
+
+// formatFailure writes a failure of a test: a problem as compilers write it,
+// after "problem:", and an expectation as its message.
+func formatFailure(f model.Failure) string {
+	if f.Problem {
+		return "problem: " + formatDiagnostic(model.Diagnostic{Pos: f.Pos, Rule: f.Rule, Message: f.Message})
+	}
+	return f.Message
+}
+
+// shortenFailurePaths shortens the paths of the failures of tests to the
+// working folder.
+func (r reporter) shortenFailurePaths(outcomes []model.Outcome) []model.Outcome {
+	out := slices.Clone(outcomes)
+	for i := range out {
+		fs := slices.Clone(out[i].Failures)
+		for j := range fs {
+			fs[j].Pos.File = r.shortenPath(fs[j].Pos.File)
+		}
+		out[i].Failures = fs
+	}
+	return out
 }

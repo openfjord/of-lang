@@ -1,0 +1,22 @@
+# KD13 (language/reference/kind.md):
+# A kind MUST NOT declare a field with the name of a field of a kind that it
+# extends, directly or through other kinds. A rule that is stricter for the
+# narrower kind goes in a constraint, for example "each public service must
+# have a timeout".
+
+rule: KD13
+case: narrower kind with a field of its own
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+ReferenceBook:
+  is: Kind
+  extends: Book
+  definition: A book that stays in the reading room.
+  fields:
+    room: { type: string }

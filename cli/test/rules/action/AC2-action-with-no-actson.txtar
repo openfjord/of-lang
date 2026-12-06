@@ -1,0 +1,20 @@
+# AC2 (language/reference/action.md):
+# `actsOn` MUST name one kind that the file defines or imports. It MAY be a
+# union.
+
+rule: AC2
+case: action with no actsOn
+command: check
+fails with:
+  AC2: action renewLoan needs actsOn: the kind that it works on
+
+-- defs/library.of.yaml --
+Librarian:
+  is: Kind
+  extends: Identity
+  definition: A person who works at the desk.
+
+renewLoan:
+  is: Action  # breaks AC2
+  definition: Gives a loan more time.
+  by: [Librarian]

@@ -173,7 +173,8 @@ func checkKind(w definitions.World, k definitions.Kind) []definitions.Diagnostic
 		}
 		for _, a := range k.OneOf {
 			for _, b := range k.OneOf {
-				if a != b && slices.Contains(world.ListAncestors(w, a), b) {
+				// Identity in a union has its own problem (ID4).
+				if a != b && b != lang.IdentityKind && slices.Contains(world.ListAncestors(w, a), b) {
 					add("KD7", "%s lists %s and %s, but %s extends %s, so a thing would be two listed kinds", k.Q.Name, a.Name, b.Name, a.Name, b.Name)
 				}
 			}

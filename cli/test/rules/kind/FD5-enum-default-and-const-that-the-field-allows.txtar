@@ -1,0 +1,34 @@
+# FD5 (language/reference/kind.md):
+# The rest of the field's schema MUST allow each value in `enum`, the
+# `default` and the `const`.
+
+rule: FD5
+case: enum, default and const that the field allows
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    kindOfBook:
+      type: string
+      const: book
+      optional: true
+    pages:
+      type: integer
+      enum: [100, 200]
+      default: 100
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book]
+
+book/dune:
+  is: Fact
+  kind: Book
+  fields:
+    title: Dune

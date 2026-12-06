@@ -1,0 +1,18 @@
+# FD1 (language/reference/kind.md):
+# A field MUST use only the keywords in the table above.
+
+rule: FD1
+case: field with an unknown keyword
+command: check
+fails with:
+  FD1: unique is not a schema keyword the language uses
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    isbn:
+      type: string
+      unique: true  # breaks FD1

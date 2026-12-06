@@ -97,6 +97,10 @@ func decodeStatement(q definitions.QName, t definitions.RuleType, path string, m
 	switch t {
 	case definitions.RuleConstraint:
 		st.Message = readRequiredText(path, m, "message", q.Name, "CN12", ds)
+		st.MessagePos = m.Pos
+		if n, ok := source.Get(m, "message"); ok {
+			st.MessagePos = source.Locate(path, n)
+		}
 	case definitions.RuleDerivative:
 		n, ok := source.Get(m, "derive")
 		if !ok {
@@ -133,10 +137,12 @@ func (d decoder) decodeBlock(m source.Map, pos definitions.Pos, nested bool) def
 	n, ok := source.Get(m, "match")
 	if !ok {
 		d.addDiagnostic(pos, d.rules.Match, "match: is missing")
+		b.Unknown = true
 	} else {
 		d.decodeMatchItems(n, &b)
 		if len(b.Kinds)+len(b.Links) == 0 {
 			d.addDiagnostic(source.Locate(d.path, n), d.rules.Match, "match needs at least one item")
+			b.Unknown = true
 		}
 		if !nested || len(b.Links) > 0 {
 			for _, ki := range b.Kinds {
@@ -185,12 +191,24 @@ func (d decoder) decodeKindItem(m source.Map) (definitions.KindItem, bool) {
 		return definitions.KindItem{}, false
 	}
 	reportUnknownKeys(km, []string{"name", "as"}, d.rules.Items, d.ds)
+	as, okAs := source.GetScalar(km, "as", d.ds)
+	// broken is the item when it has a problem: the variable that it meant
+	// to give, without a kind. A missing $ is taken as meant.
+	broken := func() (definitions.KindItem, bool) {
+		v := as
+		if !IsVariable(v) {
+			v = "$" + v
+		}
+		if !okAs || !IsVariable(v) {
+			return definitions.KindItem{}, false
+		}
+		return definitions.KindItem{Pos: m.Pos, Var: v, Broken: true}, true
+	}
 	name, okName := source.GetScalar(km, "name", d.ds)
 	if !okName {
 		d.addDiagnostic(km.Pos, d.rules.Items, "a kind item needs name:")
-		return definitions.KindItem{}, false
+		return broken()
 	}
-	as, okAs := source.GetScalar(km, "as", d.ds)
 	unnamed := !has(km, "as")
 	if unnamed {
 		// No variable: the block only finds or counts the kind's things.
@@ -203,11 +221,14 @@ func (d decoder) decodeKindItem(m source.Map) (definitions.KindItem, bool) {
 	}
 	if !unnamed && !IsVariable(as) {
 		d.addDiagnostic(km.Pos, d.rules.Items, "as: must be a variable: $, a lowercase letter, then letters and digits; not %q", as)
-		return definitions.KindItem{}, false
+		return broken()
 	}
 	ref, ok := Resolve(d.scope, name, definitions.SortKind, km.Pos, d.rules.Items, d.ds)
 	if !ok {
-		return definitions.KindItem{}, false
+		if unnamed {
+			return definitions.KindItem{}, false
+		}
+		return broken()
 	}
 	return definitions.KindItem{Pos: m.Pos, Var: as, Kind: ref.Q, Unnamed: unnamed}, true
 }
@@ -316,10 +337,12 @@ func (d decoder) decodeCondition(n *yaml.Node) (definitions.Condition, bool) {
 			return c, true
 		}
 		reportUnknownKeys(m, append([]string{"count"}, listCountOps()...), d.rules.Count, d.ds)
-		op, than, ok := d.decodeComparison(m)
+		op, than, found, ok := d.decodeComparison(m)
 		switch {
-		case !ok:
+		case !found:
 			d.addDiagnostic(m.Pos, d.rules.Count, "count needs one comparison word: %s", strings.Join(listCountOps(), ", "))
+			return c, false
+		case !ok:
 			return c, false
 		case op == definitions.OpIsOneOf:
 			d.addDiagnostic(m.Pos, d.rules.Count, "count takes %s, not is one of", strings.Join(listCountOps(), ", "))
@@ -342,10 +365,13 @@ func (d decoder) decodeCondition(n *yaml.Node) (definitions.Condition, bool) {
 	}
 	c.Node = node
 	c.Field, _ = source.GetScalar(m, "field", d.ds)
+	// noField says whether a missing field is already reported, at part.
+	noField := false
 	if pn, ok := source.Get(m, "part"); ok {
 		c.Part, _ = source.ReadStrings(d.path, pn, d.ds)
 		if c.Field == "" {
 			d.addDiagnostic(source.Locate(d.path, pn), d.rules.Parts, "part goes only next to field")
+			noField = true
 		}
 	}
 	reportUnknownKeys(m, append([]string{"node", "field", "part", "is a", "is set", "is not set"}, listOpNames()...), d.rules.Conds, d.ds)
@@ -368,7 +394,7 @@ func (d decoder) decodeCondition(n *yaml.Node) (definitions.Condition, bool) {
 	}
 	for _, t := range []definitions.CondType{definitions.CondIsSet, definitions.CondIsNotSet} {
 		if vn, ok := source.Get(m, string(t)); ok {
-			if c.Field == "" {
+			if c.Field == "" && !noField {
 				d.addDiagnostic(m.Pos, d.rules.Conds, "%s needs field:", t)
 			}
 			// The word takes only true. is set: false would read as is not
@@ -381,9 +407,12 @@ func (d decoder) decodeCondition(n *yaml.Node) (definitions.Condition, bool) {
 			return c, true
 		}
 	}
-	op, than, ok := d.decodeComparison(m)
-	if !ok {
+	op, than, found, ok := d.decodeComparison(m)
+	switch {
+	case !found:
 		d.addDiagnostic(m.Pos, d.rules.Conds, "a condition needs a comparison word: one of %v, is a, is set or is not set", lang.Ops)
+		return c, false
+	case !ok:
 		return c, false
 	}
 	c.Type, c.Op, c.Than = definitions.CondCompare, op, than
@@ -424,22 +453,25 @@ func listCountOps() []string {
 	return out
 }
 
-func (d decoder) decodeComparison(m source.Map) (definitions.Op, definitions.Operand, bool) {
-	var found []definitions.Op
-	for _, op := range lang.Ops {
-		if has(m, string(op)) {
-			found = append(found, op)
+// decodeComparison reads the comparison word of a condition and what it
+// compares with. found says whether the condition has a comparison word,
+// and ok whether it reads without a problem.
+func (d decoder) decodeComparison(m source.Map) (op definitions.Op, than definitions.Operand, found, ok bool) {
+	var words []definitions.Op
+	for _, w := range lang.Ops {
+		if has(m, string(w)) {
+			words = append(words, w)
 		}
 	}
-	if len(found) == 0 {
-		return "", definitions.Operand{}, false
+	if len(words) == 0 {
+		return "", definitions.Operand{}, false, false
 	}
-	if len(found) > 1 {
-		d.addDiagnostic(m.Pos, d.rules.Conds, "a condition has one comparison word, not %v", found)
+	if len(words) > 1 {
+		d.addDiagnostic(m.Pos, d.rules.Conds, "a condition has one comparison word, not %v", words)
 	}
-	n, _ := source.Get(m, string(found[0]))
-	than, ok := d.decodeOperand(n, found[0] == definitions.OpIsOneOf)
-	return found[0], than, ok
+	n, _ := source.Get(m, string(words[0]))
+	than, ok = d.decodeOperand(n, words[0] == definitions.OpIsOneOf)
+	return words[0], than, true, ok
 }
 
 func (d decoder) decodeOperand(n *yaml.Node, list bool) (definitions.Operand, bool) {

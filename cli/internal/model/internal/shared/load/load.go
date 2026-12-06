@@ -56,6 +56,7 @@ func Read(root definitions.Package, opts Options) (Loaded, []definitions.Diagnos
 		packages: map[string]definitions.LoadedPackage{},
 		files:    map[string]source.File{},
 		loading:  map[string]bool{},
+		unused:   map[string][]definitions.Diagnostic{},
 	}
 	rootName, err := loadPackage(&st, root, "", definitions.Pos{}, opts.Version)
 	if err != nil {
@@ -84,6 +85,7 @@ func Read(root definitions.Package, opts Options) (Loaded, []definitions.Diagnos
 			f := st.files[file]
 			scope, ds := ResolveScope(st.view, st.packages, pkg, f)
 			st.diags = append(st.diags, ds...)
+			st.diags = append(st.diags, DropUnusedOfFailed(st.unused[file], ds, f)...)
 			for _, e := range f.Entries {
 				st.diags = append(st.diags, decodeDefinition(st.view, &w, pkg, f.Path, e, scope)...)
 			}
@@ -103,13 +105,16 @@ func makeIdentityKind() definitions.Kind {
 }
 
 type state struct {
-	opts       Options
-	sources    []definitions.Package
-	view       source.Files
-	packages   map[string]definitions.LoadedPackage
-	files      map[string]source.File
-	loading    map[string]bool
-	diags      []definitions.Diagnostic
+	opts     Options
+	sources  []definitions.Package
+	view     source.Files
+	packages map[string]definitions.LoadedPackage
+	files    map[string]source.File
+	loading  map[string]bool
+	diags    []definitions.Diagnostic
+	// unused holds the imports that each file does not use, until the
+	// imports that fail are known.
+	unused     map[string][]definitions.Diagnostic
 	rootChange bool
 }
 
@@ -170,6 +175,10 @@ func loadPackage(st *state, src definitions.Package, wantName string, from defin
 	}
 	st.packages[m.Package] = pkg
 	for _, dep := range sortKeys(m.DependsOn) {
+		if !packageNamePattern.MatchString(dep) {
+			// Not a package name (PK7), so there is nothing to look for.
+			continue
+		}
 		if st.loading[dep] {
 			st.diags = append(st.diags, diag.Make(m.Pos, "PK10", "packages depend on each other in a circle through %s", dep))
 			continue
@@ -254,7 +263,7 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage, version source.Vers
 			return err
 		}
 		st.diags = append(st.diags, ds...)
-		st.diags = append(st.diags, source.FindUnusedImports(raw)...)
+		st.unused[file] = source.FindUnusedImports(raw)
 		change = change || source.HasChange(raw)
 		f, ds := source.Select(raw, version)
 		st.diags = append(st.diags, ds...)
@@ -392,9 +401,19 @@ func ResolveScope(files source.Files, pkgs map[string]definitions.LoadedPackage,
 			scope[name] = makeRef(pkg.Name, name, d)
 		}
 	}
+	// broken puts a name of an import that failed in the scope, so that its
+	// uses do not also report it as missing.
+	broken := func(name string) {
+		if _, ok := scope[name]; !ok {
+			scope[name] = lang.Ref{Broken: true}
+		}
+	}
 	for _, imp := range f.Imports {
 		target, file, ok := resolveImportSource(files, pkgs, pkg, f.Path, imp, &ds)
 		if !ok {
+			for _, u := range imp.Uses {
+				broken(u.As)
+			}
 			continue
 		}
 		for _, u := range imp.Uses {
@@ -402,15 +421,19 @@ func ResolveScope(files source.Files, pkgs map[string]definitions.LoadedPackage,
 			switch {
 			case !ok && file != "":
 				ds = append(ds, diag.Make(u.Pos, "FL10", "%s is not defined in %s", u.Name, imp.From))
+				broken(u.As)
 				continue
 			case !ok:
 				ds = append(ds, diag.Make(u.Pos, "FL11", "%s is not defined in package %s", u.Name, target.Name))
+				broken(u.As)
 				continue
 			case file != "" && d.File != file:
 				ds = append(ds, diag.Make(u.Pos, "FL10", "%s is not defined in %s; it is in %s", u.Name, imp.From, makeRelPath(pkg.Dir, d.File)))
+				broken(u.As)
 				continue
 			case file == "" && !isExported(target, u.Name, d):
 				ds = append(ds, diag.Make(u.Pos, "FL11", "%s is not exported by package %s", u.Name, target.Name))
+				broken(u.As)
 				continue
 			}
 			if prev, ok := scope[u.As]; ok && prev.Q != (definitions.QName{Pkg: target.Name, Name: u.Name}) {
@@ -421,6 +444,31 @@ func ResolveScope(files source.Files, pkgs map[string]definitions.LoadedPackage,
 		}
 	}
 	return scope, ds
+}
+
+// DropUnusedOfFailed leaves out of unused each name of an import that
+// failed: the import has the problem, not the name. ds are the problems
+// that ResolveScope gave for the file.
+func DropUnusedOfFailed(unused, ds []definitions.Diagnostic, f source.File) []definitions.Diagnostic {
+	at := map[definitions.Pos]bool{}
+	for _, d := range ds {
+		at[d.Pos] = true
+	}
+	failed := map[definitions.Pos]bool{}
+	for _, imp := range f.Imports {
+		for _, u := range imp.Uses {
+			if at[imp.Pos] || at[u.Pos] {
+				failed[u.Pos] = true
+			}
+		}
+	}
+	var out []definitions.Diagnostic
+	for _, d := range unused {
+		if !failed[d.Pos] {
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 func resolveImportSource(files source.Files, pkgs map[string]definitions.LoadedPackage, pkg definitions.LoadedPackage, file string, imp source.Import, ds *[]definitions.Diagnostic) (definitions.LoadedPackage, string, bool) {

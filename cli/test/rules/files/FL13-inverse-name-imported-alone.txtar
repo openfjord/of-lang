@@ -1,0 +1,58 @@
+# FL13 (language/reference/files.md):
+# A file MAY import the inverse name of a link alone, as for any other name.
+# For example, `ownsService` is the inverse of `ownedBy`, and a file can
+# import `ownsService` without `ownedBy`.
+
+rule: FL13
+case: inverse name imported alone
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+borrowedBy:
+  is: Link
+  from: Loan
+  to: Member
+  reads: "{from} is borrowed by {to}"
+  inverse: hasLoan
+  definition: The member who took the book home.
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book, Member, Loan, lentBook, hasLoan]
+
+book/dune:
+  is: Fact
+  kind: Book
+
+member/ana:
+  is: Fact
+  kind: Member
+  links:
+    hasLoan: loan/1
+
+loan/1:
+  is: Fact
+  kind: Loan
+  links:
+    lentBook: book/dune

@@ -1,0 +1,57 @@
+# TG3 (language/reference/tag.md):
+# `tags` MAY appear only on a definition: a kind, a link, a value type, a
+# constraint or a derivative. Each tag in the list MUST be the `name` of a
+# tag in the `tags` of the package manifest.
+
+rule: TG3
+case: tags on a test
+command: test
+fails with:
+  FL2: tags is not allowed here; a test has is, says, facts and expect
+
+-- package.yaml --
+package: "@acme/library"
+version: 0.1.0
+authors:
+  - Ana Lima <ana@acme.example>
+rdfNamespace: library
+tags:
+  - name: lending
+    description: What the desk needs to lend books.
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+hasBorrowed:
+  is: Link
+  from: Member
+  to: Book
+  reads: "{from} has borrowed {to}"
+  definition: The member took the book home on a loan.
+
+-- tests/loans.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book, Member, hasBorrowed]
+
+anaBorrowsNothing:
+  is: Test
+  tags: [lending]  # breaks TG3
+  says: Ana has no loan, so she has borrowed nothing. The facts of the other test do not count here.
+  facts:
+    - name: member/ana
+      kind: Member
+    - name: book/dune
+      kind: Book
+      fields: { title: Dune }
+  expect:
+    notDerived:
+      - { link: hasBorrowed, from: member/ana, to: book/dune }

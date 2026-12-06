@@ -1,0 +1,55 @@
+# CN1 (language/reference/constraint.md):
+# A constraint MUST have a `says` sentence, and the sentence MUST NOT
+# contain a `$` word.
+
+rule: CN1
+case: constraint without says
+command: check
+fails with:
+  CN1: memberBorrowsNoTitledBook needs says:
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+borrowedBy:
+  is: Link
+  from: Loan
+  to: Member
+  reads: "{from} is borrowed by {to}"
+  definition: The member who took the book home.
+
+memberBorrowsNoTitledBook:
+  is: Rule  # breaks CN1
+  type: constraint
+  match:
+    - kind: { name: Member, as: $member }
+    - kind: { name: Book, as: $book }
+    - kind: { name: Loan, as: $loan }
+    - link: borrowedBy
+      from: $loan
+      to:   $member
+    - link: lentBook
+      from: $loan
+      to:   $book
+  filter:
+    - node: $book
+      field: title
+      is set: true
+  message: "{$member} must not borrow {$book}."

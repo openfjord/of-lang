@@ -1,0 +1,20 @@
+# FD5 (language/reference/kind.md):
+# The rest of the field's schema MUST allow each value in `enum`, the
+# `default` and the `const`.
+
+rule: FD5
+case: const that the field does not allow
+command: check
+fails with:
+  FD5: Book.kindOfBook: const "book" is longer than 2 characters
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    kindOfBook:
+      type: string  # breaks FD5
+      maxLength: 2
+      const: book

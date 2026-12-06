@@ -1,0 +1,44 @@
+# FC3 (language/reference/fact.md):
+# The facts about a thing, stated and derived together, MUST have every
+# field that its kind requires, and no field that its kind does not list. An
+# omitted field takes its `default`, if it has one.
+
+rule: FC3
+case: required field that a derivative sets, and a field with a default
+command: run examples/busy-week.of.yaml
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    genre:
+      enum: [fiction, history]
+      default: fiction
+    pages:
+      type: integer
+
+everyBookHasPages:
+  is: Rule
+  type: derivative
+  says: Each book has one hundred pages.
+  match:
+    - kind: { name: Book, as: $book }
+  derive:
+    - node: $book
+      field: pages
+      set to:
+        value: 100
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book]
+
+book/dune:
+  is: Fact
+  kind: Book
+  fields:
+    title: Dune

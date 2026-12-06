@@ -1,0 +1,42 @@
+# AC5 (language/reference/action.md):
+# Each kind in `by` MUST be an identity (ID2), or a union whose listed kinds
+# are all identities. The file MUST define or import each kind. A kind MUST
+# NOT occur two times.
+
+rule: AC5
+case: two identities
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+Librarian:
+  is: Kind
+  extends: Identity
+  definition: A person who works at the desk.
+
+renewLoan:
+  is: Action
+  definition: Gives a loan more time.
+  actsOn: Loan
+  takes: [lentBook]
+  by: [Librarian, Porter]
+
+Porter:
+  is: Kind
+  extends: Identity
+  definition: A person who carries the books.

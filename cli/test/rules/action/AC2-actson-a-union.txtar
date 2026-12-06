@@ -1,0 +1,33 @@
+# AC2 (language/reference/action.md):
+# `actsOn` MUST name one kind that the file defines or imports. It MAY be a
+# union.
+
+rule: AC2
+case: actsOn a union
+command: check
+passes
+
+-- defs/library.of.yaml --
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+PartnerLibrary:
+  is: Kind
+  definition: A library that borrows books from this one.
+
+Reader:
+  is: Kind
+  definition: Anyone who can take a loan.
+  oneOf: [Member, PartnerLibrary]
+
+Librarian:
+  is: Kind
+  extends: Identity
+  definition: A person who works at the desk.
+
+renewLoan:
+  is: Action
+  definition: Gives a loan more time.
+  actsOn: Reader
+  by: [Librarian]

@@ -1,0 +1,47 @@
+# VT3 (language/reference/kind.md):
+# A field that names a value type MAY narrow it, but MUST NOT widen it. For
+# example, `type: Name` with `maxLength: 30` is allowed, but with
+# `maxLength: 100` it is an error. This rule also applies to `minLength`,
+# `minimum`, `maximum` and `format`.
+
+rule: VT3
+case: field that narrows a value type
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    code:
+      type: Code
+      minLength: 3
+      maxLength: 5
+      optional: true
+
+Code:
+  is: ValueType
+  definition: A short code.
+  type: string
+  minLength: 2
+  maxLength: 10
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book]
+
+book/dune:
+  is: Fact
+  kind: Book
+  fields:
+    title: Dune
+
+book/emma:
+  is: Fact
+  kind: Book
+  fields:
+    title: Emma
+    code: ABC

@@ -1,0 +1,44 @@
+# PK10 (language/reference/package.md):
+# Packages MUST NOT depend on each other in a circle.
+
+rule: PK10
+case: dependency that depends on a third package
+command: check
+passes
+
+-- package.yaml --
+package: "@acme/library"
+version: 0.1.0
+authors:
+  - Ana Lima <ana@acme.example>
+rdfNamespace: library
+dependsOn:
+  "@acme/org": ^1.2
+
+-- ../org/defs/org.of.yaml --
+Team:
+  is: Kind
+  definition: A group of people who work together.
+
+memberOfTeam:
+  is: Link
+  from: Team
+  to: Team
+  reads: "{from} is part of {to}"
+  definition: The smaller team is part of the larger team.
+
+-- ../org/package.yaml --
+package: "@acme/org"
+version: 1.2.0
+authors:
+  - Org team
+rdfNamespace: org
+dependsOn:
+  "@acme/people": 1.0.0
+
+-- ../people/package.yaml --
+package: "@acme/people"
+version: 1.0.0
+authors:
+  - People team
+rdfNamespace: people

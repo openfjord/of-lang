@@ -1,0 +1,73 @@
+# DV13 (language/reference/derivative.md):
+# A derived link MUST join variables whose kinds the link allows (LK3). A
+# derived kind MUST be a kind that extends the kind of the variable,
+# directly or through other kinds. A derived field MUST be a field of the
+# kind of the thing, and its value MUST be a value that the field allows.
+
+rule: DV13
+case: derived kind that does not extend the kind of the variable
+command: check
+fails with:
+  DV13: ReferenceBook does not extend Member, the kind of $member
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+borrowedBy:
+  is: Link
+  from: Loan
+  to: Member
+  reads: "{from} is borrowed by {to}"
+  definition: The member who took the book home.
+
+hasBorrowed:
+  is: Link
+  from: Member
+  to: Book
+  reads: "{from} has borrowed {to}"
+  definition: The member took the book home on a loan.
+
+ReferenceBook:
+  is: Kind
+  definition: A book that stays in the reading room.
+
+memberHasBorrowedBook:
+  is: Rule
+  type: derivative
+  says: A member has borrowed each book that one of their loans lends.
+  match:
+    - kind: { name: Member, as: $member }
+    - kind: { name: Book, as: $book }
+    - kind: { name: Loan, as: $loan }
+    - link: borrowedBy
+      from: $loan
+      to:   $member
+    - link: lentBook
+      from: $loan
+      to:   $book
+  filter:
+    - node: $book
+      field: title
+      is set: true
+  derive:
+    - node: $member  # breaks DV13
+      becomes: ReferenceBook

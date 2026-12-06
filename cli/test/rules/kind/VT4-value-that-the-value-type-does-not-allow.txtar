@@ -1,0 +1,41 @@
+# VT4 (language/reference/kind.md):
+# The language checks a value against the value type and against the field's
+# own keywords. The value must satisfy both.
+
+rule: VT4
+case: value that the value type does not allow
+command: check
+fails with:
+  FC4: code: "ABCDEFGHIJK" is longer than 10 characters (from Code)
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    code:
+      type: Code
+      optional: true
+
+Code:
+  is: ValueType
+  definition: A short code.
+  type: string
+  maxLength: 10
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book]
+
+book/dune:
+  is: Fact
+  kind: Book
+
+book/emma:
+  is: Fact
+  kind: Book
+  fields:
+    title: Emma
+    code: ABCDEFGHIJK  # breaks VT4

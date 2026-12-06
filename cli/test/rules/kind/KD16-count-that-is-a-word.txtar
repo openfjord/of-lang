@@ -1,0 +1,27 @@
+# KD16 (language/reference/kind.md):
+# A count MUST be `exactly N`, `at least N`, `at most N` or `none`, where N
+# is a whole number of 1 or more.
+
+rule: KD16
+case: count that is a word
+command: check
+fails with:
+  KD16: the count of lentBook is "one"; a count is exactly N, at least N, at most N or none, where N is 1 or more
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+  links:
+    lentBook: one  # breaks KD16
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.

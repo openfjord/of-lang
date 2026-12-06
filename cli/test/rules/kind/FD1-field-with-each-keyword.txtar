@@ -1,0 +1,61 @@
+# FD1 (language/reference/kind.md):
+# A field MUST use only the keywords in the table above.
+
+rule: FD1
+case: field with each keyword
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    binding:
+      oneOf:
+        - { type: string, enum: [paper, cloth] }
+        - { type: integer }
+      optional: true
+    kindOfBook:
+      const: book
+      optional: true
+    shelf:
+      type: object
+      properties:
+        room: { type: string }
+        row: { type: integer, optional: true }
+      optional: true
+    tags:
+      type: array
+      items: { type: string }
+      optional: true
+    printed:
+      type: string
+      format: date
+      optional: true
+    genre:
+      enum: [fiction, history]
+      default: fiction
+    pages:
+      type: integer
+      minimum: 1
+      maximum: 5000
+      optional: true
+    isbn:
+      type: string
+      pattern: "^[0-9]{13}$"
+      minLength: 13
+      maxLength: 13
+      optional: true
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book]
+
+book/dune:
+  is: Fact
+  kind: Book
+  fields:
+    title: Dune

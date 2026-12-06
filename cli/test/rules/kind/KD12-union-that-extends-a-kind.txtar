@@ -1,0 +1,27 @@
+# KD12 (language/reference/kind.md):
+# A kind with `oneOf` MUST NOT have `extends`.
+
+rule: KD12
+case: union that extends a kind
+command: check
+fails with:
+  KD12: Reader is a union, so it extends no kind
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+PartnerLibrary:
+  is: Kind
+  definition: A library that borrows books from this one.
+
+Reader:
+  is: Kind  # breaks KD12
+  definition: Anyone who can take a loan.
+  oneOf: [Member, PartnerLibrary]
+  extends: Book

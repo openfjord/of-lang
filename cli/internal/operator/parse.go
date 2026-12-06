@@ -3,6 +3,7 @@
 package operator
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -25,15 +26,24 @@ type request struct {
 // that --help and --version return from parse instead of ending the process.
 type exited int
 
-// parse reads a command line. The help and the version go to out.
-func parse(args []string, out io.Writer, version string) (req request, err error) {
+// parse reads a command line. The help and the version go to out; the
+// version as a JSON object when asJSON.
+func parse(args []string, out io.Writer, version string, asJSON bool) (req request, err error) {
+	versionText := "of-lang " + version
+	if asJSON {
+		data, err := json.MarshalIndent(map[string]string{"version": version}, "", "  ")
+		if err != nil {
+			return request{}, fmt.Errorf("the version: %w", err)
+		}
+		versionText = string(data)
+	}
 	var c cli
 	parser, err := kong.New(&c,
 		kong.Name("of-lang"),
 		kong.Description(description),
 		kong.Writers(out, io.Discard),
 		kong.Exit(func(code int) { panic(exited(code)) }),
-		kong.Vars{"version": "of-lang " + version},
+		kong.Vars{"version": versionText},
 		kong.ExplicitGroups([]kong.Group{
 			{Key: "package", Title: "The package"},
 			{Key: "terms", Title: "Its terms"},

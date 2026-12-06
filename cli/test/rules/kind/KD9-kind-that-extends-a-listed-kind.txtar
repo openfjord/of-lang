@@ -1,0 +1,26 @@
+# KD9 (language/reference/kind.md):
+# A kind MUST NOT extend a kind with `oneOf`.
+
+rule: KD9
+case: kind that extends a listed kind
+command: check
+passes
+
+-- defs/library.of.yaml --
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+PartnerLibrary:
+  is: Kind
+  definition: A library that borrows books from this one.
+
+Reader:
+  is: Kind
+  definition: Anyone who can take a loan.
+  oneOf: [Member, PartnerLibrary]
+
+Student:
+  is: Kind
+  extends: Member
+  definition: A member who studies.

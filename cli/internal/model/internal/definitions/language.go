@@ -299,6 +299,10 @@ type KindItem struct {
 	// nested block with no link items, which finds or counts the kind's
 	// things.
 	Unnamed bool
+	// Broken is true when the item has a problem, such as a name that is
+	// not a kind. Its variable is known and has no kind, so a use of the
+	// variable has no problem of its own.
+	Broken bool
 }
 
 // End is one end of a link item: a variable; a kind alone, for a thing
@@ -328,6 +332,9 @@ type Block struct {
 	Kinds  []KindItem
 	Links  []LinkItem
 	Filter []Condition
+	// Unknown is true when the match is missing or has no items, so the
+	// variables that the block uses cannot be known.
+	Unknown bool
 }
 
 // Operand is what a comparison compares against: a literal value, a list of
@@ -425,7 +432,10 @@ type Statement struct {
 	Match   Block
 	Unless  []Condition
 	Message string
-	Derive  []Derivation
+	// MessagePos is the place of the message; the place of the statement
+	// when it has none.
+	MessagePos Pos
+	Derive     []Derivation
 }
 
 // Exports lists what a package lets others import.

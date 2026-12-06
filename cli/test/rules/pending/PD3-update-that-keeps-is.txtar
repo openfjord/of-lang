@@ -1,0 +1,25 @@
+# PD3 (language/reference/pending.md):
+# An update MUST NOT change `is`. To change what a statement is, the change
+# removes the statement and adds a different one.
+
+rule: PD3
+case: update that keeps is
+command: check
+passes
+
+-- defs/library.of.yaml --
+Member:
+  is: Kind
+  definition: A person with a library card.
+  pending:
+    updated:
+      definition: A person who reads.
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Member]
+
+member/ana:
+  is: Fact
+  kind: Member

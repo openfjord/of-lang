@@ -1,0 +1,38 @@
+# PK9 (language/reference/package.md):
+# The tool MUST find every package in `dependsOn`, and the version of each
+# package MUST be in the range.
+
+rule: PK9
+case: range of an unknown form
+command: check
+fails with:
+  PK9: @acme/library needs @acme/org >=1.2, but found version 1.2.0
+  PK9: version range ">=1.2" must be 1.2.3, ^1.2, ^1.2.3, ~1.2 or ~1.2.3
+
+-- package.yaml --
+package: "@acme/library"  # breaks PK9
+version: 0.1.0
+authors:
+  - Ana Lima <ana@acme.example>
+rdfNamespace: library
+dependsOn:
+  "@acme/org": ">=1.2"  # breaks PK9
+
+-- ../org/defs/org.of.yaml --
+Team:
+  is: Kind
+  definition: A group of people who work together.
+
+memberOfTeam:
+  is: Link
+  from: Team
+  to: Team
+  reads: "{from} is part of {to}"
+  definition: The smaller team is part of the larger team.
+
+-- ../org/package.yaml --
+package: "@acme/org"
+version: 1.2.0
+authors:
+  - Org team
+rdfNamespace: org

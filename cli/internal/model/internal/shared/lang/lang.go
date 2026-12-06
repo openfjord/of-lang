@@ -35,6 +35,9 @@ type Ref struct {
 	Sort     definitions.Sort
 	Q        definitions.QName
 	Inverted bool
+	// Broken marks a name that the file imports from an import that
+	// failed. The import has the problem, so a use of the name has none.
+	Broken bool
 }
 
 // CountRange returns the fewest and the most links a count allows; most is -1

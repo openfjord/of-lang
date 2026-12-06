@@ -1,0 +1,22 @@
+# FL18 (language/reference/files.md):
+# All the files in `defs/`, `examples/` and `tests/` of a package MUST use
+# the same form.
+
+rule: FL18
+case: yml file next to yaml files
+command: check
+passes
+
+-- defs/library.of.yaml --
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+-- examples/more.of.yml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Member]
+
+member/ben:
+  is: Fact
+  kind: Member

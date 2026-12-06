@@ -1,0 +1,16 @@
+# TS1 (language/reference/test.md):
+# A file in `tests/` MUST hold one or more `Test` statements. Each `Test`
+# MUST have `says` and `expect`, and MAY have `facts`.
+
+rule: TS1
+case: test file with no tests
+command: test
+fails with:
+  TS1: a test file holds one or more Tests
+
+-- defs/library.of.yaml --
+
+-- tests/empty.of.yaml --
+import:  # breaks TS1
+  - from: file:../defs/library.of.yaml
+    use: []

@@ -1,0 +1,26 @@
+# LK5 (language/reference/link.md):
+# In a link with `chains: true`, `to` MUST be the same kind as `from`, or a
+# kind that extends it.
+
+rule: LK5
+case: chains between two kinds
+command: check
+fails with:
+  LK5: hasBorrowed chains, so its to must be its from or a kind that extends it; it joins Member to Book
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+hasBorrowed:
+  is: Link  # breaks LK5
+  from: Member
+  to: Book
+  reads: "{from} has borrowed {to}"
+  definition: The member took the book home on a loan.
+  chains: true

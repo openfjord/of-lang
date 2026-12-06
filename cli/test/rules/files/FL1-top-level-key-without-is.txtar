@@ -1,0 +1,13 @@
+# FL1 (language/reference/files.md):
+# Every top-level key other than `import` MUST be a statement: a mapping
+# with an `is:` key that has a value from the table above.
+
+rule: FL1
+case: top-level key without is
+command: check
+fails with:
+  FL1: notes does not say what it is: add an is: line
+
+-- defs/library.of.yaml --
+notes:  # breaks FL1
+  definition: Some notes.

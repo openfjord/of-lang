@@ -1,0 +1,67 @@
+# DV7 (language/reference/derivative.md):
+# A condition MUST be one of the forms above. `is set` and `is not set` MUST
+# name a field, and their value MUST be `true`. `is a` MUST name a kind.
+
+rule: DV7
+case: two comparison words
+command: check
+fails with:
+  DV7: a condition has one comparison word, not [is set is not set]
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+borrowedBy:
+  is: Link
+  from: Loan
+  to: Member
+  reads: "{from} is borrowed by {to}"
+  definition: The member who took the book home.
+
+hasBorrowed:
+  is: Link
+  from: Member
+  to: Book
+  reads: "{from} has borrowed {to}"
+  definition: The member took the book home on a loan.
+
+memberHasBorrowedBook:
+  is: Rule
+  type: derivative
+  says: A member has borrowed each book that one of their loans lends.
+  match:
+    - kind: { name: Member, as: $member }
+    - kind: { name: Book, as: $book }
+    - kind: { name: Loan, as: $loan }
+    - link: borrowedBy
+      from: $loan
+      to:   $member
+    - link: lentBook
+      from: $loan
+      to:   $book
+  filter:
+    - node: $book  # breaks DV7
+      field: title
+      is set: true
+      is not set: true
+  derive:
+    - link: hasBorrowed
+      from: $member
+      to:   $book

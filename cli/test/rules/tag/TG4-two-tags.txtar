@@ -1,0 +1,38 @@
+# TG4 (language/reference/tag.md):
+# A definition MUST NOT list the same tag twice.
+
+rule: TG4
+case: two tags
+command: check
+passes
+
+-- package.yaml --
+package: "@acme/library"
+version: 0.1.0
+authors:
+  - Ana Lima <ana@acme.example>
+rdfNamespace: library
+tags:
+  - name: lending
+    description: What the desk needs to lend books.
+  - name: stock
+    description: What the buyers need.
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  tags: [lending, stock]
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book]
+
+book/dune:
+  is: Fact
+  kind: Book
+  fields:
+    title: Dune

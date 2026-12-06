@@ -1,0 +1,72 @@
+# KD3 (language/reference/kind.md):
+# When kind B extends kind A: - B has every field and every link count of A.
+# - B MAY add fields and link counts of its own. - Each thing of kind B is
+# also a thing of kind A. For example, `PublicService` extends `Service`. A
+# public service has the fields and links of a service, and also an
+# availability. Each public service is also a service.
+
+rule: KD3
+case: narrower kind with the fields and counts of the broader kind
+command: run examples/busy-week.of.yaml
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+borrowedBy:
+  is: Link
+  from: Loan
+  to: Member
+  reads: "{from} is borrowed by {to}"
+  definition: The member who took the book home.
+
+ReferenceBook:
+  is: Kind
+  extends: Book
+  definition: A book that stays in the reading room.
+
+ShortLoan:
+  is: Kind
+  extends: Loan
+  definition: A loan of one day.
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [ReferenceBook, ShortLoan, Member, lentBook, borrowedBy]
+
+book/atlas:
+  is: Fact
+  kind: ReferenceBook
+  fields:
+    title: Atlas
+
+loan/2:
+  is: Fact
+  kind: ShortLoan
+  links:
+    lentBook: book/atlas
+    borrowedBy: member/ana
+
+member/ana:
+  is: Fact
+  kind: Member

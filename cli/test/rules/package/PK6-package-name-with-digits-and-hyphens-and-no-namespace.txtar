@@ -1,0 +1,16 @@
+# PK6 (language/reference/package.md):
+# A package name MUST be lowercase letters, digits and hyphens, with a
+# letter first. An optional namespace can come before the name: `@`, then
+# the same characters, then `/`.
+
+rule: PK6
+case: package name with digits and hyphens and no namespace
+command: check
+passes
+
+-- package.yaml --
+package: city-library-2
+version: 0.1.0
+authors:
+  - Ana Lima <ana@acme.example>
+rdfNamespace: library

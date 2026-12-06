@@ -1,0 +1,34 @@
+# KD15 (language/reference/kind.md):
+# Each name under `links` MUST be a link or an inverse name that the file
+# defines or imports. A link MUST start at the kind, at a kind that it
+# extends, or at a union that lists one of them. A link with an inverse name
+# MUST end there. A kind MUST NOT name the same link two times.
+
+rule: KD15
+case: count of an inverse name that ends at another kind
+command: check
+fails with:
+  KD15: Member counts lentIn, which ends at Book, and Member is not a Book
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+  links:
+    lentIn: at most 1  # breaks KD15
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  inverse: lentIn
+  definition: The book that the loan lends out.

@@ -1,0 +1,65 @@
+# PK12 (language/reference/package.md):
+# A package MAY use the definitions of its dependencies: as the ends of its
+# own links, in its own unions, and in the `match` and conditions of its own
+# constraints and derivatives. It MAY extend a kind, or declare a link
+# `under` a link, only where the dependency opens it in `openFor`. A
+# derivative MUST NOT add a link, a kind or a field value of a different
+# package.
+
+rule: PK12
+case: kind that extends a kind that is open, and a link to it
+command: check
+passes
+
+-- package.yaml --
+package: "@acme/library"
+version: 0.1.0
+authors:
+  - Ana Lima <ana@acme.example>
+rdfNamespace: library
+dependsOn:
+  "@acme/org": ^1.2
+
+-- defs/library.of.yaml --
+import:
+  - from: pkg:@acme/org
+    use: [Team]
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+Squad:
+  is: Kind
+  extends: Team
+  definition: A small team.
+
+runsDesk:
+  is: Link
+  from: Member
+  to: Team
+  reads: "{from} runs the desk of {to}"
+  definition: The member runs the lending desk for the team.
+
+-- ../org/defs/org.of.yaml --
+Team:
+  is: Kind
+  definition: A group of people who work together.
+
+memberOfTeam:
+  is: Link
+  from: Team
+  to: Team
+  reads: "{from} is part of {to}"
+  definition: The smaller team is part of the larger team.
+
+-- ../org/package.yaml --
+package: "@acme/org"
+version: 1.2.0
+authors:
+  - Org team
+rdfNamespace: org
+exports:
+  kinds: [Team]
+openFor:
+  - extend: Team

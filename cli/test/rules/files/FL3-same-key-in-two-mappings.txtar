@@ -1,0 +1,12 @@
+# FL3 (language/reference/files.md):
+# A file MUST NOT repeat a key in the same mapping.
+
+rule: FL3
+case: same key in two mappings
+command: check
+passes
+
+-- defs/library.of.yaml --
+Shelf:
+  is: Kind
+  definition: A shelf in the reading room.

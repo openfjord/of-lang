@@ -1,0 +1,114 @@
+# FL14 (language/reference/files.md):
+# Field names are not imported: a field belongs to its kind.
+
+rule: FL14
+case: fields that a file uses without an import
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+borrowedBy:
+  is: Link
+  from: Loan
+  to: Member
+  reads: "{from} is borrowed by {to}"
+  definition: The member who took the book home.
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book, Member, Loan, lentBook, borrowedBy]
+
+book/dune:
+  is: Fact
+  kind: Book
+  fields:
+    title: Dune
+
+member/ana:
+  is: Fact
+  kind: Member
+
+loan/1:
+  is: Fact
+  kind: Loan
+  links:
+    lentBook: book/dune
+    borrowedBy: member/ana
+
+-- tests/loans.of.yaml --
+anaBorrowsDune:
+  is: Test
+  says: Ana borrows Dune, so she has borrowed it.
+  facts:
+    - name: book/dune
+      kind: Book
+      fields: { title: Dune }
+    - name: member/ana
+      kind: Member
+    - name: loan/1
+      kind: Loan
+      links:
+        lentBook: book/dune
+        borrowedBy: member/ana
+  expect:
+    derived:
+      - { link: hasBorrowed, from: member/ana, to: book/dune }
+
+anaBorrowsNothing:
+  is: Test
+  says: Ana has no loan, so she has borrowed nothing. The facts of the other test do not count here.
+  facts:
+    - name: member/ana
+      kind: Member
+    - name: book/dune
+      kind: Book
+      fields: { title: Dune }
+  expect:
+    notDerived:
+      - { link: hasBorrowed, from: member/ana, to: book/dune }
+
+whoHasBorrowedDune:
+  is: Test
+  says: Ana borrows Dune, so only Ana has borrowed Dune.
+  facts:
+    - name: book/dune
+      kind: Book
+      fields: { title: Dune }
+    - name: member/ana
+      kind: Member
+    - name: loan/1
+      kind: Loan
+      links:
+        lentBook: book/dune
+        borrowedBy: member/ana
+  expect:
+    matches:
+      - match:
+          - kind: { name: Member, as: $member }
+          - link: hasBorrowed
+            from: $member
+            to:   book/dune
+        are:
+          - $member: member/ana

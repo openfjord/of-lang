@@ -1,0 +1,36 @@
+# DC6 (language/reference/package.md):
+# A `Doc` is internal to its package. `exports` does not list it.
+
+rule: DC6
+case: export of a doc
+command: check
+fails with:
+  PK11: exports LendingRules as a Kind, but it is a Doc
+
+-- package.yaml --
+package: "@acme/library"  # breaks DC6
+version: 0.1.0
+authors:
+  - Ana Lima <ana@acme.example>
+rdfNamespace: library
+exports:
+  kinds: [LendingRules]
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+LendingRules:
+  is: Doc
+  path: file:../docs/lending.md
+
+-- docs/fines.md --
+# Fines
+
+A late book costs a fine.
+
+-- docs/lending.md --
+# Lending
+
+A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).

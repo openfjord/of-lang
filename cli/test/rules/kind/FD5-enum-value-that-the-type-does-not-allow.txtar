@@ -1,0 +1,20 @@
+# FD5 (language/reference/kind.md):
+# The rest of the field's schema MUST allow each value in `enum`, the
+# `default` and the `const`.
+
+rule: FD5
+case: enum value that the type does not allow
+command: check
+fails with:
+  FD5: Book.pages: enum value few is not of type integer
+  FD5: Book.pages: enum value many is not of type integer
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    pages:
+      type: integer  # breaks FD5
+      enum: [few, many]

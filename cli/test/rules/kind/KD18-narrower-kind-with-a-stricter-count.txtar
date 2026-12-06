@@ -1,0 +1,48 @@
+# KD18 (language/reference/kind.md):
+# When kind B extends kind A, and A has a count for a link, B MAY give a
+# count for the same link. Then each number that the count of B allows MUST
+# be a number that the count of A allows. The same applies to a kind and a
+# union that lists it.
+
+rule: KD18
+case: narrower kind with a stricter count
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+  links:
+    reservesBook: at most 2
+
+PartnerLibrary:
+  is: Kind
+  definition: A library that borrows books from this one.
+
+Reader:
+  is: Kind
+  definition: Anyone who can take a loan.
+  oneOf: [Member, PartnerLibrary]
+  links:
+    reservesBook: at most 3
+
+reservesBook:
+  is: Link
+  from: Reader
+  to: Book
+  reads: "{from} reserves {to}"
+  definition: The reader asks the desk to keep the book for them.
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Member]
+
+member/ana:
+  is: Fact
+  kind: Member

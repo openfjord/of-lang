@@ -461,3 +461,34 @@ func TestPackageAliasAndVersion(t *testing.T) {
 		t.Errorf("--version: exit %d, output %q", code, out)
 	}
 }
+
+// With --format json, the version is a JSON object, and an error is a JSON
+// object on the error output, with the usage when the command line is wrong.
+func TestJSONVersionAndErrors(t *testing.T) {
+	code, out := runTool(t, "--format", "json", "--version")
+	var version struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal([]byte(out), &version); code != controller.ExitOK || err != nil || version.Version != "dev" {
+		t.Errorf("--format json --version: exit %d, output %q", code, out)
+	}
+	for _, c := range []struct {
+		args      []string
+		want      string
+		withUsage bool
+	}{
+		{[]string{"--format", "json", "check", "--nope"}, "unknown flag --nope", true},
+		{[]string{"--format=json", "check", "/nope"}, "/nope has no package.yaml or package.yml", false},
+	} {
+		var out, errOut bytes.Buffer
+		code := operator.Run(t.Context(), c.args, strings.NewReader(""), &out, &errOut, "dev")
+		var body struct {
+			Error string `json:"error"`
+			Usage string `json:"usage"`
+		}
+		err := json.Unmarshal(errOut.Bytes(), &body)
+		if code != controller.ExitBroken || err != nil || out.Len() > 0 || body.Error != c.want || (body.Usage != "") != c.withUsage {
+			t.Errorf("of-lang %s: exit %d, output %q, error output %q; want %q", strings.Join(c.args, " "), code, out.String(), errOut.String(), c.want)
+		}
+	}
+}

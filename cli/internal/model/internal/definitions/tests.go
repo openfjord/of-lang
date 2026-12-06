@@ -4,11 +4,11 @@ package definitions
 
 // Outcome is the result of one test.
 type Outcome struct {
-	Name     string   `json:"name"`
-	Sort     string   `json:"sort"`
-	File     string   `json:"file"`
-	Says     string   `json:"says"`
-	Failures []string `json:"failures"`
+	Name     string    `json:"name"`
+	Sort     string    `json:"sort"`
+	File     string    `json:"file"`
+	Says     string    `json:"says"`
+	Failures []Failure `json:"failures"`
 	// Rejected names the constraints and counts the test expects to be
 	// broken, with a count written as Kind.link.
 	Rejected []string `json:"rejected,omitzero"`
@@ -24,6 +24,21 @@ type Outcome struct {
 	Patterns []Statement `json:"-"`
 	// Facts holds the test's facts.
 	Facts *Graph `json:"-"`
+}
+
+// Failure is one way a test did not get what it expects: a problem in its
+// facts, which breaks a rule of the language, or an expectation that does
+// not hold.
+type Failure struct {
+	// Pos is where the problem is, or where the test states the
+	// expectation; zero when no one place tells it.
+	Pos Pos `json:"pos,omitzero"`
+	// Rule is the rule of the language that a problem breaks.
+	Rule    string `json:"rule,omitzero"`
+	Message string `json:"message"`
+	// Problem says that the failure is a problem in the facts of the test,
+	// not an expectation.
+	Problem bool `json:"problem,omitzero"`
 }
 
 // HasPassed reports whether the test passed: it passed when nothing failed.

@@ -1,0 +1,16 @@
+# FL4 (language/reference/files.md):
+# Statements in `defs/` MUST be `Kind`, `Link`, `ValueType`, `Rule`,
+# `Action` or `Doc`. Statements in `examples/` MUST be `Fact`. Statements in
+# `tests/` MUST be `Test`. A fact that a test uses goes under the `facts` of
+# that test (tests), and is not a statement.
+
+rule: FL4
+case: fact in defs
+command: check
+fails with:
+  FL4: member/ben is a Fact; those belong in examples/
+
+-- defs/library.of.yaml --
+member/ben:  # breaks FL4
+  is: Fact
+  kind: Member

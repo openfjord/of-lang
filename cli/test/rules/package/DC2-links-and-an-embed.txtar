@@ -1,0 +1,36 @@
+# DC2 (language/reference/package.md):
+# A Markdown link or an embed MUST point to a file that exists. If there is
+# a part after `#`, it MUST be the name of a statement in that file.
+
+rule: DC2
+case: links and an embed
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+LendingRules:
+  is: Doc
+  path: file:../docs/lending.md
+
+-- docs/fines.md --
+# Fines
+
+A late book costs a fine.
+
+![](../defs/library.of.yaml#Loan)
+
+![](../defs/library.of.yaml)
+
+
+-- docs/lending.md --
+# Lending
+
+A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).

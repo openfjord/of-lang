@@ -413,6 +413,8 @@ field. It is a [union of kinds](#unions).
   choice.
 - **FD8.** When the choices of a `oneOf` are objects, each choice SHOULD have
   a part with the same name and a different `const` value.
+- **FD9.** `enum` MUST be a list of one or more values that are all text
+  or all numbers.
 
 ## Value types
 

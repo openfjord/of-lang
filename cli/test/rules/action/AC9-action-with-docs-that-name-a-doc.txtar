@@ -1,0 +1,50 @@
+# AC9 (language/reference/action.md):
+# Each name in `docs` MUST be a doc of the same package.
+
+rule: AC9
+case: action with docs that name a doc
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+LendingRules:
+  is: Doc
+  path: file:../docs/lending.md
+
+Librarian:
+  is: Kind
+  extends: Identity
+  definition: A person who works at the desk.
+
+renewLoan:
+  is: Action
+  definition: Gives a loan more time.
+  actsOn: Loan
+  takes: [lentBook]
+  by: [Librarian]
+  docs: [LendingRules]
+
+-- docs/fines.md --
+# Fines
+
+A late book costs a fine.
+
+-- docs/lending.md --
+# Lending
+
+A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).

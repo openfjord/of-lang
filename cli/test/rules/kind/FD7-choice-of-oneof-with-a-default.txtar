@@ -1,0 +1,20 @@
+# FD7 (language/reference/kind.md):
+# Each choice in `oneOf` MUST be a schema that uses the keywords above, but
+# not `optional` or `default`. A value MUST match exactly one choice.
+
+rule: FD7
+case: choice of oneOf with a default
+command: check
+fails with:
+  FD7: a choice of oneOf has no default
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    binding:
+      oneOf:
+        - { type: string, default: paper }  # breaks FD7
+        - { type: integer }

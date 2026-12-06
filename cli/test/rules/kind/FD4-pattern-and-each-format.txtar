@@ -1,0 +1,47 @@
+# FD4 (language/reference/kind.md):
+# `pattern` MUST be a valid regular expression. `format` MUST be `date`,
+# `date-time` or `duration` (ISO 8601), or `uri`: an absolute URI (Uniform
+# Resource Identifier, RFC 3986), with a scheme such as `https:`.
+
+rule: FD4
+case: pattern and each format
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    site:
+      type: string
+      format: uri
+      optional: true
+    loanTime:
+      type: string
+      format: duration
+      optional: true
+    added:
+      type: string
+      format: date-time
+      optional: true
+    printed:
+      type: string
+      format: date
+      optional: true
+    isbn:
+      type: string
+      pattern: "^[0-9]{13}$"
+      optional: true
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book]
+
+book/dune:
+  is: Fact
+  kind: Book
+  fields:
+    title: Dune

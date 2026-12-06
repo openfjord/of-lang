@@ -1,0 +1,29 @@
+# FD6 (language/reference/kind.md):
+# There is no null. A field with no value is omitted, and never has the
+# value `null`.
+
+rule: FD6
+case: optional field that a fact leaves out
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    series:
+      type: string
+      optional: true
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book]
+
+book/dune:
+  is: Fact
+  kind: Book
+  fields:
+    title: Dune

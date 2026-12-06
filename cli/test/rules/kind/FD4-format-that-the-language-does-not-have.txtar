@@ -1,0 +1,20 @@
+# FD4 (language/reference/kind.md):
+# `pattern` MUST be a valid regular expression. `format` MUST be `date`,
+# `date-time` or `duration` (ISO 8601), or `uri`: an absolute URI (Uniform
+# Resource Identifier, RFC 3986), with a scheme such as `https:`.
+
+rule: FD4
+case: format that the language does not have
+command: check
+fails with:
+  FD4: format "email" is not one of date, date-time, duration, uri
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    contact:
+      type: string  # breaks FD4
+      format: email

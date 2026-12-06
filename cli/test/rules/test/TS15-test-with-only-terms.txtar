@@ -1,0 +1,49 @@
+# TS15 (language/reference/test.md):
+# A term under `derived` or `notDerived` MUST have one of the forms in
+# derived terms. A test MAY list only terms. A test with no facts MUST list
+# only terms under `expect`, and no `rejected` and no `matches`.
+
+rule: TS15
+case: test with only terms
+command: test
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  inverse: lentIn
+  definition: The book that the loan lends out.
+
+-- examples/busy-week.of.yaml --
+loan/1:
+  is: Fact
+  kind: Loan
+  links:
+    lentBook: book/dune
+    borrowedBy: member/ana
+
+-- tests/terms.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book, lentBook, lentIn]
+
+booksAreLent:
+  is: Test
+  says: A book can be lent.
+  expect:
+    derived:
+      - kind: Book
+        can have: lentIn
+      - link: lentIn
+        inverse of: lentBook

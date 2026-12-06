@@ -1,0 +1,26 @@
+# TG3 (language/reference/tag.md):
+# `tags` MAY appear only on a definition: a kind, a link, a value type, a
+# constraint or a derivative. Each tag in the list MUST be the `name` of a
+# tag in the `tags` of the package manifest.
+
+rule: TG3
+case: tags that are not a list
+command: check
+fails with:
+  TG3: tags is a list of tag names
+
+-- package.yaml --
+package: "@acme/library"
+version: 0.1.0
+authors:
+  - Ana Lima <ana@acme.example>
+rdfNamespace: library
+tags:
+  - name: lending
+    description: What the desk needs to lend books.
+
+-- defs/library.of.yaml --
+Member:
+  is: Kind
+  tags: lending  # breaks TG3
+  definition: A person with a library card.

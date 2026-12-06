@@ -1,0 +1,87 @@
+# DV15 (language/reference/derivative.md):
+# A field MUST have one value at the end. Before anything runs, the tool
+# rejects two derivatives that can give different values to the same field.
+# The matches of one derivative can still give two values to a field of a
+# thing. Then the run stops with an error that shows the two explanations.
+
+rule: DV15
+case: two derivatives that set a field to different values
+command: check
+fails with:
+  DV15: memberHasBorrowedBook and bookHasPages can both set pages of a Book, to different values; a field has one value
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    pages: { type: integer, optional: true }
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+borrowedBy:
+  is: Link
+  from: Loan
+  to: Member
+  reads: "{from} is borrowed by {to}"
+  definition: The member who took the book home.
+
+hasBorrowed:
+  is: Link
+  from: Member
+  to: Book
+  reads: "{from} has borrowed {to}"
+  definition: The member took the book home on a loan.
+
+memberHasBorrowedBook:
+  is: Rule
+  type: derivative
+  says: A member has borrowed each book that one of their loans lends.
+  match:
+    - kind: { name: Member, as: $member }
+    - kind: { name: Book, as: $book }
+    - kind: { name: Loan, as: $loan }
+    - link: borrowedBy
+      from: $loan
+      to:   $member
+    - link: lentBook
+      from: $loan
+      to:   $book
+  filter:
+    - node: $book
+      field: title
+      is set: true
+  derive:
+    - link: hasBorrowed
+      from: $member
+      to:   $book
+    - node: $book
+      field: pages
+      set to:
+        value: 100
+
+bookHasPages:
+  is: Rule
+  type: derivative
+  says: Each book has two hundred pages.
+  match:
+    - kind: { name: Book, as: $book }
+  derive:
+    - node: $book  # breaks DV15
+      field: pages
+      set to:
+        value: 200

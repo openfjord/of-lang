@@ -1,0 +1,37 @@
+# ID1 (language/reference/action.md):
+# `Identity` is a kind of the language. A file uses it with no import, as a
+# built-in type (VT2). A package MUST NOT have a statement with the name
+# `Identity`, also when case is ignored.
+
+rule: ID1
+case: kind that extends Identity with no import
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+Librarian:
+  is: Kind
+  extends: Identity
+  definition: A person who works at the desk.
+
+renewLoan:
+  is: Action
+  definition: Gives a loan more time.
+  actsOn: Loan
+  takes: [lentBook]
+  by: [Librarian]

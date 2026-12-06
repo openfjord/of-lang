@@ -1,0 +1,25 @@
+# PD2 (language/reference/pending.md):
+# `updated` MUST hold the whole statement as it was before the change,
+# without `is` and `pending`.
+
+rule: PD2
+case: update with the statement before the change
+command: check
+passes
+
+-- defs/library.of.yaml --
+Member:
+  is: Kind
+  definition: A person with a library card.
+  pending:
+    updated:
+      definition: A person who reads.
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Member]
+
+member/ana:
+  is: Fact
+  kind: Member

@@ -1,0 +1,15 @@
+# KD14 (language/reference/kind.md):
+# Each name in `docs` MUST be a `Doc` of the same package, which the file
+# defines or imports.
+
+rule: KD14
+case: docs that names a kind
+command: check
+fails with:
+  KD14: Member is a Kind, not a Doc
+
+-- defs/library.of.yaml --
+Member:
+  is: Kind
+  definition: A person with a library card.
+  docs: [Member]  # breaks KD14

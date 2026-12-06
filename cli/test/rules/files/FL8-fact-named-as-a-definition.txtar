@@ -1,0 +1,28 @@
+# FL8 (language/reference/files.md):
+# The name of a statement in `examples/` or `tests/`, and the name of a fact
+# of a test, MUST NOT be the name of a definition in the package, also when
+# case is ignored. Statements in these files are local to their file.
+
+rule: FL8
+case: fact named as a definition
+command: check
+fails with:
+  FL8: member is the name of the definition Member in package @acme/library, also when case is ignored; statements in a test file or a file of facts need their own names
+
+-- defs/library.of.yaml --
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Member]
+
+member/ana:
+  is: Fact
+  kind: Member
+
+member:  # breaks FL8
+  is: Fact
+  kind: Member

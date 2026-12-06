@@ -1,0 +1,21 @@
+# FD2 (language/reference/kind.md):
+# `required`, `$ref`, `null`, `anyOf`, `allOf`, `not`, `if`, `then`, `else`
+# and `additionalProperties` MUST NOT appear. The error tells what to write
+# instead.
+
+rule: FD2
+case: field with anyOf
+command: check
+fails with:
+  FD2: anyOf is not part of the language: only oneOf combines schemas; put other logic in a constraint
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    isbn:
+      anyOf:  # breaks FD2
+        - { type: string }
+        - { type: integer }

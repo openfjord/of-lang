@@ -1,0 +1,36 @@
+# PK11 (language/reference/package.md):
+# Every name in `exports` MUST be a definition of the package, and of the
+# sort that its list shows. The inverse name of a link MUST NOT be in
+# `exports`. The package exports it with its link.
+
+rule: PK11
+case: export of an inverse name
+command: check
+fails with:
+  PK11: exports hasLoan, an inverse name; export its link borrowedBy, which exports both
+
+-- package.yaml --
+package: "@acme/library"  # breaks PK11
+version: 0.1.0
+authors:
+  - Ana Lima <ana@acme.example>
+rdfNamespace: library
+exports:
+  links: [hasLoan]
+
+-- defs/library.of.yaml --
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+borrowedBy:
+  is: Link
+  from: Loan
+  to: Member
+  reads: "{from} is borrowed by {to}"
+  inverse: hasLoan
+  definition: The member who took the book home.

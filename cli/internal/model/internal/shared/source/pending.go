@@ -95,13 +95,20 @@ func readBefore(path string, n *yaml.Node, ds *[]definitions.Diagnostic) *yaml.N
 	if !ok {
 		return nil
 	}
+	changesIs := false
 	for _, p := range wm.Pairs {
 		switch p.Key {
 		case "is":
 			*ds = append(*ds, diag.Make(p.Pos, "PD3", "pending: updated: leaves out is: an update does not change what a statement is"))
+			changesIs = true
 		case "pending":
 			*ds = append(*ds, diag.Make(p.Pos, "PD2", "pending: updated: holds the statement without pending"))
 		}
+	}
+	if changesIs {
+		// The statement before the change is of a different sort, so its
+		// keys are not checked against this one.
+		return nil
 	}
 	return n
 }

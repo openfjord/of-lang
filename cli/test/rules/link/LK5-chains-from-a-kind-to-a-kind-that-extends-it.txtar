@@ -1,0 +1,26 @@
+# LK5 (language/reference/link.md):
+# In a link with `chains: true`, `to` MUST be the same kind as `from`, or a
+# kind that extends it.
+
+rule: LK5
+case: chains from a kind to a kind that extends it
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+ReferenceBook:
+  is: Kind
+  extends: Book
+  definition: A book that stays in the reading room.
+
+citesBook:
+  is: Link
+  from: Book
+  to: ReferenceBook
+  reads: "{from} cites {to}"
+  definition: The book refers to the reference book.
+  chains: true

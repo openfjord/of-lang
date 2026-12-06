@@ -1,0 +1,17 @@
+# PD1 (language/reference/pending.md):
+# Any statement in `defs/`, `examples/` or `tests/` MAY have `pending`.
+# `pending` MUST have exactly one key: `added` or `removed`, with the value
+# `true`, or `updated`. A fact under the `facts` of a test has no `pending`
+# of its own: the change marks the whole test.
+
+rule: PD1
+case: pending with two keys
+command: check
+fails with:
+  PD1: pending has one key: added, removed or updated
+
+-- defs/library.of.yaml --
+Shelf:
+  is: Kind
+  pending: { added: true, removed: true }  # breaks PD1
+  definition: A shelf.

@@ -1,0 +1,15 @@
+# PK1 (language/reference/package.md):
+# The top level of a package MUST hold the manifest. It MAY hold the lock
+# file, `defs/`, `docs/`, `examples/` and `tests/`, and MUST NOT hold
+# anything else. A folder with no files is the same as no folder. The
+# manifest is a YAML file named `package.yaml` or `package.yml`, in every
+# form of the language. A package MUST NOT hold both.
+
+rule: PK1
+case: another folder at the top
+command: check
+fails with:
+  PK1: the top level of a package holds only the manifest, the lock file, defs/, docs/, examples/ and tests/
+
+-- notes/todo.md --
+notes

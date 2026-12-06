@@ -1,0 +1,18 @@
+# TG2 (language/reference/tag.md):
+# A tag MUST be lowerCamelCase.
+
+rule: TG2
+case: tag in UpperCamelCase
+command: check
+fails with:
+  TG2: the tag Lending must be lowerCamelCase
+
+-- package.yaml --
+package: "@acme/library"
+version: 0.1.0
+authors:
+  - Ana Lima <ana@acme.example>
+rdfNamespace: library
+tags:
+  - name: Lending  # breaks TG2
+    description: What the desk needs to lend books.

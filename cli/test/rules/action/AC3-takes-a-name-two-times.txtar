@@ -1,0 +1,40 @@
+# AC3 (language/reference/action.md):
+# Each name in `takes` MUST be a field or a link that a thing of the
+# `actsOn` kind can have: a field of the kind or of a kind that it extends,
+# a link that starts there, or an inverse name of a link that ends there
+# (links of a thing). The file MUST import each link and each inverse name.
+# A name MUST NOT occur two times.
+
+rule: AC3
+case: takes a name two times
+command: check
+fails with:
+  AC3: renewLoan takes lentBook two times
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+Librarian:
+  is: Kind
+  extends: Identity
+  definition: A person who works at the desk.
+
+renewLoan:
+  is: Action
+  definition: Gives a loan more time.
+  actsOn: Loan
+  takes: [lentBook, lentBook]  # breaks AC3
+  by: [Librarian]

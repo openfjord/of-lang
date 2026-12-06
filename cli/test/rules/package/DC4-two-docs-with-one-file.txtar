@@ -1,0 +1,31 @@
+# DC4 (language/reference/package.md):
+# Two `Doc` definitions MUST NOT have the same file.
+
+rule: DC4
+case: two docs with one file
+command: check
+fails with:
+  DC4: LendingRules and LendingAgain name the same file
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+LendingRules:
+  is: Doc
+  path: file:../docs/lending.md
+
+LendingAgain:
+  is: Doc  # breaks DC4
+  path: file:../docs/lending.md
+
+-- docs/fines.md --
+# Fines
+
+A late book costs a fine.
+
+-- docs/lending.md --
+# Lending
+
+A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).

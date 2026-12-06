@@ -1,0 +1,12 @@
+# KD1 (language/reference/kind.md):
+# A kind MUST have a `definition`.
+
+rule: KD1
+case: kind with a definition
+command: check
+passes
+
+-- defs/library.of.yaml --
+Shelf:
+  is: Kind
+  definition: A shelf in the reading room.

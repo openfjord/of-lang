@@ -416,9 +416,21 @@ func decodeSchema(path string, m source.Map, scope map[string]lang.Ref, extra []
 	}
 	if n, ok := source.Get(m, "enum"); ok {
 		if n.Kind != yaml.SequenceNode || len(n.Content) == 0 {
-			*ds = append(*ds, diag.Make(source.Locate(path, n), "FD1", "enum is a list of allowed values"))
+			*ds = append(*ds, diag.Make(source.Locate(path, n), "FD9", "enum is a list of one or more values, all text or all numbers"))
 		} else {
+			first := ""
 			for _, item := range n.Content {
+				if item.Kind != yaml.ScalarNode || item.Tag == "!!null" || item.Tag == "!!bool" {
+					*ds = append(*ds, diag.Make(source.Locate(path, item), "FD9", "each value of enum is text or a number"))
+					continue
+				}
+				// The values of an enum are of one type (FD9).
+				if t := primitiveType(item); first == "" {
+					first = t
+				} else if t != first {
+					*ds = append(*ds, diag.Make(source.Locate(path, item), "FD9", "the values of enum are all of one type; %s is %s, and %s is %s", n.Content[0].Value, first, item.Value, t))
+					continue
+				}
 				if v, ok := ReadValue(path, item, ds); ok {
 					s.Enum = append(s.Enum, v)
 				}
@@ -594,8 +606,11 @@ func readSequence(path string, n *yaml.Node, ds *[]definitions.Diagnostic) ([]*y
 
 func resolve(scope map[string]lang.Ref, name string, sort definitions.Sort, pos definitions.Pos, rule string, ds *[]definitions.Diagnostic) (lang.Ref, bool) {
 	ref, ok := scope[name]
-	if !ok {
+	switch {
+	case !ok:
 		*ds = append(*ds, diag.Make(pos, "FL9", "%s is not defined in this file or imported", name))
+		return lang.Ref{}, false
+	case ref.Broken:
 		return lang.Ref{}, false
 	}
 	if sort != "" && ref.Sort != sort {
@@ -603,4 +618,13 @@ func resolve(scope map[string]lang.Ref, name string, sort definitions.Sort, pos 
 		return lang.Ref{}, false
 	}
 	return ref, true
+}
+
+// primitiveType names the type of a value of an enum: text or a number. A
+// whole number and a number with a fraction are both numbers.
+func primitiveType(n *yaml.Node) string {
+	if n.Tag == "!!int" || n.Tag == "!!float" {
+		return "a number"
+	}
+	return "text"
 }

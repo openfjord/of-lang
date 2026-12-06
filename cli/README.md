@@ -456,6 +456,23 @@ such as `Backup.storedIn`, and the one variable is `$thing`. For a wrong id,
 `id` and `identity`, and an action has `sort: "Action"`, `actsOn`, `takes`
 and `by`.
 
+A problem has `pos`, with `file`, `line` and `column`, `rule` when it names
+one, and `message`. A test that fails has `failures`, and each failure has
+`message`, with `rule` and `pos` when they apply.
+
+An error that stops a command is a JSON object on the error output, with
+`error` and, when the command line is wrong, `usage`:
+
+```json
+{
+  "error": "unknown flag --nope",
+  "usage": "Usage: of-lang check [<package-dir> ...] [flags]\n\n…"
+}
+```
+
+`--format json --version` gives `{"version": "0.4.0"}`. `--help` is always
+text.
+
 ### Derived facts
 
 When the tool writes facts out, a derived fact is a fact with

@@ -1,0 +1,14 @@
+# FL3 (language/reference/files.md):
+# A file MUST NOT repeat a key in the same mapping.
+
+rule: FL3
+case: key twice in one mapping
+command: check
+fails with:
+  FL3: definition appears twice
+
+-- defs/library.of.yaml --
+Member:
+  is: Kind
+  definition: A person with a library card.
+  definition: A reader.  # breaks FL3

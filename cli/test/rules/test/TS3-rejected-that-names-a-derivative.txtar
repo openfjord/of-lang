@@ -1,0 +1,77 @@
+# TS3 (language/reference/test.md):
+# The file MUST import each link, kind and rule that the test names. An item
+# under `rejected` MUST name a constraint rule or a count, and not a
+# derivative rule.
+
+rule: TS3
+case: rejected that names a derivative
+command: test
+fails with:
+  TS3: memberHasBorrowedBook is a derivative rule; rejected names constraint rules and counts
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+borrowedBy:
+  is: Link
+  from: Loan
+  to: Member
+  reads: "{from} is borrowed by {to}"
+  definition: The member who took the book home.
+
+hasBorrowed:
+  is: Link
+  from: Member
+  to: Book
+  reads: "{from} has borrowed {to}"
+  definition: The member took the book home on a loan.
+
+memberHasBorrowedBook:
+  is: Rule
+  type: derivative
+  says: A member has borrowed each book that one of their loans lends.
+  match:
+    - kind: { name: Member, as: $member }
+    - kind: { name: Book, as: $book }
+    - kind: { name: Loan, as: $loan }
+    - link: borrowedBy
+      from: $loan
+      to:   $member
+    - link: lentBook
+      from: $loan
+      to:   $book
+  derive:
+    - link: hasBorrowed
+      from: $member
+      to:   $book
+
+-- tests/rejected.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Member, memberHasBorrowedBook]
+
+anaIsAMember:
+  is: Test
+  says: Ana is a member.
+  facts:
+    - name: member/ana
+      kind: Member
+  expect:
+    rejected: [memberHasBorrowedBook]  # breaks TS3

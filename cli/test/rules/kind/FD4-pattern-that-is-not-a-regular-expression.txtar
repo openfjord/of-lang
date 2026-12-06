@@ -1,0 +1,20 @@
+# FD4 (language/reference/kind.md):
+# `pattern` MUST be a valid regular expression. `format` MUST be `date`,
+# `date-time` or `duration` (ISO 8601), or `uri`: an absolute URI (Uniform
+# Resource Identifier, RFC 3986), with a scheme such as `https:`.
+
+rule: FD4
+case: pattern that is not a regular expression
+command: check
+fails with:
+  FD4: pattern "[0-9" is not a valid regular expression: error parsing regexp: missing closing ]: `[0-9`
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    isbn:
+      type: string  # breaks FD4
+      pattern: "[0-9"

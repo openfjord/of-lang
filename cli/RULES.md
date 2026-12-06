@@ -5,7 +5,7 @@
 This page tells, for each numbered rule of the
 [reference](../language/README.md#reference), where the tool checks it and
 how many cases of `TestRules` break it and keep it. The cases are in
-`test/rules_*_test.go`. A rule that the tool does not check
+`test/rules/`, one folder for each page. A rule that the tool does not check
 has the reason in the last column, and a rule that the tool checks only in
 part says what it leaves out; both come from `unenforced` and
 `partly` in `test/reference_test.go`.
@@ -116,7 +116,7 @@ or when this page is not up to date.
 | KD10 | [kind](../language/reference/kind.md) | MUST | `internal/model/internal/shared/check/statement.go`, `internal/model/internal/shared/facts/facts.go` | 2 | 1 |  |
 | KD11 | [kind](../language/reference/kind.md) | MUST | `internal/model/internal/shared/engine/run.go` | 1 | 1 |  |
 | KD12 | [kind](../language/reference/kind.md) | MUST | `internal/model/internal/shared/check/check.go` | 1 | 1 |  |
-| FD1 | [kind](../language/reference/kind.md) | MUST | `internal/model/internal/shared/load/decode.go` | 4 | 1 |  |
+| FD1 | [kind](../language/reference/kind.md) | MUST | `internal/model/internal/shared/load/decode.go` | 3 | 1 |  |
 | FD2 | [kind](../language/reference/kind.md) | MUST | `internal/model/internal/shared/load/decode.go` | 3 | 1 |  |
 | FD3 | [kind](../language/reference/kind.md) | SHOULD | — | — | — | Not checked: SHOULD: the tool accepts a field with both `optional: true` and a `default` |
 | FD4 | [kind](../language/reference/kind.md) | MUST | `internal/model/internal/shared/load/decode.go` | 2 | 1 |  |
@@ -124,6 +124,7 @@ or when this page is not up to date.
 | FD6 | [kind](../language/reference/kind.md) | — | `internal/model/internal/shared/load/decode.go` | 2 | 1 |  |
 | FD7 | [kind](../language/reference/kind.md) | MUST | `internal/model/internal/shared/load/decode.go` | 3 | 1 |  |
 | FD8 | [kind](../language/reference/kind.md) | SHOULD | — | — | — | Not checked: SHOULD: the tool does not ask for a part with a `const` in each choice of a `oneOf` of objects |
+| FD9 | [kind](../language/reference/kind.md) | MUST | `internal/model/internal/shared/load/decode.go` | 7 | 2 |  |
 | VT1 | [kind](../language/reference/kind.md) | MUST | `internal/model/internal/shared/load/decode.go` | 1 | 1 |  |
 | VT2 | [kind](../language/reference/kind.md) | MUST | `internal/model/internal/shared/load/decode.go` | 1 | 1 |  |
 | VT3 | [kind](../language/reference/kind.md) | MUST | `internal/model/internal/shared/check/check.go` | 5 | 1 |  |
@@ -143,7 +144,7 @@ or when this page is not up to date.
 | PK15 | [package](../language/reference/package.md) | MUST | `internal/model/internal/shared/load/manifest.go` | 3 | 1 |  |
 | PK16 | [package](../language/reference/package.md) | MUST | `internal/model/internal/shared/load/load.go` | 1 | 1 | Checked in part: the tool checks the name of the lock file; it does not write the lock file or read the versions in it |
 | PK6 | [package](../language/reference/package.md) | MUST | `internal/model/internal/shared/load/manifest.go` | 2 | 1 |  |
-| PK7 | [package](../language/reference/package.md) | MUST | `internal/model/internal/shared/load/manifest.go` | 1 | 1 |  |
+| PK7 | [package](../language/reference/package.md) | MUST | `internal/model/internal/shared/load/load.go`, `internal/model/internal/shared/load/manifest.go` | 1 | 1 |  |
 | PK17 | [package](../language/reference/package.md) | MUST | `internal/model/internal/shared/load/manifest.go` | 5 | 1 |  |
 | PK8 | [package](../language/reference/package.md) | MUST | — | 1 | 1 |  |
 | PK9 | [package](../language/reference/package.md) | MUST | `internal/model/internal/shared/load/load.go`, `internal/model/internal/shared/load/manifest.go` | 3 | 1 |  |

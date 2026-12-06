@@ -1,0 +1,14 @@
+# PK5 (language/reference/package.md):
+# `version` MUST be `MAJOR.MINOR.PATCH`, three whole numbers.
+
+rule: PK5
+case: version with numbers of two digits
+command: check
+passes
+
+-- package.yaml --
+package: "@acme/library"
+version: 10.20.30
+authors:
+  - Ana Lima <ana@acme.example>
+rdfNamespace: library

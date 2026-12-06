@@ -1,0 +1,27 @@
+# LK1 (language/reference/link.md):
+# A link's name, and its inverse name, MUST be lowerCamelCase, with two or
+# more words that tell what the link connects and how: `dependsOn`, never
+# `depends` (reason 2 in the design notes).
+
+rule: LK1
+case: inverse of one word
+command: check
+fails with:
+  LK1: inverse loans needs two or more words in lowerCamelCase
+
+-- defs/library.of.yaml --
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+borrowedBy:
+  is: Link  # breaks LK1
+  from: Loan
+  to: Member
+  reads: "{from} is borrowed by {to}"
+  inverse: loans
+  definition: The member who took the book home.

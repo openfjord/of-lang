@@ -1,0 +1,23 @@
+# KD7 (language/reference/kind.md):
+# `oneOf` MUST list two or more kinds. A listed kind MUST NOT extend a
+# different listed kind, directly or through other kinds, because then each
+# thing of the narrower kind is two listed kinds at once.
+
+rule: KD7
+case: union of two kinds
+command: check
+passes
+
+-- defs/library.of.yaml --
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+PartnerLibrary:
+  is: Kind
+  definition: A library that borrows books from this one.
+
+Reader:
+  is: Kind
+  definition: Anyone who can take a loan.
+  oneOf: [Member, PartnerLibrary]

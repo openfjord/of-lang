@@ -1,0 +1,14 @@
+# FL18 (language/reference/files.md):
+# All the files in `defs/`, `examples/` and `tests/` of a package MUST use
+# the same form.
+
+rule: FL18
+case: json file next to yaml files
+command: check
+fails with:
+  FL18: this file is JSON, but defs/library.of.yaml is YAML; all the files of a package use one form
+
+-- defs/library.of.yaml --
+
+-- examples/more.of.json --
+{"import": [{"from": "file:../defs/library.of.yaml", "use": ["Member"]}], "member/ben": {"is": "Fact", "kind": "Member"}}

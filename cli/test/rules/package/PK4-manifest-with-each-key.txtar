@@ -1,0 +1,50 @@
+# PK4 (language/reference/package.md):
+# The manifest MUST have `package`, `version`, `authors` and `rdfNamespace`,
+# and MUST NOT have a key that is not in the table.
+
+rule: PK4
+case: manifest with each key
+command: check
+passes
+
+-- package.yaml --
+package: "@acme/library"
+version: 0.1.0
+authors:
+  - Ana Lima <ana@acme.example>
+rdfNamespace: library
+exports:
+  kinds: [Book]
+openFor:
+  - extend: Book
+tags:
+  - name: lending
+    description: What the desk needs to lend books.
+dependsOn:
+  "@acme/org": ^1.2
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+-- ../org/defs/org.of.yaml --
+Team:
+  is: Kind
+  definition: A group of people who work together.
+
+memberOfTeam:
+  is: Link
+  from: Team
+  to: Team
+  reads: "{from} is part of {to}"
+  definition: The smaller team is part of the larger team.
+
+-- ../org/package.yaml --
+package: "@acme/org"
+version: 1.2.0
+authors:
+  - Org team
+rdfNamespace: org
+exports:
+  kinds: [Team]

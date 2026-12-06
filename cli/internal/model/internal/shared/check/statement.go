@@ -29,8 +29,14 @@ type stmt struct {
 	rules lang.Rules
 	// declared holds every variable in the statement, from any block.
 	declared map[string]*use
-	ds       []definitions.Diagnostic
+	// unknown is true when a block has no match items, so a variable with
+	// no kind item may be one that the missing items would give.
+	unknown bool
+	ds      []definitions.Diagnostic
 }
+
+// noKind is the kind of a variable whose kind item has a problem.
+var noKind = definitions.QName{}
 
 func (c *stmt) add(pos definitions.Pos, rule, format string, args ...any) {
 	c.ds = append(c.ds, diag.Make(pos, rule, format, args...))
@@ -45,20 +51,20 @@ func examineStatement(w definitions.World, st definitions.Statement, expect []st
 	c.checkConditions(st.Unless, env)
 	if st.NoMatch {
 		if m := engine.MessageVar.FindString(st.Message); m != "" {
-			c.add(st.Pos, "CN20", "the message names %s, but a constraint with no match has no variables; its message has no placeholders", m)
+			c.add(st.MessagePos, "CN20", "the message names %s, but a constraint with no match has no variables; its message has no placeholders", m)
 		}
 	}
 	for _, m := range engine.MessageVar.FindAllStringSubmatch(st.Message, -1) {
 		if st.NoMatch {
 			break
 		}
-		kind, ok := c.lookUp(st.Pos, m[1], env, c.rules.Vars)
+		kind, ok := c.lookUp(st.MessagePos, m[1], env, c.rules.Vars)
 		if !ok {
 			continue
 		}
 		if m[2] != "" {
 			if _, _, ok := world.FindField(w, kind, m[2]); !ok {
-				c.add(st.Pos, c.rules.Fields, "the message names %s of %s, which is not a field of %s", m[2], m[1], kind.Name)
+				c.add(st.MessagePos, c.rules.Fields, "the message names %s of %s, which is not a field of %s", m[2], m[1], kind.Name)
 			}
 		}
 	}
@@ -85,7 +91,8 @@ func (c *stmt) lookUp(pos definitions.Pos, v string, env map[string]definitions.
 	switch {
 	case ok:
 		c.declared[v].other = true
-		return kind, true
+		return kind, kind != noKind
+	case c.unknown:
 	case c.declared[v] != nil:
 		c.add(pos, c.rules.Scope, "%s belongs to a nested block and is not used outside it", v)
 	default:
@@ -101,7 +108,13 @@ func (c *stmt) checkBlock(b definitions.Block, outer map[string]definitions.QNam
 	if env == nil {
 		env = map[string]definitions.QName{}
 	}
+	c.unknown = c.unknown || b.Unknown
 	for _, ki := range b.Kinds {
+		if ki.Broken {
+			c.declared[ki.Var] = &use{pos: ki.Pos, other: true}
+			env[ki.Var] = noKind
+			continue
+		}
 		if c.declared[ki.Var] != nil {
 			c.add(ki.Pos, c.rules.OneKindItem, "%s already has a kind item", ki.Var)
 			continue
@@ -123,6 +136,10 @@ func (c *stmt) checkBlock(b definitions.Block, outer map[string]definitions.QNam
 			if e.Var != "" {
 				k, ok := env[e.Var]
 				switch {
+				case ok && k == noKind:
+					continue
+				case !ok && c.unknown:
+					continue
 				case !ok && c.declared[e.Var] != nil:
 					c.add(e.Pos, c.rules.Scope, "%s belongs to a nested block and is not used outside it", e.Var)
 					continue
@@ -260,7 +277,8 @@ func (c *stmt) checkDerivation(d definitions.Derivation, env map[string]definiti
 		switch {
 		case ok:
 			c.declared[v].other = true
-			return k, true
+			return k, k != noKind
+		case c.unknown:
 		case c.declared[v] != nil:
 			c.add(d.Pos, "DV14", "%s has its kind item in a nested block; derive uses only variables of the derivative's own match", v)
 		default:

@@ -1,0 +1,14 @@
+# FL15 (language/reference/files.md):
+# The name of every file in `defs/`, `examples/` and `tests/` MUST end in
+# `.of.`, then an ending of a form that the tool reads: `yaml` or `yml` for
+# YAML, `json` for JSON. Any other file there is an error. The tool does not
+# ignore it.
+
+rule: FL15
+case: file with another ending
+command: check
+fails with:
+  FL15: files in defs/, examples/ and tests/ end in .of.yaml, .of.yml or .of.json
+
+-- examples/notes.txt --
+notes

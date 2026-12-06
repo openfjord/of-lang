@@ -1,0 +1,19 @@
+# FD6 (language/reference/kind.md):
+# There is no null. A field with no value is omitted, and never has the
+# value `null`.
+
+rule: FD6
+case: default of null
+command: check
+fails with:
+  FD6: there is no null; leave the value out instead
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    series:
+      type: string
+      default: null  # breaks FD6

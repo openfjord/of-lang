@@ -1,0 +1,27 @@
+# DC1 (language/reference/package.md):
+# Paths MUST be relative to the doc.
+
+rule: DC1
+case: docs/lending.md links to docs/fines.md, a path from the top of the package, but a link is a path from the file that has it, so the link names docs/docs/fines.md, which does not exist, and check fails under DC2.
+command: check
+fails with:
+  DC2: docs/fines.md does not exist
+
+-- defs/library.of.yaml --
+LendingRules:
+  is: Doc
+  path: file:../docs/lending.md
+
+Fines:
+  is: Doc
+  path: file:../docs/fines.md
+
+-- docs/fines.md --
+# Fines
+
+A late book costs a fine.
+
+-- docs/lending.md --
+# Lending
+
+See [the fines](docs/fines.md). <!-- breaks DC1 -->

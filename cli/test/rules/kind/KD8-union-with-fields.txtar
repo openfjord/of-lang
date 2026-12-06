@@ -1,0 +1,25 @@
+# KD8 (language/reference/kind.md):
+# A kind with `oneOf` MUST NOT have `fields`. Its listed kinds keep their
+# own fields. It MAY have `links` (KD19).
+
+rule: KD8
+case: union with fields
+command: check
+fails with:
+  KD8: Reader is a union, so it has no fields; its listed kinds keep their own
+
+-- defs/library.of.yaml --
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+PartnerLibrary:
+  is: Kind
+  definition: A library that borrows books from this one.
+
+Reader:
+  is: Kind  # breaks KD8
+  definition: Anyone who can take a loan.
+  oneOf: [Member, PartnerLibrary]
+  fields:
+    card: { type: string }

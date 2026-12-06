@@ -1,0 +1,51 @@
+# ID3 (language/reference/action.md):
+# A fact MUST NOT name `Identity` as its `kind`, and a derivative MUST NOT
+# name it in `becomes`. They name a kind that extends it.
+
+rule: ID3
+case: derivative that becomes Identity
+command: check
+fails with:
+  ID3: becomes names Identity; a derivative names a kind that extends it
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+Librarian:
+  is: Kind
+  extends: Identity
+  definition: A person who works at the desk.
+
+renewLoan:
+  is: Action
+  definition: Gives a loan more time.
+  actsOn: Loan
+  takes: [lentBook]
+  by: [Librarian]
+
+makeIdentity:
+  is: Rule
+  type: derivative
+  says: A member becomes an identity.
+  match:
+    - kind: { name: Member, as: $who }
+  derive:
+    - node: $who  # breaks ID3
+      becomes: Identity

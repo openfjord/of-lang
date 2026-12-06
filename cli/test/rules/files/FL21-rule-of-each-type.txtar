@@ -1,0 +1,38 @@
+# FL21 (language/reference/files.md):
+# A `Rule` MUST have `type`, and its value MUST be `constraint` or
+# `derivative`.
+
+rule: FL21
+case: rule of each type
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+loanIsForABook:
+  is: Rule
+  type: constraint
+  says: A loan must lend a book.
+  match:
+    - kind: { name: Loan, as: $loan }
+  filter:
+    - none:
+        match:
+          - link: lentBook
+            from: $loan
+            to:   Book
+  message: "{$loan} must lend a book."

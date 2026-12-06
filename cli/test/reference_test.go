@@ -47,9 +47,15 @@ var partly = map[string]string{
 // rule is one numbered rule of the reference.
 type rule struct {
 	id, page, level string
+	// text is the rule as the reference words it, on one line, with the
+	// targets of its links left out.
+	text string
 }
 
-var ruleStart = regexp.MustCompile(`(?m)^- \*\*([A-Z]{2}[0-9]+)\.\*\*`)
+var (
+	ruleStart = regexp.MustCompile(`(?m)^- \*\*([A-Z]{2}[0-9]+)\.\*\*`)
+	link      = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
+)
 
 // referenceRules reads the numbered rules of the reference, in the order of
 // their pages and of each page.
@@ -84,7 +90,8 @@ func referenceRules(t *testing.T) []rule {
 					break
 				}
 			}
-			out = append(out, rule{id: text[s[2]:s[3]], page: filepath.Base(page), level: level})
+			plain := strings.Join(strings.Fields(link.ReplaceAllString(body, "$1")), " ")
+			out = append(out, rule{id: text[s[2]:s[3]], page: filepath.Base(page), level: level, text: plain})
 		}
 	}
 	return out
@@ -131,11 +138,11 @@ func TestEveryRuleHasTests(t *testing.T) {
 		known[r.id] = true
 	}
 	broken, kept := map[string]int{}, map[string]int{}
-	for _, c := range allRuleCases() {
+	for _, c := range readRuleCases(t) {
 		if !known[c.rule] {
-			t.Errorf("case %q is for %s, which the reference does not have", c.name, c.rule)
+			t.Errorf("%s is for %s, which the reference does not have", c.path, c.rule)
 		}
-		if c.want == "" {
+		if len(c.want) == 0 {
 			kept[c.rule]++
 		} else {
 			broken[c.rule]++
@@ -159,9 +166,9 @@ func TestEveryRuleHasTests(t *testing.T) {
 		switch {
 		case skip:
 		case r.level == "MUST" && (broken[r.id] == 0 || kept[r.id] == 0):
-			t.Errorf("%s (%s) is a MUST rule with %d cases that break it and %d that keep it; give it one of each in rules_*_test.go, or list it in unenforced", r.id, r.page, broken[r.id], kept[r.id])
+			t.Errorf("%s (%s) is a MUST rule with %d cases that break it and %d that keep it; give it one of each in rules/, or list it in unenforced", r.id, r.page, broken[r.id], kept[r.id])
 		case broken[r.id]+kept[r.id] == 0:
-			t.Errorf("%s (%s) has no case; give it one in rules_*_test.go, or list it in unenforced", r.id, r.page)
+			t.Errorf("%s (%s) has no case; give it one in rules/, or list it in unenforced", r.id, r.page)
 		}
 	}
 	page := rulesTable(rules, enforcedIn(t), broken, kept)
@@ -186,7 +193,7 @@ func rulesTable(rules []rule, code map[string][]string, broken, kept map[string]
 This page tells, for each numbered rule of the
 [reference](../language/README.md#reference), where the tool checks it and
 how many cases of ` + "`TestRules`" + ` break it and keep it. The cases are in
-` + "`test/rules_*_test.go`" + `. A rule that the tool does not check
+` + "`test/rules/`" + `, one folder for each page. A rule that the tool does not check
 has the reason in the last column, and a rule that the tool checks only in
 part says what it leaves out; both come from ` + "`unenforced`" + ` and
 ` + "`partly`" + ` in ` + "`test/reference_test.go`" + `.
@@ -225,4 +232,53 @@ func note(id string) string {
 		return "Checked in part: " + what
 	}
 	return ""
+}
+
+// quoteOf is the top of a case file: the rule, its page, and its text,
+// wrapped.
+func quoteOf(r rule) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s (language/reference/%s):\n", r.id, r.page)
+	line := "#"
+	for _, w := range strings.Fields(r.text) {
+		if len(line)+1+len(w) > 76 && line != "#" {
+			b.WriteString(line + "\n")
+			line = "#"
+		}
+		line += " " + w
+	}
+	b.WriteString(line + "\n")
+	return b.String()
+}
+
+// Each case file starts with the text of its rule, as the reference words
+// it now.
+func TestCasesQuoteTheirRule(t *testing.T) {
+	t.Parallel()
+	byID := map[string]rule{}
+	for _, r := range referenceRules(t) {
+		byID[r.id] = r
+	}
+	for _, c := range readRuleCases(t) {
+		r, ok := byID[c.rule]
+		if !ok {
+			continue
+		}
+		want := quoteOf(r)
+		if c.quote == want {
+			continue
+		}
+		if !*update {
+			t.Errorf("%s does not start with the text of %s; write it again with: go test ./test -run TestCasesQuoteTheirRule -update", c.path, c.rule)
+			continue
+		}
+		data, err := os.ReadFile(c.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rest := strings.TrimLeft(strings.TrimPrefix(string(data), c.quote), "\n")
+		if err := os.WriteFile(c.path, []byte(want+"\n"+rest), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 }

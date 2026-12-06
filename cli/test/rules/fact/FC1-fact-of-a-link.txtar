@@ -1,0 +1,33 @@
+# FC1 (language/reference/fact.md):
+# A fact MUST name its `kind`, and the kind MUST be imported.
+
+rule: FC1
+case: The fact loan/1 names lentBook as its kind, but lentBook is a link, not a kind, so check fails.
+command: check
+fails with:
+  FC1: lentBook is a Link, not a Kind
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [lentBook]
+
+loan/1:  # breaks FC1
+  is: Fact
+  kind: lentBook

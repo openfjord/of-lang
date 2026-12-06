@@ -1,0 +1,43 @@
+# ID4 (language/reference/action.md):
+# A union MUST NOT list `Identity`. A union MAY list identity kinds. A union
+# is not an identity, because it does not extend `Identity` (KD12), but `by`
+# accepts a union whose listed kinds are all identities (AC5).
+
+rule: ID4
+case: union that lists Identity
+command: check
+fails with:
+  ID4: Staff lists Identity; a union lists identity kinds, never Identity itself
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+
+Librarian:
+  is: Kind
+  extends: Identity
+  definition: A person who works at the desk.
+
+renewLoan:
+  is: Action
+  definition: Gives a loan more time.
+  actsOn: Loan
+  takes: [lentBook]
+  by: [Librarian]
+
+Staff:
+  is: Kind  # breaks ID4
+  definition: Anyone who works here.
+  oneOf: [Librarian, Identity]

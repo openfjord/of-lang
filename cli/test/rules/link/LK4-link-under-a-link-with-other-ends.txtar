@@ -1,0 +1,39 @@
+# LK4 (language/reference/link.md):
+# `under` MUST name a declared link, not an inverse name. The `from` of the
+# narrower link MUST be the `from` of the broader link, or a kind that
+# extends it. The same rule applies to `to`. A link MUST NOT be under
+# itself, directly or through other links.
+
+rule: LK4
+case: link under a link with other ends
+command: check
+fails with:
+  LK4: lentBook joins Loan to Book, which does not fit under borrowedBy, which joins Loan to Member
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link  # breaks LK4
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  definition: The book that the loan lends out.
+  under: borrowedBy
+
+borrowedBy:
+  is: Link
+  from: Loan
+  to: Member
+  reads: "{from} is borrowed by {to}"
+  definition: The member who took the book home.

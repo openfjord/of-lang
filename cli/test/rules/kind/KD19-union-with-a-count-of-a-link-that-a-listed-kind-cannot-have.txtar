@@ -1,0 +1,36 @@
+# KD19 (language/reference/kind.md):
+# A kind with `oneOf` MAY have `links`. Each count applies to each thing of
+# a listed kind, and each listed kind MUST be able to have the link.
+
+rule: KD19
+case: union with a count of a link that a listed kind cannot have
+command: check
+fails with:
+  KD19: Reader counts hasBorrowed, which starts at Member, and PartnerLibrary is not a Member
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+hasBorrowed:
+  is: Link
+  from: Member
+  to: Book
+  reads: "{from} has borrowed {to}"
+  definition: The member took the book home on a loan.
+
+PartnerLibrary:
+  is: Kind
+  definition: A library that borrows books from this one.
+
+Reader:
+  is: Kind
+  definition: Anyone who can take a loan.
+  oneOf: [Member, PartnerLibrary]
+  links:
+    hasBorrowed: at most 3  # breaks KD19

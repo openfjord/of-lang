@@ -1,0 +1,21 @@
+# CN16 (language/reference/constraint.md):
+# A constraint that has `match` MUST have at least one item in it. Each
+# nested block MUST have `match`, with at least one item.
+
+rule: CN16
+case: match with no items
+command: check
+fails with:
+  CN16: match needs at least one item
+
+-- defs/library.of.yaml --
+memberBorrowsNoTitledBook:
+  is: Rule
+  type: constraint
+  says: A member must not borrow a book that has a title.
+  match: []  # breaks CN16
+  filter:
+    - node: $book
+      field: title
+      is set: true
+  message: "{$member} must not borrow {$book}."

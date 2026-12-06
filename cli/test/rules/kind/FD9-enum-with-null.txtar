@@ -1,0 +1,18 @@
+# FD9 (language/reference/kind.md):
+# `enum` MUST be a list of one or more values that are all text or all
+# numbers.
+
+rule: FD9
+case: enum with null
+command: check
+fails with:
+  FD9: each value of enum is text or a number
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+    genre:
+      enum: [fiction, null]  # breaks FD9

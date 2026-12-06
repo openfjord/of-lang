@@ -1,0 +1,29 @@
+# TS3 (language/reference/test.md):
+# The file MUST import each link, kind and rule that the test names. An item
+# under `rejected` MUST name a constraint rule or a count, and not a
+# derivative rule.
+
+rule: TS3
+case: rejected that names a kind
+command: test
+fails with:
+  TS3: Member is a Kind, not a Rule
+
+-- defs/library.of.yaml --
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+-- tests/rejected.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Member]
+
+anaIsAMember:
+  is: Test
+  says: Ana is a member.
+  facts:
+    - name: member/ana
+      kind: Member
+  expect:
+    rejected: [Member]  # breaks TS3

@@ -1,0 +1,81 @@
+# CN2 (language/reference/constraint.md):
+# Every item in `match` MUST be a kind item or a link item. A kind item MUST
+# have `kind` with `name` and `as`. `name` MUST be a kind that the file
+# defines or imports, and `as` MUST be a variable. A link item MUST have
+# `link`, `from` and `to`, and MAY have `repeated: true`. `link` MUST be a
+# link, or an inverse name, that the file defines or imports.
+
+rule: CN2
+case: link item with an inverse name
+command: check
+passes
+
+-- defs/library.of.yaml --
+Book:
+  is: Kind
+  definition: A title the library holds.
+  fields:
+    title: { type: string }
+
+Member:
+  is: Kind
+  definition: A person with a library card.
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+
+lentBook:
+  is: Link
+  from: Loan
+  to: Book
+  reads: "{from} is for {to}"
+  inverse: lentIn
+  definition: The book that the loan lends out.
+
+borrowedBy:
+  is: Link
+  from: Loan
+  to: Member
+  reads: "{from} is borrowed by {to}"
+  definition: The member who took the book home.
+
+memberBorrowsNoTitledBook:
+  is: Rule
+  type: constraint
+  says: A member must not borrow a book that has a title.
+  match:
+    - kind: { name: Member, as: $member }
+    - kind: { name: Book, as: $book }
+    - kind: { name: Loan, as: $loan }
+    - link: borrowedBy
+      from: $loan
+      to:   $member
+    - link: lentIn
+      from: $book
+      to:   $loan
+  filter:
+    - node: $book
+      field: title
+      is set: true
+  message: "{$member} must not borrow {$book}."
+
+-- examples/busy-week.of.yaml --
+import:
+  - from: file:../defs/library.of.yaml
+    use: [Book, Member, Loan, lentBook, borrowedBy]
+
+book/dune:
+  is: Fact
+  kind: Book
+
+member/ana:
+  is: Fact
+  kind: Member
+
+loan/1:
+  is: Fact
+  kind: Loan
+  links:
+    lentBook: book/dune
+    borrowedBy: member/ana
