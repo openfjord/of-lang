@@ -116,13 +116,13 @@ Thus, an error from the tool can identify the rule that it enforces.
 |---|---|
 | **package** | a versioned unit with one manifest, which lists its authors; the authors own everything in the package; its name can start with a namespace, as in npm (the Node.js package manager) |
 | **statement** | one named item in a package; its `is:` key tells what it is |
-| **definition** | a statement in `defs/`: a kind, a link, a value type, a rule, an action or a doc |
+| **definition** | a statement in `defs/`: a kind, a link, a value type, a rule, an action, an actor or a doc |
 | **kind** | a kind of thing (service, table, data class); a kind can also be exactly one of a fixed list of kinds, with `oneOf` |
 | **field** | a value of the thing itself (a name, a timeout); JSON Schema describes it |
 | **value type** | a named, reusable description of a field's value |
 | **link** | a named, directed relationship between two things |
-| **identity** | a kind whose things can do actions: a person, an agent, or a program with an account of its own; a kind is an identity only when it extends the built-in kind `Identity` |
-| **action** | something that an identity can do to a thing of a kind, with the fields and links that it gives; an action only declares, and the tool does not run it |
+| **actor** | who can do actions: a person in a role, an agent, or a program with an account of its own; an actor is not a kind, has no facts, and has only links |
+| **action** | something that an actor can do to a thing of a kind, with the fields and links that it gives; an action only declares, and the tool does not run it |
 | **doc** | a definition that names a Markdown file in `docs/`; a kind lists the docs that tell more about it |
 | **tag** | a label for a purpose that any definition but a doc can carry; the package manifest lists each tag with a name and a description; by default the RDF export includes everything, and an optional list of tags limits it to the items that carry them |
 | **rule** | finds things by their links and conditions, and does one thing with the matches; with `type: constraint`, it rejects the matches that break it, and with `type: derivative`, it adds links, kinds or field values for every match; a constraint with no `match` looks at all the facts at once |
@@ -146,7 +146,8 @@ takes, and the requirements that the tool checks.
 | [Packages](reference/package.md) | the manifest, authors, namespaces, the fixed layout, exports, docs | PK, DC |
 | [Kinds, fields and value types](reference/kind.md) | kinds, `extends`, the form of ids, unions, fields as a JSON Schema subset, value types | KD, FD, VT |
 | [Links](reference/link.md) | links, `under`, `inverse`, `chains` | LK |
-| [Actions and identities](reference/action.md) | the built-in kind `Identity`, and `is: Action`: what an action works on, what it takes, and who can do it | ID, AC |
+| [Actions](reference/action.md) | `is: Action`: what an action works on, what it takes, and which actors can do it | AC |
+| [Actors](reference/actor.md) | `is: Actor`: who can do actions, and the links of an actor | AT |
 | [Tags](reference/tag.md) | tags, and the export of a subset to RDF | TG |
 | [Constraint rules](reference/constraint.md) | `is: Rule` with `type: constraint`: `match`, `filter`, `unless`, messages, constraints with no match, how they run | CN |
 | [Derivative rules](reference/derivative.md) | `is: Rule` with `type: derivative`: `match`, `filter`, `derive`, how they run, explanations | DV |

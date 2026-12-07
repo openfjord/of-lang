@@ -52,7 +52,7 @@ PublicService:
 |---|---|---|
 | `is` | yes | `Kind` |
 | `definition` | yes | one sentence that tells what the kind is |
-| `extends` | no | the broader kind; this kind is a narrower sort of it, or `Identity` for a kind whose things can do [actions](action.md#identities) |
+| `extends` | no | the broader kind; this kind is a narrower sort of it |
 | `oneOf` | no | the kinds that together make up this kind, with no overlap ([unions](#unions)) |
 | `examples` | no | a list of things of this kind, in words |
 | `notExamples` | no | a list of things that look like things of this kind, but are not |

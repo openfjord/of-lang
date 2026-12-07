@@ -1,105 +1,26 @@
 ---
-title: Actions and identities — The OpenFjord modeling language
+title: Actions — The OpenFjord modeling language
 ---
 
-# Actions and identities
+# Actions
 
 > Part of [the reference](../README.md#reference).
 
 An action is something that somebody can do to a thing of the product: create
-a service, retire a service, restore a backup. An identity is who can do it:
-a person, an agent, or a program that has an account of its own.
+a service, retire a service, restore a backup. An [actor](actor.md) is who can
+do it: a person in a role, an agent, or a program that has an account of its
+own.
 
-The language keeps the two apart. An identity is a [kind](kind.md), and its
-things are facts like all other facts. An action is a definition, next to
-the kinds: it tells what the action works on, what the person who does it
-gives, and which identities can do it. An action only declares. The tool
-checks that the declaration is correct, but it does not run the action and
-does not change facts.
-
-## Identities
-
-`Identity` is a kind that the language gives. A kind of the package is an
-identity when it extends `Identity`, directly or through other kinds:
-
-```yaml
-# defs/people.of.yaml
-import:
-  - from: file:names.of.yaml
-    use: [Name]
-  - from: pkg:@acme/org
-    use: [Team]
-
-Engineer:
-  is: Kind
-  extends: Identity
-  definition: A person who builds and runs services, and who signs in with an account of their own.
-  fields:
-    name:
-      type: Name
-
-DeployAgent:
-  is: Kind
-  extends: Identity
-  definition: A program that changes services for a team, with an account that the team owns.
-  fields:
-    name:
-      type: Name
-  links:
-    actsForTeam: exactly 1
-
-actsForTeam:
-  is: Link
-  from: DeployAgent
-  to: Team
-  reads: "{from} acts for {to}"
-  definition: The team that owns the account of the agent, and answers for what it does.
-```
-
-`Identity` has no fields and no links. Each kind that extends it adds the
-fields and links that its things need, as each narrower kind does
-([KD3](kind.md#kind-rules)).
-
-Because `Identity` is a kind, a rule can match it. The rule then applies to
-each thing of each identity kind, also to identity kinds that a package adds
-later. Such a rule reads no field, because `Identity` has none:
-
-```yaml
-# defs/people.of.yaml
-noIdentityIsRoot:
-  is: Rule
-  type: constraint
-  says: No identity has the id root, which the platform keeps for itself.
-  match:
-    - kind: { name: Identity, as: $who }
-  filter:
-    - node: $who
-      equals: { value: root }
-  message: "{$who} is kept for the platform."
-```
-
-A kind is an identity only when it extends `Identity`. The tool does not
-find identities by their names, their fields or their links. Thus, a kind
-`Person` that does not extend `Identity` is not an identity, also when each
-of its things is a person.
-
-- **ID1.** `Identity` is a kind of the language. A file uses it with no
-  import, as a built-in type ([VT2](kind.md#value-types)). A package MUST
-  NOT have a statement with the name `Identity`, also when case is ignored.
-- **ID2.** A kind is an identity only when it extends `Identity`, directly
-  or through other kinds. Nothing else makes a kind an identity.
-- **ID3.** A fact MUST NOT name `Identity` as its `kind`, and a derivative
-  MUST NOT name it in `becomes`. They name a kind that extends it.
-- **ID4.** A union MUST NOT list `Identity`. A union MAY list identity
-  kinds. A union is not an identity, because it does not extend
-  `Identity` ([KD12](kind.md#unions)), but `by` accepts a union whose listed
-  kinds are all identities ([AC5](#action-rules)).
+An action is a definition, next to the kinds: it tells what the action works
+on, what the actor who does it gives, and which actors can do it. An action
+only declares. The tool checks that the declaration is correct, but it does
+not run the action and does not change facts.
 
 ## Actions
 
 An action is a statement in `defs/`, with `is: Action`:
 
-<!-- snippet: skip, it imports the kinds of the first snippet, which the platform example does not have; the by-example page on actions checks a package with actions -->
+<!-- snippet: skip, it imports actors, which the platform example does not have; the by-example page on actions checks a package with actions -->
 ```yaml
 # defs/service-actions.of.yaml
 import:
@@ -111,15 +32,15 @@ import:
 createService:
   is: Action
   definition: Adds a service, with its name, its code and the team that owns it.
-  actsOn: Service
+  target: Service
   takes: [name, repository, ownedBy]
-  by: [Engineer]
+  actors: [Engineer]
 
 retireService:
   is: Action
   definition: Stops a service for good, so that no team runs it any more.
-  actsOn: Service
-  by: [Engineer, DeployAgent]
+  target: Service
+  actors: [Engineer, DeployAgent]
 ```
 
 Read it as follows. An engineer can create a service, and gives its name,
@@ -130,9 +51,9 @@ retire a service, and gives nothing more.
 |---|---|---|
 | `is` | yes | `Action` |
 | `definition` | yes | one sentence that tells what the action does |
-| `actsOn` | yes | the kind of the thing that the action works on |
-| `takes` | no | the fields and links of that thing that the person who does the action gives |
-| `by` | yes | the identity kinds whose things can do the action |
+| `target` | yes | the kind of the thing that the action works on |
+| `takes` | no | the fields and links of that thing that the actor who does the action gives |
+| `actors` | yes | the [actors](actor.md) that can do the action |
 | `examples` | no | a list of times that somebody does the action, in words |
 | `notExamples` | no | a list of things that look like the action, but are not |
 | `tags` | no | the [tags](tag.md) that the action belongs to |
@@ -149,18 +70,18 @@ before.
 ### Action rules
 
 - **AC1.** An action MUST have a `definition`.
-- **AC2.** `actsOn` MUST name one kind that the file defines or imports. It
-  MAY be a union.
+- **AC2.** `target` MUST name one kind that the file defines or imports. It
+  MAY be a union. It MUST NOT be an actor ([AT3](actor.md#actor-rules)).
 - **AC3.** Each name in `takes` MUST be a field or a link that a thing of
-  the `actsOn` kind can have: a field of the kind or of a kind that it
+  the `target` kind can have: a field of the kind or of a kind that it
   extends, a link that starts there, or an inverse name of a link that ends
   there ([links of a thing](kind.md#links-of-a-thing)). The file MUST import
   each link and each inverse name. A name MUST NOT occur two times.
-- **AC4.** An action MUST have `by`, with one or more kinds. An action that
-  no identity can do is an error.
-- **AC5.** Each kind in `by` MUST be an identity ([ID2](#identities)), or a
-  union whose listed kinds are all identities. The file MUST define or
-  import each kind. A kind MUST NOT occur two times.
+- **AC4.** An action MUST have `actors`, with one actor or more. An action
+  that no actor can do is an error.
+- **AC5.** Each name in `actors` MUST be an [actor](actor.md) that the file
+  defines or imports. A kind or a union is not an actor. A name MUST NOT
+  occur two times.
 - **AC6.** An action MUST be a statement in `defs/`. A fact never names an
   action.
 - **AC7.** The name of an action MUST be lowerCamelCase, with two words or

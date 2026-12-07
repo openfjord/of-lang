@@ -89,7 +89,7 @@ ICONS: Mapping[str, tuple[str, str]] = {
     "test": ("flask", "ebd2"),
     "derived term": ("hierarchy-2", "ee9d"),
     "pending change": ("clock-edit", "f547"),
-    "identity": ("fingerprint", "ebd1"),
+    "actor": ("fingerprint", "ebd1"),
     "action": ("bolt", "ea38"),
 }
 
@@ -106,6 +106,7 @@ PAGE_WORDS: Mapping[str, str] = {
     "language/reference/fact.md": "fact",
     "language/reference/test.md": "test",
     "language/reference/action.md": "action",
+    "language/reference/actor.md": "actor",
     "language/reference/pending.md": "pending change",
 }
 

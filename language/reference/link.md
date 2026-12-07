@@ -6,7 +6,8 @@ title: Links — The OpenFjord modeling language
 
 > Part of [the reference](../README.md#reference).
 
-A link is a named relationship from a kind to a kind, in one direction. A link
+A link is a named relationship from a kind to a kind, in one direction. One
+end, or both, can also be an [actor](actor.md). A link
 is declared one time, as its own statement. Usually, it is in the same file as
 the kind where it starts. A thing can have each link that starts at its kind,
 at a kind that its kind extends, or at a union. A kind can tell how many of
@@ -46,8 +47,8 @@ dependsOn:
 | Key | Required | Value |
 |---|---|---|
 | `is` | yes | `Link` |
-| `from` | yes | the kind where the link starts |
-| `to` | yes | the kind where the link ends |
+| `from` | yes | the kind or actor where the link starts |
+| `to` | yes | the kind or actor where the link ends |
 | `reads` | yes | the sentence that product sees, with `{from}` and `{to}` |
 | `definition` | yes | one sentence that tells what the link means |
 | `under` | no | the broader link; this link is a narrower sort of it |
@@ -66,8 +67,10 @@ that it uses.
   never `depends` (reason 2 in [the design notes](../../docs/design.md#why-ontologies-are-hard-for-software-people)).
 - **LK2.** A link MUST have a `definition` and a `reads` sentence. `reads`
   MUST contain both `{from}` and `{to}` (reason 7).
-- **LK3.** `from` and `to` MUST each name a kind that the file defines or
-  imports. A name that is not a kind, or that names nothing, is an error.
+- **LK3.** `from` and `to` MUST each name a kind or an actor that the file
+  defines or imports. A name that is neither, or that names nothing, is an
+  error. No fact uses a link that starts or ends at an actor
+  ([AT4](actor.md#actor-rules)).
   `from` and `to` are checks: the language
   rejects a fact that links a team with `dependsOn`. A link never gives a
   thing a kind.

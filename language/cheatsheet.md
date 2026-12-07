@@ -16,7 +16,7 @@ The name of every file in `defs/`, `examples/` and `tests/` ends in `.of.yaml` o
 ```
 my-package/
   package.yaml       # required: the manifest
-  defs/              # optional: Kind, Link, ValueType, Rule, Action, Doc
+  defs/              # optional: Kind, Link, ValueType, Rule, Action, Actor, Doc
   docs/              # optional: Markdown that links to or embeds definitions; each file has a Doc, or other docs refer to it
   examples/          # optional: Fact; files of facts that describe particular cases
   tests/             # optional: Test
@@ -54,7 +54,7 @@ import:
     use: [Team, { name: Region, as: SalesRegion }]
 
 SomeStatement:
-  is: Kind        # or Link, ValueType, Rule, Action, Doc; Fact in examples/; Test in tests/
+  is: Kind        # or Link, ValueType, Rule, Action, Actor, Doc; Fact in examples/; Test in tests/
 ```
 
 The import schemes are `file:` and `pkg:`. A later version can add more.
@@ -136,16 +136,16 @@ URL:
   format: uri                            # an absolute URI, such as https://…
 
 Engineer:
-  is: Kind
-  extends: Identity                      # Identity is built in; only extends makes an identity
-  definition: A person who builds and runs services, with an account of their own.
+  is: Actor                              # not a kind: no facts, no fields, nothing extends it
+  links:                                 # required: one count or more, as in a kind
+    memberOfTeam: at least 1             # a link may start or end at an actor; no fact uses it
 
 retireService:                           # lowerCamelCase, two words or more
   is: Action                             # it declares; the tool never runs it
   definition: Stops a service for good, so that no team runs it any more.
-  actsOn: Service                        # required: one kind
+  target: Service                        # required: one kind
   takes: [status]                        # optional: fields and links of that kind
-  by: [Engineer]                         # required: identity kinds, or unions of them
+  actors: [Engineer]                     # required: actors only
 ```
 
 By default, the RDF export holds everything. An optional list of tags limits it. Tags do not pass through
