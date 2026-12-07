@@ -71,6 +71,11 @@ func Examine(files source.Files, w definitions.World) []definitions.Diagnostic {
 			ds = append(ds, checkAction(w, a)...)
 		}
 	}
+	for _, a := range sortByPos(w.Actors, func(a definitions.Actor) definitions.Pos { return a.Pos }) {
+		if a.Q.Pkg == root {
+			ds = append(ds, checkActor(w, a)...)
+		}
+	}
 	ds = append(ds, checkFieldWriters(w)...)
 	_, sds := engine.Stratify(w)
 	ds = append(ds, sds...)
@@ -173,8 +178,7 @@ func checkKind(w definitions.World, k definitions.Kind) []definitions.Diagnostic
 		}
 		for _, a := range k.OneOf {
 			for _, b := range k.OneOf {
-				// Identity in a union has its own problem (ID4).
-				if a != b && b != lang.IdentityKind && slices.Contains(world.ListAncestors(w, a), b) {
+				if a != b && slices.Contains(world.ListAncestors(w, a), b) {
 					add("KD7", "%s lists %s and %s, but %s extends %s, so a thing would be two listed kinds", k.Q.Name, a.Name, b.Name, a.Name, b.Name)
 				}
 			}
@@ -184,9 +188,6 @@ func checkKind(w definitions.World, k definitions.Kind) []definitions.Diagnostic
 		}
 		if k.Extends != nil {
 			add("KD12", "%s is a union, so it extends no kind", k.Q.Name)
-		}
-		if slices.Contains(k.OneOf, lang.IdentityKind) {
-			add("ID4", "%s lists Identity; a union lists identity kinds, never Identity itself", k.Q.Name)
 		}
 		if k.ID != nil {
 			ds = append(ds, diag.Make(k.ID.Pos, "KD22", "%s is a union, so it has no id; its listed kinds keep their own", k.Q.Name))
@@ -216,6 +217,10 @@ func checkKind(w definitions.World, k definitions.Kind) []definitions.Diagnostic
 func checkLinkCounts(w definitions.World, k definitions.Kind) []definitions.Diagnostic {
 	var ds []definitions.Diagnostic
 	for i, c := range k.Links {
+		if world.TouchesActor(w, c.Link) {
+			ds = append(ds, diag.Make(c.Pos, "AT4", "%s counts %s, which starts or ends at an actor, and no fact links to an actor", k.Q.Name, c.Name))
+			continue
+		}
 		start, _ := world.FindLinkEnds(w, c.Link, c.Inverted)
 		// A union counts a link for each of its listed kinds (KD19).
 		starts, rule := []definitions.QName{k.Q}, "KD15"
@@ -370,6 +375,10 @@ func checkExports(w definitions.World, pkg definitions.LoadedPackage) []definiti
 				ds = append(ds, diag.Make(pkg.Manifest.Pos, "PK11", "exports %s, which the package does not define", n))
 			case d.Sort == definitions.SortAction:
 				ds = append(ds, diag.Make(pkg.Manifest.Pos, "AC8", "exports %s, an action; an action is internal to its package", n))
+			case d.Sort == definitions.SortActor:
+				ds = append(ds, diag.Make(pkg.Manifest.Pos, "AT5", "exports %s, an actor; an actor is internal to its package", n))
+			case d.Sort == definitions.SortLink && d.InverseOf == "" && world.TouchesActor(w, definitions.QName{Pkg: pkg.Name, Name: n}):
+				ds = append(ds, diag.Make(pkg.Manifest.Pos, "AT5", "exports %s, which starts or ends at an actor; such a link is internal to its package", n))
 			case d.InverseOf != "":
 				ds = append(ds, diag.Make(pkg.Manifest.Pos, "PK11", "exports %s, an inverse name; export its link %s, which exports both", n, d.InverseOf))
 			case d.Sort != list.sort:
@@ -445,13 +454,6 @@ func hasNameDefined(files source.Files, path, name string) bool {
 		}
 	}
 	return false
-}
-
-// IsIdentity reports whether a kind is an identity: Identity itself, or a
-// kind that extends it, directly or through other kinds (ID2). A union is
-// not an identity, because it extends nothing.
-func IsIdentity(w definitions.World, k definitions.QName) bool {
-	return isIdentity(w, k)
 }
 
 // ExamineStatement checks a rule or a test's pattern. expect lists the

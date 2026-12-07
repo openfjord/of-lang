@@ -83,13 +83,9 @@ func FindPackageRef(w definitions.World, name string) (lang.Ref, bool) {
 	}
 }
 
-// Find resolves a name the user gives: the kind Identity, a definition in
-// the root package, or else a definition in the first package, in name
+// Find resolves a name the user gives: a definition in the root package, or else a definition in the first package, in name
 // order, that defines it.
 func Find(w definitions.World, name string, sorts ...definitions.Sort) (lang.Ref, error) {
-	if name == lang.IdentityKind.Name && slices.Contains(sorts, definitions.SortKind) {
-		return lang.Ref{Sort: definitions.SortKind, Q: lang.IdentityKind}, nil
-	}
 	if ref, ok := FindPackageRef(w, name); ok && slices.Contains(sorts, ref.Sort) {
 		return ref, nil
 	}

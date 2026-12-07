@@ -185,6 +185,7 @@ type (
 	Limit         = definitions.Limit
 	ValueTypeInfo = definitions.ValueTypeInfo
 	ActionInfo    = definitions.ActionInfo
+	ActorInfo     = definitions.ActorInfo
 	Dependency    = definitions.Dependency
 	Change        = definitions.Change
 	FactLine      = definitions.FactLine
@@ -221,6 +222,7 @@ const (
 	SortLink       = definitions.SortLink
 	SortValueType  = definitions.SortValueType
 	SortAction     = definitions.SortAction
+	SortActor      = definitions.SortActor
 	SortDoc        = definitions.SortDoc
 	RuleConstraint = definitions.RuleConstraint
 	RuleDerivative = definitions.RuleDerivative

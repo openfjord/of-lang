@@ -256,10 +256,6 @@ func readFact(w definitions.World, scope map[string]lang.Ref, path string, g *de
 		*ds = append(*ds, diag.Make(pos, "KD10", "%s is a union; a fact names one of its listed kinds", kindName))
 		return nil
 	}
-	if kref.Q == lang.IdentityKind {
-		*ds = append(*ds, diag.Make(pos, "ID3", "fact %s names Identity; a fact names a kind that extends it", id))
-		return nil
-	}
 	engine.Add(g, engine.MakeKindFact(id, kref.Q), definitions.Reason{Type: definitions.ReasonStated, Pos: pos})
 	if n, ok := source.Get(m, "fields"); ok {
 		if fm, ok := source.ReadMap(path, n, ds); ok {
@@ -297,6 +293,10 @@ func readFact(w definitions.World, scope map[string]lang.Ref, path string, g *de
 		}
 		if !ok || ref.Sort != definitions.SortLink {
 			*ds = append(*ds, diag.Make(p.Pos, "FC2", "%s is not a link that this file imports", p.Key))
+			continue
+		}
+		if world.TouchesActor(w, ref.Q) {
+			*ds = append(*ds, diag.Make(p.Pos, "AT4", "%s starts or ends at an actor, and no fact links to an actor", p.Key))
 			continue
 		}
 		start, _ := world.FindLinkEnds(w, ref.Q, ref.Inverted)

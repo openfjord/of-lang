@@ -27,6 +27,7 @@ const (
 	SortRule      Sort = "Rule"
 	SortDoc       Sort = "Doc"
 	SortAction    Sort = "Action"
+	SortActor     Sort = "Actor"
 	SortFact      Sort = "Fact"
 	SortTest      Sort = "Test"
 )
@@ -199,16 +200,16 @@ type IDSegment struct {
 	Part string
 }
 
-// Action is something an identity can do to a thing of a kind. It is only a
+// Action is something an actor can do to a thing of a kind. It is only a
 // declaration: the tool checks it but never runs it.
 type Action struct {
 	Q           QName
 	Pos         Pos
 	Definition  string
-	ActsOn      QName
+	Target      QName
 	Takes       []ActionTake
-	By          []ActionBy
-	HasBy       bool
+	Actors      []ActionActor
+	HasActors   bool
 	Examples    []string
 	NotExamples []string
 	Tags        []Tag
@@ -223,10 +224,19 @@ type ActionTake struct {
 	Name string
 }
 
-// ActionBy is one kind under an action's by.
-type ActionBy struct {
-	Pos  Pos
-	Kind QName
+// ActionActor is one actor under an action's actors.
+type ActionActor struct {
+	Pos   Pos
+	Actor QName
+}
+
+// Actor is who can do actions: a person in a role, an agent, or a program
+// with an account of its own. It is not a kind: it has no things, no fields
+// and no definition, only counts of its links.
+type Actor struct {
+	Q     QName
+	Pos   Pos
+	Links []LinkCount
 }
 
 // CountWord says how a count limits the number of links.
@@ -511,6 +521,7 @@ type World struct {
 	Docs       map[QName]Doc
 	Statements map[QName]Statement
 	Actions    map[QName]Action
+	Actors     map[QName]Actor
 	// Order lists every rule in the order it was read, so output is stable.
 	Order []QName
 	// Inverses maps a link's inverse name to the link.

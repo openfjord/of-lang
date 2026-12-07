@@ -13,15 +13,11 @@ import (
 )
 
 // DefinitionSorts are the sorts that may appear in defs/.
-var DefinitionSorts = []definitions.Sort{definitions.SortKind, definitions.SortLink, definitions.SortValueType, definitions.SortRule, definitions.SortAction, definitions.SortDoc}
+var DefinitionSorts = []definitions.Sort{definitions.SortKind, definitions.SortLink, definitions.SortValueType, definitions.SortRule, definitions.SortAction, definitions.SortActor, definitions.SortDoc}
 
 // BuiltinPkg is the package that holds the language's built-in definitions.
 // The parentheses make it a name no package can have.
 const BuiltinPkg = "(of-lang)"
-
-// IdentityKind is the built-in kind for things that can perform actions. A
-// kind is an identity only if it extends IdentityKind.
-var IdentityKind = definitions.QName{Pkg: BuiltinPkg, Name: "Identity"}
 
 // TestSorts are the sorts that may appear in tests/.
 var TestSorts = []definitions.Sort{definitions.SortFact, definitions.SortTest}

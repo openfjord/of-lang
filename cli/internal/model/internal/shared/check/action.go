@@ -7,61 +7,56 @@ import (
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/diag"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/lang"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/world"
 )
 
-func isIdentity(w definitions.World, k definitions.QName) bool {
-	return slices.Contains(world.ListAncestors(w, k), lang.IdentityKind)
-}
-
-// isActorKind reports whether a kind can appear under an action's by: an
-// identity kind other than Identity itself, or a union whose listed kinds
-// are all identities (AC5).
-func isActorKind(w definitions.World, k definitions.QName) bool {
-	if k == lang.IdentityKind {
-		return false
+// checkActor reports an actor's problems that loading does not catch: its
+// name, and a count of a link that does not start at it or that it counts
+// twice (AT2).
+func checkActor(w definitions.World, a definitions.Actor) []definitions.Diagnostic {
+	var ds []definitions.Diagnostic
+	if !upperCamel.MatchString(a.Q.Name) {
+		ds = append(ds, diag.Make(a.Pos, "FL7", "actor %s must be UpperCamelCase", a.Q.Name))
 	}
-	kind := w.Kinds[k]
-	if len(kind.OneOf) == 0 {
-		return IsIdentity(w, k)
+	for i, c := range a.Links {
+		start, _ := world.FindLinkEnds(w, c.Link, c.Inverted)
+		if start != a.Q {
+			end := "starts"
+			if c.Inverted {
+				end = "ends"
+			}
+			ds = append(ds, diag.Make(c.Pos, "AT2", "%s counts %s, which %s at %s, not at %s", a.Q.Name, c.Name, end, start.Name, a.Q.Name))
+		}
+		if slices.ContainsFunc(a.Links[:i], func(o definitions.LinkCount) bool { return o.Link == c.Link && o.Inverted == c.Inverted }) {
+			ds = append(ds, diag.Make(c.Pos, "AT2", "%s counts %s twice", a.Q.Name, c.Name))
+		}
 	}
-	return !slices.ContainsFunc(kind.OneOf, func(l definitions.QName) bool { return !IsIdentity(w, l) })
+	return ds
 }
 
 // checkAction reports an action's problems that loading does not catch: its
-// name, what it acts on, what it takes, and who can perform it.
+// name, what it takes, and which actors can do it.
 func checkAction(w definitions.World, a definitions.Action) []definitions.Diagnostic {
 	var ds []definitions.Diagnostic
 	if !linkName.MatchString(a.Q.Name) {
 		ds = append(ds, diag.Make(a.Pos, "AC7", "action %s needs two or more words in lowerCamelCase, such as retireService", a.Q.Name))
 	}
-	if a.ActsOn == lang.IdentityKind {
-		ds = append(ds, diag.Make(a.Pos, "ID3", "%s acts on Identity; name the identity kind that it acts on", a.Q.Name))
-	}
 	ds = append(ds, checkTakes(w, a)...)
-	if !a.HasBy || len(a.By) == 0 {
-		ds = append(ds, diag.Make(a.Pos, "AC4", "action %s needs by, with one identity kind or more: an action that no identity can do is an error", a.Q.Name))
+	if !a.HasActors || len(a.Actors) == 0 {
+		ds = append(ds, diag.Make(a.Pos, "AC4", "action %s needs actors, with one actor or more: an action that no actor can do is an error", a.Q.Name))
 	}
-	for i, b := range a.By {
-		switch {
-		case slices.ContainsFunc(a.By[:i], func(o definitions.ActionBy) bool { return o.Kind == b.Kind }):
-			ds = append(ds, diag.Make(b.Pos, "AC5", "%s names %s two times under by", a.Q.Name, b.Kind.Name))
-		case b.Kind == lang.IdentityKind:
-			ds = append(ds, diag.Make(b.Pos, "AC5", "%s names Identity under by; name the identity kinds that can do it", a.Q.Name))
-		case len(w.Kinds[b.Kind].OneOf) > 0 && !isActorKind(w, b.Kind):
-			ds = append(ds, diag.Make(b.Pos, "AC5", "%s is a union with a kind that is not an identity, so it cannot do %s; each listed kind must extend Identity", b.Kind.Name, a.Q.Name))
-		case !isActorKind(w, b.Kind):
-			ds = append(ds, diag.Make(b.Pos, "AC5", "%s is not an identity, so it cannot do %s; a kind is an identity when it extends Identity", b.Kind.Name, a.Q.Name))
+	for i, b := range a.Actors {
+		if slices.ContainsFunc(a.Actors[:i], func(o definitions.ActionActor) bool { return o.Actor == b.Actor }) {
+			ds = append(ds, diag.Make(b.Pos, "AC5", "%s names %s two times under actors", a.Q.Name, b.Actor.Name))
 		}
 	}
 	return ds
 }
 
 // checkTakes reports a name under takes that is not a field or a link of
-// the thing the action acts on, and a name listed twice (AC3).
+// the thing the action works on, and a name listed twice (AC3).
 func checkTakes(w definitions.World, a definitions.Action) []definitions.Diagnostic {
-	if a.ActsOn == (definitions.QName{}) {
+	if a.Target == (definitions.QName{}) {
 		return nil
 	}
 	var ds []definitions.Diagnostic
@@ -70,8 +65,8 @@ func checkTakes(w definitions.World, a definitions.Action) []definitions.Diagnos
 			ds = append(ds, diag.Make(t.Pos, "AC3", "%s takes %s two times", a.Q.Name, t.Name))
 			continue
 		}
-		if !canThingHave(w, a.ActsOn, t.Name) {
-			ds = append(ds, diag.Make(t.Pos, "AC3", "%s takes %s, which is not a field or a link of %s", a.Q.Name, t.Name, a.ActsOn.Name))
+		if !canThingHave(w, a.Target, t.Name) {
+			ds = append(ds, diag.Make(t.Pos, "AC3", "%s takes %s, which is not a field or a link of %s", a.Q.Name, t.Name, a.Target.Name))
 		}
 	}
 	return ds

@@ -118,6 +118,19 @@ func ListSuperLinks(w definitions.World, l definitions.QName) []definitions.QNam
 	return out
 }
 
+// IsActor reports whether a name is an actor.
+func IsActor(w definitions.World, q definitions.QName) bool {
+	_, ok := w.Actors[q]
+	return ok
+}
+
+// TouchesActor reports whether a link starts or ends at an actor. No fact
+// uses such a link (AT4).
+func TouchesActor(w definitions.World, l definitions.QName) bool {
+	link := w.Links[l]
+	return IsActor(w, link.From) || IsActor(w, link.To)
+}
+
 // FindLinkEnds returns the kinds a link item joins, in the direction its name
 // reads: an inverse name swaps them.
 func FindLinkEnds(w definitions.World, l definitions.QName, inverted bool) (from, to definitions.QName) {

@@ -102,12 +102,14 @@ type KindInfo struct {
 	// declares that form, when it is a broader kind.
 	ID     string
 	IDFrom string
-	// Identity reports whether its things can perform actions; IsIdentity
-	// reports whether it is the kind Identity itself.
-	Identity   bool
-	IsIdentity bool
-	Fields     []FieldInfo
-	Links      []CountInfo
+	Fields []FieldInfo
+	Links  []CountInfo
+}
+
+// ActorInfo describes one actor, as explain shows it.
+type ActorInfo struct {
+	Name  string
+	Links []CountInfo
 }
 
 // Limit is a keyword that limits a value type, with what it allows.
@@ -127,9 +129,9 @@ type ValueTypeInfo struct {
 type ActionInfo struct {
 	Name        string
 	Definition  string
-	ActsOn      string
+	Target      string
 	Takes       []string
-	By          []string
+	Actors      []string
 	Examples    []string
 	NotExamples []string
 }

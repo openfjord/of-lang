@@ -8,6 +8,7 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/diag"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/lang"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/world"
 )
 
 // tagged is a definition in the root package, with its tags and the
@@ -78,10 +79,7 @@ func checkTags(w definitions.World) []definitions.Diagnostic {
 		if a.Q.Pkg != w.Root {
 			continue
 		}
-		refs := []definitions.QName{a.ActsOn}
-		for _, b := range a.By {
-			refs = append(refs, b.Kind)
-		}
+		refs := []definitions.QName{a.Target}
 		defs = append(defs, tagged{name: a.Q.Name, pos: a.Pos, tags: a.Tags, refs: refs})
 	}
 	var ds []definitions.Diagnostic
@@ -94,7 +92,8 @@ func checkTags(w definitions.World) []definitions.Diagnostic {
 			for _, r := range removeDuplicates(d.refs) {
 				// The language's built-in definitions belong to every
 				// export, so they need no tag.
-				if r.Pkg == lang.BuiltinPkg || r == (definitions.QName{}) {
+				// An actor has no tags either.
+				if r.Pkg == lang.BuiltinPkg || r == (definitions.QName{}) || world.IsActor(w, r) {
 					continue
 				}
 				if !slices.ContainsFunc(listTags(w, r), func(rt definitions.Tag) bool { return rt.Name == t.Name }) {

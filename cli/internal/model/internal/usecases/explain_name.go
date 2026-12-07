@@ -8,31 +8,31 @@ import (
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/check"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/lang"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/names"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/setup"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/world"
 )
 
-// ExplainNameArgs names one kind, value type or action.
+// ExplainNameArgs names one kind, value type, action or actor.
 type ExplainNameArgs struct {
 	// Package is the package to work on.
 	Package definitions.Package
 	Name    string
 }
 
-// ExplainNameResult is one kind, value type or action; Sort says which field
-// holds it.
+// ExplainNameResult is one kind, value type, action or actor; Sort says
+// which field holds it.
 type ExplainNameResult struct {
 	Sort        definitions.Sort
 	Kind        definitions.KindInfo
 	ValueType   definitions.ValueTypeInfo
 	Action      definitions.ActionInfo
+	Actor       definitions.ActorInfo
 	Diagnostics []definitions.Diagnostic
 }
 
-// ExplainName describes one kind, value type or action, defined in the package
+// ExplainName describes one kind, value type, action or actor, defined in the package
 // or in one of its dependencies.
 func ExplainName(deps definitions.Dependencies, ctx context.Context, args ExplainNameArgs) (ExplainNameResult, error) {
 	pr, ds, err := setup.Prepare(deps, ctx, args.Package)
@@ -40,7 +40,7 @@ func ExplainName(deps definitions.Dependencies, ctx context.Context, args Explai
 		return ExplainNameResult{Diagnostics: ds}, err
 	}
 	w := pr.Loaded.World
-	ref, err := names.Find(w, args.Name, definitions.SortKind, definitions.SortValueType, definitions.SortAction)
+	ref, err := names.Find(w, args.Name, definitions.SortKind, definitions.SortValueType, definitions.SortAction, definitions.SortActor)
 	if err != nil {
 		return ExplainNameResult{}, err
 	}
@@ -49,6 +49,8 @@ func ExplainName(deps definitions.Dependencies, ctx context.Context, args Explai
 		return ExplainNameResult{Sort: ref.Sort, Kind: describeKind(w, w.Kinds[ref.Q])}, nil
 	case definitions.SortAction:
 		return ExplainNameResult{Sort: ref.Sort, Action: describeAction(w.Actions[ref.Q])}, nil
+	case definitions.SortActor:
+		return ExplainNameResult{Sort: ref.Sort, Actor: describeActor(w, w.Actors[ref.Q])}, nil
 	default:
 		return ExplainNameResult{Sort: ref.Sort, ValueType: describeValueType(w, w.ValueTypes[ref.Q])}, nil
 	}
@@ -57,7 +59,6 @@ func ExplainName(deps definitions.Dependencies, ctx context.Context, args Explai
 func describeKind(w definitions.World, k definitions.Kind) definitions.KindInfo {
 	info := definitions.KindInfo{
 		Name: k.Q.Name, Definition: k.Definition, Examples: k.Examples, NotExamples: k.NotExamples,
-		Identity: check.IsIdentity(w, k.Q), IsIdentity: k.Q == lang.IdentityKind,
 	}
 	if k.Extends != nil {
 		info.Extends = k.Extends.Name
@@ -75,7 +76,7 @@ func describeKind(w definitions.World, k definitions.Kind) definitions.KindInfo 
 		info.Fields = append(info.Fields, definitions.FieldInfo{Name: f.Name, Type: describeFieldType(f.Schema), Optional: f.Optional, Default: f.Schema.Default})
 	}
 	for _, c := range k.Links {
-		info.Links = append(info.Links, definitions.CountInfo{Link: c.Name, Count: lang.CountText(c), Sentence: describeCount(w, k, c)})
+		info.Links = append(info.Links, definitions.CountInfo{Link: c.Name, Count: lang.CountText(c), Sentence: describeCount(w, k.Q, c)})
 	}
 	return info
 }
@@ -97,9 +98,9 @@ func describeFieldType(s definitions.Schema) string {
 
 // describeCount reads a count's link as a sentence about a thing of each
 // kind: "a Loan is borrowed by a Member".
-func describeCount(w definitions.World, k definitions.Kind, c definitions.LinkCount) string {
+func describeCount(w definitions.World, near definitions.QName, c definitions.LinkCount) string {
 	_, far := world.FindLinkEnds(w, c.Link, c.Inverted)
-	from, to := names.AddArticle(k.Q.Name), names.AddArticle(far.Name)
+	from, to := names.AddArticle(near.Name), names.AddArticle(far.Name)
 	if c.Inverted {
 		from, to = to, from
 	}
@@ -153,14 +154,22 @@ func listLimits(s definitions.Schema) []definitions.Limit {
 
 func describeAction(a definitions.Action) definitions.ActionInfo {
 	info := definitions.ActionInfo{
-		Name: a.Q.Name, Definition: a.Definition, ActsOn: a.ActsOn.Name,
-		Takes: []string{}, By: []string{}, Examples: a.Examples, NotExamples: a.NotExamples,
+		Name: a.Q.Name, Definition: a.Definition, Target: a.Target.Name,
+		Takes: []string{}, Actors: []string{}, Examples: a.Examples, NotExamples: a.NotExamples,
 	}
 	for _, t := range a.Takes {
 		info.Takes = append(info.Takes, t.Name)
 	}
-	for _, b := range a.By {
-		info.By = append(info.By, b.Kind.Name)
+	for _, b := range a.Actors {
+		info.Actors = append(info.Actors, b.Actor.Name)
+	}
+	return info
+}
+
+func describeActor(w definitions.World, a definitions.Actor) definitions.ActorInfo {
+	info := definitions.ActorInfo{Name: a.Q.Name}
+	for _, c := range a.Links {
+		info.Links = append(info.Links, definitions.CountInfo{Link: c.Name, Count: lang.CountText(c), Sentence: describeCount(w, a.Q, c)})
 	}
 	return info
 }

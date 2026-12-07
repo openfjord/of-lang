@@ -126,6 +126,8 @@ func (r reporter) printExplained(x model.ExplainNameResult) error {
 		return r.printKind(x.Kind)
 	case model.SortAction:
 		return r.printAction(x.Action)
+	case model.SortActor:
+		return r.printActor(x.Actor)
 	default:
 		return r.printValueType(x.ValueType)
 	}
@@ -168,11 +170,10 @@ func (r reporter) printKind(k model.KindInfo) error {
 			Fields      []jsonField `json:"fields"`
 			Links       []jsonCount `json:"links"`
 			ID          string      `json:"id,omitzero"`
-			Identity    bool        `json:"identity,omitzero"`
 		}{
 			Name: k.Name, Sort: string(model.SortKind), Definition: strings.TrimSpace(k.Definition),
 			Extends: k.Extends, OneOf: k.OneOf, Examples: k.Examples, NotExamples: k.NotExamples,
-			Fields: []jsonField{}, Links: []jsonCount{}, ID: k.ID, Identity: k.Identity,
+			Fields: []jsonField{}, Links: []jsonCount{}, ID: k.ID,
 		}
 		for _, f := range k.Fields {
 			j := jsonField{Name: f.Name, Type: f.Type, Optional: f.Optional}
@@ -203,9 +204,6 @@ func (r reporter) printKind(k model.KindInfo) error {
 			text += " (from " + k.IDFrom + ")"
 		}
 		about = append(about, []string{"id:", text})
-	}
-	if !k.IsIdentity && k.Identity {
-		about = append(about, []string{"identity:", "yes: its things can do actions"})
 	}
 	if len(k.Examples) > 0 {
 		about = append(about, []string{"examples:", strings.Join(k.Examples, ", ")})
@@ -279,25 +277,25 @@ func (r reporter) printAction(a model.ActionInfo) error {
 			Name        string   `json:"name"`
 			Sort        string   `json:"sort"`
 			Definition  string   `json:"definition"`
-			ActsOn      string   `json:"actsOn"`
+			Target      string   `json:"target"`
 			Takes       []string `json:"takes"`
-			By          []string `json:"by"`
+			Actors      []string `json:"actors"`
 			Examples    []string `json:"examples,omitzero"`
 			NotExamples []string `json:"notExamples,omitzero"`
 		}{
 			Name: a.Name, Sort: string(model.SortAction), Definition: strings.TrimSpace(a.Definition),
-			ActsOn: a.ActsOn, Takes: a.Takes, By: a.By, Examples: a.Examples, NotExamples: a.NotExamples,
+			Target: a.Target, Takes: a.Takes, Actors: a.Actors, Examples: a.Examples, NotExamples: a.NotExamples,
 		})
 	}
 	lines := []string{a.Name + " (Action)"}
 	if d := strings.TrimSpace(a.Definition); d != "" {
 		lines = append(lines, "  "+d)
 	}
-	about := [][]string{{"acts on:", a.ActsOn}}
+	about := [][]string{{"target:", a.Target}}
 	if len(a.Takes) > 0 {
 		about = append(about, []string{"takes:", strings.Join(a.Takes, ", ")})
 	}
-	about = append(about, []string{"by:", strings.Join(a.By, ", ")})
+	about = append(about, []string{"actors:", strings.Join(a.Actors, ", ")})
 	if len(a.Examples) > 0 {
 		about = append(about, []string{"examples:", strings.Join(a.Examples, ", ")})
 	}
@@ -306,6 +304,29 @@ func (r reporter) printAction(a model.ActionInfo) error {
 	}
 	for _, l := range alignRows(about, 2) {
 		lines = append(lines, "  "+l)
+	}
+	return writeLines(r.out, lines)
+}
+
+func (r reporter) printActor(a model.ActorInfo) error {
+	if r.json {
+		out := struct {
+			Name  string      `json:"name"`
+			Sort  string      `json:"sort"`
+			Links []jsonCount `json:"links"`
+		}{Name: a.Name, Sort: string(model.SortActor), Links: []jsonCount{}}
+		for _, c := range a.Links {
+			out.Links = append(out.Links, jsonCount(c))
+		}
+		return writeJSON(r.out, out)
+	}
+	lines := []string{a.Name + " (Actor)", "  links:"}
+	rows := make([][]string, 0, len(a.Links))
+	for _, c := range a.Links {
+		rows = append(rows, []string{c.Link, c.Count, c.Sentence})
+	}
+	for _, l := range alignRows(rows, 3) {
+		lines = append(lines, "    "+l)
 	}
 	return writeLines(r.out, lines)
 }

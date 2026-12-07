@@ -36,6 +36,8 @@ func decodeDefinition(files source.Files, w *definitions.World, pkg definitions.
 		w.Docs[q] = decodeDoc(files, q, pkg, path, m, &ds)
 	case definitions.SortAction:
 		w.Actions[q] = decodeAction(q, path, m, scope, &ds)
+	case definitions.SortActor:
+		w.Actors[q] = decodeActor(q, path, m, scope, &ds)
 	case definitions.SortRule:
 		t, ok := ReadRuleType(path, m, e.Name, &ds)
 		if !ok {
@@ -119,7 +121,7 @@ func decodeKind(q definitions.QName, path string, m source.Map, scope map[string
 		k.Fields = decodeFields(path, n, scope, ds)
 	}
 	if n, ok := source.Get(m, "links"); ok {
-		k.Links = decodeLinkCounts(path, n, scope, ds)
+		k.Links = decodeLinkCounts(path, n, scope, "KD15", "KD16", ds)
 	}
 	if n, ok := source.Get(m, "id"); ok {
 		if text, ok := source.ReadScalar(path, n, ds); ok {
@@ -191,18 +193,35 @@ func parseIDForm(pos definitions.Pos, text string, ds *[]definitions.Diagnostic)
 	return form
 }
 
-// decodeAction reads an action: what it acts on, what it takes, and who can
-// perform it. The checker decides whether each kind in by is an identity and
-// whether each name in takes fits the kind.
+// decodeActor reads an actor: only its links, which it must have (AT2).
+func decodeActor(q definitions.QName, path string, m source.Map, scope map[string]lang.Ref, ds *[]definitions.Diagnostic) definitions.Actor {
+	reportUnknownKeys(m, []string{"is", "links"}, "FL2", ds)
+	a := definitions.Actor{Q: q, Pos: m.Pos}
+	n, ok := source.Get(m, "links")
+	if !ok {
+		*ds = append(*ds, diag.Make(m.Pos, "AT2", "actor %s needs links:, with one count or more", q.Name))
+		return a
+	}
+	if lm, ok := source.ReadMap(path, n, ds); ok && len(lm.Pairs) == 0 {
+		*ds = append(*ds, diag.Make(m.Pos, "AT2", "actor %s needs links:, with one count or more", q.Name))
+		return a
+	}
+	a.Links = decodeLinkCounts(path, n, scope, "AT2", "AT2", ds)
+	return a
+}
+
+// decodeAction reads an action: what it works on, what it takes, and which
+// actors can do it. The checker decides whether each name in takes fits the
+// target.
 func decodeAction(q definitions.QName, path string, m source.Map, scope map[string]lang.Ref, ds *[]definitions.Diagnostic) definitions.Action {
-	reportUnknownKeys(m, []string{"is", "definition", "actsOn", "takes", "by", "examples", "notExamples", "tags", "docs"}, "FL2", ds)
+	reportUnknownKeys(m, []string{"is", "definition", "target", "takes", "actors", "examples", "notExamples", "tags", "docs"}, "FL2", ds)
 	a := definitions.Action{Q: q, Pos: m.Pos}
 	a.Definition = readRequiredText(path, m, "definition", q.Name, "AC1", ds)
-	if n, ok := source.Get(m, "actsOn"); !ok {
-		*ds = append(*ds, diag.Make(m.Pos, "AC2", "action %s needs actsOn: the kind that it works on", q.Name))
+	if n, ok := source.Get(m, "target"); !ok {
+		*ds = append(*ds, diag.Make(m.Pos, "AC2", "action %s needs target: the kind that it works on", q.Name))
 	} else if name, ok := source.ReadScalar(path, n, ds); ok {
 		if ref, ok := Resolve(scope, name, definitions.SortKind, source.Locate(path, n), "AC2", ds); ok {
-			a.ActsOn = ref.Q
+			a.Target = ref.Q
 		}
 	}
 	if n, ok := source.Get(m, "takes"); ok {
@@ -214,8 +233,8 @@ func decodeAction(q definitions.QName, path string, m source.Map, scope map[stri
 			}
 		}
 	}
-	if n, ok := source.Get(m, "by"); ok {
-		a.HasBy = true
+	if n, ok := source.Get(m, "actors"); ok {
+		a.HasActors = true
 		if items, ok := readSequence(path, n, ds); ok {
 			for _, item := range items {
 				name, ok := source.ReadScalar(path, item, ds)
@@ -223,8 +242,13 @@ func decodeAction(q definitions.QName, path string, m source.Map, scope map[stri
 					continue
 				}
 				pos := source.Locate(path, item)
-				if ref, ok := Resolve(scope, name, definitions.SortKind, pos, "AC5", ds); ok {
-					a.By = append(a.By, definitions.ActionBy{Pos: pos, Kind: ref.Q})
+				ref, ok := Resolve(scope, name, "", pos, "AC5", ds)
+				switch {
+				case !ok:
+				case ref.Sort != definitions.SortActor:
+					*ds = append(*ds, diag.Make(pos, "AC5", "%s is %s, not an actor; actors lists actors only", name, describeSort(ref.Sort)))
+				default:
+					a.Actors = append(a.Actors, definitions.ActionActor{Pos: pos, Actor: ref.Q})
 				}
 			}
 		}
@@ -274,11 +298,24 @@ func readKindRef(path string, m source.Map, key, owner string, scope map[string]
 	if !ok {
 		return definitions.QName{}
 	}
-	ref, ok := Resolve(scope, name, definitions.SortKind, source.Locate(path, n), "LK3", ds)
+	pos := source.Locate(path, n)
+	ref, ok := Resolve(scope, name, "", pos, "LK3", ds)
 	if !ok {
 		return definitions.QName{}
 	}
+	if ref.Sort != definitions.SortKind && ref.Sort != definitions.SortActor {
+		*ds = append(*ds, diag.Make(pos, "LK3", "%s is %s, not a kind or an actor", name, describeSort(ref.Sort)))
+		return definitions.QName{}
+	}
 	return ref.Q
+}
+
+// describeSort names a sort of statement with its article: a Kind, an Actor.
+func describeSort(s definitions.Sort) string {
+	if strings.ContainsRune("AEIOU", rune(s[0])) {
+		return "an " + string(s)
+	}
+	return "a " + string(s)
 }
 
 func decodeValueType(q definitions.QName, path string, m source.Map, scope map[string]lang.Ref, ds *[]definitions.Diagnostic) definitions.ValueType {
@@ -296,16 +333,18 @@ func decodeValueType(q definitions.QName, path string, m source.Map, scope map[s
 // none, where N is 1 or more.
 var countPattern = regexp.MustCompile(`^(?:(exactly|at least|at most) ([1-9][0-9]*)|none)$`)
 
-// decodeLinkCounts reads a kind's links: for each link or inverse name, how
-// many of that link each thing of the kind has.
-func decodeLinkCounts(path string, n *yaml.Node, scope map[string]lang.Ref, ds *[]definitions.Diagnostic) []definitions.LinkCount {
+// decodeLinkCounts reads the links of a kind or an actor: for each link or
+// inverse name, how many of that link each thing of the kind, or the actor,
+// has. nameRule and countRule are the rules for a name that is not a link
+// and for a count that is not well formed.
+func decodeLinkCounts(path string, n *yaml.Node, scope map[string]lang.Ref, nameRule, countRule string, ds *[]definitions.Diagnostic) []definitions.LinkCount {
 	m, ok := source.ReadMap(path, n, ds)
 	if !ok {
 		return nil
 	}
 	var out []definitions.LinkCount
 	for _, p := range m.Pairs {
-		ref, ok := Resolve(scope, p.Key, definitions.SortLink, p.Pos, "KD15", ds)
+		ref, ok := Resolve(scope, p.Key, definitions.SortLink, p.Pos, nameRule, ds)
 		if !ok {
 			continue
 		}
@@ -315,7 +354,7 @@ func decodeLinkCounts(path string, n *yaml.Node, scope map[string]lang.Ref, ds *
 		}
 		sub := countPattern.FindStringSubmatch(text)
 		if sub == nil {
-			*ds = append(*ds, diag.Make(source.Locate(path, p.Value), "KD16", "the count of %s is %q; a count is exactly N, at least N, at most N or none, where N is 1 or more", p.Key, text))
+			*ds = append(*ds, diag.Make(source.Locate(path, p.Value), countRule, "the count of %s is %q; a count is exactly N, at least N, at most N or none, where N is 1 or more", p.Key, text))
 			continue
 		}
 		c := definitions.LinkCount{Pos: p.Pos, Name: p.Key, Link: ref.Q, Inverted: ref.Inverted, Word: definitions.CountNone}
@@ -611,6 +650,10 @@ func resolve(scope map[string]lang.Ref, name string, sort definitions.Sort, pos 
 		*ds = append(*ds, diag.Make(pos, "FL9", "%s is not defined in this file or imported", name))
 		return lang.Ref{}, false
 	case ref.Broken:
+		return lang.Ref{}, false
+	}
+	if sort == definitions.SortKind && ref.Sort == definitions.SortActor {
+		*ds = append(*ds, diag.Make(pos, "AT3", "%s is an actor, not a kind", name))
 		return lang.Ref{}, false
 	}
 	if sort != "" && ref.Sort != sort {

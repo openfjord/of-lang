@@ -71,9 +71,9 @@ func Read(root definitions.Package, opts Options) (Loaded, []definitions.Diagnos
 		Docs:       map[definitions.QName]definitions.Doc{},
 		Statements: map[definitions.QName]definitions.Statement{},
 		Actions:    map[definitions.QName]definitions.Action{},
+		Actors:     map[definitions.QName]definitions.Actor{},
 		Inverses:   map[definitions.QName]definitions.QName{},
 	}
-	w.Kinds[lang.IdentityKind] = makeIdentityKind()
 	for _, name := range sortKeys(st.packages) {
 		pkg := st.packages[name]
 		for defName, d := range pkg.Defs {
@@ -93,15 +93,6 @@ func Read(root definitions.Package, opts Options) (Loaded, []definitions.Diagnos
 	}
 	l := Loaded{World: w, Source: st.view, Files: st.files, Version: opts.Version, HasChange: st.rootChange}
 	return l, diag.Sort(st.diags), nil
-}
-
-// makeIdentityKind returns the built-in kind for things that can perform
-// actions (ID1).
-func makeIdentityKind() definitions.Kind {
-	return definitions.Kind{
-		Q:          lang.IdentityKind,
-		Definition: "Something that can do actions: a person, an agent, or a program with an account of its own.",
-	}
 }
 
 type state struct {
@@ -373,10 +364,6 @@ func define(st *state, pkg *definitions.LoadedPackage, name string, d definition
 		st.diags = append(st.diags, diag.Make(d.Pos, "FL5", "import cannot name a statement"))
 		return
 	}
-	if strings.EqualFold(name, lang.IdentityKind.Name) {
-		st.diags = append(st.diags, diag.Make(d.Pos, "ID1", "%s is the name of a kind that the language gives; choose a different name", name))
-		return
-	}
 	if prev, ok := pkg.Defs[name]; ok {
 		st.diags = append(st.diags, diag.Make(d.Pos, "FL6", "%s is already defined at %s", name, diag.FormatPos(prev.Pos)))
 		return
@@ -392,9 +379,7 @@ func define(st *state, pkg *definitions.LoadedPackage, name string, d definition
 // ResolveScope resolves a file's import block into the names the file may use:
 // its own definitions, and what it imports.
 func ResolveScope(files source.Files, pkgs map[string]definitions.LoadedPackage, pkg definitions.LoadedPackage, f source.File) (map[string]lang.Ref, []definitions.Diagnostic) {
-	scope := map[string]lang.Ref{
-		lang.IdentityKind.Name: {Sort: definitions.SortKind, Q: lang.IdentityKind},
-	}
+	scope := map[string]lang.Ref{}
 	var ds []definitions.Diagnostic
 	for name, d := range pkg.Defs {
 		if d.File == f.Path {
@@ -505,6 +490,10 @@ func resolveImportSource(files source.Files, pkgs map[string]definitions.LoadedP
 
 func isExported(pkg definitions.LoadedPackage, name string, d definitions.Definition) bool {
 	ex := pkg.Manifest.Exports
+	// An actor is internal to its package, also when exports lists it (AT5).
+	if d.Sort == definitions.SortActor {
+		return false
+	}
 	if d.InverseOf != "" {
 		return slices.Contains(ex.Links, d.InverseOf)
 	}

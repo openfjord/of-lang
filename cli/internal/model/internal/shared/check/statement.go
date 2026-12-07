@@ -125,6 +125,10 @@ func (c *stmt) checkBlock(b definitions.Block, outer map[string]definitions.QNam
 		env[ki.Var] = ki.Kind
 	}
 	for _, li := range b.Links {
+		if world.TouchesActor(c.w, li.Link) {
+			c.add(li.Pos, "AT4", "%s starts or ends at an actor, and no fact links to an actor", li.Name)
+			continue
+		}
 		var want [2]definitions.QName
 		want[0], want[1] = world.FindLinkEnds(c.w, li.Link, li.Inverted)
 		for i, e := range []definitions.End{li.From, li.To} {
@@ -288,6 +292,10 @@ func (c *stmt) checkDerivation(d definitions.Derivation, env map[string]definiti
 	}
 	switch d.Type {
 	case definitions.DeriveLink:
+		if world.TouchesActor(c.w, d.Link) {
+			c.add(d.Pos, "AT4", "%s starts or ends at an actor, and no fact links to an actor", d.Name)
+			return
+		}
 		from, okF := kindOf(d.From)
 		to, okT := kindOf(d.To)
 		if d.Link.Pkg != c.st.Q.Pkg {
@@ -302,10 +310,6 @@ func (c *stmt) checkDerivation(d definitions.Derivation, env map[string]definiti
 		}
 	case definitions.DeriveKind:
 		kind, ok := kindOf(d.Node)
-		if d.Kind == lang.IdentityKind {
-			c.add(d.Pos, "ID3", "becomes names Identity; a derivative names a kind that extends it")
-			return
-		}
 		if d.Kind.Pkg != c.st.Q.Pkg {
 			c.add(d.Pos, "PK12", "%s is a kind of package %s; a derivative adds only kinds of its own package", d.Kind.Name, d.Kind.Pkg)
 		}
