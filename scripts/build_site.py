@@ -146,7 +146,6 @@ SECTIONS = (
         "About",
         pages=(
             "language/cheatsheet.md",
-            "language/grammar.md",
             "docs/why.md",
             "docs/design.md",
             "cli/README.md",
