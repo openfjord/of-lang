@@ -297,7 +297,7 @@ Rules and the patterns of tests use the same `match` and conditions.
 ```ebnf
 Match        ::= list1(MatchItem)
 MatchItem    ::= KindItem | LinkItem
-KindItem     ::= { kind: { name: KindRef, as?: Var } }   # as only in a nested block with no link items
+KindItem     ::= { kind: { name: KindRef, as?: Var } }   (* as only in a nested block with no link items *)
 LinkItem     ::= { link: LinkRef, from: End, to: End, repeated?: Bool }
 End          ::= Var | KindRef
 
