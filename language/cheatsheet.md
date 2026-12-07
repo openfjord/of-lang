@@ -16,7 +16,7 @@ The name of every file in `defs/`, `examples/` and `tests/` ends in `.of.yaml` o
 ```
 my-package/
   package.yaml       # required: the manifest
-  defs/              # optional: Kind, Link, ValueType, Rule, Doc
+  defs/              # optional: Kind, Link, ValueType, Rule, Action, Doc
   docs/              # optional: Markdown that links to or embeds definitions; each file has a Doc, or other docs refer to it
   examples/          # optional: Fact; files of facts that describe particular cases
   tests/             # optional: Test
@@ -54,7 +54,7 @@ import:
     use: [Team, { name: Region, as: SalesRegion }]
 
 SomeStatement:
-  is: Kind        # or Link, ValueType, Rule, Doc; Fact in examples/; Test in tests/
+  is: Kind        # or Link, ValueType, Rule, Action, Doc; Fact in examples/; Test in tests/
 ```
 
 The import schemes are `file:` and `pkg:`. A later version can add more.
@@ -213,7 +213,7 @@ for a part in a part.
 |---|---|
 | `at least one: { match, filter }` | it matches at least once |
 | `none: { match, filter }` | it never matches |
-| `count: { match, filter }` + a comparison | the number of matches satisfies the comparison |
+| `count: { match, filter }` + a comparison word with `value:`, a whole number | the number of matches satisfies the comparison |
 | `any of: [conditions]` | one of them holds |
 
 ## Rules
