@@ -271,27 +271,25 @@ Service (Kind)
     ownedBy   exactly 1   a Service is owned by a Team
 ```
 
-A kind that extends `Identity` says so:
+An actor shows its link counts:
 
 ```
-$ of-lang -C actions explain Engineer
-Engineer (Kind)
-  A person who builds and runs services, with an account of their own.
-  extends:   Identity
-  identity:  yes: its things can do actions
-  fields:
-    name   string    required
+$ of-lang -C actions explain DeployAgent
+DeployAgent (Actor)
+  links:
+    actsForTeam   exactly 1   a DeployAgent acts for a Team
 ```
 
-An action shows the kind that it works on, what it takes, and who can do it:
+An action shows the kind that it works on, what it takes, and which actors
+can do it:
 
 ```
 $ of-lang -C actions explain retireService
 retireService (Action)
   Stops a service for good, so that nobody runs it any more.
-  acts on:  Service
-  takes:    status
-  by:       Operator
+  target:  Service
+  takes:   status
+  actors:  Engineer, DeployAgent
 ```
 
 With a value type and `--value`, whether the value is a value of the type:
@@ -453,8 +451,8 @@ For a link count that a kind states, `constraint` is the kind and the link,
 such as `Backup.storedIn`, and the one variable is `$thing`. For a wrong id,
 `constraint` is the kind whose `id` gives the form, and `id`, such as
 `Service.id`, and the one variable is `$thing`. With `explain`, a kind has
-`id` and `identity`, and an action has `sort: "Action"`, `actsOn`, `takes`
-and `by`.
+`id`, an action has `sort: "Action"`, `target`, `takes` and `actors`, and an
+actor has `sort: "Actor"` and `links`.
 
 A problem has `pos`, with `file`, `line` and `column`, `rule` when it names
 one, and `message`. A test that fails has `failures`, and each failure has

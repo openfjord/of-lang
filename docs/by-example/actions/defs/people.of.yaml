@@ -1,20 +1,30 @@
-Engineer:
+Team:
   is: Kind
-  extends: Identity
-  definition: A person who builds and runs services, with an account of their own.
+  definition: A group of engineers who build and run services together.
   fields:
     name:
       type: string
+
+Engineer:
+  is: Actor
+  links:
+    memberOfTeam: at least 1
+
+memberOfTeam:
+  is: Link
+  from: Engineer
+  to: Team
+  reads: "{from} is a member of {to}"
+  definition: A team that the engineer builds and runs services with.
 
 DeployAgent:
-  is: Kind
-  extends: Identity
-  definition: A program that changes services for a team, with an account that the team owns.
-  fields:
-    name:
-      type: string
+  is: Actor
+  links:
+    actsForTeam: exactly 1
 
-Operator:
-  is: Kind
-  definition: An engineer or a deploy agent, who can change a running service.
-  oneOf: [Engineer, DeployAgent]
+actsForTeam:
+  is: Link
+  from: DeployAgent
+  to: Team
+  reads: "{from} acts for {to}"
+  definition: The team that owns the account of the agent, and answers for what it does.

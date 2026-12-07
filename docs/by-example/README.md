@@ -33,7 +33,7 @@ $ of-lang test docs/by-example/defaults
 
 ## Actions
 
-- [Actions and identities](actions.md)
+- [Actions and actors](actions.md)
 
 ## Links
 

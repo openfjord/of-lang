@@ -418,6 +418,7 @@ func (r reporter) printPackageInfo(info model.DescribePackageResult) error {
 		{info.RuleTypes[model.RuleConstraint], "constraint rule"},
 		{info.RuleTypes[model.RuleDerivative], "derivative rule"},
 		{info.Defines[model.SortAction], "action"},
+		{info.Defines[model.SortActor], "actor"},
 		{info.Defines[model.SortDoc], "doc"},
 	} {
 		if s.n > 0 {

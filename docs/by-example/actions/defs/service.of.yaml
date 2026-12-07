@@ -1,6 +1,6 @@
 import:
   - from: file:people.of.yaml
-    use: [Engineer, Operator]
+    use: [Engineer, DeployAgent]
 
 Service:
   is: Kind
@@ -15,13 +15,13 @@ Service:
 createService:
   is: Action
   definition: Adds a service with its name.
-  actsOn: Service
+  target: Service
   takes: [name]
-  by: [Engineer]
+  actors: [Engineer]
 
 retireService:
   is: Action
   definition: Stops a service for good, so that nobody runs it any more.
-  actsOn: Service
+  target: Service
   takes: [status]
-  by: [Operator]
+  actors: [Engineer, DeployAgent]

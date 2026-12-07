@@ -51,6 +51,8 @@ func isInWorld(w definitions.World, s definitions.Sort, q definitions.QName) boo
 		_, ok = w.Docs[q]
 	case definitions.SortAction:
 		_, ok = w.Actions[q]
+	case definitions.SortActor:
+		_, ok = w.Actors[q]
 	default:
 		_, ok = w.Statements[q]
 	}
