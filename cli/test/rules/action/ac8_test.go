@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package action
+
+import (
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/openfjord/of-lang/cli/test/rules"
+)
+
+// AC8 of language/reference/action.md. The package of each case is a
+// constant above the spec that runs it.
+var _ = Describe("action", func() {
+
+	Describe(rules.Rule("AC8"), func() {
+		const exportedActionManifest = `
+			package: "@acme/library"  # breaks AC8
+			version: 0.1.0
+			authors:
+			  - Ana Lima <ana@acme.example>
+			rdfNamespace: library
+			exports:
+			  kinds: [renewLoan]
+		`
+
+		const exportedActionDefs = `
+			Book:
+			  is: Kind
+			  definition: A title the library holds.
+
+			Loan:
+			  is: Kind
+			  definition: One book lent to one member.
+
+			lentBook:
+			  is: Link
+			  from: Loan
+			  to: Book
+			  reads: "{from} is for {to}"
+			  definition: The book that the loan lends out.
+
+			Librarian:
+			  is: Kind
+			  extends: Identity
+			  definition: A person who works at the desk.
+
+			renewLoan:
+			  is: Action
+			  definition: Gives a loan more time.
+			  actsOn: Loan
+			  takes: [lentBook]
+			  by: [Librarian]
+		`
+
+		It("rejects an exported action", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File(rules.ManifestPath, exportedActionManifest),
+				rules.File(rules.DefsPath, exportedActionDefs),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.BreakRule("AC8",
+				"AC8: exports renewLoan, an action; an action is internal to its package",
+			))
+		})
+	})
+})
