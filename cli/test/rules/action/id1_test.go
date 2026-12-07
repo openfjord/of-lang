@@ -10,7 +10,7 @@ import (
 )
 
 // Specs for rule ID1 in language/reference/action.md.
-// Each It runs of-lang on the YAML in the constant just above it.
+// Each It() runs of-lang on the YAML in the constant just above it.
 // In that YAML, a "# breaks ID1" comment marks each line that the
 // tool must report.
 var _ = Describe("action", func() {

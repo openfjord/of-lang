@@ -10,7 +10,7 @@ import (
 )
 
 // Specs for rule DC5 in language/reference/package.md.
-// Each It runs of-lang on the YAML in the constant just above it.
+// Each It() runs of-lang on the YAML in the constant just above it.
 var _ = Describe("package", func() {
 
 	Describe(rules.Rule("DC5"), func() {

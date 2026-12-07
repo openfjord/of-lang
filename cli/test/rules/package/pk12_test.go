@@ -10,7 +10,7 @@ import (
 )
 
 // Specs for rule PK12 in language/reference/package.md.
-// Each It runs of-lang on the YAML in the constant just above it.
+// Each It() runs of-lang on the YAML in the constant just above it.
 // In that YAML, a "# breaks PK12" comment marks each line that the
 // tool must report.
 var _ = Describe("package", func() {

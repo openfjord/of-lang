@@ -10,7 +10,7 @@ import (
 )
 
 // Specs for rule TS3 in language/reference/test.md.
-// Each It runs of-lang on the YAML in the constant just above it.
+// Each It() runs of-lang on the YAML in the constant just above it.
 // In that YAML, a "# breaks TS3" comment marks each line that the
 // tool must report.
 var _ = Describe("test", func() {

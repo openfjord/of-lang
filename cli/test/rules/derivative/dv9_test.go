@@ -10,7 +10,7 @@ import (
 )
 
 // Specs for rule DV9 in language/reference/derivative.md.
-// Each It runs of-lang on the YAML in the constant just above it.
+// Each It() runs of-lang on the YAML in the constant just above it.
 // In that YAML, a "# breaks DV9" comment marks each line that the
 // tool must report.
 var _ = Describe("derivative", func() {

@@ -10,7 +10,7 @@ import (
 )
 
 // Specs for rule TS13 in language/reference/test.md.
-// Each It runs of-lang on the YAML in the constant just above it.
+// Each It() runs of-lang on the YAML in the constant just above it.
 // In that YAML, a "# breaks TS13" comment marks each line that the
 // tool must report.
 var _ = Describe("test", func() {

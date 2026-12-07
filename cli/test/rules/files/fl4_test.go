@@ -10,7 +10,7 @@ import (
 )
 
 // Specs for rule FL4 in language/reference/files.md.
-// Each It runs of-lang on the YAML in the constant just above it.
+// Each It() runs of-lang on the YAML in the constant just above it.
 // In that YAML, a "# breaks FL4" comment marks each line that the
 // tool must report.
 var _ = Describe("files", func() {

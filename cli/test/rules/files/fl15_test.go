@@ -10,7 +10,7 @@ import (
 )
 
 // Specs for rule FL15 in language/reference/files.md.
-// Each It runs of-lang on the YAML in the constant just above it.
+// Each It() runs of-lang on the YAML in the constant just above it.
 var _ = Describe("files", func() {
 
 	Describe(rules.Rule("FL15"), func() {

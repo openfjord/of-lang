@@ -10,7 +10,7 @@ import (
 )
 
 // Specs for rule KD17 in language/reference/kind.md.
-// Each It runs of-lang on the YAML in the constant just above it.
+// Each It() runs of-lang on the YAML in the constant just above it.
 var _ = Describe("kind", func() {
 
 	Describe(rules.Rule("KD17"), func() {

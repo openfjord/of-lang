@@ -10,7 +10,7 @@ import (
 )
 
 // Specs for rule CN12 in language/reference/constraint.md.
-// Each It runs of-lang on the YAML in the constant just above it.
+// Each It() runs of-lang on the YAML in the constant just above it.
 // In that YAML, a "# breaks CN12" comment marks each line that the
 // tool must report.
 var _ = Describe("constraint", func() {

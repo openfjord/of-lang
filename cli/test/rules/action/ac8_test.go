@@ -10,7 +10,7 @@ import (
 )
 
 // Specs for rule AC8 in language/reference/action.md.
-// Each It runs of-lang on the YAML in the constant just above it.
+// Each It() runs of-lang on the YAML in the constant just above it.
 // In that YAML, a "# breaks AC8" comment marks each line that the
 // tool must report.
 var _ = Describe("action", func() {

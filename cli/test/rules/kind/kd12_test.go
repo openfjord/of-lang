@@ -10,7 +10,7 @@ import (
 )
 
 // Specs for rule KD12 in language/reference/kind.md.
-// Each It runs of-lang on the YAML in the constant just above it.
+// Each It() runs of-lang on the YAML in the constant just above it.
 // In that YAML, a "# breaks KD12" comment marks each line that the
 // tool must report.
 var _ = Describe("kind", func() {

@@ -10,7 +10,7 @@ import (
 )
 
 // Specs for rule LK3 in language/reference/link.md.
-// Each It runs of-lang on the YAML in the constant just above it.
+// Each It() runs of-lang on the YAML in the constant just above it.
 // In that YAML, a "# breaks LK3" comment marks each line that the
 // tool must report.
 var _ = Describe("link", func() {

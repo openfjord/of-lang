@@ -10,7 +10,7 @@ import (
 )
 
 // Specs for rule PD1 in language/reference/pending.md.
-// Each It runs of-lang on the YAML in the constant just above it.
+// Each It() runs of-lang on the YAML in the constant just above it.
 // In that YAML, a "# breaks PD1" comment marks each line that the
 // tool must report.
 var _ = Describe("pending", func() {
