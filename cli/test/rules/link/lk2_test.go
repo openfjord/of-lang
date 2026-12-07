@@ -9,8 +9,10 @@ import (
 	"github.com/openfjord/of-lang/cli/test/rules"
 )
 
-// LK2 of language/reference/link.md. The package of each case is a
-// constant above the spec that runs it.
+// Specs for rule LK2 in language/reference/link.md.
+// Each It runs of-lang on the YAML in the constant just above it.
+// In that YAML, a "# breaks LK2" comment marks each line that the
+// tool must report.
 var _ = Describe("link", func() {
 
 	Describe(rules.Rule("LK2"), func() {

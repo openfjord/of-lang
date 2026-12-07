@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package action tests the rules of language/reference/action.md: one file
-// for each rule, with a case that breaks it and a case that keeps it.
+// Package action holds the specs for the rules in
+// language/reference/action.md, one file per rule.
 package action
 
 import (

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package fact tests the rules of language/reference/fact.md: one file
-// for each rule, with a case that breaks it and a case that keeps it.
+// Package fact holds the specs for the rules in
+// language/reference/fact.md, one file per rule.
 package fact
 
 import (

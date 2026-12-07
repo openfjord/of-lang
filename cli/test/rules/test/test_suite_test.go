@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package test tests the rules of language/reference/test.md: one file
-// for each rule, with a case that breaks it and a case that keeps it.
+// Package test holds the specs for the rules in
+// language/reference/test.md, one file per rule.
 package test
 
 import (

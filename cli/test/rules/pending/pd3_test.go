@@ -9,8 +9,10 @@ import (
 	"github.com/openfjord/of-lang/cli/test/rules"
 )
 
-// PD3 of language/reference/pending.md. The package of each case is a
-// constant above the spec that runs it.
+// Specs for rule PD3 in language/reference/pending.md.
+// Each It runs of-lang on the YAML in the constant just above it.
+// In that YAML, a "# breaks PD3" comment marks each line that the
+// tool must report.
 var _ = Describe("pending", func() {
 
 	Describe(rules.Rule("PD3"), func() {

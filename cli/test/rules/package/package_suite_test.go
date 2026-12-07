@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package pkg tests the rules of language/reference/package.md: one file
-// for each rule, with a case that breaks it and a case that keeps it.
+// Package pkg holds the specs for the rules in
+// language/reference/package.md, one file per rule.
 package pkg
 
 import (

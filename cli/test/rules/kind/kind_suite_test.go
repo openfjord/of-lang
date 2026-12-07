@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package kind tests the rules of language/reference/kind.md: one file
-// for each rule, with a case that breaks it and a case that keeps it.
+// Package kind holds the specs for the rules in
+// language/reference/kind.md, one file per rule.
 package kind
 
 import (

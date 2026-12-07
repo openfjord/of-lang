@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package tag tests the rules of language/reference/tag.md: one file
-// for each rule, with a case that breaks it and a case that keeps it.
+// Package tag holds the specs for the rules in
+// language/reference/tag.md, one file per rule.
 package tag
 
 import (

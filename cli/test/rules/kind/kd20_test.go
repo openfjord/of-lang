@@ -9,8 +9,10 @@ import (
 	"github.com/openfjord/of-lang/cli/test/rules"
 )
 
-// KD20 of language/reference/kind.md. The package of each case is a
-// constant above the spec that runs it.
+// Specs for rule KD20 in language/reference/kind.md.
+// Each It runs of-lang on the YAML in the constant just above it.
+// In that YAML, a "# breaks KD20" comment marks each line that the
+// tool must report.
 var _ = Describe("kind", func() {
 
 	Describe(rules.Rule("KD20"), func() {

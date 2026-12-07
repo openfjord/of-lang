@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package rules runs the cases that test the numbered rules of the language
-// reference. Each page of the reference has a folder of specs beside this
-// package, one file for each rule; this package builds a case's package,
-// runs the tool on it, and matches what it reports.
+// Package rules has the helpers for the rule specs. Each page of
+// language/reference/ has a folder of specs next to this package, with one
+// file per rule. A spec builds a small of-lang package, runs of-lang on it,
+// and checks the problems that it reports.
 package rules
 
 import (
@@ -26,20 +26,22 @@ import (
 )
 
 const (
-	// DefsPath is the file of definitions that most cases need alone.
+	// DefsPath is the path of the definitions file. Most specs need only
+	// this file.
 	DefsPath = "defs/library.of.yaml"
-	// ManifestPath is the manifest of a package.
+	// ManifestPath is the path of the package manifest.
 	ManifestPath = "package.yaml"
 )
 
-// referenceDir is the folder of the reference, which words each rule. It is
-// found from this file, so a folder of specs at any depth finds it.
+// referenceDir returns the folder that holds the reference. The path is
+// relative to this source file, so specs in any folder can find it.
 func referenceDir() string {
 	_, self, _, _ := runtime.Caller(0)
 	return filepath.Join(filepath.Dir(self), "..", "..", "..", "language", "reference")
 }
 
-// defaultManifest is the manifest of a case that has none of its own.
+// defaultManifest is the manifest that a package gets when a spec does not
+// give one.
 const defaultManifest = `
 package: "@acme/library"
 version: 0.1.0
@@ -48,9 +50,10 @@ authors:
 rdfNamespace: library
 `
 
-// Rule is the text of a numbered rule, as its page of the reference words
-// it, with links replaced by their text: "AC1: An action MUST have a
-// `definition`." A spec names its rule with it, so the two never differ.
+// Rule returns the ID and text of a rule, as the reference writes it, with
+// Markdown links replaced by their text. For example, Rule("AC1") returns
+// "AC1: An action MUST have a `definition`." Specs use it as their name, so
+// the name always matches the reference.
 func Rule(id string) string {
 	link := regexp.MustCompile(`\[([^\]]+)\]\([^)]*\)`)
 	marker := "- **" + id + ".** "
@@ -83,23 +86,23 @@ func Rule(id string) string {
 	panic(fmt.Sprintf("rule %s is not in the reference", id))
 }
 
-// PackageFile is one file of the package that a case runs on. A path that ends
-// in / is a folder with no files.
+// PackageFile is one file of a package. A path that ends in / is an empty
+// folder.
 type PackageFile struct {
 	path string
 	text string
 }
 
-// File is a file of a case's package. Its text may be indented to sit with
-// the code around it; see dedent.
+// File returns a package file. The text can be indented to match the Go
+// code around it; File removes that indentation (see dedent).
 func File(path, text string) PackageFile {
 	return PackageFile{path: path, text: dedent(text)}
 }
 
-// dedent removes from a raw string what only serves the Go code around it:
-// the newline after the opening backquote, the indentation before the
-// closing one, and the indentation that all the lines share. A YAML file
-// keeps its own indentation, which comes after the shared part.
+// dedent removes the parts of a raw string that are there only to format
+// the Go code: the newline after the opening backquote, the indentation
+// before the closing backquote, and the indentation that all lines share.
+// Any indentation past that is kept, so YAML nesting is not changed.
 func dedent(text string) string {
 	lines := strings.Split(strings.TrimPrefix(text, "\n"), "\n")
 	if strings.TrimSpace(lines[len(lines)-1]) == "" {
@@ -129,13 +132,13 @@ func dedent(text string) string {
 	return strings.Join(out, "\n") + "\n"
 }
 
-// Package is the package that a case runs on.
+// Package is a small of-lang package that a spec runs the tool on.
 type Package struct {
 	files []PackageFile
 }
 
-// Pkg is a package of the given files. A package with no manifest, named
-// package.yaml or package.yml, gets the default one.
+// Pkg returns a package with the given files. If none of them is a manifest
+// (package.yaml or package.yml), Pkg adds the default manifest.
 func Pkg(files ...PackageFile) Package {
 	for _, f := range files {
 		if f.path == ManifestPath || f.path == "package.yml" {
@@ -145,30 +148,31 @@ func Pkg(files ...PackageFile) Package {
 	return Package{files: append([]PackageFile{File(ManifestPath, defaultManifest)}, files...)}
 }
 
-// Defs is a package whose only file, apart from the manifest, is
-// defs/library.of.yaml.
+// Defs returns a package with one file, defs/library.of.yaml, and the
+// default manifest.
 func Defs(text string) Package {
 	return Pkg(File(DefsPath, text))
 }
 
-// problem is one problem that a command reports: a problem with a rule of
-// the reference, a constraint that rejects facts, or a test that fails.
+// problem is one problem that the tool reports: a broken rule, facts that a
+// constraint rejects, or a failed test.
 type problem struct {
-	// rule is the rule that the problem names; "" for none.
+	// rule is the ID of the broken rule, or "" if there is none.
 	rule string
-	// rejectedBy is the constraint that rejects the facts.
+	// rejectedBy is the name of the constraint that rejected the facts.
 	rejectedBy string
-	// test is the test that fails.
+	// test is the name of the failed test.
 	test    string
 	message string
-	// file is the path of the file in the package, and line its line; ""
-	// when the problem has no place, and 0 when it is about the whole file.
+	// file and line say where the problem is: the path of the file inside
+	// the package, and the line number. file is "" when the problem is not
+	// in a file. line is 0 when the problem is about the whole file.
 	file string
 	line int
 }
 
-// String is the problem as a spec expects it: the rule, the constraint or
-// the test, and then the message.
+// String writes the problem the way specs expect it: "AC1: message",
+// "rejected by NAME: message" or "test NAME: message".
 func (p problem) String() string {
 	switch {
 	case p.rule != "":
@@ -182,7 +186,8 @@ func (p problem) String() string {
 	}
 }
 
-// Outcome is what a command did with a case's package.
+// Outcome is the result of running the tool on a package: the command, its
+// exit code, and the problems that it reported.
 type Outcome struct {
 	command  string
 	code     int
@@ -190,27 +195,29 @@ type Outcome struct {
 	pkg      Package
 }
 
-// Check runs check on a package.
+// Check runs "of-lang check" on a package.
 func Check(ctx context.Context, p Package) Outcome {
 	ginkgo.GinkgoHelper()
 	return runCommand(ctx, p, "check")
 }
 
-// Test runs the tests of a package.
+// Test runs "of-lang test" on a package.
 func Test(ctx context.Context, p Package) Outcome {
 	ginkgo.GinkgoHelper()
 	return runCommand(ctx, p, "test")
 }
 
-// Run runs a file of facts of a package, given by its path in the package.
+// Run runs "of-lang run" on one file of facts in a package. path is the
+// path of that file inside the package.
 func Run(ctx context.Context, p Package, path string) Outcome {
 	ginkgo.GinkgoHelper()
 	return runCommand(ctx, p, "run", path)
 }
 
-// runCommand writes a package to a temporary folder, runs a command on it
-// with --format json, and reads the problems that it reports. An argument
-// is a path in the package; with none, the command runs on the package.
+// runCommand writes the package to a temporary folder, runs an of-lang
+// command on it with --format json, and returns the problems that it
+// reports. paths are files inside the package. With no paths, the command
+// runs on the whole package.
 func runCommand(ctx context.Context, p Package, command string, paths ...string) Outcome {
 	ginkgo.GinkgoHelper()
 	dir := writePackage(p)
@@ -232,9 +239,9 @@ func runCommand(ctx context.Context, p Package, command string, paths ...string)
 	}
 }
 
-// writePackage writes the files of a package to a temporary folder named
-// library, so that a path such as ../org/package.yaml is a package next to
-// it.
+// writePackage writes a package to a new temporary folder named library and
+// returns its path. A file with a path such as ../org/package.yaml is
+// written next to that folder, as a second package.
 func writePackage(p Package) string {
 	ginkgo.GinkgoHelper()
 	dir := filepath.Join(ginkgo.GinkgoT().TempDir(), "library")
@@ -251,8 +258,8 @@ func writePackage(p Package) string {
 	return dir
 }
 
-// jsonOutput is what check, run and test write with --format json, as far
-// as a spec needs it.
+// jsonOutput is the part of the --format json output of check, run and test
+// that the specs read.
 type jsonOutput struct {
 	Problems []jsonProblem `json:"problems"`
 	Rejected []struct {
@@ -274,9 +281,10 @@ type jsonProblem struct {
 	Message string `json:"message"`
 }
 
-// readProblems reads the problems in the JSON output of a command on the
-// package in dir. A message names a file of the package by its path in the
-// package, and the folder that holds the package as "..".
+// readProblems reads the problems from the JSON output of a command that ran
+// on the package in dir. It changes the paths in messages to what specs
+// expect: a file of the package by its path inside the package, and the
+// folder around the package as "..".
 func readProblems(out []byte, dir string) []problem {
 	ginkgo.GinkgoHelper()
 	var o jsonOutput
@@ -313,7 +321,8 @@ func readProblems(out []byte, dir string) []problem {
 	return ps
 }
 
-// Pass succeeds when the command passed and reported no problem.
+// Pass succeeds when the command exits with no error and reports no
+// problems.
 func Pass() types.GomegaMatcher {
 	return passMatcher{}
 }
@@ -339,11 +348,11 @@ func (passMatcher) NegatedFailureMessage(actual any) string {
 	return fmt.Sprintf("%s: passed, want problems", o.command)
 }
 
-// BreakRule succeeds when the command reported exactly these problems, in
-// this order, and the package breaks only the given rule:
-//   - each line that a problem points at carries the mark "breaks RULE",
-//     and each line with that mark has a problem;
-//   - the problems all name one rule, or none.
+// BreakRule succeeds when the command fails and reports exactly the given
+// problems, in the given order. It also checks that:
+//   - every line with a problem has a "# breaks RULE" comment, and every
+//     line with that comment has a problem;
+//   - all the problems name the same rule, or no rule.
 func BreakRule(id string, problems ...string) types.GomegaMatcher {
 	return breakMatcher{rule: id, want: problems}
 }
@@ -371,8 +380,8 @@ func (m breakMatcher) NegatedFailureMessage(actual any) string {
 	return fmt.Sprintf("%s: breaks %s, want it not to", o.command, m.rule)
 }
 
-// faults are the ways in which an Outcome differs from what the matcher
-// wants; none when it matches.
+// faults lists each way in which the outcome does not match. The list is
+// empty when it matches.
 func (m breakMatcher) faults(o Outcome) []string {
 	var out []string
 	if o.code != controller.ExitProblems {
@@ -382,7 +391,8 @@ func (m breakMatcher) faults(o Outcome) []string {
 	for _, p := range o.problems {
 		got = append(got, p.String())
 	}
-	// Matched this way round, the diff reads -want +got.
+	// Compared in this order, the diff shows the expected problems with -
+	// and the actual ones with +.
 	same := gomega.BeComparableTo(got)
 	if ok, err := same.Match(m.want); err != nil || !ok {
 		out = append(out, "the problems differ: "+same.FailureMessage(m.want))
@@ -413,8 +423,8 @@ func (m breakMatcher) faults(o Outcome) []string {
 	return out
 }
 
-// marked finds the lines of a package that carry the mark "breaks RULE", as
-// file:line. The mark for CN1 is not the mark for CN10.
+// marked returns the lines that have a "breaks RULE" comment, as
+// "file:line". It matches whole IDs, so CN1 does not match CN10.
 func (m breakMatcher) marked(p Package) map[string]bool {
 	mark := regexp.MustCompile(`breaks ` + regexp.QuoteMeta(m.rule) + `\b`)
 	out := map[string]bool{}
@@ -428,7 +438,7 @@ func (m breakMatcher) marked(p Package) map[string]bool {
 	return out
 }
 
-// list writes problems one on each line, indented.
+// list writes the problems one per line, indented.
 func list(ps []problem) string {
 	var b strings.Builder
 	for _, p := range ps {

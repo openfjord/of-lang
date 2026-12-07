@@ -9,8 +9,10 @@ import (
 	"github.com/openfjord/of-lang/cli/test/rules"
 )
 
-// ID1 of language/reference/action.md. The package of each case is a
-// constant above the spec that runs it.
+// Specs for rule ID1 in language/reference/action.md.
+// Each It runs of-lang on the YAML in the constant just above it.
+// In that YAML, a "# breaks ID1" comment marks each line that the
+// tool must report.
 var _ = Describe("action", func() {
 
 	Describe(rules.Rule("ID1"), func() {

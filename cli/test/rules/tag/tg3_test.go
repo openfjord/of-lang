@@ -9,8 +9,10 @@ import (
 	"github.com/openfjord/of-lang/cli/test/rules"
 )
 
-// TG3 of language/reference/tag.md. The package of each case is a
-// constant above the spec that runs it.
+// Specs for rule TG3 in language/reference/tag.md.
+// Each It runs of-lang on the YAML in the constant just above it.
+// In that YAML, a "# breaks TG3" comment marks each line that the
+// tool must report.
 var _ = Describe("tag", func() {
 
 	Describe(rules.Rule("TG3"), func() {

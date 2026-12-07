@@ -9,8 +9,10 @@ import (
 	"github.com/openfjord/of-lang/cli/test/rules"
 )
 
-// PK6 of language/reference/package.md. The package of each case is a
-// constant above the spec that runs it.
+// Specs for rule PK6 in language/reference/package.md.
+// Each It runs of-lang on the YAML in the constant just above it.
+// In that YAML, a "# breaks PK6" comment marks each line that the
+// tool must report.
 var _ = Describe("package", func() {
 
 	Describe(rules.Rule("PK6"), func() {

@@ -9,8 +9,10 @@ import (
 	"github.com/openfjord/of-lang/cli/test/rules"
 )
 
-// DV5 of language/reference/derivative.md. The package of each case is a
-// constant above the spec that runs it.
+// Specs for rule DV5 in language/reference/derivative.md.
+// Each It runs of-lang on the YAML in the constant just above it.
+// In that YAML, a "# breaks DV5" comment marks each line that the
+// tool must report.
 var _ = Describe("derivative", func() {
 
 	Describe(rules.Rule("DV5"), func() {

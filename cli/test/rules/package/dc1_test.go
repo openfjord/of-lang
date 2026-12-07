@@ -9,8 +9,8 @@ import (
 	"github.com/openfjord/of-lang/cli/test/rules"
 )
 
-// DC1 of language/reference/package.md. The package of each case is a
-// constant above the spec that runs it.
+// Specs for rule DC1 in language/reference/package.md.
+// Each It runs of-lang on the YAML in the constant just above it.
 var _ = Describe("package", func() {
 
 	Describe(rules.Rule("DC1"), func() {

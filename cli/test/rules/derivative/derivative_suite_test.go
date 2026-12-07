@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package derivative tests the rules of language/reference/derivative.md: one file
-// for each rule, with a case that breaks it and a case that keeps it.
+// Package derivative holds the specs for the rules in
+// language/reference/derivative.md, one file per rule.
 package derivative
 
 import (

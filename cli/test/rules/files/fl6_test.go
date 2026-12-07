@@ -9,8 +9,10 @@ import (
 	"github.com/openfjord/of-lang/cli/test/rules"
 )
 
-// FL6 of language/reference/files.md. The package of each case is a
-// constant above the spec that runs it.
+// Specs for rule FL6 in language/reference/files.md.
+// Each It runs of-lang on the YAML in the constant just above it.
+// In that YAML, a "# breaks FL6" comment marks each line that the
+// tool must report.
 var _ = Describe("files", func() {
 
 	Describe(rules.Rule("FL6"), func() {

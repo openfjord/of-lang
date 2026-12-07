@@ -9,8 +9,10 @@ import (
 	"github.com/openfjord/of-lang/cli/test/rules"
 )
 
-// DC4 of language/reference/package.md. The package of each case is a
-// constant above the spec that runs it.
+// Specs for rule DC4 in language/reference/package.md.
+// Each It runs of-lang on the YAML in the constant just above it.
+// In that YAML, a "# breaks DC4" comment marks each line that the
+// tool must report.
 var _ = Describe("package", func() {
 
 	Describe(rules.Rule("DC4"), func() {

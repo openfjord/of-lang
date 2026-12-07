@@ -9,8 +9,10 @@ import (
 	"github.com/openfjord/of-lang/cli/test/rules"
 )
 
-// TS16 of language/reference/test.md. The package of each case is a
-// constant above the spec that runs it.
+// Specs for rule TS16 in language/reference/test.md.
+// Each It runs of-lang on the YAML in the constant just above it.
+// In that YAML, a "# breaks TS16" comment marks each line that the
+// tool must report.
 var _ = Describe("test", func() {
 
 	Describe(rules.Rule("TS16"), func() {

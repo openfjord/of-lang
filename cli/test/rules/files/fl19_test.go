@@ -9,8 +9,8 @@ import (
 	"github.com/openfjord/of-lang/cli/test/rules"
 )
 
-// FL19 of language/reference/files.md. The package of each case is a
-// constant above the spec that runs it.
+// Specs for rule FL19 in language/reference/files.md.
+// Each It runs of-lang on the YAML in the constant just above it.
 var _ = Describe("files", func() {
 
 	Describe(rules.Rule("FL19"), func() {
