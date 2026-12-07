@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package files
+
+import (
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/openfjord/of-lang/cli/test/rules"
+)
+
+// FL15 of language/reference/files.md. The package of each case is a
+// constant above the spec that runs it.
+var _ = Describe("files", func() {
+
+	Describe(rules.Rule("FL15"), func() {
+		const fileThatEndsInYamlWithoutOfExamplesMoreYaml = `
+			member/ben:
+			  is: Fact
+			  kind: Member
+		`
+
+		It("rejects a file that ends in .yaml without .of", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File("examples/more.yaml", fileThatEndsInYamlWithoutOfExamplesMoreYaml),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.BreakRule("FL15",
+				"FL15: files in defs/, examples/ and tests/ end in .of.yaml, .of.yml or .of.json",
+			))
+		})
+
+		//
+		// ---
+		//
+
+		const fileWithAnotherEndingExamplesNotesTxt = `
+			notes
+		`
+
+		It("rejects a file with another ending", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File("examples/notes.txt", fileWithAnotherEndingExamplesNotesTxt),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.BreakRule("FL15",
+				"FL15: files in defs/, examples/ and tests/ end in .of.yaml, .of.yml or .of.json",
+			))
+		})
+
+		//
+		// ---
+		//
+
+		const fileThatEndsInOfYmlDefs = `
+			Member:
+			  is: Kind
+			  definition: A person with a library card.
+		`
+
+		const fileThatEndsInOfYmlExamplesMoreOfYml = `
+			import:
+			  - from: file:../defs/library.of.yaml
+			    use: [Member]
+
+			member/ben:
+			  is: Fact
+			  kind: Member
+		`
+
+		It("accepts a file that ends in .of.yml", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File(rules.DefsPath, fileThatEndsInOfYmlDefs),
+				rules.File("examples/more.of.yml", fileThatEndsInOfYmlExamplesMoreOfYml),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.Pass())
+		})
+	})
+})

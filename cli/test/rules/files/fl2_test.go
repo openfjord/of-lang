@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package files
+
+import (
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/openfjord/of-lang/cli/test/rules"
+)
+
+// FL2 of language/reference/files.md. The package of each case is a
+// constant above the spec that runs it.
+var _ = Describe("files", func() {
+
+	Describe(rules.Rule("FL2"), func() {
+		const misspelledKeyOfAKind = `
+			Member:
+			  is: Kind
+			  definition: A person with a library card.
+			  definiton: A reader.  # breaks FL2
+		`
+
+		It("rejects a misspelled key of a kind", func(ctx SpecContext) {
+			library := rules.Defs(misspelledKeyOfAKind)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.BreakRule("FL2",
+				"FL2: definiton is not allowed here; allowed: [is definition extends oneOf examples notExamples fields links id tags docs]",
+			))
+		})
+
+		//
+		// ---
+		//
+
+		const unknownKeyOfAFactDefs = `
+			Member:
+			  is: Kind
+			  definition: A person with a library card.
+		`
+
+		const unknownKeyOfAFactFacts = `
+			import:
+			  - from: file:../defs/library.of.yaml
+			    use: [Member]
+
+			member/ana:
+			  is: Fact
+			  owner: ana  # breaks FL2
+			  kind: Member
+		`
+
+		It("rejects an unknown key of a fact", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File(rules.DefsPath, unknownKeyOfAFactDefs),
+				rules.File("examples/busy-week.of.yaml", unknownKeyOfAFactFacts),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.BreakRule("FL2",
+				"FL2: owner is not allowed here; a fact has is, kind, fields and links",
+			))
+		})
+
+		//
+		// ---
+		//
+
+		const statementWithPending = `
+			Shelf:
+			  is: Kind
+			  pending: { added: true }
+			  definition: A shelf in the reading room.
+		`
+
+		It("accepts a statement with pending", func(ctx SpecContext) {
+			library := rules.Defs(statementWithPending)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.Pass())
+		})
+	})
+})
