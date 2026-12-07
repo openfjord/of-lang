@@ -33,16 +33,27 @@ var _ = Describe("action", func() {
 			  definition: The book that the loan lends out.
 
 			Librarian:
+			  is: Actor
+			  links:
+			    worksAtDesk: exactly 1
+
+			worksAtDesk:
+			  is: Link
+			  from: Librarian
+			  to: Desk
+			  reads: "{from} works at {to}"
+			  definition: The desk where the librarian lends books.
+
+			Desk:
 			  is: Kind
-			  extends: Identity
-			  definition: A person who works at the desk.
+			  definition: A counter where the library lends books.
 
 			renew:
 			  is: Action  # breaks AC7
 			  definition: Gives a loan more time.
-			  actsOn: Loan
+			  target: Loan
 			  takes: [lentBook]
-			  by: [Librarian]
+			  actors: [Librarian]
 		`
 
 		It("rejects an action name of one word", func(ctx SpecContext) {
@@ -74,16 +85,27 @@ var _ = Describe("action", func() {
 			  definition: The book that the loan lends out.
 
 			Librarian:
+			  is: Actor
+			  links:
+			    worksAtDesk: exactly 1
+
+			worksAtDesk:
+			  is: Link
+			  from: Librarian
+			  to: Desk
+			  reads: "{from} works at {to}"
+			  definition: The desk where the librarian lends books.
+
+			Desk:
 			  is: Kind
-			  extends: Identity
-			  definition: A person who works at the desk.
+			  definition: A counter where the library lends books.
 
 			renewLoan:
 			  is: Action
 			  definition: Gives a loan more time.
-			  actsOn: Loan
+			  target: Loan
 			  takes: [lentBook]
-			  by: [Librarian]
+			  actors: [Librarian]
 		`
 
 		It("accepts an action name of two words", func(ctx SpecContext) {

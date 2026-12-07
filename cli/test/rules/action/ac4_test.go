@@ -16,7 +16,7 @@ import (
 var _ = Describe("action", func() {
 
 	Describe(rules.Rule("AC4"), func() {
-		const actionWithNoBy = `
+		const actionWithNoActors = `
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
@@ -33,22 +33,33 @@ var _ = Describe("action", func() {
 			  definition: The book that the loan lends out.
 
 			Librarian:
+			  is: Actor
+			  links:
+			    worksAtDesk: exactly 1
+
+			worksAtDesk:
+			  is: Link
+			  from: Librarian
+			  to: Desk
+			  reads: "{from} works at {to}"
+			  definition: The desk where the librarian lends books.
+
+			Desk:
 			  is: Kind
-			  extends: Identity
-			  definition: A person who works at the desk.
+			  definition: A counter where the library lends books.
 
 			renewLoan:
 			  is: Action  # breaks AC4
 			  definition: Gives a loan more time.
-			  actsOn: Loan
+			  target: Loan
 			  takes: [lentBook]
 		`
 
-		It("rejects an action with no by", func(ctx SpecContext) {
-			library := rules.Defs(actionWithNoBy)
+		It("rejects an action with no actors", func(ctx SpecContext) {
+			library := rules.Defs(actionWithNoActors)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("AC4",
-				"AC4: action renewLoan needs by, with one identity kind or more: an action that no identity can do is an error",
+				"AC4: action renewLoan needs actors, with one actor or more: an action that no actor can do is an error",
 			))
 		})
 
@@ -56,7 +67,7 @@ var _ = Describe("action", func() {
 		// ---
 		//
 
-		const actionWithAnEmptyBy = `
+		const actionWithAnEmptyListOfActors = `
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
@@ -73,23 +84,34 @@ var _ = Describe("action", func() {
 			  definition: The book that the loan lends out.
 
 			Librarian:
+			  is: Actor
+			  links:
+			    worksAtDesk: exactly 1
+
+			worksAtDesk:
+			  is: Link
+			  from: Librarian
+			  to: Desk
+			  reads: "{from} works at {to}"
+			  definition: The desk where the librarian lends books.
+
+			Desk:
 			  is: Kind
-			  extends: Identity
-			  definition: A person who works at the desk.
+			  definition: A counter where the library lends books.
 
 			renewLoan:
 			  is: Action  # breaks AC4
 			  definition: Gives a loan more time.
-			  actsOn: Loan
+			  target: Loan
 			  takes: [lentBook]
-			  by: []
+			  actors: []
 		`
 
-		It("rejects an action with an empty by", func(ctx SpecContext) {
-			library := rules.Defs(actionWithAnEmptyBy)
+		It("rejects an action with an empty list of actors", func(ctx SpecContext) {
+			library := rules.Defs(actionWithAnEmptyListOfActors)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("AC4",
-				"AC4: action renewLoan needs by, with one identity kind or more: an action that no identity can do is an error",
+				"AC4: action renewLoan needs actors, with one actor or more: an action that no actor can do is an error",
 			))
 		})
 
@@ -97,7 +119,7 @@ var _ = Describe("action", func() {
 		// ---
 		//
 
-		const actionWithBy = `
+		const actionWithActors = `
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
@@ -114,20 +136,31 @@ var _ = Describe("action", func() {
 			  definition: The book that the loan lends out.
 
 			Librarian:
+			  is: Actor
+			  links:
+			    worksAtDesk: exactly 1
+
+			worksAtDesk:
+			  is: Link
+			  from: Librarian
+			  to: Desk
+			  reads: "{from} works at {to}"
+			  definition: The desk where the librarian lends books.
+
+			Desk:
 			  is: Kind
-			  extends: Identity
-			  definition: A person who works at the desk.
+			  definition: A counter where the library lends books.
 
 			renewLoan:
 			  is: Action
 			  definition: Gives a loan more time.
-			  actsOn: Loan
+			  target: Loan
 			  takes: [lentBook]
-			  by: [Librarian]
+			  actors: [Librarian]
 		`
 
-		It("accepts an action with by", func(ctx SpecContext) {
-			library := rules.Defs(actionWithBy)
+		It("accepts an action with actors", func(ctx SpecContext) {
+			library := rules.Defs(actionWithActors)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())
 		})

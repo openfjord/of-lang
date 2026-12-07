@@ -26,7 +26,7 @@ var _ = Describe("files", func() {
 			library := rules.Defs(statementOfAnUnknownSort)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL1",
-				"FL1: Shelf says is: Thing; a statement in defs/ is one of [Kind Link ValueType Rule Action Doc]",
+				"FL1: Shelf says is: Thing; a statement in defs/ is one of [Kind Link ValueType Rule Action Actor Doc]",
 			))
 		})
 

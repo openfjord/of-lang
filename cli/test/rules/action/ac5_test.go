@@ -16,7 +16,7 @@ import (
 var _ = Describe("action", func() {
 
 	Describe(rules.Rule("AC5"), func() {
-		const actionByIdentityItself = `
+		const kindUnderActors = `
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
@@ -33,23 +33,34 @@ var _ = Describe("action", func() {
 			  definition: The book that the loan lends out.
 
 			Librarian:
+			  is: Actor
+			  links:
+			    worksAtDesk: exactly 1
+
+			worksAtDesk:
+			  is: Link
+			  from: Librarian
+			  to: Desk
+			  reads: "{from} works at {to}"
+			  definition: The desk where the librarian lends books.
+
+			Desk:
 			  is: Kind
-			  extends: Identity
-			  definition: A person who works at the desk.
+			  definition: A counter where the library lends books.
 
 			renewLoan:
 			  is: Action
 			  definition: Gives a loan more time.
-			  actsOn: Loan
+			  target: Loan
 			  takes: [lentBook]
-			  by: [Identity]  # breaks AC5
+			  actors: [Book]  # breaks AC5
 		`
 
-		It("rejects an action by Identity itself", func(ctx SpecContext) {
-			library := rules.Defs(actionByIdentityItself)
+		It("rejects a kind under actors", func(ctx SpecContext) {
+			library := rules.Defs(kindUnderActors)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("AC5",
-				"AC5: renewLoan names Identity under by; name the identity kinds that can do it",
+				"AC5: Book is a Kind, not an actor; actors lists actors only",
 			))
 		})
 
@@ -57,7 +68,7 @@ var _ = Describe("action", func() {
 		// ---
 		//
 
-		const identityNamedTwoTimes = `
+		const actorNamedTwoTimes = `
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
@@ -74,23 +85,34 @@ var _ = Describe("action", func() {
 			  definition: The book that the loan lends out.
 
 			Librarian:
+			  is: Actor
+			  links:
+			    worksAtDesk: exactly 1
+
+			worksAtDesk:
+			  is: Link
+			  from: Librarian
+			  to: Desk
+			  reads: "{from} works at {to}"
+			  definition: The desk where the librarian lends books.
+
+			Desk:
 			  is: Kind
-			  extends: Identity
-			  definition: A person who works at the desk.
+			  definition: A counter where the library lends books.
 
 			renewLoan:
 			  is: Action
 			  definition: Gives a loan more time.
-			  actsOn: Loan
+			  target: Loan
 			  takes: [lentBook]
-			  by: [Librarian, Librarian]  # breaks AC5
+			  actors: [Librarian, Librarian]  # breaks AC5
 		`
 
-		It("rejects an identity named two times", func(ctx SpecContext) {
-			library := rules.Defs(identityNamedTwoTimes)
+		It("rejects an actor named two times", func(ctx SpecContext) {
+			library := rules.Defs(actorNamedTwoTimes)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("AC5",
-				"AC5: renewLoan names Librarian two times under by",
+				"AC5: renewLoan names Librarian two times under actors",
 			))
 		})
 
@@ -98,7 +120,7 @@ var _ = Describe("action", func() {
 		// ---
 		//
 
-		const unionWithAKindThatIsNotAnIdentity = `
+		const unionUnderActors = `
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
@@ -128,23 +150,34 @@ var _ = Describe("action", func() {
 			  oneOf: [Member, PartnerLibrary]
 
 			Librarian:
+			  is: Actor
+			  links:
+			    worksAtDesk: exactly 1
+
+			worksAtDesk:
+			  is: Link
+			  from: Librarian
+			  to: Desk
+			  reads: "{from} works at {to}"
+			  definition: The desk where the librarian lends books.
+
+			Desk:
 			  is: Kind
-			  extends: Identity
-			  definition: A person who works at the desk.
+			  definition: A counter where the library lends books.
 
 			renewLoan:
 			  is: Action
 			  definition: Gives a loan more time.
-			  actsOn: Loan
+			  target: Loan
 			  takes: [lentBook]
-			  by: [Reader]  # breaks AC5
+			  actors: [Reader]  # breaks AC5
 		`
 
-		It("rejects a union with a kind that is not an identity", func(ctx SpecContext) {
-			library := rules.Defs(unionWithAKindThatIsNotAnIdentity)
+		It("rejects a union under actors", func(ctx SpecContext) {
+			library := rules.Defs(unionUnderActors)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("AC5",
-				"AC5: Reader is a union with a kind that is not an identity, so it cannot do renewLoan; each listed kind must extend Identity",
+				"AC5: Reader is a Kind, not an actor; actors lists actors only",
 			))
 		})
 
@@ -152,7 +185,7 @@ var _ = Describe("action", func() {
 		// ---
 		//
 
-		const twoIdentities = `
+		const twoActors = `
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
@@ -169,25 +202,43 @@ var _ = Describe("action", func() {
 			  definition: The book that the loan lends out.
 
 			Librarian:
+			  is: Actor
+			  links:
+			    worksAtDesk: exactly 1
+
+			worksAtDesk:
+			  is: Link
+			  from: Librarian
+			  to: Desk
+			  reads: "{from} works at {to}"
+			  definition: The desk where the librarian lends books.
+
+			Desk:
 			  is: Kind
-			  extends: Identity
-			  definition: A person who works at the desk.
+			  definition: A counter where the library lends books.
 
 			renewLoan:
 			  is: Action
 			  definition: Gives a loan more time.
-			  actsOn: Loan
+			  target: Loan
 			  takes: [lentBook]
-			  by: [Librarian, Porter]
+			  actors: [Librarian, Porter]
 
 			Porter:
-			  is: Kind
-			  extends: Identity
-			  definition: A person who carries the books.
+			  is: Actor
+			  links:
+			    servesDesk: at least 1
+
+			servesDesk:
+			  is: Link
+			  from: Porter
+			  to: Desk
+			  reads: "{from} carries books for {to}"
+			  definition: A desk that the porter carries books for.
 		`
 
-		It("accepts two identities", func(ctx SpecContext) {
-			library := rules.Defs(twoIdentities)
+		It("accepts two actors", func(ctx SpecContext) {
+			library := rules.Defs(twoActors)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())
 		})

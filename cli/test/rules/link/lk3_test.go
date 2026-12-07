@@ -112,7 +112,7 @@ var _ = Describe("link", func() {
 			library := rules.Defs(linkFromALink)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("LK3",
-				"LK3: lentBook is a Link, not a Kind",
+				"LK3: lentBook is a Link, not a kind or an actor",
 			))
 		})
 

@@ -22,16 +22,27 @@ var _ = Describe("action", func() {
 			  definition: One book lent to one member.
 
 			Librarian:
+			  is: Actor
+			  links:
+			    worksAtDesk: exactly 1
+
+			worksAtDesk:
+			  is: Link
+			  from: Librarian
+			  to: Desk
+			  reads: "{from} works at {to}"
+			  definition: The desk where the librarian lends books.
+
+			Desk:
 			  is: Kind
-			  extends: Identity
-			  definition: A person who works at the desk.
+			  definition: A counter where the library lends books.
 
 			renewLoan:
 			  is: Action
 			  definition: Gives a loan more time.
-			  actsOn: Loan
+			  target: Loan
 			  takes: [colour]  # breaks AC3
-			  by: [Librarian]
+			  actors: [Librarian]
 		`
 
 		It("rejects takes with a name that the kind does not have", func(ctx SpecContext) {
@@ -63,16 +74,27 @@ var _ = Describe("action", func() {
 			  definition: The book that the loan lends out.
 
 			Librarian:
+			  is: Actor
+			  links:
+			    worksAtDesk: exactly 1
+
+			worksAtDesk:
+			  is: Link
+			  from: Librarian
+			  to: Desk
+			  reads: "{from} works at {to}"
+			  definition: The desk where the librarian lends books.
+
+			Desk:
 			  is: Kind
-			  extends: Identity
-			  definition: A person who works at the desk.
+			  definition: A counter where the library lends books.
 
 			renewLoan:
 			  is: Action
 			  definition: Gives a loan more time.
-			  actsOn: Loan
+			  target: Loan
 			  takes: [lentBook, lentBook]  # breaks AC3
-			  by: [Librarian]
+			  actors: [Librarian]
 		`
 
 		It("rejects takes with a name two times", func(ctx SpecContext) {
@@ -95,16 +117,27 @@ var _ = Describe("action", func() {
 			    title: { type: string }
 
 			Librarian:
+			  is: Actor
+			  links:
+			    worksAtDesk: exactly 1
+
+			worksAtDesk:
+			  is: Link
+			  from: Librarian
+			  to: Desk
+			  reads: "{from} works at {to}"
+			  definition: The desk where the librarian lends books.
+
+			Desk:
 			  is: Kind
-			  extends: Identity
-			  definition: A person who works at the desk.
+			  definition: A counter where the library lends books.
 
 			renewLoan:
 			  is: Action
 			  definition: Gives a loan more time.
-			  actsOn: Book
+			  target: Book
 			  takes: [title]
-			  by: [Librarian]
+			  actors: [Librarian]
 		`
 
 		It("accepts takes with a field of the kind", func(ctx SpecContext) {

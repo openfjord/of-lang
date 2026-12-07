@@ -16,23 +16,34 @@ import (
 var _ = Describe("action", func() {
 
 	Describe(rules.Rule("AC2"), func() {
-		const actionWithNoActsOn = `
+		const actionWithNoTarget = `
 			Librarian:
+			  is: Actor
+			  links:
+			    worksAtDesk: exactly 1
+
+			worksAtDesk:
+			  is: Link
+			  from: Librarian
+			  to: Desk
+			  reads: "{from} works at {to}"
+			  definition: The desk where the librarian lends books.
+
+			Desk:
 			  is: Kind
-			  extends: Identity
-			  definition: A person who works at the desk.
+			  definition: A counter where the library lends books.
 
 			renewLoan:
 			  is: Action  # breaks AC2
 			  definition: Gives a loan more time.
-			  by: [Librarian]
+			  actors: [Librarian]
 		`
 
-		It("rejects an action with no actsOn", func(ctx SpecContext) {
-			library := rules.Defs(actionWithNoActsOn)
+		It("rejects an action with no target", func(ctx SpecContext) {
+			library := rules.Defs(actionWithNoTarget)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("AC2",
-				"AC2: action renewLoan needs actsOn: the kind that it works on",
+				"AC2: action renewLoan needs target: the kind that it works on",
 			))
 		})
 
@@ -40,21 +51,32 @@ var _ = Describe("action", func() {
 		// ---
 		//
 
-		const actsOnAKindTheFileDoesNotHave = `
+		const targetTheFileDoesNotHave = `
 			Librarian:
+			  is: Actor
+			  links:
+			    worksAtDesk: exactly 1
+
+			worksAtDesk:
+			  is: Link
+			  from: Librarian
+			  to: Desk
+			  reads: "{from} works at {to}"
+			  definition: The desk where the librarian lends books.
+
+			Desk:
 			  is: Kind
-			  extends: Identity
-			  definition: A person who works at the desk.
+			  definition: A counter where the library lends books.
 
 			renewLoan:
 			  is: Action
 			  definition: Gives a loan more time.
-			  actsOn: Shelf  # breaks AC2
-			  by: [Librarian]
+			  target: Shelf  # breaks AC2
+			  actors: [Librarian]
 		`
 
-		It("rejects actsOn a kind that the file does not have", func(ctx SpecContext) {
-			library := rules.Defs(actsOnAKindTheFileDoesNotHave)
+		It("rejects a target that the file does not have", func(ctx SpecContext) {
+			library := rules.Defs(targetTheFileDoesNotHave)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("AC2",
 				"FL9: Shelf is not defined in this file or imported",
@@ -65,7 +87,7 @@ var _ = Describe("action", func() {
 		// ---
 		//
 
-		const actsOnAUnion = `
+		const unionAsTheTarget = `
 			Member:
 			  is: Kind
 			  definition: A person with a library card.
@@ -80,19 +102,30 @@ var _ = Describe("action", func() {
 			  oneOf: [Member, PartnerLibrary]
 
 			Librarian:
+			  is: Actor
+			  links:
+			    worksAtDesk: exactly 1
+
+			worksAtDesk:
+			  is: Link
+			  from: Librarian
+			  to: Desk
+			  reads: "{from} works at {to}"
+			  definition: The desk where the librarian lends books.
+
+			Desk:
 			  is: Kind
-			  extends: Identity
-			  definition: A person who works at the desk.
+			  definition: A counter where the library lends books.
 
 			renewLoan:
 			  is: Action
 			  definition: Gives a loan more time.
-			  actsOn: Reader
-			  by: [Librarian]
+			  target: Reader
+			  actors: [Librarian]
 		`
 
-		It("accepts actsOn a union", func(ctx SpecContext) {
-			library := rules.Defs(actsOnAUnion)
+		It("accepts a union as the target", func(ctx SpecContext) {
+			library := rules.Defs(unionAsTheTarget)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())
 		})
