@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package pkg
+
+import (
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/openfjord/of-lang/cli/test/rules"
+)
+
+// DC4 of language/reference/package.md. The package of each case is a
+// constant above the spec that runs it.
+var _ = Describe("package", func() {
+
+	Describe(rules.Rule("DC4"), func() {
+		const twoDocsWithOneFileDefs = `
+			Book:
+			  is: Kind
+			  definition: A title the library holds.
+
+			LendingRules:
+			  is: Doc
+			  path: file:../docs/lending.md
+
+			LendingAgain:
+			  is: Doc  # breaks DC4
+			  path: file:../docs/lending.md
+		`
+
+		const twoDocsWithOneFileFines = `
+			# Fines
+
+			A late book costs a fine.
+		`
+
+		const twoDocsWithOneFileLending = `
+			# Lending
+
+			A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).
+		`
+
+		It("rejects two docs with one file", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File(rules.DefsPath, twoDocsWithOneFileDefs),
+				rules.File("docs/fines.md", twoDocsWithOneFileFines),
+				rules.File("docs/lending.md", twoDocsWithOneFileLending),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.BreakRule("DC4",
+				"DC4: LendingRules and LendingAgain name the same file",
+			))
+		})
+
+		//
+		// ---
+		//
+
+		const twoDocsWithTwoFilesDefs = `
+			Book:
+			  is: Kind
+			  definition: A title the library holds.
+
+			LendingRules:
+			  is: Doc
+			  path: file:../docs/lending.md
+
+			Fines:
+			  is: Doc
+			  path: file:../docs/fines.md
+		`
+
+		const twoDocsWithTwoFilesFines = `
+			# Fines
+
+			A late book costs a fine.
+		`
+
+		const twoDocsWithTwoFilesLending = `
+			# Lending
+
+			A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).
+		`
+
+		It("accepts two docs with two files", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File(rules.DefsPath, twoDocsWithTwoFilesDefs),
+				rules.File("docs/fines.md", twoDocsWithTwoFilesFines),
+				rules.File("docs/lending.md", twoDocsWithTwoFilesLending),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.Pass())
+		})
+	})
+})

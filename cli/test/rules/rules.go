@@ -134,11 +134,11 @@ type Package struct {
 	files []PackageFile
 }
 
-// Pkg is a package of the given files. A package with no manifest gets the
-// default one.
+// Pkg is a package of the given files. A package with no manifest, named
+// package.yaml or package.yml, gets the default one.
 func Pkg(files ...PackageFile) Package {
 	for _, f := range files {
-		if f.path == ManifestPath {
+		if f.path == ManifestPath || f.path == "package.yml" {
 			return Package{files: files}
 		}
 	}
