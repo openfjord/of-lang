@@ -30,6 +30,9 @@ const (
 	SortActor     Sort = "Actor"
 	SortFact      Sort = "Fact"
 	SortTest      Sort = "Test"
+	// SortAcceptanceTest is a test that people or the running system check;
+	// the tool checks only how it is written.
+	SortAcceptanceTest Sort = "AcceptanceTest"
 )
 
 // ReadRuleType says what a rule does with each match, as given by its type:

@@ -37,13 +37,23 @@ func Run(l load.Loaded, strata [][]definitions.QName) ([]definitions.Outcome, []
 				ds = append(ds, diag.Make(t.Entry.Pos, "FL7", "%s is not lowerCamelCase", t.Entry.Name))
 			}
 		}
-		if len(f.Tests) == 0 {
-			ds = append(ds, diag.Make(definitions.Pos{File: f.Path, Line: 1, Column: 1}, "TS1", "a test file holds one or more Tests"))
+		for _, e := range f.Acceptance {
+			if !check.IsLowerCamel(e.Name) {
+				ds = append(ds, diag.Make(e.Pos, "FL7", "%s is not lowerCamelCase", e.Name))
+			}
+		}
+		if len(f.Tests) == 0 && len(f.Acceptance) == 0 {
+			ds = append(ds, diag.Make(definitions.Pos{File: f.Path, Line: 1, Column: 1}, "TS1", "a test file holds one or more Tests or AcceptanceTests"))
 		}
 		for _, t := range f.Tests {
 			// Each test runs with only its own facts.
 			res := engine.Run(l.World, strata, t.Graph)
 			outcomes = append(outcomes, runTest(l.World, f, t, res, &ds))
+		}
+		for _, e := range f.Acceptance {
+			// An acceptance test does not run: the tool checks how it is
+			// written.
+			outcomes = append(outcomes, readAcceptance(f, e, &ds))
 		}
 	}
 	return outcomes, diag.Sort(ds), nil
@@ -574,4 +584,110 @@ func findPair(m source.Map, key string) (source.Pair, bool) {
 // it.
 func MeasureCoverage(w definitions.World, outcomes []definitions.Outcome) []definitions.RuleCoverage {
 	return measureCoverage(w, outcomes)
+}
+
+// MeasureAcceptance reports, for each doc and each action in the root
+// package, which acceptance tests cover it.
+func MeasureAcceptance(w definitions.World, outcomes []definitions.Outcome) []definitions.AcceptanceCoverage {
+	return measureAcceptance(w, outcomes)
+}
+
+// coverableSorts are the sorts of definition that an acceptance test can
+// cover (AP2).
+var coverableSorts = []definitions.Sort{definitions.SortKind, definitions.SortLink, definitions.SortRule, definitions.SortAction, definitions.SortActor, definitions.SortDoc}
+
+// readAcceptance reads an acceptance test: what it covers, and its given,
+// when and then (AP1-AP3).
+func readAcceptance(f facts.File, e source.Entry, ds *[]definitions.Diagnostic) definitions.Outcome {
+	o := definitions.Outcome{Name: e.Name, Sort: string(definitions.SortAcceptanceTest), File: f.Path, Failures: []definitions.Failure{}}
+	m, ok := source.ReadMap(f.Path, e.Node, ds)
+	if !ok {
+		return o
+	}
+	keys := []string{"is", "says", "covers", "given", "when", "then"}
+	for _, p := range m.Pairs {
+		if !slices.Contains(keys, p.Key) {
+			*ds = append(*ds, diag.Make(p.Pos, "AP1", "%s is not allowed here; an acceptance test has is, says, covers, given, when and then", p.Key))
+		}
+	}
+	for _, key := range keys[1:] {
+		if _, ok := source.Get(m, key); !ok {
+			*ds = append(*ds, diag.Make(m.Pos, "AP1", "acceptance test %s needs %s:", e.Name, key))
+		}
+	}
+	if says, ok := source.GetScalar(m, "says", ds); ok {
+		o.Says = strings.TrimSpace(says)
+	}
+	if p, ok := findPair(m, "covers"); ok {
+		o.Covers, o.CoversQ = readCovers(f, p, ds)
+	}
+	for _, key := range []string{"given", "then"} {
+		p, ok := findPair(m, key)
+		if !ok {
+			continue
+		}
+		lines := readSentences(f, p, ds)
+		if key == "given" {
+			o.Given = lines
+		} else {
+			o.Then = lines
+		}
+	}
+	if p, ok := findPair(m, "when"); ok {
+		if p.Value.Kind != yaml.ScalarNode || strings.TrimSpace(p.Value.Value) == "" {
+			*ds = append(*ds, diag.Make(p.Pos, "AP3", "when is one sentence"))
+		} else {
+			o.When = strings.TrimSpace(p.Value.Value)
+		}
+	}
+	return o
+}
+
+// readCovers reads the names under covers. Each names a definition that the
+// file imports, of a sort that an acceptance test can cover (AP2).
+func readCovers(f facts.File, p source.Pair, ds *[]definitions.Diagnostic) ([]string, []definitions.QName) {
+	if p.Value.Kind != yaml.SequenceNode || len(p.Value.Content) == 0 {
+		*ds = append(*ds, diag.Make(p.Pos, "AP2", "covers is a list of one or more names"))
+		return nil, nil
+	}
+	var names []string
+	var qs []definitions.QName
+	for _, item := range p.Value.Content {
+		pos := source.Locate(f.Path, item)
+		if item.Kind != yaml.ScalarNode {
+			*ds = append(*ds, diag.Make(pos, "AP2", "covers is a list of one or more names"))
+			continue
+		}
+		ref, ok := f.Scope[item.Value]
+		switch {
+		case !ok:
+			*ds = append(*ds, diag.Make(pos, "AP2", "%s is not imported by this file", item.Value))
+			continue
+		case ref.Broken:
+			continue
+		case !slices.Contains(coverableSorts, ref.Sort):
+			*ds = append(*ds, diag.Make(pos, "AP2", "%s is a %s; an acceptance test covers a kind, a link, a rule, an action, an actor or a doc", item.Value, ref.Sort))
+			continue
+		}
+		names = append(names, item.Value)
+		qs = append(qs, ref.Q)
+	}
+	return names, qs
+}
+
+// readSentences reads given or then: a list of one or more sentences (AP3).
+func readSentences(f facts.File, p source.Pair, ds *[]definitions.Diagnostic) []string {
+	if p.Value.Kind != yaml.SequenceNode || len(p.Value.Content) == 0 {
+		*ds = append(*ds, diag.Make(p.Pos, "AP3", "%s is a list of one or more sentences", p.Key))
+		return nil
+	}
+	var out []string
+	for _, item := range p.Value.Content {
+		if item.Kind != yaml.ScalarNode || strings.TrimSpace(item.Value) == "" {
+			*ds = append(*ds, diag.Make(source.Locate(f.Path, item), "AP3", "%s is a list of one or more sentences", p.Key))
+			continue
+		}
+		out = append(out, strings.TrimSpace(item.Value))
+	}
+	return out
 }

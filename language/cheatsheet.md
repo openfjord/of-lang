@@ -19,7 +19,7 @@ my-package/
   defs/              # optional: Kind, Link, ValueType, Rule, Action, Actor, Doc
   docs/              # optional: Markdown that links to or embeds definitions; each file has a Doc, or other docs refer to it
   examples/          # optional: Fact; files of facts that describe particular cases
-  tests/             # optional: Test
+  tests/             # optional: Test, AcceptanceTest
 ```
 
 ```yaml
@@ -54,7 +54,7 @@ import:
     use: [Team, { name: Region, as: SalesRegion }]
 
 SomeStatement:
-  is: Kind        # or Link, ValueType, Rule, Action, Actor, Doc; Fact in examples/; Test in tests/
+  is: Kind        # or Link, ValueType, Rule, Action, Actor, Doc; Fact in examples/; Test, AcceptanceTest in tests/
 ```
 
 The import schemes are `file:` and `pkg:`. A later version can add more.

@@ -214,6 +214,8 @@ type (
 	Outcome      = definitions.Outcome
 	Failure      = definitions.Failure
 	RuleCoverage = definitions.RuleCoverage
+	// AcceptanceCoverage tells which acceptance tests cover a doc or an action.
+	AcceptanceCoverage = definitions.AcceptanceCoverage
 )
 
 // The sorts of definition, the types of rule, and the kinds of value.

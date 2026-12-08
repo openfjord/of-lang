@@ -94,6 +94,7 @@ includes keys that a later version of the language adds.
 | `Doc` | `defs/` | [Docs](package.md#docs) |
 | `Fact` | `examples/` | [Facts](fact.md) |
 | `Test` | `tests/` | [Tests](test.md) |
+| `AcceptanceTest` | `tests/` | [Acceptance tests](test.md#acceptance-tests) |
 
 A `Rule` also has `type`, which tells what sort of rule it is:
 `constraint` for a rule that rejects facts, or `derivative` for a rule
@@ -110,7 +111,7 @@ that adds facts.
 - **FL3.** A file MUST NOT repeat a key in the same mapping.
 - **FL4.** Statements in `defs/` MUST be `Kind`, `Link`, `ValueType`,
   `Rule`, `Action`, `Actor` or `Doc`. Statements in `examples/` MUST be
-  `Fact`. Statements in `tests/` MUST be `Test`. A fact that a
+  `Fact`. Statements in `tests/` MUST be `Test` or `AcceptanceTest`. A fact that a
   test uses goes under the `facts` of that test ([tests](test.md#examples)),
   and is not a statement.
 - **FL5.** A statement MUST NOT be named `import`.

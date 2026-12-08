@@ -24,6 +24,19 @@ type Outcome struct {
 	Patterns []Statement `json:"-"`
 	// Facts holds the test's facts.
 	Facts *Graph `json:"-"`
+	// Covers, Given, When and Then are the keys of an acceptance test.
+	Covers []string `json:"covers,omitzero"`
+	Given  []string `json:"given,omitzero"`
+	When   string   `json:"when,omitzero"`
+	Then   []string `json:"then,omitzero"`
+	// CoversQ holds the definitions that an acceptance test covers.
+	CoversQ []QName `json:"-"`
+}
+
+// IsAcceptance reports whether the outcome is of an acceptance test, which
+// the tool does not run.
+func (o Outcome) IsAcceptance() bool {
+	return o.Sort == string(SortAcceptanceTest)
 }
 
 // Failure is one way a test did not get what it expects: a problem in its
@@ -61,4 +74,14 @@ type RuleCoverage struct {
 	// For a derivative: the tests with a pattern under matches that uses
 	// something it derives.
 	MatchedBy []string `json:"matchedBy,omitzero"`
+	// The acceptance tests that cover the rule.
+	AcceptedBy []string `json:"acceptedBy,omitzero"`
+}
+
+// AcceptanceCoverage tells which acceptance tests cover one doc or one
+// action: what the rules of a package cannot test.
+type AcceptanceCoverage struct {
+	Name      string   `json:"name"`
+	Sort      string   `json:"sort"`
+	CoveredBy []string `json:"coveredBy,omitzero"`
 }

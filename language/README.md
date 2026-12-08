@@ -8,7 +8,8 @@ title: The OpenFjord modeling language
 > [the overview](../README.md) describes. For why the language is necessary,
 > read [Why a model](../docs/why.md).
 
-The language describes the parts of a software product. The description is
+The language describes a domain, a part of a system, or a field of knowledge,
+such as the parts of a software product. The description is
 a set of statements. By default, the statements are in YAML files, which are
 in git. The statements describe:
 
@@ -32,6 +33,11 @@ constraint, which rejects facts, or a derivative, which adds facts. Together, th
 A **fact** tells what does exist: one thing, with its kind, its fields and
 its links. "A public service is a service that customers call" is a definition.
 "Checkout is a public service, and it depends on the accounts service" is two facts.
+
+A package is the single source of truth about what it describes: a domain,
+a part of a system, or a field of knowledge. Its definitions hold what the
+tool can check, its docs hold the rest, and its tests and acceptance tests
+tell how each part is checked ([packages](reference/package.md)).
 
 A package holds definitions. The only facts in a package are examples. A
 file of facts in `examples/` describes a particular case, and a test in

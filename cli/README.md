@@ -68,7 +68,7 @@ of-lang why <thing> [<link-or-kind> [<object>]] [--facts <facts-file>]
 | `pkg init` | asks for the package name, the version, the authors and the RDF namespace, writes `package.yaml`, and makes `defs/`, `examples/` and `tests/`; `-y` accepts each default |
 | `pkg info` | the name, the version and the authors of the package, what it defines, what it exports, and each package that it depends on, with the names that its files use from it |
 | `check` | with packages, or none for the current one: checks the definitions, the docs and the files of facts in `examples/`, but does not run the rules over the facts; `run` does |
-| `test` | runs every test in the package's `tests/`, including tests of derived terms and tests of what a pattern finds (`matches`); each test runs with only its own facts. `--coverage` tells, for each rule, which tests cover it |
+| `test` | runs every test in the package's `tests/`, including tests of derived terms and tests of what a pattern finds (`matches`); each test runs with only its own facts. It lists acceptance tests as not run. `--coverage` tells, for each rule, which tests cover it, and for each doc and action, which acceptance tests cover it |
 | `explain` | with no name: each kind with its definition; `--tree` shows which kinds extend which, and the kinds of each union. `--rules`: each constraint rule with its `says`, and each link count. With one name: the kind, value type or action, with its definition, examples, fields, link counts and id, or the values that it allows, or what the action works on, takes and who can do it; `--value` tells whether a value is a value of the value type, and why not. With two kinds: whether the first is the second, and the shortest chains of links that connect them |
 | `run` | derives what follows from a file of facts, checks the constraint rules and the link counts, and lists every derived fact and every rejection. `--against` names a second file of facts, and shows what changes from that file to this one: stated, derived and rejected |
 | `why` | with only a thing: the thing, as sentences, with the facts that the rules add to it. With a link and an object (`thing link object`), or a kind (`thing Kind`): why that fact holds |
@@ -156,13 +156,15 @@ use `run`.
 
 ### `test`
 
-One line per test, with `✓` or `✗`, then a total. A failure says
+One line per test, with `✓` or `✗`, then a total. An acceptance test has
+`○`: the tool does not run it, and counts it as not run. A failure says
 what was expected and did not happen. In this example, somebody made the
 checkout service write the products table, not the payments table, in the
 facts of the test in `tests/examples/personal-data-through-a-call.of.yaml`:
 
 ```
 $ of-lang -C platform test
+○ eachTableIsBackedUpEachDay          not run: an acceptance test of Backups, Backup, backupOf and backupInAllowedRegion
 ✓ backupInWrongRegion                 rejected by backupInAllowedRegion, as expected
 ✗ personalDataThroughACall            expected derived, but not: service/checkout handles data/payment
                                       expected derived, but not: service/checkout reads table/payments
@@ -172,7 +174,7 @@ $ of-lang -C platform test
 ✓ onlyCheckoutHandlesPersonalData     matched as expected
 ✓ onlyWebStopsWithTheCoreTeam         matched as expected
 ✓ writeIsARead                        derived as expected
-7 passed, 1 failed
+7 passed, 1 failed, 1 not run
 ```
 
 A pattern under `matches` that finds other rows says which:
@@ -187,11 +189,14 @@ its facts. A test covers a derivative when it expects, under `derived` or
 `notDerived`, a fact of the sort that the derivative adds. It also covers a
 derivative when a pattern under `matches` uses, in its `match`, `filter` or
 `unless`, a link, a kind or a field that the derivative adds: the test is
-listed under "matched by". A pattern that expects `are: []` counts too.
+listed under "matched by". A pattern that expects `are: []` counts too. An
+acceptance test covers each rule that it names under `covers`. Last,
+`test --coverage` lists each doc and each action of the package with the
+acceptance tests that cover it: no rule can test them.
 
 ```
 $ of-lang -C platform test --coverage
-backupInAllowedRegion          broken by 1 test, passed by none
+backupInAllowedRegion          broken by 1 test, passed by none, covered by 1 acceptance test
 deleteOnAfterMadeOn            no tests
 dataFromTable                  derived by 1 test, not derived by 1 test, matched by 1 test
 dataFromService                derived by 1 test, not derived by 1 test, matched by 1 test
@@ -199,6 +204,8 @@ publicServiceDeclaresItsData   broken by 1 test, passed by 3 tests
 sharedServiceFromCalls         derived by 1 test, not derived by 1 test
 serviceHasOneOwner             broken by none, passed by 5 tests
 teamDependsOnTeam              derived by 1 test, not derived by 1 test, matched by 1 test
+Backups (doc)                  covered by 1 acceptance test
+PersonalDataCare (doc)         no acceptance tests
 ```
 
 `test --coverage` always exits with 0.

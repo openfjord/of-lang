@@ -39,8 +39,14 @@ func (r reporter) printTests(outcomes []model.Outcome) error {
 	}
 	var rows [][]string
 	var more [][]string
-	failed := 0
+	failed, notRun := 0, 0
 	for _, o := range outcomes {
+		if o.IsAcceptance() {
+			notRun++
+			rows = append(rows, []string{"○ " + o.Name, "not run: an acceptance test of " + joinAnd(o.Covers)})
+			more = append(more, nil)
+			continue
+		}
 		if o.HasPassed() {
 			rows = append(rows, []string{"✓ " + o.Name, describePass(o)})
 			more = append(more, nil)
@@ -66,13 +72,21 @@ func (r reporter) printTests(outcomes []model.Outcome) error {
 			all = append(all, strings.Repeat(" ", width+3)+f)
 		}
 	}
-	all = append(all, fmt.Sprintf("%d passed, %d failed", len(outcomes)-failed, failed))
+	summary := fmt.Sprintf("%d passed, %d failed", len(outcomes)-failed-notRun, failed)
+	if notRun > 0 {
+		summary += fmt.Sprintf(", %d not run", notRun)
+	}
+	all = append(all, summary)
 	return writeLines(r.out, all)
 }
 
-func (r reporter) printCoverage(cs []model.RuleCoverage) error {
+func (r reporter) printCoverage(cs []model.RuleCoverage, acc []model.AcceptanceCoverage) error {
 	if r.json {
-		return writeJSON(r.out, map[string]any{"rules": defaultToEmpty(cs)})
+		out := map[string]any{"rules": defaultToEmpty(cs)}
+		if len(acc) > 0 {
+			out["acceptance"] = acc
+		}
+		return writeJSON(r.out, out)
 	}
 	rows := make([][]string, 0, len(cs))
 	for _, c := range cs {
@@ -87,10 +101,27 @@ func (r reporter) printCoverage(cs []model.RuleCoverage) error {
 			}
 		case c.Type == string(model.RuleDerivative) && len(c.MatchedBy) > 0:
 			text = "matched by " + pluralize(len(c.MatchedBy), "test", "none")
+		case len(c.AcceptedBy) > 0:
+			text = ""
 		default:
 			text = "no tests"
 		}
+		if n := len(c.AcceptedBy); n > 0 {
+			accepted := "covered by " + pluralize(n, "acceptance test", "none")
+			if text == "" {
+				text = accepted
+			} else {
+				text += ", " + accepted
+			}
+		}
 		rows = append(rows, []string{c.Rule, text})
+	}
+	for _, a := range acc {
+		text := "no acceptance tests"
+		if len(a.CoveredBy) > 0 {
+			text = "covered by " + pluralize(len(a.CoveredBy), "acceptance test", "none")
+		}
+		rows = append(rows, []string{a.Name + " (" + strings.ToLower(a.Sort) + ")", text})
 	}
 	if len(rows) == 0 {
 		return writeLines(r.out, []string{"no rules"})

@@ -4,7 +4,7 @@ title: Write down what your business knows
 
 # Write down what your business knows, one time. Use it everywhere.
 
-<p class="lead">The OpenFjord modeling language is a way to write down the knowledge of your business: what its words mean, how its things connect, and what follows from what. Its tool, <code>of-lang</code>, checks that knowledge, reasons with it, and explains each conclusion. The result is a model that people, code and AI agents can all use. The technical name for such a model is an <b>ontology</b>.</p>
+<p class="lead">The OpenFjord modeling language is a way to write down the knowledge of your business: what its words mean, how its things connect, and what follows from what. Each package is the single source of truth about one domain, one part of a system, or one field of knowledge. Its tool, <code>of-lang</code>, checks that knowledge, reasons with it, and explains each conclusion. The result is a model that people, code and AI agents can all use. The technical name for such a model is an <b>ontology</b>.</p>
 
 <p align="center">
   <img src="images/of-lang-flow.svg" alt="Knowledge and facts go into the OpenFjord modeling language, which produces a model. The model is used to generate code, to give knowledge to an agent, and as the base of a semantic layer and of a knowledge base." width="100%">

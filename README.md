@@ -1,7 +1,9 @@
 # The OpenFjord modeling language
 
 A way to write down the knowledge of your business: what its words mean, how
-its things connect, and what follows from what. Its tool, `of-lang`, checks
+its things connect, and what follows from what. Each package is the single
+source of truth about one domain, one part of a system, or one field of
+knowledge. Its tool, `of-lang`, checks
 that knowledge, reasons with it, and explains each conclusion. The result is a
 model that people, code and AI agents can all use. The technical name for such
 a model is an ontology.

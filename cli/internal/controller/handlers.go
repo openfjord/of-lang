@@ -203,7 +203,7 @@ func Test(e Env, ctx context.Context, c TestArgs) (int, error) {
 		case len(cov.Diagnostics) > 0:
 			return printProblems(r, cov.Diagnostics)
 		}
-		return ExitOK, r.printCoverage(cov.Coverage)
+		return ExitOK, r.printCoverage(cov.Coverage, cov.Acceptance)
 	}
 	run, err := model.TestPackage(deps, ctx, model.TestPackageArgs{Package: pkg})
 	switch {

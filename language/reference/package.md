@@ -6,10 +6,18 @@ title: Packages — The OpenFjord modeling language
 
 > Part of [the reference](../README.md#reference).
 
-A package is the unit that people version, own, review and depend on. It
-holds definitions: kinds, links, value types, constraints and derivatives. It
-also holds the docs that explain these definitions, the facts that describe
-particular cases, and the tests that prove the definitions.
+A package is the definitive, authoritative and single source of truth about
+what it describes: a domain, a part of a system, or a field of knowledge.
+What a reader needs to know about that subject is in the package, and
+nowhere else.
+
+A package is also the unit that people version, own, review and depend on.
+It holds definitions: kinds, links, value types, constraints and
+derivatives. Its `README.md` introduces it. Its docs tell what the
+definitions cannot say: the reasons, the processes and the context. Its
+examples are facts that describe particular cases. Its tests prove the
+definitions, and its acceptance tests state how to check what no rule can
+check.
 
 ## Layout
 

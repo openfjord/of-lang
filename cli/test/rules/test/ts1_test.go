@@ -31,7 +31,7 @@ var _ = Describe("test", func() {
 			)
 			result := rules.Test(ctx, library)
 			Expect(result).To(rules.BreakRule("TS1",
-				"TS1: a test file holds one or more Tests",
+				"TS1: a test file holds one or more Tests or AcceptanceTests",
 			))
 		})
 

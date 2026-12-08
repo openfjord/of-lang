@@ -18,7 +18,9 @@ type MeasureTestCoverageArgs struct {
 
 // MeasureTestCoverageResult holds, for each rule, which tests cover it.
 type MeasureTestCoverageResult struct {
-	Coverage    []definitions.RuleCoverage
+	Coverage []definitions.RuleCoverage
+	// Acceptance tells which acceptance tests cover each doc and action.
+	Acceptance  []definitions.AcceptanceCoverage
 	Diagnostics []definitions.Diagnostic
 }
 
@@ -29,5 +31,5 @@ func MeasureTestCoverage(deps definitions.Dependencies, ctx context.Context, arg
 	if err != nil || len(ds) > 0 {
 		return MeasureTestCoverageResult{Diagnostics: ds}, err
 	}
-	return MeasureTestCoverageResult{Coverage: suite.MeasureCoverage(w, outcomes)}, nil
+	return MeasureTestCoverageResult{Coverage: suite.MeasureCoverage(w, outcomes), Acceptance: suite.MeasureAcceptance(w, outcomes)}, nil
 }

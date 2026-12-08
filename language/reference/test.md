@@ -12,6 +12,8 @@ one or more tests. A test holds its own facts, and tells what they must
 derive, which constraint rules they must break, and what a pattern must
 find in them ([matches](#matches)). A test with no facts tells what the
 definitions derive about kinds and links ([derived terms](#derived-terms)).
+An acceptance test tells what must be true of the system that the package
+describes, where no rule can check it ([acceptance tests](#acceptance-tests)).
 
 ## Examples
 
@@ -166,8 +168,9 @@ with ids in place of variables:
 | a kind | `node`, `becomes` |
 | a field value | `node`, `field`, `set to` with `value:` |
 
-- **TS1.** A file in `tests/` MUST hold one or more `Test` statements.
-  Each `Test` MUST have `says` and `expect`, and MAY have `facts`.
+- **TS1.** A file in `tests/` MUST hold one or more `Test` or
+  `AcceptanceTest` statements. Each `Test` MUST have `says` and `expect`,
+  and MAY have `facts`.
 - **TS19.** `facts` MUST be a list. Each item MUST have `name` and `kind`,
   MAY have `fields` and `links`, and MUST NOT have `is` or other keys. Two
   facts of one test MUST NOT have the same `name`. The rules for
@@ -389,3 +392,58 @@ that a case does not occur.
 - **TS17.** `count` MUST have one comparison word: `equals`, `does not
   equal`, `is above`, `is below`, `is at least` or `is at most`. Its value
   MUST be `value:` with a whole number, 0 or more.
+
+## Acceptance tests
+
+A package is the single source of truth about what it describes. Its rules
+check facts, but some of its knowledge is not about facts: the steps of a
+process, what a system does when something runs, or what a person sees. The
+docs tell this knowledge, and an acceptance test states how to check it. The
+people who build the system, or the tests of the system itself, check it
+against the running system.
+
+An acceptance test names what it covers, and then tells a case in three
+parts: what is true before (`given`), the one event (`when`), and what must
+be true after (`then`):
+
+```yaml
+# tests/acceptance/daily-backups.of.yaml
+import:
+  - from: file:../../defs/backups.of.yaml
+    use: [Backups, Backup, backupOf, backupInAllowedRegion]
+
+eachTableIsBackedUpEachDay:
+  is: AcceptanceTest
+  says: The platform makes a backup of each table each day, in a region that allows its data.
+  covers: [Backups, Backup, backupOf, backupInAllowedRegion]
+  given:
+    - a table that the platform holds
+  when: a day ends
+  then:
+    - the platform has a backup of the table, made on that day
+    - the backup is in a region that allows data of its sensitivity
+```
+
+| Key | Required | Value |
+|---|---|---|
+| `is` | yes | `AcceptanceTest` |
+| `says` | yes | what the test shows, in one or more sentences |
+| `covers` | yes | the definitions and the docs that the test covers |
+| `given` | yes | a list of what is true before the event |
+| `when` | yes | the one event |
+| `then` | yes | a list of what must be true after the event |
+
+The tool does not run an acceptance test. `of-lang test` lists each one as
+not run, and does not count it as passed or failed. `of-lang test
+--coverage` tells, for each rule, how many acceptance tests cover it, and
+lists each doc and each action of the package with the acceptance tests
+that cover it. Rules cannot test a doc or an action, so a doc or an action
+that no acceptance test covers is knowledge that nothing checks.
+
+- **AP1.** An `AcceptanceTest` MUST have `says`, `covers`, `given`, `when`
+  and `then`, and no other key.
+- **AP2.** `covers` MUST be a list of one or more names. Each name MUST be
+  a kind, a link, a rule, an action, an actor or a doc, and the file MUST
+  import it.
+- **AP3.** `given` and `then` MUST be lists of one or more sentences.
+  `when` MUST be one sentence.

@@ -29,6 +29,8 @@ type File struct {
 	Graph definitions.Graph
 	Facts int
 	Tests []Test
+	// Acceptance holds the AcceptanceTest statements of a test file.
+	Acceptance []source.Entry
 	// Unused holds the problems for names the file imports but does not use
 	// (FL20). Read returns them among its other problems, but they do not
 	// change what the facts say, so the rules can still run.
@@ -113,14 +115,16 @@ func Parse(l load.Loaded, c definitions.Content) (File, []definitions.Diagnostic
 			reportUnknownKeys(m, []string{"is", "kind", "fields", "links"}, "a fact has is, kind, fields and links", "FL2", &ds)
 			out.Facts++
 			links = append(links, readFact(l.World, scope, path, &out.Graph, e.Name, e.Pos, m, &ds)...)
-		case sort == definitions.SortTest && !inTests:
+		case (sort == definitions.SortTest || sort == definitions.SortAcceptanceTest) && !inTests:
 			ds = append(ds, diag.Make(e.Pos, "FL4", "%s is a %s; those belong in tests/, and a file of facts holds only facts", e.Name, sort))
+		case sort == definitions.SortAcceptanceTest:
+			out.Acceptance = append(out.Acceptance, e)
 		case sort == definitions.SortTest:
 			out.Tests = append(out.Tests, readTest(l.World, pkg, scope, path, e, &ds))
 		case inTests && e.Is == "Question":
 			ds = append(ds, diag.Make(e.Pos, "FL4", "%s says is: Question; a statement in tests/ is a Test, and a test pins what a pattern finds with expect: matches:", e.Name))
 		case inTests:
-			ds = append(ds, diag.Make(e.Pos, "FL4", "%s says is: %s; a statement in tests/ is a Test", e.Name, e.Is))
+			ds = append(ds, diag.Make(e.Pos, "FL4", "%s says is: %s; a statement in tests/ is a Test or an AcceptanceTest", e.Name, e.Is))
 		default:
 			ds = append(ds, diag.Make(e.Pos, "FL4", "%s says is: %s; a file of facts holds only facts", e.Name, e.Is))
 		}

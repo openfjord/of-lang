@@ -1,0 +1,14 @@
+import:
+  - from: file:../../defs/backups.of.yaml
+    use: [Backups, Backup, backupOf, backupInAllowedRegion]
+
+eachTableIsBackedUpEachDay:
+  is: AcceptanceTest
+  says: The platform makes a backup of each table each day, in a region that allows its data.
+  covers: [Backups, Backup, backupOf, backupInAllowedRegion]
+  given:
+    - a table that the platform holds
+  when: a day ends
+  then:
+    - the platform has a backup of the table, made on that day
+    - the backup is in a region that allows data of its sensitivity

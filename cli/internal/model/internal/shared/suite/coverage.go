@@ -4,6 +4,7 @@ package suite
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/engine"
@@ -18,6 +19,12 @@ func measureCoverage(w definitions.World, outcomes []definitions.Outcome) []defi
 		st := w.Statements[q]
 		c := definitions.RuleCoverage{Rule: q.Name, Type: string(st.Type)}
 		for _, o := range outcomes {
+			if o.IsAcceptance() {
+				if slices.Contains(o.CoversQ, q) {
+					c.AcceptedBy = append(c.AcceptedBy, o.Name)
+				}
+				continue
+			}
 			switch {
 			case st.Type == definitions.RuleConstraint:
 				if slices.Contains(o.Rejected, q.Name) {
@@ -113,4 +120,53 @@ func canDeriveKind(st definitions.Statement, k definitions.QName) bool {
 	return slices.ContainsFunc(st.Derive, func(d definitions.Derivation) bool {
 		return d.Type == definitions.DeriveKind && d.Kind == k
 	})
+}
+
+// measureAcceptance tells, for each doc and each action of the root package,
+// which acceptance tests cover it. Rules cannot test these, so only
+// acceptance tests cover them.
+func measureAcceptance(w definitions.World, outcomes []definitions.Outcome) []definitions.AcceptanceCoverage {
+	var out []definitions.AcceptanceCoverage
+	add := func(q definitions.QName, sort definitions.Sort) {
+		c := definitions.AcceptanceCoverage{Name: q.Name, Sort: string(sort)}
+		for _, o := range outcomes {
+			if o.IsAcceptance() && slices.Contains(o.CoversQ, q) {
+				c.CoveredBy = append(c.CoveredBy, o.Name)
+			}
+		}
+		out = append(out, c)
+	}
+	docs := sortByPos(w.Docs, func(d definitions.Doc) definitions.Pos { return d.Pos })
+	for _, d := range docs {
+		if d.Q.Pkg == w.Root {
+			add(d.Q, definitions.SortDoc)
+		}
+	}
+	actions := sortByPos(w.Actions, func(a definitions.Action) definitions.Pos { return a.Pos })
+	for _, a := range actions {
+		if a.Q.Pkg == w.Root {
+			add(a.Q, definitions.SortAction)
+		}
+	}
+	return out
+}
+
+// sortByPos lists the values of a map in the order of their places in the
+// files.
+func sortByPos[T any](m map[definitions.QName]T, pos func(T) definitions.Pos) []T {
+	out := make([]T, 0, len(m))
+	for _, v := range m {
+		out = append(out, v)
+	}
+	slices.SortFunc(out, func(a, b T) int {
+		pa, pb := pos(a), pos(b)
+		if pa.File != pb.File {
+			return strings.Compare(pa.File, pb.File)
+		}
+		if pa.Line != pb.Line {
+			return pa.Line - pb.Line
+		}
+		return pa.Column - pb.Column
+	})
+	return out
 }
