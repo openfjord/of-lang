@@ -3,7 +3,7 @@ version: 0.1.0
 authors:
   - Platform team <platform@acme.example>
 rdfNamespace: platform
-purpose: library
+purpose: lib
 dependsOn:
   "@acme/org": ^1.2
 exports:

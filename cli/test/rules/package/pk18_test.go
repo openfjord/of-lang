@@ -23,13 +23,13 @@ var _ = Describe("package", func() {
 			purpose: service  # breaks PK18
 		`
 
-		It("rejects a purpose that is neither implementation nor library", func(ctx SpecContext) {
+		It("rejects a purpose that is neither app nor lib", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, purposeThatIsNeitherManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK18",
-				`PK18: purpose is implementation or library, not "service"`,
+				`PK18: purpose is app or lib, not "service"`,
 			))
 		})
 
@@ -43,7 +43,7 @@ var _ = Describe("package", func() {
 			authors:
 			  - Ana Lima <ana@acme.example>
 			rdfNamespace: library
-			purpose: implementation
+			purpose: app
 		`
 
 		It("accepts an implementation package", func(ctx SpecContext) {

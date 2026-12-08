@@ -488,8 +488,8 @@ type Manifest struct {
 	Authors      []Author
 	RDFNamespace string
 	// Purpose says whether the package is implemented as code
-	// (PurposeImplementation) or is knowledge for other packages to use
-	// (PurposeLibrary, the default).
+	// (PurposeApp) or is knowledge for other packages to use
+	// (PurposeLib, the default).
 	Purpose   string
 	DependsOn map[string]string
 	Exports   Exports
@@ -499,8 +499,8 @@ type Manifest struct {
 
 // The purposes of a package (PK18).
 const (
-	PurposeImplementation = "implementation"
-	PurposeLibrary        = "library"
+	PurposeApp = "app"
+	PurposeLib = "lib"
 )
 
 // Definition records where a name is defined in a package.

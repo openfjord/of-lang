@@ -44,7 +44,7 @@ import:
 $ of-lang pkg info
 @acme/library 0.1.0
 authors:              Ana Lima <ana@acme.example>
-purpose:              library
+purpose:              lib
 defines:              7 kinds, 2 value types, 4 links, 3 constraint rules, 1 derivative rule
 exports kinds:        Book, ReferenceBook, Member, PremiumMember, Loan, Borrower
 exports links:        lentBook, borrowedBy, hasBorrowed, sequelOf
@@ -58,7 +58,7 @@ exports value types:  Genre, Isbn
 $ of-lang pkg info
 @acme/loans 0.1.0
 authors:     Ben Okafor
-purpose:     library
+purpose:     lib
 defines:     1 kind, 2 links
 exports:     nothing
 depends on:  @acme/library ^0.1, uses Book, Member

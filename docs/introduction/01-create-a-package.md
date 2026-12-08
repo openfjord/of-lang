@@ -78,7 +78,7 @@ name and an `is:` line saying what sort of entry it is.
 $ of-lang pkg info
 @acme/library 0.1.0
 authors:  Ana Lima <ana@acme.example>
-purpose:  library
+purpose:  lib
 defines:  nothing yet
 exports:  nothing
 ```
