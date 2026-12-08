@@ -24,7 +24,7 @@ var _ = Describe("package", func() {
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK1",
-				"PK1: the top level of a package holds only the manifest, the lock file, defs/, docs/, examples/ and tests/",
+				"PK1: the top level of a package holds only the manifest, the lock file, README.md, defs/, docs/, examples/ and tests/",
 			))
 		})
 
@@ -123,6 +123,49 @@ var _ = Describe("package", func() {
 			  - Ana Lima <ana@acme.example>
 			rdfNamespace: library
 		`
+
+		const readmeAtTheTopReadmeMd = `
+			# The library
+
+			What a library holds: [books](defs/library.of.yaml#Book).
+		`
+
+		const readmeAtTheTopDefs = `
+			Book:
+			  is: Kind
+			  definition: A title the library holds.
+		`
+
+		It("accepts a README at the top", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File(rules.DefsPath, readmeAtTheTopDefs),
+				rules.File("README.md", readmeAtTheTopReadmeMd),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.Pass())
+		})
+
+		//
+		// ---
+		//
+
+		const anotherMarkdownFileAtTheTopNotesMd = `
+			# Notes
+		`
+
+		It("rejects another Markdown file at the top", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File("NOTES.md", anotherMarkdownFileAtTheTopNotesMd),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.BreakRule("PK1",
+				"PK1: the top level of a package holds only the manifest, the lock file, README.md, defs/, docs/, examples/ and tests/",
+			))
+		})
+
+		//
+		// ---
+		//
 
 		It("accepts a manifest named package.yml", func(ctx SpecContext) {
 			library := rules.Pkg(

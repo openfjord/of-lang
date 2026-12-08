@@ -129,5 +129,32 @@ var _ = Describe("package", func() {
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())
 		})
+
+		//
+		// ---
+		//
+
+		const brokenLinkInTheReadmeReadmeMd = `
+			# The library
+
+			What a library holds: [books](defs/library.of.yaml#Novel). <!-- breaks DC2 -->
+		`
+
+		const brokenLinkInTheReadmeDefs = `
+			Book:
+			  is: Kind
+			  definition: A title the library holds.
+		`
+
+		It("rejects a link in the README to a statement that the file does not have", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File(rules.DefsPath, brokenLinkInTheReadmeDefs),
+				rules.File("README.md", brokenLinkInTheReadmeReadmeMd),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.BreakRule("DC2",
+				"DC2: defs/library.of.yaml has no statement Novel",
+			))
+		})
 	})
 })

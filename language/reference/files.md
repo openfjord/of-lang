@@ -221,7 +221,7 @@ for each word, active voice and simple verb tenses.
 | `examples`, `notExamples` | kinds |
 | `says` | rules, tests |
 | `message` | constraint rules |
-| Markdown | files in `docs/` |
+| Markdown | `README.md` and files in `docs/` |
 
 - **FL16.** All free-form text SHOULD follow ASD-STE100. The tool MAY warn
   about the rules that it can check, such as sentence length and noun

@@ -88,5 +88,30 @@ var _ = Describe("package", func() {
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())
 		})
+
+		//
+		// ---
+		//
+
+		const docThatOnlyTheReadmeRefersToReadmeMd = `
+			# The library
+
+			Read [the fines](docs/fines.md).
+		`
+
+		const docThatOnlyTheReadmeRefersToFines = `
+			# Fines
+
+			A late book costs a fine.
+		`
+
+		It("accepts a doc that only the README refers to", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File("README.md", docThatOnlyTheReadmeRefersToReadmeMd),
+				rules.File("docs/fines.md", docThatOnlyTheReadmeRefersToFines),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.Pass())
+		})
 	})
 })

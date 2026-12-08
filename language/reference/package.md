@@ -17,6 +17,7 @@ particular cases, and the tests that prove the definitions.
 platform/
   package.yaml                     # the manifest
   package.lock.yaml                # the exact versions of the dependencies; the tool writes it
+  README.md                        # what the package is for, and what it holds
   defs/                            # definitions
     names.of.yaml                     # value types
     service.of.yaml                   # Service and its kinds, their links, the derivative about services
@@ -39,8 +40,8 @@ the authors and the RDF namespace, writes the manifest, and makes the folders
 answers ([`pkg init`](../../cli/README.md#pkg-init)).
 
 - **PK1.** The top level of a package MUST hold the manifest. It MAY hold
-  the lock file, `defs/`, `docs/`, `examples/` and `tests/`, and MUST NOT
-  hold anything else. A folder with no files is the same as no folder. The manifest
+  the lock file, `README.md`, `defs/`, `docs/`, `examples/` and `tests/`,
+  and MUST NOT hold anything else. A folder with no files is the same as no folder. The manifest
   is a YAML file named `package.yaml` or `package.yml`, in every form of the
   language. A package MUST NOT hold both.
 - **PK2.** In `defs/`, `docs/`, `examples/` and `tests/`, the author chooses the layout.
@@ -234,6 +235,14 @@ name of a statement, not a line number. Thus, an embed always shows its
 definition, also when the definition moves in the file. The generated page of
 each definition lists the docs that have a Markdown link to it or embed it.
 
+### The README
+
+`README.md`, at the top of a package, introduces the package: what it is
+for, what it holds, and where a reader starts. A viewer of a repository shows
+it when the reader opens the folder of the package. It is a doc: it can have
+Markdown links to definitions and to docs, and embed definitions. It needs no
+`Doc`, because no kind lists it in `docs`.
+
 ### Doc definitions
 
 A `Doc` gives a doc a name among the definitions of the package. A kind
@@ -277,5 +286,6 @@ to it.
   relative to the file of the `Doc`, and the file MUST exist.
 - **DC4.** Two `Doc` definitions MUST NOT have the same file.
 - **DC5.** Each Markdown file in `docs/` MUST be the file of a `Doc`, or the
-  target of a Markdown link or an embed in a different doc in `docs/`.
+  target of a Markdown link or an embed in a different doc in `docs/` or in
+  `README.md`.
 - **DC6.** A `Doc` is internal to its package. `exports` does not list it.

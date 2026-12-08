@@ -84,6 +84,9 @@ func Examine(files source.Files, w definitions.World) []definitions.Diagnostic {
 	for _, doc := range pkg.Docs {
 		ds = append(ds, checkDoc(files, doc)...)
 	}
+	if pkg.Readme != "" {
+		ds = append(ds, checkDoc(files, pkg.Readme)...)
+	}
 	ds = append(ds, checkDocDefinitions(files, w, pkg)...)
 	return diag.Sort(ds)
 }
@@ -111,7 +114,11 @@ func checkDocDefinitions(files source.Files, w definitions.World, pkg definition
 		named[d.Path] = d.Q
 	}
 	referred := map[string]bool{}
-	for _, doc := range pkg.Docs {
+	referrers := pkg.Docs
+	if pkg.Readme != "" {
+		referrers = append(slices.Clone(pkg.Docs), pkg.Readme)
+	}
+	for _, doc := range referrers {
 		for _, target := range listDocTargets(files, doc) {
 			if target != doc {
 				referred[target] = true

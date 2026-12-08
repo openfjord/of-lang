@@ -508,7 +508,9 @@ type LoadedPackage struct {
 	Examples []string
 	Tests    []string
 	Docs     []string
-	Defs     map[string]Definition
+	// Readme is the path of README.md at the top of the package, or "".
+	Readme string
+	Defs   map[string]Definition
 }
 
 // World is every loaded package with its definitions resolved.
