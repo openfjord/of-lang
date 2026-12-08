@@ -33,13 +33,24 @@ func parseManifest(path string, data []byte) (definitions.Manifest, []definition
 	if !ok {
 		return definitions.Manifest{}, ds
 	}
-	keys := []string{"package", "version", "authors", "rdfNamespace", "dependsOn", "exports", "openFor", "tags"}
+	keys := []string{"package", "version", "authors", "rdfNamespace", "purpose", "dependsOn", "exports", "openFor", "tags"}
 	reportUnknownKeys(mm, keys, "PK4", &ds)
 	m := definitions.Manifest{Pos: mm.Pos, DependsOn: map[string]string{}}
 	m.Package = readManifestText(mm, "package", &ds)
 	m.Version = readManifestText(mm, "version", &ds)
 	m.Authors = parseAuthors(path, mm, &ds)
 	m.RDFNamespace = readManifestText(mm, "rdfNamespace", &ds)
+	m.Purpose = definitions.PurposeLibrary
+	if n, ok := source.Get(mm, "purpose"); ok {
+		p, ok := source.ReadScalar(path, n, &ds)
+		switch {
+		case !ok:
+		case p == definitions.PurposeImplementation || p == definitions.PurposeLibrary:
+			m.Purpose = p
+		default:
+			ds = append(ds, diag.Make(source.Locate(path, n), "PK18", "purpose is implementation or library, not %q", p))
+		}
+	}
 	if m.Package != "" && !packageNamePattern.MatchString(m.Package) {
 		ds = append(ds, diag.Make(mm.Pos, "PK6", "package name %s must be lowercase letters, digits and hyphens, with a letter first, and an optional @namespace/ before it", m.Package))
 	}

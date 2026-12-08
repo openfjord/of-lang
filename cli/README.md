@@ -66,7 +66,7 @@ of-lang why <thing> [<link-or-kind> [<object>]] [--facts <facts-file>]
 | Command | Does |
 |---|---|
 | `pkg init` | asks for the package name, the version, the authors and the RDF namespace, writes `package.yaml`, and makes `defs/`, `examples/` and `tests/`; `-y` accepts each default |
-| `pkg info` | the name, the version and the authors of the package, what it defines, what it exports, and each package that it depends on, with the names that its files use from it |
+| `pkg info` | the name, the version, the authors and the purpose of the package, what it defines, what it exports, and each package that it depends on, with the names that its files use from it |
 | `check` | with packages, or none for the current one: checks the definitions, the docs and the files of facts in `examples/`, but does not run the rules over the facts; `run` does |
 | `test` | runs every test in the package's `tests/`, including tests of derived terms and tests of what a pattern finds (`matches`); each test runs with only its own facts. It lists acceptance tests as not run. `--coverage` tells, for each rule, which tests cover it, and for each doc and action, which acceptance tests cover it |
 | `explain` | with no name: each kind with its definition; `--tree` shows which kinds extend which, and the kinds of each union. `--rules`: each constraint rule with its `says`, and each link count. With one name: the kind, value type or action, with its definition, examples, fields, link counts and id, or the values that it allows, or what the action works on, takes and who can do it; `--value` tells whether a value is a value of the value type, and why not. With two kinds: whether the first is the second, and the shortest chains of links that connect them |
@@ -122,6 +122,7 @@ made package.yaml, defs/, examples/ and tests/
 $ of-lang -C platform pkg info
 @acme/platform 0.1.0
 authors:              Platform team <platform@acme.example>
+purpose:              library
 defines:              7 kinds, 6 value types, 12 links, 4 constraint rules, 4 derivative rules, 2 docs
 exports kinds:        Service, PublicService, SharedService, Table, DataClass
 exports links:        ownedBy, dependsOn, readsTable, writesTable, holdsData, handlesData, declaresData, dependsOnTeam

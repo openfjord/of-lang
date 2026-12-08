@@ -55,7 +55,7 @@ var _ = Describe("package", func() {
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK4",
-				"PK4: license is not allowed here; allowed: [package version authors rdfNamespace dependsOn exports openFor tags]",
+				"PK4: license is not allowed here; allowed: [package version authors rdfNamespace purpose dependsOn exports openFor tags]",
 			))
 		})
 

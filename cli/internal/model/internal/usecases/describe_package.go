@@ -24,6 +24,7 @@ type DescribePackageResult struct {
 	Package     string
 	Version     string
 	Authors     []string
+	Purpose     string
 	Defines     map[definitions.Sort]int
 	RuleTypes   map[definitions.RuleType]int
 	Exports     definitions.Exports
@@ -42,7 +43,7 @@ func DescribePackage(deps definitions.Dependencies, ctx context.Context, args De
 	w := pr.Loaded.World
 	man := w.Packages[w.Root].Manifest
 	info := DescribePackageResult{
-		Package: man.Package, Version: man.Version, Authors: []string{},
+		Package: man.Package, Version: man.Version, Authors: []string{}, Purpose: man.Purpose,
 		Defines: map[definitions.Sort]int{}, RuleTypes: map[definitions.RuleType]int{},
 		Exports: man.Exports, DependsOn: []definitions.Dependency{},
 	}

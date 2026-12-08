@@ -402,7 +402,7 @@ func (r reporter) printPackageInfo(info model.DescribePackageResult) error {
 			deps = append(deps, jsonDependency(d))
 		}
 		return writeJSON(r.out, map[string]any{
-			"package": info.Package, "version": info.Version, "authors": info.Authors, "defines": info.Defines,
+			"package": info.Package, "version": info.Version, "authors": info.Authors, "purpose": info.Purpose, "defines": info.Defines,
 			"exports":   map[string]any{"kinds": defaultToEmpty(e.Kinds), "links": defaultToEmpty(e.Links), "valueTypes": defaultToEmpty(e.ValueTypes)},
 			"dependsOn": deps,
 		})
@@ -429,7 +429,7 @@ func (r reporter) printPackageInfo(info model.DescribePackageResult) error {
 	if text == "" {
 		text = "nothing yet"
 	}
-	rows := [][]string{{"authors:", strings.Join(info.Authors, ", ")}, {"defines:", text}}
+	rows := [][]string{{"authors:", strings.Join(info.Authors, ", ")}, {"purpose:", info.Purpose}, {"defines:", text}}
 	exported := false
 	for _, g := range []struct {
 		key   string

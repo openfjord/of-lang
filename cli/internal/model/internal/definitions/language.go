@@ -487,11 +487,21 @@ type Manifest struct {
 	Version      string
 	Authors      []Author
 	RDFNamespace string
-	DependsOn    map[string]string
-	Exports      Exports
-	OpenFor      []OpenPoint
-	Tags         []TagDecl
+	// Purpose says whether the package is implemented as code
+	// (PurposeImplementation) or is knowledge for other packages to use
+	// (PurposeLibrary, the default).
+	Purpose   string
+	DependsOn map[string]string
+	Exports   Exports
+	OpenFor   []OpenPoint
+	Tags      []TagDecl
 }
+
+// The purposes of a package (PK18).
+const (
+	PurposeImplementation = "implementation"
+	PurposeLibrary        = "library"
+)
 
 // Definition records where a name is defined in a package.
 type Definition struct {

@@ -72,6 +72,7 @@ version: 0.1.0
 authors:                          # who wrote the package
   - Platform team <platform@acme.example>
 rdfNamespace: platform            # used only in exported RDF, never in the files
+purpose: library                  # knowledge for other packages; implementation is built as code
 dependsOn:
   "@acme/org": ^1.2               # semantic-version range; package.lock.yaml pins the exact version
 exports:                          # what other packages may use; the rest is internal
@@ -94,6 +95,7 @@ tags:                             # the labels that definitions of this package 
 | `version` | yes | a semantic version, `MAJOR.MINOR.PATCH` |
 | `authors` | yes | a list of the people who wrote the package ([authors](#authors)) |
 | `rdfNamespace` | yes | the prefix that the tool puts in front of each name in the exported RDF |
+| `purpose` | no | `implementation` or `library` ([purpose](#purpose)); the default is `library` |
 | `dependsOn` | no | a mapping from package names to version ranges |
 | `exports` | no | the `kinds`, `links` and `valueTypes` that other packages can import |
 | `openFor` | no | a list of extension points, each `extend: <kind>` or `under: <link>` |
@@ -102,6 +104,7 @@ tags:                             # the labels that definitions of this package 
 - **PK4.** The manifest MUST have `package`, `version`, `authors` and
   `rdfNamespace`, and MUST NOT have a key that is not in the table.
 - **PK5.** `version` MUST be `MAJOR.MINOR.PATCH`, three whole numbers.
+- **PK18.** `purpose` MUST be `implementation` or `library`.
 - **PK15.** Each item in `tags` MUST have a `name` and a `description`, and
   no other key. Two items MUST NOT have the same `name`.
 - **PK16.** The lock file is a YAML file named `package.lock.yaml` or
@@ -111,6 +114,23 @@ tags:                             # the labels that definitions of this package 
   checks, tests or exports this package itself. When a different package
   depends on this package, the lock file of that different package decides
   the versions.
+
+## Purpose
+
+`purpose` tells what a package is for:
+
+- **`implementation`**: the package describes a system, or a part of one,
+  that people or an agent build as code. The package is the source of truth
+  that the code follows. Its definitions tell what the code must keep true,
+  its docs tell how the system works, and its acceptance tests are what the
+  built system must pass.
+- **`library`**: the package is knowledge for other packages to use: a
+  domain or a field of knowledge, which other packages import and extend.
+  Nothing builds it as code by itself.
+
+An implementation package can depend on library packages, and on other
+implementation packages whose terms it uses. `of-lang pkg info` shows the
+purpose.
 
 ## Names and namespaces
 
