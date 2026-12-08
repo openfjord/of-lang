@@ -14,7 +14,7 @@ a model is an ontology.
 
 **Documentation: <https://lang.openfjord.io/>**
 
-> **Version 0.3.0.** Before version 1.0, the language can change in ways
+> **Version 0.4.0.** Before version 1.0, the language can change in ways
 > that break a package.
 
 ## Install
