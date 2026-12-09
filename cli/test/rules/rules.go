@@ -164,6 +164,9 @@ type problem struct {
 	// test is the name of the failed test.
 	test    string
 	message string
+	// warning is true when the tool reports the problem as a warning: it
+	// involves a future statement.
+	warning bool
 	// file and line say where the problem is: the path of the file inside
 	// the package, and the line number. file is "" when the problem is not
 	// in a file. line is 0 when the problem is about the whole file.
@@ -172,8 +175,14 @@ type problem struct {
 }
 
 // String writes the problem the way specs expect it: "AC1: message",
-// "rejected by NAME: message" or "test NAME: message".
+// "rejected by NAME: message" or "test NAME: message". A warning starts with
+// "warning ".
 func (p problem) String() string {
+	if p.warning {
+		q := p
+		q.warning = false
+		return "warning " + q.String()
+	}
 	switch {
 	case p.rule != "":
 		return p.rule + ": " + p.message
@@ -265,10 +274,12 @@ type jsonOutput struct {
 	Rejected []struct {
 		Constraint string `json:"constraint"`
 		Message    string `json:"message"`
+		Warning    bool   `json:"warning"`
 	} `json:"rejected"`
 	Tests []struct {
 		Name     string        `json:"name"`
 		Failures []jsonProblem `json:"failures"`
+		Future   bool          `json:"future"`
 	} `json:"tests"`
 }
 
@@ -279,6 +290,7 @@ type jsonProblem struct {
 	} `json:"pos"`
 	Rule    string `json:"rule"`
 	Message string `json:"message"`
+	Warning bool   `json:"warning"`
 }
 
 // readProblems reads the problems from the JSON output of a command that ran
@@ -303,15 +315,15 @@ func readProblems(out []byte, dir string) []problem {
 	var ps []problem
 	for _, j := range o.Problems {
 		path, line := place(j)
-		ps = append(ps, problem{rule: j.Rule, message: local.Replace(j.Message), file: path, line: line})
+		ps = append(ps, problem{rule: j.Rule, message: local.Replace(j.Message), warning: j.Warning, file: path, line: line})
 	}
 	for _, r := range o.Rejected {
-		ps = append(ps, problem{rejectedBy: r.Constraint, message: local.Replace(r.Message)})
+		ps = append(ps, problem{rejectedBy: r.Constraint, message: local.Replace(r.Message), warning: r.Warning})
 	}
 	for _, t := range o.Tests {
 		for _, j := range t.Failures {
 			path, line := place(j)
-			p := problem{rule: j.Rule, message: local.Replace(j.Message), file: path, line: line}
+			p := problem{rule: j.Rule, message: local.Replace(j.Message), warning: t.Future, file: path, line: line}
 			if p.rule == "" {
 				p.test = t.Name
 			}
@@ -348,10 +360,76 @@ func (passMatcher) NegatedFailureMessage(actual any) string {
 	return fmt.Sprintf("%s: passed, want problems", o.command)
 }
 
+// Warn succeeds when the command exits with no error and reports exactly the
+// given problems, in the given order, each as a warning. It also checks that
+// every line with a problem has a "# warns" comment, and every line with that
+// comment has a problem.
+func Warn(problems ...string) types.GomegaMatcher {
+	return warnMatcher{want: problems}
+}
+
+type warnMatcher struct {
+	want []string
+}
+
+func (m warnMatcher) Match(actual any) (bool, error) {
+	o, ok := actual.(Outcome)
+	if !ok {
+		return false, fmt.Errorf("Warn expects an Outcome, not %T", actual)
+	}
+	return len(m.faults(o)) == 0, nil
+}
+
+func (m warnMatcher) FailureMessage(actual any) string {
+	o, _ := actual.(Outcome)
+	return fmt.Sprintf("%s:\n%s", o.command, strings.Join(m.faults(o), "\n"))
+}
+
+func (m warnMatcher) NegatedFailureMessage(actual any) string {
+	o, _ := actual.(Outcome)
+	return fmt.Sprintf("%s: warns, want it not to", o.command)
+}
+
+func (m warnMatcher) faults(o Outcome) []string {
+	var out []string
+	if o.code != controller.ExitOK {
+		out = append(out, fmt.Sprintf("exit %d, want %d", o.code, controller.ExitOK))
+	}
+	got := make([]string, 0, len(o.problems))
+	for _, p := range o.problems {
+		got = append(got, p.String())
+	}
+	same := gomega.BeComparableTo(got)
+	if ok, err := same.Match(m.want); err != nil || !ok {
+		out = append(out, "the problems differ: "+same.FailureMessage(m.want))
+	}
+	marks, hit := markedLines(o.pkg, regexp.MustCompile(`# warns\b`)), map[string]bool{}
+	for _, p := range o.problems {
+		if !p.warning {
+			out = append(out, fmt.Sprintf("%q is an error, want a warning", p.String()))
+		}
+		if p.line == 0 {
+			continue
+		}
+		at := fmt.Sprintf("%s:%d", p.file, p.line)
+		if !marks[at] {
+			out = append(out, fmt.Sprintf("line %s has the problem %q and no mark # warns", at, p.String()))
+		}
+		hit[at] = true
+	}
+	for at := range marks {
+		if !hit[at] {
+			out = append(out, fmt.Sprintf("line %s has the mark # warns and no problem", at))
+		}
+	}
+	return out
+}
+
 // BreakRule succeeds when the command fails and reports exactly the given
 // problems, in the given order. It also checks that:
 //   - every line with a problem has a "# breaks RULE" comment, and every
-//     line with that comment has a problem;
+//     line with that comment has a problem; for a warning, the comment is
+//     "# warns";
 //   - all the problems name the same rule, or no rule.
 func BreakRule(id string, problems ...string) types.GomegaMatcher {
 	return breakMatcher{rule: id, want: problems}
@@ -398,15 +476,21 @@ func (m breakMatcher) faults(o Outcome) []string {
 		out = append(out, "the problems differ: "+same.FailureMessage(m.want))
 	}
 	marks, hit := m.marked(o.pkg), map[string]bool{}
+	warns := markedLines(o.pkg, regexp.MustCompile(`# warns\b`))
 	for _, p := range o.problems {
 		if p.line == 0 {
 			continue
 		}
 		at := fmt.Sprintf("%s:%d", p.file, p.line)
-		if !marks[at] {
+		switch {
+		case p.warning && !warns[at]:
+			out = append(out, fmt.Sprintf("line %s has the warning %q and no mark # warns", at, p.String()))
+		case !p.warning && !marks[at]:
 			out = append(out, fmt.Sprintf("line %s has the problem %q and no mark # breaks %s", at, p.String(), m.rule))
 		}
-		hit[at] = true
+		if !p.warning {
+			hit[at] = true
+		}
 	}
 	for at := range marks {
 		if !hit[at] {
@@ -426,7 +510,11 @@ func (m breakMatcher) faults(o Outcome) []string {
 // marked returns the lines that have a "breaks RULE" comment, as
 // "file:line". It matches whole IDs, so CN1 does not match CN10.
 func (m breakMatcher) marked(p Package) map[string]bool {
-	mark := regexp.MustCompile(`breaks ` + regexp.QuoteMeta(m.rule) + `\b`)
+	return markedLines(p, regexp.MustCompile(`breaks `+regexp.QuoteMeta(m.rule)+`\b`))
+}
+
+// markedLines returns the lines that match a mark, as "file:line".
+func markedLines(p Package, mark *regexp.Regexp) map[string]bool {
 	out := map[string]bool{}
 	for _, f := range p.files {
 		for i, line := range strings.Split(f.text, "\n") {

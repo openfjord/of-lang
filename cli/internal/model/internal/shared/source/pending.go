@@ -37,17 +37,31 @@ func selectVersion(f File, v Version) (File, []definitions.Diagnostic) {
 			continue
 		}
 		mark, was := readPending(f.Path, m, &ds)
+		e.Future = readFuture(f.Path, m, &ds)
 		switch {
 		case v == WithChange && mark == markRemoved, v == WithoutChange && mark == markAdded:
 			continue
 		case v == WithoutChange && mark == markUpdated && was != nil:
 			e.Node = buildBeforeNode(e.Node, was)
 		default:
-			e.Node = dropKeys(e.Node, "pending")
+			e.Node = dropKeys(e.Node, "pending", "future")
 		}
 		out.Entries = append(out.Entries, e)
 	}
 	return out, ds
+}
+
+// readFuture reads a statement's future key (FU1): only true is valid.
+func readFuture(path string, m Map, ds *[]definitions.Diagnostic) bool {
+	n, ok := Get(m, "future")
+	if !ok {
+		return false
+	}
+	if n.Kind != yaml.ScalarNode || n.Value != "true" {
+		*ds = append(*ds, diag.Make(Locate(path, n), "FU1", "future takes only true"))
+		return false
+	}
+	return true
 }
 
 // readPending reads a statement's pending object: the sort of change it
@@ -123,7 +137,7 @@ func buildBeforeNode(n, was *yaml.Node) *yaml.Node {
 		}
 	}
 	for i := 0; i+1 < len(was.Content); i += 2 {
-		if !slices.Contains([]string{"is", "pending"}, was.Content[i].Value) {
+		if !slices.Contains([]string{"is", "pending", "future"}, was.Content[i].Value) {
 			out.Content = append(out.Content, was.Content[i], was.Content[i+1])
 		}
 	}

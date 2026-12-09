@@ -45,7 +45,7 @@ SharedService:               # the change updates this statement
       definition: A service that many other services depend on, so a change to it needs extra care.
 ```
 
-`pending` is an annotation: a key that the language adds to any statement,
+`pending` is a key that the language adds to any statement,
 next to the keys of the statement itself. Everything about the change to the
 statement is in it. It never clashes with the names of fields or links,
 because those names are always one level lower

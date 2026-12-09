@@ -211,6 +211,7 @@ type (
 	Binding      = definitions.Binding
 	Graph        = definitions.Graph
 	Result       = definitions.Result
+	Violation    = definitions.Violation
 	Outcome      = definitions.Outcome
 	Failure      = definitions.Failure
 	RuleCoverage = definitions.RuleCoverage

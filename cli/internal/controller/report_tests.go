@@ -39,7 +39,7 @@ func (r reporter) printTests(outcomes []model.Outcome) error {
 	}
 	var rows [][]string
 	var more [][]string
-	failed, notRun := 0, 0
+	failed, notRun, warned := 0, 0, 0
 	for _, o := range outcomes {
 		if o.IsAcceptance() {
 			notRun++
@@ -52,12 +52,19 @@ func (r reporter) printTests(outcomes []model.Outcome) error {
 			more = append(more, nil)
 			continue
 		}
-		failed++
+		mark := "✗ "
+		if o.Future {
+			// A test that involves a future statement only warns (FU3).
+			mark = "! "
+			warned++
+		} else {
+			failed++
+		}
 		texts := make([]string, 0, len(o.Failures))
 		for _, f := range o.Failures {
 			texts = append(texts, formatFailure(f))
 		}
-		rows = append(rows, []string{"✗ " + o.Name, texts[0]})
+		rows = append(rows, []string{mark + o.Name, texts[0]})
 		more = append(more, texts[1:])
 	}
 	lines := alignRows(rows, 3)
@@ -72,7 +79,10 @@ func (r reporter) printTests(outcomes []model.Outcome) error {
 			all = append(all, strings.Repeat(" ", width+3)+f)
 		}
 	}
-	summary := fmt.Sprintf("%d passed, %d failed", len(outcomes)-failed-notRun, failed)
+	summary := fmt.Sprintf("%d passed, %d failed", len(outcomes)-failed-notRun-warned, failed)
+	if warned > 0 {
+		summary += fmt.Sprintf(", %d failed with a warning", warned)
+	}
 	if notRun > 0 {
 		summary += fmt.Sprintf(", %d not run", notRun)
 	}

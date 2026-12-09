@@ -46,7 +46,7 @@ func CompareFacts(deps definitions.Dependencies, ctx context.Context, args Compa
 		return CompareFactsResult{Diagnostics: ds}, nil
 	}
 	f, ds := facts.Parse(pr.Loaded, args.After)
-	if len(ds) > 0 {
+	if diag.HasErrors(ds) {
 		return CompareFactsResult{Diagnostics: diag.Sort(ds)}, nil
 	}
 	b := engine.Run(pr.Loaded.World, pr.Strata, f.Graph)

@@ -150,6 +150,9 @@ func formatDiagnostic(d model.Diagnostic) string {
 	if d.Rule != "" {
 		msg += " (" + d.Rule + ")"
 	}
+	if d.Warning {
+		msg = "warning: " + msg
+	}
 	switch {
 	case d.Pos.File == "":
 		return msg
@@ -157,6 +160,12 @@ func formatDiagnostic(d model.Diagnostic) string {
 		return d.Pos.File + ": " + msg
 	}
 	return fmt.Sprintf("%s:%d:%d: %s", d.Pos.File, d.Pos.Line, d.Pos.Column, msg)
+}
+
+// hasErrors reports whether any of the diagnostics is an error. A warning,
+// which involves a future statement, does not make a command fail.
+func hasErrors(ds []model.Diagnostic) bool {
+	return slices.ContainsFunc(ds, func(d model.Diagnostic) bool { return !d.Warning })
 }
 
 // addArticle puts "a" or "an" before a word.

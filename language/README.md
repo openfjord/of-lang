@@ -160,3 +160,4 @@ takes, and the requirements that the tool checks.
 | [Facts](reference/fact.md) | files of facts, facts in tests, derived facts | FC |
 | [Tests](reference/test.md) | tests that hold their own facts, derived terms, and `matches`: what a pattern must find in the facts | TS |
 | [Pending changes](reference/pending.md) | `pending`: a change that nobody has accepted yet | PD |
+| [Future statements](reference/future.md) | `future`: a placeholder, whose problems are warnings | FU |

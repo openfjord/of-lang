@@ -39,17 +39,19 @@ func loadPackage(deps definitions.Dependencies, ctx context.Context, pkg definit
 }
 
 // Prepare loads and checks the package, with its pending change applied.
-// Diagnostics mean the package cannot be run.
+// Diagnostics mean the package cannot be run. They are errors only: a
+// warning, which involves a future statement, does not stop the package
+// from running (FU4), and the check reports it.
 func Prepare(deps definitions.Dependencies, ctx context.Context, pkg definitions.Package) (Prepared, []definitions.Diagnostic, error) {
 	l, ds, err := loadPackage(deps, ctx, pkg, source.WithChange)
-	if err != nil || len(ds) > 0 {
-		return Prepared{Loaded: l}, ds, err
+	if err != nil || diag.HasErrors(ds) {
+		return Prepared{Loaded: l}, diag.Errors(ds), err
 	}
-	if ds := check.Examine(l.Source, l.World); len(ds) > 0 {
-		return Prepared{Loaded: l}, ds, nil
+	if ds := l.Futures.Mark(check.Examine(l.Source, l.World)); diag.HasErrors(ds) {
+		return Prepared{Loaded: l}, diag.Errors(ds), nil
 	}
 	strata, ds := engine.Stratify(l.World)
-	return Prepared{Loaded: l, Strata: strata}, diag.Sort(ds), nil
+	return Prepared{Loaded: l, Strata: strata}, diag.Sort(diag.Errors(l.Futures.Mark(ds))), nil
 }
 
 // CheckVersion loads and checks one version of the package: its definitions
@@ -57,10 +59,10 @@ func Prepare(deps definitions.Dependencies, ctx context.Context, pkg definitions
 // over the facts; RunRules does that.
 func CheckVersion(deps definitions.Dependencies, ctx context.Context, pkg definitions.Package, v source.Version) (load.Loaded, []definitions.Diagnostic, error) {
 	l, ds, err := loadPackage(deps, ctx, pkg, v)
-	if err != nil || len(ds) > 0 {
+	if err != nil || diag.HasErrors(ds) {
 		return l, ds, err
 	}
-	ds = check.Examine(l.Source, l.World)
+	ds = append(ds, l.Futures.Mark(check.Examine(l.Source, l.World))...)
 	for _, path := range l.World.Packages[l.World.Root].Examples {
 		_, fds, err := facts.Read(l, path)
 		if err != nil {
@@ -83,8 +85,14 @@ func RunRules(deps definitions.Dependencies, ctx context.Context, pkg definition
 	if len(facts.FilterBlocking(f, ds)) > 0 {
 		return p, f, definitions.Result{}, diag.Sort(ds), nil
 	}
-	res := engine.Run(p.Loaded.World, p.Strata, f.Graph)
-	res.Problems = diag.Sort(append(slices.Clone(f.Unused), res.Problems...))
+	res := f.Futures.MarkResult(engine.Run(p.Loaded.World, p.Strata, f.Graph))
+	var warnings []definitions.Diagnostic
+	for _, d := range ds {
+		if d.Warning && !slices.Contains(f.Unused, d) {
+			warnings = append(warnings, d)
+		}
+	}
+	res.Problems = diag.Sort(slices.Concat(f.Unused, warnings, res.Problems))
 	return p, f, res, nil, nil
 }
 
@@ -96,8 +104,8 @@ func RunTests(deps definitions.Dependencies, ctx context.Context, pkg definition
 		return definitions.World{}, nil, ds, err
 	}
 	outcomes, ds, err := suite.Run(pr.Loaded, pr.Strata)
-	if err != nil || len(ds) > 0 {
-		return definitions.World{}, nil, ds, err
+	if err != nil || diag.HasErrors(ds) {
+		return definitions.World{}, nil, diag.Errors(ds), err
 	}
 	return pr.Loaded.World, outcomes, nil, nil
 }
@@ -109,8 +117,8 @@ func RunTests(deps definitions.Dependencies, ctx context.Context, pkg definition
 func LoadExampleFacts(p Prepared, given definitions.Content) (g definitions.Graph, rejected []string, ds []definitions.Diagnostic, err error) {
 	if given.Path != "" {
 		f, ds := facts.Parse(p.Loaded, given)
-		if len(ds) > 0 {
-			return g, nil, ds, nil
+		if diag.HasErrors(ds) {
+			return g, nil, diag.Errors(ds), nil
 		}
 		return engine.Run(p.Loaded.World, p.Strata, f.Graph).Graph, nil, nil, nil
 	}
@@ -120,12 +128,12 @@ func LoadExampleFacts(p Prepared, given definitions.Content) (g definitions.Grap
 		if err != nil {
 			return g, nil, nil, err
 		}
-		if len(fds) > 0 {
-			ds = append(ds, fds...)
+		if diag.HasErrors(fds) {
+			ds = append(ds, diag.Errors(fds)...)
 			continue
 		}
-		res := engine.Run(p.Loaded.World, p.Strata, f.Graph)
-		if len(res.Violations) > 0 || len(res.Problems) > 0 {
+		res := f.Futures.MarkResult(engine.Run(p.Loaded.World, p.Strata, f.Graph))
+		if hasErrorViolations(res) || diag.HasErrors(res.Problems) {
 			rejected = append(rejected, file)
 			continue
 		}
@@ -166,4 +174,10 @@ func ReportNotAPackage(pkg definitions.Package) error {
 		}
 	}
 	return nil
+}
+
+// hasErrorViolations reports whether a run has a violation that is an error,
+// not a warning.
+func hasErrorViolations(res definitions.Result) bool {
+	return slices.ContainsFunc(res.Violations, func(v definitions.Violation) bool { return !v.Warning })
 }

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/openfjord/of-lang/cli/internal/dal"
@@ -176,7 +177,7 @@ func Check(e Env, ctx context.Context, c CheckArgs) (int, error) {
 	if err := r.printDiagnostics(r.shortenDiagnosticPaths(ds)); err != nil {
 		return ExitBroken, err
 	}
-	if len(ds) > 0 {
+	if hasErrors(ds) {
 		return ExitProblems, nil
 	}
 	return ExitOK, nil
@@ -220,7 +221,7 @@ func Test(e Env, ctx context.Context, c TestArgs) (int, error) {
 		return ExitBroken, err
 	}
 	for _, o := range outcomes {
-		if !o.HasPassed() {
+		if !o.HasPassed() && !o.Future {
 			return ExitProblems, nil
 		}
 	}
@@ -328,7 +329,8 @@ func Run(e Env, ctx context.Context, c RunArgs) (int, error) {
 		if err := r.printResult(out.World, out.Result); err != nil {
 			return ExitBroken, err
 		}
-		if len(out.Result.Violations) > 0 || len(out.Result.Problems) > 0 {
+		rejected := slices.ContainsFunc(out.Result.Violations, func(v model.Violation) bool { return !v.Warning })
+		if rejected || hasErrors(out.Result.Problems) {
 			return ExitProblems, nil
 		}
 		return ExitOK, nil

@@ -32,29 +32,35 @@ func Run(l load.Loaded, strata [][]definitions.QName) ([]definitions.Outcome, []
 			return nil, nil, err
 		}
 		ds = append(ds, fds...)
+		var fileDs []definitions.Diagnostic
 		for _, t := range f.Tests {
 			if !check.IsLowerCamel(t.Entry.Name) {
-				ds = append(ds, diag.Make(t.Entry.Pos, "FL7", "%s is not lowerCamelCase", t.Entry.Name))
+				fileDs = append(fileDs, diag.Make(t.Entry.Pos, "FL7", "%s is not lowerCamelCase", t.Entry.Name))
 			}
 		}
 		for _, e := range f.Acceptance {
 			if !check.IsLowerCamel(e.Name) {
-				ds = append(ds, diag.Make(e.Pos, "FL7", "%s is not lowerCamelCase", e.Name))
+				fileDs = append(fileDs, diag.Make(e.Pos, "FL7", "%s is not lowerCamelCase", e.Name))
 			}
 		}
 		if len(f.Tests) == 0 && len(f.Acceptance) == 0 {
-			ds = append(ds, diag.Make(definitions.Pos{File: f.Path, Line: 1, Column: 1}, "TS1", "a test file holds one or more Tests or AcceptanceTests"))
+			fileDs = append(fileDs, diag.Make(definitions.Pos{File: f.Path, Line: 1, Column: 1}, "TS1", "a test file holds one or more Tests or AcceptanceTests"))
 		}
 		for _, t := range f.Tests {
 			// Each test runs with only its own facts.
 			res := engine.Run(l.World, strata, t.Graph)
-			outcomes = append(outcomes, runTest(l.World, f, t, res, &ds))
+			o := runTest(l.World, f, t, res, &fileDs)
+			o.Future = f.Futures.Involves(t.Entry) || f.Futures.InvolvesAll(o.Failures)
+			outcomes = append(outcomes, o)
 		}
 		for _, e := range f.Acceptance {
 			// An acceptance test does not run: the tool checks how it is
 			// written.
-			outcomes = append(outcomes, readAcceptance(f, e, &ds))
+			o := readAcceptance(f, e, &fileDs)
+			o.Future = f.Futures.Involves(e)
+			outcomes = append(outcomes, o)
 		}
+		ds = append(ds, f.Futures.Mark(fileDs)...)
 	}
 	return outcomes, diag.Sort(ds), nil
 }

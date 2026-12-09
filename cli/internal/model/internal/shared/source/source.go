@@ -39,6 +39,10 @@ type Entry struct {
 	Is   string
 	Pos  definitions.Pos
 	Node *yaml.Node
+	// End is the last line of the statement.
+	End int
+	// Future is true when the statement has future: true. Select sets it.
+	Future bool
 }
 
 // Form is the syntax a file in the language is written in.
@@ -124,9 +128,18 @@ func Parse(path string, data []byte) (File, []definitions.Diagnostic) {
 		if !ok {
 			continue
 		}
-		f.Entries = append(f.Entries, Entry{Name: p.Key, Is: isText, Pos: p.Pos, Node: p.Value})
+		f.Entries = append(f.Entries, Entry{Name: p.Key, Is: isText, Pos: p.Pos, Node: p.Value, End: lastLine(p.Value)})
 	}
 	return f, ds
+}
+
+// lastLine returns the last line that a node or any node in it starts on.
+func lastLine(n *yaml.Node) int {
+	end := n.Line
+	for _, c := range n.Content {
+		end = max(end, lastLine(c))
+	}
+	return end
 }
 
 // ParseDocument parses YAML text into its single top-level node.

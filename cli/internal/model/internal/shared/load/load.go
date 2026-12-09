@@ -15,6 +15,7 @@ import (
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/diag"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/future"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/lang"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/source"
 	"go.yaml.in/yaml/v3"
@@ -42,6 +43,8 @@ type Loaded struct {
 	Version source.Version
 	// HasChange reports whether the root package has a pending change.
 	HasChange bool
+	// Futures holds the future statements of every package the load read.
+	Futures future.Set
 }
 
 // Read loads a package and every package it depends on, and resolves all
@@ -91,8 +94,9 @@ func Read(root definitions.Package, opts Options) (Loaded, []definitions.Diagnos
 			}
 		}
 	}
-	l := Loaded{World: w, Source: st.view, Files: st.files, Version: opts.Version, HasChange: st.rootChange}
-	return l, diag.Sort(st.diags), nil
+	futures := future.Collect(st.files)
+	l := Loaded{World: w, Source: st.view, Files: st.files, Version: opts.Version, HasChange: st.rootChange, Futures: futures}
+	return l, diag.Sort(futures.Mark(st.diags)), nil
 }
 
 type state struct {

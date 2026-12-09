@@ -13,6 +13,7 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/diag"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/engine"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/future"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/lang"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/load"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/source"
@@ -35,14 +36,17 @@ type File struct {
 	// (FL20). Read returns them among its other problems, but they do not
 	// change what the facts say, so the rules can still run.
 	Unused []definitions.Diagnostic
+	// Futures holds the future statements of the world, and the statements
+	// of this file that involve one.
+	Futures future.Set
 }
 
 // FilterBlocking returns the problems in a file that keep the rules from
-// running over its facts: all of them except unused imports.
+// running over its facts: all of them except unused imports and warnings.
 func FilterBlocking(f File, ds []definitions.Diagnostic) []definitions.Diagnostic {
 	var out []definitions.Diagnostic
 	for _, d := range ds {
-		if !slices.Contains(f.Unused, d) {
+		if !d.Warning && !slices.Contains(f.Unused, d) {
 			out = append(out, d)
 		}
 	}
@@ -130,7 +134,9 @@ func Parse(l load.Loaded, c definitions.Content) (File, []definitions.Diagnostic
 		}
 	}
 	addLinks(&out.Graph, links, "a fact in this file", &ds)
-	return out, ds
+	out.Futures = l.Futures.Extend(sf)
+	out.Unused = out.Futures.Mark(out.Unused)
+	return out, out.Futures.Mark(ds)
 }
 
 // readTest reads the facts listed under a test's facts: key. Each fact is a

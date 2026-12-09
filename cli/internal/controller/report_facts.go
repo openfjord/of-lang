@@ -58,6 +58,7 @@ type jsonViolation struct {
 	Constraint string          `json:"constraint"`
 	Message    string          `json:"message"`
 	Bindings   []model.Binding `json:"bindings"`
+	Warning    bool            `json:"warning,omitzero"`
 }
 
 func (r reporter) printResult(w model.World, res model.Result) error {
@@ -72,7 +73,7 @@ func (r reporter) printResult(w model.World, res model.Result) error {
 			out.Derived = append(out.Derived, encodeFact(w, f))
 		}
 		for _, v := range res.Violations {
-			out.Rejected = append(out.Rejected, jsonViolation{Constraint: v.Constraint.Name, Message: v.Message, Bindings: v.Bindings})
+			out.Rejected = append(out.Rejected, jsonViolation{Constraint: v.Constraint.Name, Message: v.Message, Bindings: v.Bindings, Warning: v.Warning})
 		}
 		return writeJSON(r.out, out)
 	}
@@ -88,7 +89,11 @@ func (r reporter) printResult(w model.World, res model.Result) error {
 		lines = append(lines, "  nothing")
 	}
 	for _, v := range res.Violations {
-		lines = append(lines, fmt.Sprintf("  %s: %s", v.Constraint.Name, v.Message))
+		line := fmt.Sprintf("  %s: %s", v.Constraint.Name, v.Message)
+		if v.Warning {
+			line = "  warning: " + strings.TrimPrefix(line, "  ")
+		}
+		lines = append(lines, line)
 	}
 	if len(res.Problems) > 0 {
 		lines = append(lines, "problems:")

@@ -109,6 +109,8 @@ type Violation struct {
 	Bindings   []Binding
 	Message    string
 	Premises   []Fact
+	// Warning is true when the violation involves a future statement (FU3).
+	Warning bool
 }
 
 // CountRef names a count that a kind states for a link.

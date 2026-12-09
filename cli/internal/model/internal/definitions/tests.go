@@ -31,6 +31,9 @@ type Outcome struct {
 	Then   []string `json:"then,omitzero"`
 	// CoversQ holds the definitions that an acceptance test covers.
 	CoversQ []QName `json:"-"`
+	// Future is true when the test involves a future statement: it is
+	// future, or it names one. Its failures are warnings (FU3).
+	Future bool `json:"future,omitzero"`
 }
 
 // IsAcceptance reports whether the outcome is of an acceptance test, which

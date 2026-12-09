@@ -152,6 +152,16 @@ change and without it; a problem that only the version without the change has
 starts with `without the pending change:`. The other commands use the version
 with the change.
 
+A problem that involves a [future statement](../language/reference/future.md)
+starts with `warning:`. A warning does not make `check` exit with 1; only
+an error does. Here, the platform example has the placeholder `CostCenter`
+from the reference:
+
+```
+$ of-lang check platform
+platform/defs/service.of.yaml:140:3: warning: CostCenter needs definition: (KD1)
+```
+
 `check` takes package folders only. To run the rules over a file of facts,
 use `run`.
 
@@ -177,6 +187,10 @@ $ of-lang -C platform test
 ✓ writeIsARead                        derived as expected
 7 passed, 1 failed, 1 not run
 ```
+
+A test that fails because of a future statement has `!`, not `✗`, and the
+total counts it as `failed with a warning`. Such a test does not make `test`
+exit with 1.
 
 A pattern under `matches` that finds other rows says which:
 `expected a match with $needed: service/orders, but there is none`, or
@@ -365,7 +379,8 @@ A broken link count names the kind and the link, then reads the link for
 the thing: `Loan.lentBook: loan/1 is for a Book: a Loan needs exactly 1, and
 loan/1 has 0`. A problem in the file, such as an import that it does not
 use, is listed under `problems:`. A rejection or a problem makes `run` exit
-with 1.
+with 1. A rejection or a problem that involves a future statement starts
+with `warning:`, and does not.
 
 With `--against`, `run` shows what changes from the other file of facts to
 this one, in three parts: facts stated, facts derived, and rejections. `+` is

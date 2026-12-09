@@ -105,7 +105,8 @@ that adds facts.
 - **FL21.** A `Rule` MUST have `type`, and its value MUST be `constraint`
   or `derivative`.
 - **FL2.** A statement MUST NOT have a key that its page does not list,
-  other than `pending` ([pending changes](pending.md)). The
+  other than `pending` ([pending changes](pending.md)) and `future`
+  ([future statements](future.md)). The
   tool rejects all keys that are not listed, so a misspelled key is an error.
   The tool does not ignore it.
 - **FL3.** A file MUST NOT repeat a key in the same mapping.

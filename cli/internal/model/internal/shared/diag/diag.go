@@ -18,12 +18,37 @@ func Make(pos definitions.Pos, rule, format string, args ...any) definitions.Dia
 	return definitions.Diagnostic{Pos: pos, Rule: rule, Message: fmt.Sprintf(format, args...)}
 }
 
+// HasErrors reports whether any of the diagnostics is an error, not a
+// warning. Only errors stop the tool (FU4).
+func HasErrors(ds []definitions.Diagnostic) bool {
+	for _, d := range ds {
+		if !d.Warning {
+			return true
+		}
+	}
+	return false
+}
+
+// Errors returns the diagnostics that are errors, leaving out the warnings.
+func Errors(ds []definitions.Diagnostic) []definitions.Diagnostic {
+	var out []definitions.Diagnostic
+	for _, d := range ds {
+		if !d.Warning {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
 // Format renders a diagnostic the way compilers do, for messages that quote
 // a problem, such as a failing test that expected none.
 func Format(d definitions.Diagnostic) string {
 	msg := d.Message
 	if d.Rule != "" {
 		msg += " (" + d.Rule + ")"
+	}
+	if d.Warning {
+		msg = "warning: " + msg
 	}
 	if d.Pos.File == "" {
 		return msg
