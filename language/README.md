@@ -161,3 +161,4 @@ takes, and the requirements that the tool checks.
 | [Tests](reference/test.md) | tests that hold their own facts, derived terms, and `matches`: what a pattern must find in the facts | TS |
 | [Pending changes](reference/pending.md) | `pending`: a change that nobody has accepted yet | PD |
 | [Future statements](reference/future.md) | `future`: a placeholder, whose problems are warnings | FU |
+| [Annotations](reference/annotations.md) | `annotations`: keys and strings for tools, which the language ignores | AN |

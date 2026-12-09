@@ -221,7 +221,7 @@ them.
   |---|---|---|
   | major | reject facts that passed, change what follows, or remove a name that other packages use | remove, rename or stop exporting a definition; add a constraint; change the `match`, `filter` or `unless` of a constraint; add or change a derivative; add a required field; add a link count to a kind, or make one stricter; narrow a field, a value type, or the `from` or `to` of a link; add `under` or `chains` to a link |
   | minor | add names, and nothing more | add a kind, a link, a value type or an optional field; add a tag; remove a constraint; remove a link count, or make one less strict; export a definition |
-  | patch | change only text | `definition`, `reads`, `says`, `message`, `examples`, `notExamples`, docs, files of facts in `examples/`, tests, `authors` |
+  | patch | change only text | `definition`, `reads`, `says`, `message`, `examples`, `notExamples`, `annotations`, docs, files of facts in `examples/`, tests, `authors` |
 
   A derivative is major because the facts that it adds can make the
   constraints of a different package reject. Removing a constraint is minor,
