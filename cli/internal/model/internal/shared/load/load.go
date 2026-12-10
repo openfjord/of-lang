@@ -225,10 +225,12 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage, version source.Vers
 			pkg.Readme = path.Join(pkg.Dir, name)
 		case slices.Contains([]string{"defs", "docs", "examples", "tests"}, name) && e.IsDir():
 			// Read below.
+		case name == "styles" && e.IsDir():
+			// The stylesheets of of-lang ui, which the language ignores.
 		case e.IsDir() && !hasFiles(st.view, path.Join(pkg.Dir, name)):
 			// A folder with no files is the same as no folder (PK1).
 		default:
-			st.diags = append(st.diags, diag.Make(definitions.Pos{File: path.Join(pkg.Dir, name)}, "PK1", "the top level of a package holds only the manifest, the lock file, README.md, defs/, docs/, examples/ and tests/"))
+			st.diags = append(st.diags, diag.Make(definitions.Pos{File: path.Join(pkg.Dir, name)}, "PK1", "the top level of a package holds only the manifest, the lock file, README.md, defs/, docs/, examples/, styles/ and tests/"))
 		}
 	}
 	if len(manifests) > 1 {

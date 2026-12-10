@@ -43,9 +43,19 @@ With Go installed, from the repository root:
 cd cli && go build -o of-lang ./cmd/of-lang
 ```
 
+The binary embeds the web app of `of-lang ui`. To build it in, build the app
+first, with [pnpm](https://pnpm.io):
+
+```bash
+cd ui && pnpm install && pnpm build
+```
+
+Without it, `of-lang ui` serves only its API, and a page that says how to
+build the app.
+
 ## Commands
 
-Seven commands, in three groups: the package, its terms, and its facts. The
+Eight commands, in three groups: the package, its terms, and its facts. The
 commands work on the package of the current folder: the nearest folder, this
 one or one above it, that has a `package.yaml`. `run` works on the package
 that holds its file of facts. `-C <dir>` runs a command as if in another
@@ -56,6 +66,7 @@ of-lang pkg init [-y]
 of-lang pkg info
 of-lang check [<package-dir>...]
 of-lang test [<package-dir>] [--coverage]
+of-lang ui [--port <port>]
 
 of-lang explain [--tree]
 of-lang explain --rules
@@ -75,6 +86,7 @@ of-lang why <thing> [<link-or-kind> [<object>]] [--facts <facts-file>]
 | `pkg info` | the name, the version, the authors and the purpose of the package, what it defines, what it exports, and each package that it depends on, with the names that its files use from it |
 | `check` | with packages, or none for the current one: checks the definitions, the docs and the files of facts in `examples/`, but does not run the rules over the facts; `run` does |
 | `test` | runs every test in the package's `tests/`, including tests of derived terms and tests of what a pattern finds (`matches`); each test runs with only its own facts. It lists acceptance tests as not run. `--coverage` tells, for each rule, which tests cover it, and for each doc and action, which acceptance tests cover it |
+| `ui` | serves a web app that shows the package's definitions, at `http://127.0.0.1:7070` until Ctrl-C; `--port` takes a different port, and `0` a free one. See [the user interface](#the-user-interface) |
 | `explain` | with no name: each kind with its definition; `--tree` shows which kinds extend which, and the kinds of each union. `--rules`: each constraint rule with its `says`, and each link count. With one name: the kind, value type or action, with its definition, examples, fields, link counts and id, or the values that it allows, or what the action works on, takes and who can do it; `--value` tells whether a value is a value of the value type, and why not. With two kinds: whether the first is the second, and the shortest chains of links that connect them |
 | `run` | derives what follows from a file of facts, checks the constraint rules and the link counts, and lists every derived fact and every rejection. `--against` names a second file of facts, and shows what changes from that file to this one: stated, derived and rejected |
 | `why` | with only a thing: the thing, as sentences, with the facts that the rules add to it. With a link and an object (`thing link object`), or a kind (`thing Kind`): why that fact holds |
@@ -692,8 +704,20 @@ needs them to.
 3. Completion of names, adding imports, rename.
 4. Inlay hints for derived facts, and running tests from the editor.
 
-## Planned: a user interface
+## The user interface
 
-`of-lang ui` will start a local server that serves a web app. The web app
-edits packages. Each change goes to the files of the package, in whichever
-form those files are. The rest of the design is not yet discussed.
+**Draft.** `of-lang ui` serves a web app for the package of the current
+folder. It listens at 127.0.0.1 only, so nothing outside the machine can
+reach the package. The app is meant to show the definitions as a map and to
+edit them: each change goes to the files of the package, in whichever form
+those files are. So far, it shows what the package holds: its files of
+definitions, its tags and its dependencies.
+
+- [Stylesheets](ui/stylesheets.md) tell how the map draws a package. They are
+  plain YAML files in the package's `styles/` folder, which the language
+  ignores.
+- [The API](api/ui.openapi.yaml) between the server and the app is an
+  OpenAPI contract. The Go server code and the app's TypeScript types are
+  generated from it. An endpoint that is not built yet answers 501.
+- The app is in [`ui/`](../ui) at the root of the repository: React and
+  TypeScript, built with Vite.

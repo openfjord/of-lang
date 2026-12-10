@@ -1,0 +1,60 @@
+/* The colors of the terms map, light and dark. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#eef0ec, #14181d);
+  --panel: light-dark(#ffffff, #1c2128);
+  --ink: light-dark(#1a212b, #e6e9ee);
+  --ink-2: light-dark(#4b5766, #b2bac5);
+  --line: light-dark(#d5dad3, #323943);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    14px/1.5 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+
+.mono {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+.muted {
+  color: var(--ink-2);
+}
+
+.page {
+  max-width: 720px;
+  margin: 40px auto;
+  padding: 24px 32px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.page h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.page h2 {
+  margin: 24px 0 8px;
+  font-size: 15px;
+}
+
+.page dt {
+  font-weight: 600;
+}
+
+.page dd {
+  margin: 0 0 8px;
+  color: var(--ink-2);
+}

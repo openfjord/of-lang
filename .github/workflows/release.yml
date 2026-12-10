@@ -22,6 +22,25 @@ jobs:
           go-version-file: cli/go.mod
           cache-dependency-path: cli/go.sum
 
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: ui/package.json
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      # The binary embeds the web app of of-lang ui, so the app is built
+      # before the binary.
+      - name: Build the web app
+        working-directory: ui
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm lint
+          pnpm build
+
       - name: Release notes from the changelog
         run: |
           version="${GITHUB_REF_NAME#v}"

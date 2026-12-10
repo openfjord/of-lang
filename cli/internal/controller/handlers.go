@@ -376,3 +376,20 @@ func Why(e Env, ctx context.Context, c WhyArgs) (int, error) {
 		return ExitOK, r.printExplanation(a.World, a.Explanation)
 	})
 }
+
+// UIArgs is what ui takes.
+type UIArgs struct {
+	// Port is the port to listen on, at 127.0.0.1; 0 takes a free one.
+	Port int
+}
+
+// UI serves the web app of of-lang ui and its API for the package of the
+// working folder, until the context ends.
+func UI(e Env, ctx context.Context, c UIArgs) (int, error) {
+	r := reporter{out: e.Out, json: e.JSON, wd: e.WorkingDir}
+	pkg, deps, err := readPackageHere(e)
+	if err != nil {
+		return describeFailure(r, err)
+	}
+	return serveUI(e, ctx, pkg, deps, c.Port)
+}

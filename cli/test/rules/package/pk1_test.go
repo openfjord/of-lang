@@ -24,7 +24,7 @@ var _ = Describe("package", func() {
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK1",
-				"PK1: the top level of a package holds only the manifest, the lock file, README.md, defs/, docs/, examples/ and tests/",
+				"PK1: the top level of a package holds only the manifest, the lock file, README.md, defs/, docs/, examples/, styles/ and tests/",
 			))
 		})
 
@@ -159,8 +159,26 @@ var _ = Describe("package", func() {
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK1",
-				"PK1: the top level of a package holds only the manifest, the lock file, README.md, defs/, docs/, examples/ and tests/",
+				"PK1: the top level of a package holds only the manifest, the lock file, README.md, defs/, docs/, examples/, styles/ and tests/",
 			))
+		})
+
+		//
+		// ---
+		//
+
+		const stylesheetsAtTheTopStyle = `
+			title: Lending
+			show:
+			  - { kind: Book }
+		`
+
+		It("accepts styles/, which the language ignores", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File("styles/lending.yaml", stylesheetsAtTheTopStyle),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.Pass())
 		})
 
 		//

@@ -86,6 +86,14 @@ func DescribePackage(deps Dependencies, ctx context.Context, args DescribePackag
 	return usecases.DescribePackage(deps, ctx, args)
 }
 
+// DescribePackageContents describes what a package holds, for a tool that
+// shows it and edits it: its files of definitions, tags, dependencies and
+// stylesheets, and a version of its files. It describes a package with
+// problems as far as it can read it.
+func DescribePackageContents(deps Dependencies, ctx context.Context, args DescribePackageContentsArgs) (DescribePackageContentsResult, error) {
+	return usecases.DescribePackageContents(deps, ctx, args)
+}
+
 // RelateKinds reports how one kind relates to another: whether it is that kind,
 // and the shortest chains of links that connect the two.
 func RelateKinds(deps Dependencies, ctx context.Context, args RelateKindsArgs) (RelateKindsResult, error) {
@@ -133,42 +141,45 @@ type (
 
 // What the use cases take.
 type (
-	CheckPackageArgs        = usecases.CheckPackageArgs
-	BuildKindTreeArgs       = usecases.BuildKindTreeArgs
-	ListKindsArgs           = usecases.ListKindsArgs
-	ListRulesArgs           = usecases.ListRulesArgs
-	DescribePackageArgs     = usecases.DescribePackageArgs
-	TestPackageArgs         = usecases.TestPackageArgs
-	MeasureTestCoverageArgs = usecases.MeasureTestCoverageArgs
-	CheckValueArgs          = usecases.CheckValueArgs
-	CompareFactsArgs        = usecases.CompareFactsArgs
-	ExplainNameArgs         = usecases.ExplainNameArgs
-	SuggestInitDefaultsArgs = usecases.SuggestInitDefaultsArgs
-	InitPackageArgs         = usecases.InitPackageArgs
-	RelateKindsArgs         = usecases.RelateKindsArgs
-	RunFactsArgs            = usecases.RunFactsArgs
-	ShowThingArgs           = usecases.ShowThingArgs
-	ExplainFactArgs         = usecases.ExplainFactArgs
+	CheckPackageArgs            = usecases.CheckPackageArgs
+	BuildKindTreeArgs           = usecases.BuildKindTreeArgs
+	ListKindsArgs               = usecases.ListKindsArgs
+	ListRulesArgs               = usecases.ListRulesArgs
+	DescribePackageArgs         = usecases.DescribePackageArgs
+	DescribePackageContentsArgs = usecases.DescribePackageContentsArgs
+	TestPackageArgs             = usecases.TestPackageArgs
+	MeasureTestCoverageArgs     = usecases.MeasureTestCoverageArgs
+	CheckValueArgs              = usecases.CheckValueArgs
+	CompareFactsArgs            = usecases.CompareFactsArgs
+	ExplainNameArgs             = usecases.ExplainNameArgs
+	SuggestInitDefaultsArgs     = usecases.SuggestInitDefaultsArgs
+	InitPackageArgs             = usecases.InitPackageArgs
+	RelateKindsArgs             = usecases.RelateKindsArgs
+	RunFactsArgs                = usecases.RunFactsArgs
+	ShowThingArgs               = usecases.ShowThingArgs
+	ExplainFactArgs             = usecases.ExplainFactArgs
 )
 
 // What the use cases return.
 type (
-	CheckPackageResult        = usecases.CheckPackageResult
-	BuildKindTreeResult       = usecases.BuildKindTreeResult
-	ListKindsResult           = usecases.ListKindsResult
-	ListRulesResult           = usecases.ListRulesResult
-	DescribePackageResult     = usecases.DescribePackageResult
-	TestPackageResult         = usecases.TestPackageResult
-	MeasureTestCoverageResult = usecases.MeasureTestCoverageResult
-	CheckValueResult          = usecases.CheckValueResult
-	CompareFactsResult        = usecases.CompareFactsResult
-	ExplainNameResult         = usecases.ExplainNameResult
-	SuggestInitDefaultsResult = usecases.SuggestInitDefaultsResult
-	InitPackageResult         = usecases.InitPackageResult
-	RelateKindsResult         = usecases.RelateKindsResult
-	RunFactsResult            = usecases.RunFactsResult
-	ShowThingResult           = usecases.ShowThingResult
-	ExplainFactResult         = usecases.ExplainFactResult
+	CheckPackageResult            = usecases.CheckPackageResult
+	BuildKindTreeResult           = usecases.BuildKindTreeResult
+	ListKindsResult               = usecases.ListKindsResult
+	ListRulesResult               = usecases.ListRulesResult
+	DescribePackageResult         = usecases.DescribePackageResult
+	DescribePackageContentsResult = usecases.DescribePackageContentsResult
+	StylesheetSummary             = usecases.StylesheetSummary
+	TestPackageResult             = usecases.TestPackageResult
+	MeasureTestCoverageResult     = usecases.MeasureTestCoverageResult
+	CheckValueResult              = usecases.CheckValueResult
+	CompareFactsResult            = usecases.CompareFactsResult
+	ExplainNameResult             = usecases.ExplainNameResult
+	SuggestInitDefaultsResult     = usecases.SuggestInitDefaultsResult
+	InitPackageResult             = usecases.InitPackageResult
+	RelateKindsResult             = usecases.RelateKindsResult
+	RunFactsResult                = usecases.RunFactsResult
+	ShowThingResult               = usecases.ShowThingResult
+	ExplainFactResult             = usecases.ExplainFactResult
 )
 
 // What the use cases' answers are built from, and the errors they return.
@@ -187,6 +198,7 @@ type (
 	ActionInfo    = definitions.ActionInfo
 	ActorInfo     = definitions.ActorInfo
 	Dependency    = definitions.Dependency
+	TagDecl       = definitions.TagDecl
 	Change        = definitions.Change
 	FactLine      = definitions.FactLine
 	Explanation   = definitions.Explanation

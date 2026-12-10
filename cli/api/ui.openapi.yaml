@@ -309,21 +309,28 @@ components:
           items: { $ref: "#/components/schemas/Tag" }
         dependencies:
           type: array
-          items:
-            type: object
-            required: [name, version]
-            properties:
-              name: { type: string }
-              version: { type: string }
+          items: { $ref: "#/components/schemas/Dependency" }
         stylesheets:
           type: array
-          items:
-            type: object
-            required: [name, title]
-            properties:
-              name: { $ref: "#/components/schemas/StylesheetName" }
-              title: { type: string }
-              description: { type: string }
+          items: { $ref: "#/components/schemas/StylesheetEntry" }
+
+    Dependency:
+      type: object
+      required: [name, version]
+      properties:
+        name: { type: string }
+        version:
+          type: string
+          description: The range of versions that the manifest asks for
+          examples: ["^1.2"]
+
+    StylesheetEntry:
+      type: object
+      required: [name, title]
+      properties:
+        name: { $ref: "#/components/schemas/StylesheetName" }
+        title: { type: string }
+        description: { type: string }
 
     Tag:
       type: object

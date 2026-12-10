@@ -1,0 +1,8 @@
+# The Go side of the contract in api/ui.openapi.yaml: its types and a strict
+# server interface over net/http. Run go generate ./... after changing it.
+package: uiapi
+output: uiapi.gen.go
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true
