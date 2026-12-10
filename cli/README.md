@@ -715,8 +715,9 @@ checked again after it.
 - **The map.** Each file of `defs/` is a band, and each kind, value type,
   action and actor is a box in it, with its fields and the links it counts.
   The definitions the package uses from its dependencies are in a box of
-  their own. Click a box to draw its arrows. Drag the background to pan, and
-  scroll to zoom. The switches on top hide the boxes of a tag.
+  their own. Click a box to draw its arrows. Drag the background or scroll to
+  pan, and pinch, or hold Ctrl and scroll, to zoom. The switches on top hide
+  the boxes of a tag. A button at the end of the bar hides the side panel.
 - **Stylesheets.** The picker on top opens another stylesheet of `styles/`.
   The Stylesheet tab edits it as YAML and lists its problems. Dragging a box
   pins it: its place goes into the stylesheet's `anchors`.
