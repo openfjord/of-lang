@@ -96,6 +96,14 @@ body {
   min-height: 0;
 }
 
+.main.side-closed {
+  grid-template-columns: 1fr;
+}
+
+.side[hidden] {
+  display: none;
+}
+
 .side {
   background: var(--panel);
   border-left: 1px solid var(--line);

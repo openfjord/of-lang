@@ -13,6 +13,9 @@ type Notice = { readonly kind: "ok" | "error"; readonly text: string };
 
 type UIState = {
   readonly hiddenTags: ReadonlySet<string>;
+  /** Whether the side panel shows; remembered in the browser */
+  readonly sideOpen: boolean;
+  setSideOpen: (open: boolean) => void;
   readonly notice: Notice | null;
   readonly lastProblems: readonly Problem[] | null;
   toggleTag: (tag: string) => void;
@@ -22,6 +25,11 @@ type UIState = {
 
 export const useUI = create<UIState>()((set) => ({
   hiddenTags: new Set(),
+  sideOpen: localStorage.getItem("of-lang-ui.side") !== "closed",
+  setSideOpen: (sideOpen) => {
+    localStorage.setItem("of-lang-ui.side", sideOpen ? "open" : "closed");
+    set({ sideOpen });
+  },
   notice: null,
   lastProblems: null,
   toggleTag: (tag) =>

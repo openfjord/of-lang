@@ -25,7 +25,7 @@ export function AppPage() {
   const navigate = useNavigate({ from: "/" });
   const queryClient = useQueryClient();
   useLiveUpdates(queryClient);
-  const { hiddenTags, toggleTag, notice, say } = useUI();
+  const { hiddenTags, toggleTag, notice, say, sideOpen, setSideOpen } = useUI();
 
   const stylesheet = search.s ?? "default";
   const pkg = api.useQuery("get", "/package");
@@ -124,12 +124,23 @@ export function AppPage() {
         )}
         <button
           className={errors > 0 ? "badge error" : "badge"}
-          onClick={() => go({ tab: "problems" })}
+          onClick={() => {
+            setSideOpen(true);
+            go({ tab: "problems" });
+          }}
         >
           {errors > 0 ? `${errors} problem${errors === 1 ? "" : "s"}` : "no problems"}
         </button>
+        <button
+          className="side-toggle"
+          title={sideOpen ? "Close the side panel" : "Open the side panel"}
+          aria-pressed={sideOpen}
+          onClick={() => setSideOpen(!sideOpen)}
+        >
+          {sideOpen ? "Hide panel" : "Show panel"}
+        </button>
       </header>
-      <main className="main">
+      <main className={sideOpen ? "main" : "main side-closed"}>
         <MapView
           map={m}
           selected={search.sel}
@@ -138,7 +149,7 @@ export function AppPage() {
           onSelect={select}
           onPin={(name, at) => void pin(name, at)}
         />
-        <aside className="side">
+        <aside className="side" hidden={!sideOpen}>
           <Tabs.Root
             value={tab}
             onValueChange={(value) => go({ tab: TABS.find((t) => t === value) })}
