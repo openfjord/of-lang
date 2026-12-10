@@ -13,6 +13,7 @@ minor version may break what came before.
 A modeling language for software people: kinds, links, derivatives,
 constraints and tests, written in YAML and checked by a command-line tool.
 
+- **[0.4.1](v0.md#041---2026-12-09)** — future statements, which are placeholders whose problems are warnings, not errors
 - **[0.4.0](v0.md#040---2026-12-09)** — actors and actions, the form of ids, acceptance tests, a README and a purpose (`app` or `lib`) for each package, and seven commands in place of seventeen
 - **[0.3.0](v0.md#030---2026-12-01)** — `Rule` with a type in place of constraints and derivatives, `expect: matches:` in place of questions, link counts on kinds, tests that hold their own facts, an `examples/` folder, a tutorial in ten steps, and new commands to ask what a package defines
 - **[0.2.0](v0.md#020---2026-11-19)** — docs and tags in the language, a rule against unused imports, an introduction, the language by example, a second full example about a software product, and a documentation site

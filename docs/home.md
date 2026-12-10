@@ -138,6 +138,12 @@ With [Homebrew](https://brew.sh):
 brew install openfjord/tap/of-lang
 ```
 
+To upgrade, update the tap first, so that Homebrew sees the new release:
+
+```bash
+brew update && brew upgrade openfjord/tap/of-lang
+```
+
 Or download a binary for macOS or Linux from the
 [releases](https://github.com/openfjord/of-lang/releases).
 

@@ -18,6 +18,12 @@ With [Homebrew](https://brew.sh), from the
 brew install openfjord/tap/of-lang
 ```
 
+To upgrade, update the tap first, so that Homebrew sees the new release:
+
+```bash
+brew update && brew upgrade openfjord/tap/of-lang
+```
+
 With Go:
 
 ```bash
@@ -491,7 +497,7 @@ An error that stops a command is a JSON object on the error output, with
 }
 ```
 
-`--format json --version` gives `{"version": "0.4.0"}`. `--help` is always
+`--format json --version` gives `{"version": "0.4.1"}`. `--help` is always
 text.
 
 ### Derived facts

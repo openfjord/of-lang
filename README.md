@@ -14,13 +14,19 @@ a model is an ontology.
 
 **Documentation: <https://lang.openfjord.io/>**
 
-> **Version 0.4.0.** Before version 1.0, the language can change in ways
+> **Version 0.4.1.** Before version 1.0, the language can change in ways
 > that break a package.
 
 ## Install
 
 ```bash
 brew install openfjord/tap/of-lang
+```
+
+To upgrade, update the tap first, so that Homebrew sees the new release:
+
+```bash
+brew update && brew upgrade openfjord/tap/of-lang
 ```
 
 Or download a binary for macOS or Linux from the
