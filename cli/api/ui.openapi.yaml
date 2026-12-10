@@ -443,6 +443,12 @@ components:
           type: array
           items: { $ref: "#/components/schemas/Row" }
         style: { $ref: "#/components/schemas/Style" }
+        anchor:
+          description: >-
+            Where the stylesheet pins the box. `band` is already the band
+            that the anchor moves it into. The server leaves out an anchor
+            that has no effect: of a hidden box, or next to a hidden box.
+          $ref: "#/components/schemas/Anchor"
 
     Row:
       type: object
@@ -777,6 +783,48 @@ components:
               emphasis: { $ref: "#/components/schemas/Emphasis" }
               collapsed: { type: boolean }
         css: { type: string }
+        anchors:
+          type: object
+          description: >-
+            The name of a box, and where it goes. The order of the keys
+            counts: of two boxes on the same side of one box, the later one
+            goes past the earlier one. The server keeps the order of the file.
+          additionalProperties: { $ref: "#/components/schemas/Anchor" }
+
+    Anchor:
+      oneOf:
+        - $ref: "#/components/schemas/PositionAnchor"
+        - $ref: "#/components/schemas/NextToAnchor"
+
+    PositionAnchor:
+      type: object
+      description: The top left corner of the box, from the top left corner of its band, in the units of the map at a zoom of 100%
+      required: [x, y]
+      additionalProperties: false
+      properties:
+        x: { type: number }
+        y: { type: number }
+
+    NextToAnchor:
+      type: object
+      description: Next to a different box, with exactly one of the four sides
+      minProperties: 1
+      maxProperties: 2
+      additionalProperties: false
+      properties:
+        rightOf: { type: string }
+        leftOf: { type: string }
+        above: { type: string }
+        below: { type: string }
+        gap:
+          type: number
+          minimum: 0
+          description: The space between the two boxes; without it, the space between columns
+      oneOf:
+        - required: [rightOf]
+        - required: [leftOf]
+        - required: [above]
+        - required: [below]
 
     StylesheetDetail:
       type: object

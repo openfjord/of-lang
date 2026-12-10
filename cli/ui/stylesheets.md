@@ -245,11 +245,63 @@ orange. The map marks its parts so that CSS can choose them:
 
 `of-lang ui` does not check `css`.
 
-## Anchors
+### `anchors`
 
-`anchor` is kept for a later version. It will pin some boxes, at a position
-of their own or next to a different box, and pack the other boxes around
-them. Until then, a stylesheet cannot have it.
+The default map packs the boxes of each band into columns, and you do not
+choose where a box goes. An anchor pins a box: at a position of its own, or
+next to a different box. The other boxes of the band pack around the
+anchored ones.
+
+```yaml
+anchors:
+  Service:   { x: 0, y: 0 }
+  Table:     { rightOf: Service }
+  DataClass: { below: Table, gap: 60 }
+```
+
+`anchors` maps the name of a box to where it goes. Only boxes have anchors:
+kinds, value types, actions and actors. An arrow follows its boxes.
+
+**A position.** `{ x: 0, y: 0 }` puts the top left corner of `Service` at
+the top left corner of its band. `x` goes right and `y` goes down, in the
+units of the map at a zoom of 100%: a box is about 200 wide. A position is
+inside the band, so when `order` or `groups` move the band, the box moves
+with it.
+
+**Next to a box.** `{ rightOf: Service }` puts `Table` to the right of
+`Service`, with their tops in line. The other three ways are `leftOf`,
+`above` and `below`; next to `above` and `below`, the boxes have their left
+sides in line. `gap` is the space between the two boxes; without it, the
+space that the packing leaves between columns.
+
+`Table` is in the band of `defs/table.of.yaml`, and `Service` is in the band
+of `defs/service.of.yaml`. A box placed next to a box of a different band
+moves into that band, so `Table` and `DataClass` move into the band of
+`Service`. To keep the band of a file whole, place its boxes next to each
+other, or give them positions.
+
+A box can be next to a box that is itself next to a different one, as
+`DataClass` is next to `Table`, which is next to `Service`. When two boxes
+are on the same side of one box, the later one in `anchors` goes past the
+earlier one:
+
+```yaml
+anchors:
+  Service:       { x: 0, y: 0 }
+  PublicService: { below: Service }
+  SharedService: { below: Service }    # below PublicService
+```
+
+**Around the anchors.** In each band, the anchored boxes go first. The
+other boxes pack into columns as in the default map, in the space that the
+anchored boxes leave free, and the band grows to hold them all. A kind is
+still above the kinds that extend it, unless an anchor says otherwise.
+
+An anchor of a hidden box has no effect. When the box that another box is
+next to is hidden, the other box packs as if it had no anchor.
+
+In the map, you can drag a box and pin it there. `of-lang ui` then writes a
+position for it in `anchors`, and unpinning it removes the position.
 
 ## What `of-lang ui` checks
 
@@ -259,7 +311,7 @@ out what it cannot use.
 
 Errors:
 
-- a key that this page does not describe, `anchor` included
+- a key that this page does not describe
 - `title`, `description` or `css` that is not a string
 - a selector that is not an object with one condition or more, or a
   condition that [selectors](#selectors) does not list
@@ -273,7 +325,16 @@ Errors:
   not a color of CSS, or an `emphasis` or `collapsed` with a value that the
   table of properties does not list
 
+- an anchor of a name that is not a box, such as `holdsData`, since a link
+  is an arrow
+- an anchor that is neither a position nor next to one box: `x` with no
+  `y`, a position and `rightOf` together, or `rightOf` and `below`
+  together
+- anchors that go round in a circle, such as `Table` right of `Service` and
+  `Service` left of `Table`
+
 Warnings:
 
+- two boxes with positions that overlap
 - a selector that chooses nothing, such as `{ extends: Table }`, since no
   kind extends `Table`
