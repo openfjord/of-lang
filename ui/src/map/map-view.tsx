@@ -1,8 +1,8 @@
 // The map: packages, bands and boxes drawn in SVG, laid out by layout.ts, with the arrows of the
-// selected box routed by route.ts. Wheel and drag on the background pan and zoom; dragging a box
-// pins it where it is dropped.
+// selected box routed by route.ts. Scrolling and dragging the background pan, a pinch (or a wheel
+// with Ctrl held) zooms; dragging a box pins it where it is dropped.
 import { select } from "d3-selection";
-import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from "d3-zoom";
+import { zoom, zoomIdentity, zoomTransform, type ZoomBehavior, type ZoomTransform } from "d3-zoom";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -71,17 +71,25 @@ export function MapView({ map, selected, hiddenTags, showAllArrows, onSelect, on
     const behavior = zoom<SVGSVGElement, unknown>()
       .scaleExtent([0.1, 3])
       .filter((event: Event) => {
+        // A pinch on a trackpad arrives as a wheel event with ctrlKey set; a plain scroll pans.
+        if (event instanceof WheelEvent) return event.ctrlKey;
         const target = event.target;
-        return (
-          event.type === "wheel" ||
-          !(target instanceof Element) ||
-          target.closest(".of-box") === null
-        );
+        return !(target instanceof Element) || target.closest(".of-box") === null;
       })
       .on("zoom", (event: { transform: ZoomTransform }) => setTransform(event.transform));
     zoomRef.current = behavior;
     select(svg).call(behavior).on("dblclick.zoom", null);
+    // A scroll, in either direction, moves the map by as much as it scrolled.
+    const pan = (event: WheelEvent) => {
+      if (event.ctrlKey) return;
+      event.preventDefault();
+      const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+      const k = zoomTransform(svg).k;
+      behavior.translateBy(select(svg), (-event.deltaX * unit) / k, (-event.deltaY * unit) / k);
+    };
+    svg.addEventListener("wheel", pan, { passive: false });
     return () => {
+      svg.removeEventListener("wheel", pan);
       select(svg).on(".zoom", null);
     };
   }, []);
