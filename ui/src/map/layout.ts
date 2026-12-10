@@ -29,6 +29,8 @@ export type Layout = {
 export const BOX = {
   /** A box is never narrower than this */
   minWidth: 240,
+  /** A value type is never narrower than this: its rows are short */
+  valueTypeMinWidth: 170,
   /** The line with the name and the sort label */
   header: 30,
   /** One row of a field or a link */
@@ -133,7 +135,7 @@ export function sizeBox(box: Box): { width: number; height: number } {
     );
   });
   const width = Math.max(
-    BOX.minWidth,
+    box.sort === "valueType" ? BOX.valueTypeMinWidth : BOX.minWidth,
     textWidth(box.name, BOX.nameFont) + BOX.headerPad + sortWidth,
     ...rowWidths,
   );

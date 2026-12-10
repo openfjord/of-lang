@@ -70,7 +70,8 @@ type Box struct {
 	Anchor  *Anchor  `json:"anchor,omitempty"`
 }
 
-// Row is a field of a kind, or a link that the kind gives a count.
+// Row is a field of a kind, a link that the kind gives a count, or one
+// value of a value type that lists its values.
 type Row struct {
 	Name  string `json:"name"`
 	Sort  string `json:"sort"`
@@ -340,9 +341,7 @@ func collect(l load.Loaded) content {
 				return Box{}, item{}, false
 			}
 			b, it := add(q.Pkg, q, sortValueType, v.Pos, v.Tags)
-			if t := describeSchema(v.Schema); t != "" {
-				b.Rows = append(b.Rows, Row{Name: "is", Sort: "field", Type: t})
-			}
+			b.Rows = describeValueType(v.Schema)
 			return b, it, true
 		case definitions.SortAction:
 			a, ok := w.Actions[q]
@@ -504,6 +503,22 @@ func describeSchema(s definitions.Schema) string {
 	default:
 		return s.Type
 	}
+}
+
+// describeValueType returns the rows of a value type: one row for each
+// value when it lists them, or else one row with its type.
+func describeValueType(s definitions.Schema) []Row {
+	if len(s.Enum) > 0 {
+		rows := make([]Row, 0, len(s.Enum))
+		for _, v := range s.Enum {
+			rows = append(rows, Row{Name: v.String(), Sort: "value"})
+		}
+		return rows
+	}
+	if t := describeSchema(s); t != "" {
+		return []Row{{Name: "is", Sort: "field", Type: t}}
+	}
+	return []Row{}
 }
 
 func hasKind(w definitions.World, q definitions.QName) bool {

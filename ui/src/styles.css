@@ -398,6 +398,10 @@ textarea {
   fill: var(--ink-2) !important;
 }
 
+.of-row.value .of-row-name {
+  fill: light-dark(#7a4a00, #e3b86a) !important;
+}
+
 .of-row.link .of-row-name {
   fill: var(--accent) !important;
 }

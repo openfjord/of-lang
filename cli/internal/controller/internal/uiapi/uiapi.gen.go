@@ -85,6 +85,7 @@ func (e ProblemSeverity) Valid() bool {
 const (
 	RowSortField RowSort = "field"
 	RowSortLink  RowSort = "link"
+	RowSortValue RowSort = "value"
 )
 
 // Valid indicates whether the value is a known member of the RowSort enum.
@@ -93,6 +94,8 @@ func (e RowSort) Valid() bool {
 	case RowSortField:
 		return true
 	case RowSortLink:
+		return true
+	case RowSortValue:
 		return true
 	default:
 		return false
@@ -449,7 +452,7 @@ type RenameOperation struct {
 	Op      any    `json:"op"`
 }
 
-// Row defines model for Row.
+// Row A field of a kind, a link it counts, or one value of a value type that lists its values (`enum`)
 type Row struct {
 	// Count The count that the kind gives a link
 	//

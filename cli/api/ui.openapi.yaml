@@ -459,12 +459,15 @@ components:
 
     Row:
       type: object
+      description: >-
+        A field of a kind, a link it counts, or one value of a value type
+        that lists its values (`enum`)
       required: [name, sort]
       properties:
         name: { type: string }
         sort:
           type: string
-          enum: [field, link]
+          enum: [field, link, value]
         type:
           type: string
           description: The value type of a field, or the `to` kind of a link

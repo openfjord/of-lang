@@ -279,10 +279,11 @@ export interface components {
             /** @description Where the stylesheet pins the box. `band` is already the band that the anchor moves it into. The server leaves out an anchor that has no effect: of a hidden box, or next to a hidden box. */
             anchor?: components["schemas"]["Anchor"];
         };
+        /** @description A field of a kind, a link it counts, or one value of a value type that lists its values (`enum`) */
         Row: {
             name: string;
             /** @enum {string} */
-            sort: "field" | "link";
+            sort: "field" | "link" | "value";
             /** @description The value type of a field, or the `to` kind of a link */
             type?: string;
             /**
