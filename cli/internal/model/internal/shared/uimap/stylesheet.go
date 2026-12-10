@@ -493,6 +493,12 @@ func checkStylesheet(w definitions.World, st Stylesheet, c content) []Problem {
 		checkSel(r.Select)
 	}
 	for _, a := range st.Anchors {
+		if place := describePlace(st, c, a.Box); place != "" {
+			if a.Anchor.X == nil || a.Anchor.Y == nil {
+				out = append(out, st.problem(a.Line, "%s is a %s, which the stylesheet places by x and y only", a.Box, place))
+			}
+			continue
+		}
 		it, ok := c.byName[a.Box]
 		switch {
 		case !ok:
@@ -510,6 +516,25 @@ func checkStylesheet(w definitions.World, st Stylesheet, c content) []Problem {
 		out = append(out, st.problem(0, "the anchors go round in a circle: %s", cycle))
 	}
 	return out
+}
+
+// describePlace says whether an anchor's name is a package or a band, which
+// the stylesheet can pin as well as a box: "package", "band" or "".
+func describePlace(st Stylesheet, c content, name string) string {
+	for _, b := range c.bands {
+		if b.Package == name {
+			return "package"
+		}
+		if b.ID == name {
+			return "band"
+		}
+	}
+	for _, g := range st.Groups {
+		if groupID(g.Title) == name {
+			return "band"
+		}
+	}
+	return ""
 }
 
 // describeSort names a sort for a message.

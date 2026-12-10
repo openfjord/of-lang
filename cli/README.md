@@ -721,7 +721,8 @@ checked again after it.
   the boxes of a tag. A button at the end of the bar hides the side panel.
 - **Stylesheets.** The picker on top opens another stylesheet of `styles/`.
   The Stylesheet tab edits it as YAML and lists its problems. Dragging a box
-  pins it: its place goes into the stylesheet's `anchors`.
+  pins it: its place goes into the stylesheet's `anchors`. So does dragging
+  a package or a band by its title.
 - **Editing.** The Selected tab shows the definition as YAML, to edit and
   save, with the rules, kinds, links and docs that name it. It renames a
   definition in every file of the package, comments and all. The Add tab adds

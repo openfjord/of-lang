@@ -1,6 +1,7 @@
 // The map: packages, bands and boxes drawn in SVG, laid out by layout.ts, with the arrows of the
 // selected box routed by route.ts. Scrolling and dragging the background pan, a pinch (or a wheel
-// with Ctrl held) zooms; dragging a box pins it where it is dropped.
+// with Ctrl held) zooms; dragging a box, a band or a package by its title pins it where it is
+// dropped.
 import { select } from "d3-selection";
 import { zoom, zoomIdentity, zoomTransform, type ZoomBehavior, type ZoomTransform } from "d3-zoom";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -30,7 +31,15 @@ type Props = {
   readonly onPin: (name: string, at: { x: number; y: number }) => void;
 };
 
-type Drag = { name: string; startX: number; startY: number; dx: number; dy: number };
+type Drag = {
+  /** What moves: a box, a band or a package; the name is the box's, the band's id or the package's */
+  what: "box" | "band" | "package";
+  name: string;
+  startX: number;
+  startY: number;
+  dx: number;
+  dy: number;
+};
 
 // A box hidden by a tag switch: it carries a tag that is off, and no tag that is on.
 function isHiddenByTags(box: Box, hidden: ReadonlySet<string>): boolean {
@@ -41,7 +50,13 @@ export function MapView({ map, selected, hiddenTags, showAllArrows, onSelect, on
   const svgRef = useRef<SVGSVGElement>(null);
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity);
-  const [drag, setDrag] = useState<Drag | null>(null);
+  const [drag, setDragState] = useState<Drag | null>(null);
+  // The drag as the pointer events see it: a quick drag moves and drops before React renders.
+  const dragRef = useRef<Drag | null>(null);
+  const setDrag = (d: Drag | null) => {
+    dragRef.current = d;
+    setDragState(d);
+  };
   const fitted = useRef(false);
 
   const visible = useMemo(() => {
@@ -74,7 +89,7 @@ export function MapView({ map, selected, hiddenTags, showAllArrows, onSelect, on
         // A pinch on a trackpad arrives as a wheel event with ctrlKey set; a plain scroll pans.
         if (event instanceof WheelEvent) return event.ctrlKey;
         const target = event.target;
-        return !(target instanceof Element) || target.closest(".of-box") === null;
+        return !(target instanceof Element) || target.closest(".of-box, .of-handle") === null;
       })
       .on("zoom", (event: { transform: ZoomTransform }) => setTransform(event.transform));
     zoomRef.current = behavior;
@@ -105,24 +120,48 @@ export function MapView({ map, selected, hiddenTags, showAllArrows, onSelect, on
     behavior.transform(select(svg), zoomIdentity.translate(20, 20).scale(k));
   }, [layout]);
 
-  function startDrag(event: React.PointerEvent, name: string) {
+  function startDrag(event: React.PointerEvent, name: string, what: Drag["what"] = "box") {
     if (event.button !== 0) return;
+    event.stopPropagation();
     if (event.currentTarget instanceof Element)
       event.currentTarget.setPointerCapture(event.pointerId);
-    setDrag({ name, startX: event.clientX, startY: event.clientY, dx: 0, dy: 0 });
+    setDrag({ what, name, startX: event.clientX, startY: event.clientY, dx: 0, dy: 0 });
   }
   function moveDrag(event: React.PointerEvent) {
-    if (drag === null) return;
+    const current = dragRef.current;
+    if (current === null) return;
     setDrag({
-      ...drag,
-      dx: (event.clientX - drag.startX) / transform.k,
-      dy: (event.clientY - drag.startY) / transform.k,
+      ...current,
+      dx: (event.clientX - current.startX) / transform.k,
+      dy: (event.clientY - current.startY) / transform.k,
     });
   }
-  function endDrag(name: string) {
-    if (drag === null) return;
-    const moved = Math.hypot(drag.dx, drag.dy) > 4;
+  function endDrag(name: string, event: React.PointerEvent) {
+    moveDrag(event);
+    const done = dragRef.current;
+    if (done === null) return;
+    const moved = Math.hypot(done.dx, done.dy) > 4;
     setDrag(null);
+    if (done.what === "package") {
+      const r = layout.packages.get(name);
+      if (moved && r !== undefined)
+        onPin(name, {
+          x: Math.max(0, Math.round(r.x + done.dx)),
+          y: Math.max(0, Math.round(r.y + done.dy)),
+        });
+      return;
+    }
+    if (done.what === "band") {
+      const r = layout.bands.get(name);
+      const pkg = bandOf.get(name)?.package;
+      const p = pkg === undefined ? undefined : layout.packages.get(pkg);
+      if (moved && r !== undefined && p !== undefined)
+        onPin(name, {
+          x: Math.max(0, Math.round(r.x + done.dx - p.x - PACKAGE.pad)),
+          y: Math.max(0, Math.round(r.y + done.dy - p.y - PACKAGE.header)),
+        });
+      return;
+    }
     if (!moved) {
       onSelect(name === selected ? undefined : name);
       return;
@@ -133,13 +172,21 @@ export function MapView({ map, selected, hiddenTags, showAllArrows, onSelect, on
     if (rect === undefined || band === undefined) return;
     const origin = bandOrigin(band);
     onPin(name, {
-      x: Math.round(rect.x + drag.dx - origin.x),
-      y: Math.round(rect.y + drag.dy - origin.y),
+      x: Math.round(rect.x + done.dx - origin.x),
+      y: Math.round(rect.y + done.dy - origin.y),
     });
   }
 
   const bandOf = new Map(visible.bands.map((b) => [b.id, b]));
   const ownPackages = new Set(map.packages.filter((p) => p.own).map((p) => p.name));
+  // While a band or a package moves, it carries what is inside it.
+  const carried = (pkg: string | undefined, band: string | undefined, box?: string): boolean =>
+    drag !== null &&
+    ((drag.what === "package" && pkg === drag.name) ||
+      (drag.what === "band" && band === drag.name) ||
+      (drag.what === "box" && box === drag.name));
+  const shift = (r: Rect, moving: boolean): Rect =>
+    moving && drag !== null ? { ...r, x: r.x + drag.dx, y: r.y + drag.dy } : r;
 
   return (
     <svg
@@ -164,16 +211,32 @@ export function MapView({ map, selected, hiddenTags, showAllArrows, onSelect, on
         </marker>
       </defs>
       <g transform={transform.toString()}>
-        {[...layout.packages].map(([name, r]) => (
-          <g key={name} className={ownPackages.has(name) ? "of-package own" : "of-package"}>
-            <rect x={r.x} y={r.y} width={r.width} height={r.height} rx={14} />
-            <text x={r.x + PACKAGE.pad} y={r.y + PACKAGE.label} fontSize={PACKAGE.titleFont}>
-              {name}
-            </text>
-          </g>
-        ))}
-        {[...layout.bands].map(([id, r]) => {
+        {[...layout.packages].map(([name, at]) => {
+          const r = shift(at, carried(name, undefined));
+          return (
+            <g key={name} className={ownPackages.has(name) ? "of-package own" : "of-package"}>
+              <rect x={r.x} y={r.y} width={r.width} height={r.height} rx={14} />
+              <rect
+                className="of-handle"
+                x={r.x}
+                y={r.y}
+                width={r.width}
+                height={PACKAGE.header}
+                onPointerDown={(e) => startDrag(e, name, "package")}
+                onPointerMove={moveDrag}
+                onPointerUp={(e) => endDrag(name, e)}
+              >
+                <title>Drag to pin {name}</title>
+              </rect>
+              <text x={r.x + PACKAGE.pad} y={r.y + PACKAGE.label} fontSize={PACKAGE.titleFont}>
+                {name}
+              </text>
+            </g>
+          );
+        })}
+        {[...layout.bands].map(([id, at]) => {
           const band = bandOf.get(id);
+          const r = shift(at, carried(band?.package, id));
           return (
             <g
               key={id}
@@ -183,6 +246,18 @@ export function MapView({ map, selected, hiddenTags, showAllArrows, onSelect, on
               data-package={band?.package}
             >
               <rect x={r.x} y={r.y} width={r.width} height={r.height} rx={8} />
+              <rect
+                className="of-handle"
+                x={r.x}
+                y={r.y}
+                width={r.width}
+                height={BAND.header}
+                onPointerDown={(e) => startDrag(e, id, "band")}
+                onPointerMove={moveDrag}
+                onPointerUp={(e) => endDrag(id, e)}
+              >
+                <title>Drag to pin this band</title>
+              </rect>
               <text x={r.x + BAND.pad} y={r.y + BAND.label} fontSize={BAND.titleFont}>
                 {band?.group ?? band?.file ?? band?.title}
               </text>
@@ -221,12 +296,12 @@ export function MapView({ map, selected, hiddenTags, showAllArrows, onSelect, on
         {visible.boxes.map((box) => {
           const r = layout.boxes.get(box.name);
           if (r === undefined) return null;
-          const moving = drag?.name === box.name;
+          const moving = carried(bandOf.get(box.band)?.package, box.band, box.name);
           return (
             <BoxView
               key={box.name}
               box={box}
-              rect={moving ? { ...r, x: r.x + drag.dx, y: r.y + drag.dy } : r}
+              rect={shift(r, moving)}
               selected={box.name === selected}
               related={
                 selected !== undefined &&
@@ -238,7 +313,7 @@ export function MapView({ map, selected, hiddenTags, showAllArrows, onSelect, on
               }
               onPointerDown={(e) => startDrag(e, box.name)}
               onPointerMove={moveDrag}
-              onPointerUp={() => endDrag(box.name)}
+              onPointerUp={(e) => endDrag(box.name, e)}
             />
           );
         })}
@@ -258,7 +333,7 @@ type BoxProps = {
   readonly related: boolean;
   readonly onPointerDown: (e: React.PointerEvent) => void;
   readonly onPointerMove: (e: React.PointerEvent) => void;
-  readonly onPointerUp: () => void;
+  readonly onPointerUp: (e: React.PointerEvent) => void;
 };
 
 function BoxView({ box, rect, selected, related, ...handlers }: BoxProps) {

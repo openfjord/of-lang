@@ -179,6 +179,9 @@ type Arrow struct {
 
 // Band defines model for Band.
 type Band struct {
+	// Anchor Where the stylesheet pins the band: its top left corner, from the top left corner of the inside of its package. Left out when it is not pinned.
+	Anchor *PositionAnchor `json:"anchor,omitempty"`
+
 	// File The file of defs/ for a file's band
 	File *string `json:"file,omitempty"`
 
@@ -315,7 +318,9 @@ type Map struct {
 
 	// Packages The package first, then each dependency that holds a box
 	Packages []struct {
-		Name string `json:"name"`
+		// Anchor Where the stylesheet pins the package: its top left corner on the map. Left out when it is not pinned.
+		Anchor *PositionAnchor `json:"anchor,omitempty"`
+		Name   string          `json:"name"`
 
 		// Own true for the package itself, false for a dependency
 		Own bool `json:"own"`
@@ -536,7 +541,7 @@ type Style struct {
 
 // Stylesheet defines model for Stylesheet.
 type Stylesheet struct {
-	// Anchors The name of a box, and where it goes. The order of the keys counts: of two boxes on the same side of one box, the later one goes past the earlier one. The server keeps the order of the file.
+	// Anchors The name of a box, a package or the id of a band, and where it goes. A package and a band take a position only. The order of the keys counts: of two boxes on the same side of one box, the later one goes past the earlier one. The server keeps the order of the file.
 	Anchors     *map[string]Anchor `json:"anchors,omitempty"`
 	Css         *string            `json:"css,omitempty"`
 	Description *string            `json:"description,omitempty"`

@@ -238,6 +238,8 @@ export interface components {
                 name: string;
                 /** @description true for the package itself, false for a dependency */
                 own: boolean;
+                /** @description Where the stylesheet pins the package: its top left corner on the map. Left out when it is not pinned. */
+                anchor?: components["schemas"]["PositionAnchor"];
             }[];
             /** @description In the order the map draws them */
             bands: components["schemas"]["Band"][];
@@ -260,6 +262,8 @@ export interface components {
             folder?: string;
             /** @description The title of the group, for a band that a stylesheet adds */
             group?: string;
+            /** @description Where the stylesheet pins the band: its top left corner, from the top left corner of the inside of its package. Left out when it is not pinned. */
+            anchor?: components["schemas"]["PositionAnchor"];
         };
         Box: {
             name: string;
@@ -504,7 +508,7 @@ export interface components {
                 collapsed?: boolean;
             }[];
             css?: string;
-            /** @description The name of a box, and where it goes. The order of the keys counts: of two boxes on the same side of one box, the later one goes past the earlier one. The server keeps the order of the file. */
+            /** @description The name of a box, a package or the id of a band, and where it goes. A package and a band take a position only. The order of the keys counts: of two boxes on the same side of one box, the later one goes past the earlier one. The server keeps the order of the file. */
             anchors?: {
                 [key: string]: components["schemas"]["Anchor"];
             };

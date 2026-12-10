@@ -608,20 +608,7 @@ function layoutPackage(
   ancestry: Ancestry,
   focus: ReadonlySet<string>,
 ): PackageLayout {
-  const packed =
-    arrange(bands, arrows, ancestry, 0.8) ??
-    pack(
-      bands.map((b) => ({ w: b.w, h: b.h })),
-      bands.map((b) => [...b.content.at.keys()]),
-      0.8,
-      ancestry,
-      [],
-      BAND.gap,
-    );
-  const bandSlots = bands.map((b, i) => {
-    const p = packed.at[i] ?? { x: 0, y: 0 };
-    return { id: b.band.id, x: p.x, y: p.y, w: b.w, h: b.h };
-  });
+  const bandSlots = placeBands(bands, arrows, ancestry);
   const boxSlots = bands.flatMap((b) =>
     [...b.content.at].map(([n, r]) => ({
       name: n,
@@ -663,6 +650,55 @@ function layoutPackage(
   };
 }
 
+// Bands that the stylesheet pins go where it says; the others pack around them, kept close
+// where arrows join them when nothing is pinned.
+function placeBands(
+  bands: readonly BandUnit[],
+  arrows: MapData["arrows"],
+  ancestry: Ancestry,
+): { id: string; x: number; y: number; w: number; h: number }[] {
+  const pinned = bands.filter((b) => b.band.anchor !== undefined);
+  const free = bands.filter((b) => b.band.anchor === undefined);
+  const fixed: Rect[] = pinned.map((b) => ({
+    x: b.band.anchor?.x ?? 0,
+    y: b.band.anchor?.y ?? 0,
+    width: b.w,
+    height: b.h,
+  }));
+  const packed =
+    (pinned.length === 0 ? arrange(free, arrows, ancestry, 0.8) : undefined) ??
+    pack(
+      free.map((b) => ({ w: b.w, h: b.h })),
+      free.map((b) => [...b.content.at.keys()]),
+      0.8,
+      ancestry,
+      fixed,
+      BAND.gap,
+    );
+  return bands.map((b) => {
+    const i = free.indexOf(b);
+    const p = i < 0 ? { x: b.band.anchor?.x ?? 0, y: b.band.anchor?.y ?? 0 } : packed.at[i];
+    return { id: b.band.id, x: p?.x ?? 0, y: p?.y ?? 0, w: b.w, h: b.h };
+  });
+}
+
+// Move a rectangle along one axis until it overlaps none of the others.
+function clear(r: Rect, others: readonly Rect[], axis: "x" | "y", gap: number): Rect {
+  let at = r;
+  for (;;) {
+    const hit = others.find(
+      (o) =>
+        at.x < o.x + o.width &&
+        o.x < at.x + at.width &&
+        at.y < o.y + o.height &&
+        o.y < at.y + at.height,
+    );
+    if (hit === undefined) return at;
+    at =
+      axis === "x" ? { ...at, x: hit.x + hit.width + gap } : { ...at, y: hit.y + hit.height + gap };
+  }
+}
+
 // The package is the large box on the left; each dependency is a smaller box in a column to its
 // right. Inside each, bands pack as the files of a namespace do, and boxes pack inside bands.
 export function layoutMap(map: MapData, focus: ReadonlySet<string> = new Set()): Layout {
@@ -691,16 +727,29 @@ export function layoutMap(map: MapData, focus: ReadonlySet<string> = new Set()):
   );
   const ownPackages = packages.filter((p) => own.has(p.name));
   const deps = packages.filter((p) => !own.has(p.name));
-  const placed = new Map<string, Pt>();
+  // A package that the stylesheet pins goes where it says; the others line up around it.
+  const pins = new Map(
+    map.packages.flatMap((p) => (p.anchor ? [[p.name, { x: p.anchor.x, y: p.anchor.y }]] : [])),
+  );
+  const placed = new Map<string, Pt>(pins);
+  const taken: Rect[] = packages
+    .filter((p) => pins.has(p.name))
+    .map((p) => ({ ...(pins.get(p.name) ?? { x: 0, y: 0 }), width: p.w, height: p.h }));
   let x = 0;
   let y = 0;
   for (const p of ownPackages) {
-    placed.set(p.name, { x, y: 0 });
-    x += p.w + PACKAGE.gap;
+    if (pins.has(p.name)) continue;
+    const r = clear({ x, y: 0, width: p.w, height: p.h }, taken, "x", PACKAGE.gap);
+    placed.set(p.name, { x: r.x, y: r.y });
+    taken.push(r);
+    x = r.x + p.w + PACKAGE.gap;
   }
   for (const p of deps) {
-    placed.set(p.name, { x, y });
-    y += p.h + PACKAGE.stack;
+    if (pins.has(p.name)) continue;
+    const r = clear({ x, y, width: p.w, height: p.h }, taken, "y", PACKAGE.stack);
+    placed.set(p.name, { x: r.x, y: r.y });
+    taken.push(r);
+    y = r.y + p.h + PACKAGE.stack;
   }
 
   const pkgRects = new Map<string, Rect>();

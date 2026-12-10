@@ -384,6 +384,12 @@ dependsOn:
   "@acme/library": ^0.1
   "@acme/lending": ^0.1
 `,
+			"all/styles/places.yaml": `title: Places
+anchors:
+  "@acme/lending": { x: 40, y: 600 }
+  "@acme/library:defs/library.of.yaml": { x: 10, y: 20 }
+  "@acme/library": { rightOf: Book }
+`,
 		})
 		base = startUI(filepath.Join(dir, "all"))
 	})
@@ -404,5 +410,27 @@ dependsOn:
 		Expect(m.Packages[1].Name).To(Equal("@acme/lending"))
 		Expect(m.Packages[0].Own && m.Packages[1].Own).To(BeTrue())
 		Expect(m.Problems).To(BeEmpty())
+	})
+
+	It("pins a package and a band, by position only", func() {
+		var m struct {
+			mapAnswer
+			Packages []struct {
+				Name   string         `json:"name"`
+				Anchor map[string]any `json:"anchor"`
+			} `json:"packages"`
+			Bands []struct {
+				ID     string         `json:"id"`
+				Anchor map[string]any `json:"anchor"`
+			} `json:"bands"`
+		}
+		Expect(getJSON(base+"/api/maps/places", &m)).To(Equal(http.StatusOK))
+		Expect(m.Packages[1].Name).To(Equal("@acme/lending"))
+		Expect(m.Packages[1].Anchor).To(Equal(map[string]any{"x": 40.0, "y": 600.0}))
+		Expect(m.Packages[0].Anchor).To(BeNil())
+		Expect(m.Bands[0].ID).To(Equal("@acme/library:defs/library.of.yaml"))
+		Expect(m.Bands[0].Anchor).To(Equal(map[string]any{"x": 10.0, "y": 20.0}))
+		Expect(m.Problems).To(HaveLen(1))
+		Expect(m.Problems[0].Message).To(ContainSubstring("@acme/library is a package, which the stylesheet places by x and y only"))
 	})
 })

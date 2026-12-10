@@ -388,6 +388,11 @@ components:
               own:
                 type: boolean
                 description: true for the package itself, false for a dependency
+              anchor:
+                description: >-
+                  Where the stylesheet pins the package: its top left
+                  corner on the map. Left out when it is not pinned.
+                allOf: [{ $ref: "#/components/schemas/PositionAnchor" }]
         bands:
           type: array
           description: In the order the map draws them
@@ -426,6 +431,12 @@ components:
         group:
           type: string
           description: The title of the group, for a band that a stylesheet adds
+        anchor:
+          description: >-
+            Where the stylesheet pins the band: its top left corner, from
+            the top left corner of the inside of its package. Left out when
+            it is not pinned.
+          allOf: [{ $ref: "#/components/schemas/PositionAnchor" }]
 
     Box:
       type: object
@@ -796,7 +807,8 @@ components:
         anchors:
           type: object
           description: >-
-            The name of a box, and where it goes. The order of the keys
+            The name of a box, a package or the id of a band, and where it
+            goes. A package and a band take a position only. The order of the keys
             counts: of two boxes on the same side of one box, the later one
             goes past the earlier one. The server keeps the order of the file.
           additionalProperties: { $ref: "#/components/schemas/Anchor" }

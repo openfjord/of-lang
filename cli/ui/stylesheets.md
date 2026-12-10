@@ -259,8 +259,9 @@ anchors:
   DataClass: { below: Table, gap: 60 }
 ```
 
-`anchors` maps the name of a box to where it goes. Only boxes have anchors:
-kinds, value types, actions and actors. An arrow follows its boxes.
+`anchors` maps the name of a box to where it goes: a kind, a value type, an
+action or an actor. An arrow follows its boxes. A package and a band can
+have an anchor too ([packages and bands](#packages-and-bands)).
 
 **A position.** `{ x: 0, y: 0 }` puts the top left corner of `Service` at
 the top left corner of its band. `x` goes right and `y` goes down, in the
@@ -303,6 +304,24 @@ next to is hidden, the other box packs as if it had no anchor.
 In the map, you can drag a box and pin it there. `of-lang ui` then writes a
 position for it in `anchors`, and unpinning it removes the position.
 
+#### Packages and bands
+
+A package and a band take a position only, never next to a box:
+
+```yaml
+anchors:
+  "@acme/org": { x: 1200, y: 0 }
+  "@acme/platform:defs/table.of.yaml": { x: 0, y: 400 }
+  "group:Data": { x: 600, y: 0 }
+```
+
+A package goes by its name, and its position is its top left corner on the
+map. A band goes by its package and its file, joined by a colon, or by
+`group:` and the title of its group. Its position is its top left corner,
+from the top left corner of the inside of its package, so when the package
+moves, the band moves with it. The other packages and bands pack around the
+pinned ones. Drag a package or a band by its title in the map to pin it.
+
 ## What `of-lang ui` checks
 
 `of-lang ui` checks a stylesheet each time it reads it, and shows what it
@@ -325,8 +344,9 @@ Errors:
   not a color of CSS, or an `emphasis` or `collapsed` with a value that the
   table of properties does not list
 
-- an anchor of a name that is not a box, such as `holdsData`, since a link
-  is an arrow
+- an anchor of a name that is not a box, a package or a band, such as
+  `holdsData`, since a link is an arrow
+- an anchor of a package or a band that is not a position
 - an anchor that is neither a position nor next to one box: `x` with no
   `y`, a position and `rightOf` together, or `rightOf` and `below`
   together

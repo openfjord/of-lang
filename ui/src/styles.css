@@ -471,3 +471,17 @@ textarea {
 .of-arrow-label text {
   fill: var(--ink);
 }
+
+.of-handle {
+  fill: transparent;
+  cursor: grab;
+}
+
+.of-handle:active {
+  cursor: grabbing;
+}
+
+.of-package text,
+.of-band text {
+  pointer-events: none;
+}

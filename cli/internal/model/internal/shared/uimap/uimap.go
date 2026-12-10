@@ -40,18 +40,20 @@ type Map struct {
 // MapPackage is one package on the map: the package itself, or a dependency
 // that holds a box.
 type MapPackage struct {
-	Name string `json:"name"`
-	Own  bool   `json:"own"`
+	Name   string  `json:"name"`
+	Own    bool    `json:"own"`
+	Anchor *Anchor `json:"anchor,omitempty"`
 }
 
 // Band is a file of defs/, or a group that a stylesheet adds.
 type Band struct {
-	ID      string `json:"id"`
-	Title   string `json:"title"`
-	Package string `json:"package"`
-	File    string `json:"file,omitempty"`
-	Folder  string `json:"folder,omitempty"`
-	Group   string `json:"group,omitempty"`
+	ID      string  `json:"id"`
+	Title   string  `json:"title"`
+	Package string  `json:"package"`
+	File    string  `json:"file,omitempty"`
+	Folder  string  `json:"folder,omitempty"`
+	Group   string  `json:"group,omitempty"`
+	Anchor  *Anchor `json:"anchor,omitempty"`
 }
 
 // Box is a kind, a value type, an action or an actor.
@@ -205,7 +207,7 @@ func Draw(l load.Loaded, st Stylesheet, version string) Map {
 		used[b.Band] = true
 	}
 	for _, g := range st.Groups {
-		id := "group:" + g.Title
+		id := groupID(g.Title)
 		if used[id] {
 			m.Bands = append(m.Bands, Band{ID: id, Title: g.Title, Package: content.drawn[0], Group: g.Title})
 		}
@@ -219,6 +221,13 @@ func Draw(l load.Loaded, st Stylesheet, version string) Map {
 		if !slices.Contains(content.drawn, b.Package) && !slices.ContainsFunc(m.Packages, func(p MapPackage) bool { return p.Name == b.Package }) {
 			m.Packages = append(m.Packages, MapPackage{Name: b.Package})
 		}
+	}
+	places := listPlaces(st)
+	for i := range m.Packages {
+		m.Packages[i].Anchor = places[m.Packages[i].Name]
+	}
+	for i := range m.Bands {
+		m.Bands[i].Anchor = places[m.Bands[i].ID]
 	}
 	m.Boxes = orderAnchored(st, boxes)
 	for _, a := range content.arrows {
@@ -438,6 +447,23 @@ func collect(l load.Loaded) content {
 // bandID names the band of a file of a package.
 func bandID(pkg, file string) string {
 	return pkg + ":" + file
+}
+
+// groupID is the id of the band of a group.
+func groupID(title string) string {
+	return "group:" + title
+}
+
+// listPlaces maps each package and band that the stylesheet pins to its
+// position.
+func listPlaces(st Stylesheet) map[string]*Anchor {
+	out := map[string]*Anchor{}
+	for _, a := range st.Anchors {
+		if a.Anchor.X != nil && a.Anchor.Y != nil {
+			out[a.Box] = &Anchor{X: a.Anchor.X, Y: a.Anchor.Y}
+		}
+	}
+	return out
 }
 
 // hasKey says whether a statement's mapping has a key.
