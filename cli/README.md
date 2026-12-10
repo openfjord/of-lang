@@ -708,16 +708,33 @@ needs them to.
 
 **Draft.** `of-lang ui` serves a web app for the package of the current
 folder. It listens at 127.0.0.1 only, so nothing outside the machine can
-reach the package. The app is meant to show the definitions as a map and to
-edit them: each change goes to the files of the package, in whichever form
-those files are. So far, it shows what the package holds: its files of
-definitions, its tags and its dependencies.
+reach the package. The app draws the package's definitions as a map, and
+edits them: each change goes to the files of the package, and the package is
+checked again after it.
+
+- **The map.** Each file of `defs/` is a band, and each kind, value type,
+  action and actor is a box in it, with its fields and the links it counts.
+  The definitions the package uses from its dependencies are in a box of
+  their own. Click a box to draw its arrows. Drag the background to pan, and
+  scroll to zoom. The switches on top hide the boxes of a tag.
+- **Stylesheets.** The picker on top opens another stylesheet of `styles/`.
+  The Stylesheet tab edits it as YAML and lists its problems. Dragging a box
+  pins it: its place goes into the stylesheet's `anchors`.
+- **Editing.** The Selected tab shows the definition as YAML, to edit and
+  save, with the rules, kinds, links and docs that name it. It renames a
+  definition in every file of the package, comments and all. The Add tab adds
+  kinds, links, fields and link counts, with the imports they need.
+- **Live.** A change to the files, from the app or from an editor, redraws
+  the map. An edit made against files that changed meanwhile is refused, and
+  the app reads them again.
+- **Problems.** The badge on top counts what `of-lang check` finds; the
+  Problems tab lists it.
 
 - [Stylesheets](ui/stylesheets.md) tell how the map draws a package. They are
   plain YAML files in the package's `styles/` folder, which the language
   ignores.
 - [The API](api/ui.openapi.yaml) between the server and the app is an
   OpenAPI contract. The Go server code and the app's TypeScript types are
-  generated from it. An endpoint that is not built yet answers 501.
+  generated from it.
 - The app is in [`ui/`](../ui) at the root of the repository: React and
   TypeScript, built with Vite.

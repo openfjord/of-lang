@@ -4,6 +4,7 @@ package ui_test
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -56,6 +57,77 @@ func writeFiles(files map[string]string) string {
 	return dir
 }
 
+// sendJSON sends a request with a JSON body, and reads the answer.
+func sendJSON(method, url string, body, into any) int {
+	GinkgoHelper()
+	data, err := json.Marshal(body)
+	Expect(err).NotTo(HaveOccurred())
+	req, err := http.NewRequest(method, url, bytes.NewReader(data))
+	Expect(err).NotTo(HaveOccurred())
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	Expect(err).NotTo(HaveOccurred())
+	defer resp.Body.Close()
+	Expect(json.NewDecoder(resp.Body).Decode(into)).To(Succeed())
+	return resp.StatusCode
+}
+
+// readVersion returns the version of the files that the server reads now.
+func readVersion(base string) string {
+	GinkgoHelper()
+	var p struct {
+		Version string `json:"version"`
+	}
+	Expect(getJSON(base+"/api/package", &p)).To(Equal(http.StatusOK))
+	return p.Version
+}
+
+// editResult is the answer to an edit, or the error of one.
+type editResult struct {
+	Version  string `json:"version"`
+	Message  string `json:"message"`
+	Problems []struct {
+		Severity string `json:"severity"`
+		Message  string `json:"message"`
+		Line     int    `json:"line"`
+	} `json:"problems"`
+}
+
+// mapAnswer is the part of a map that the specs look at.
+type mapAnswer struct {
+	Title string `json:"title"`
+	Bands []struct {
+		ID string `json:"id"`
+	} `json:"bands"`
+	Boxes []struct {
+		Name   string           `json:"name"`
+		Sort   string           `json:"sort"`
+		Band   string           `json:"band"`
+		Anchor map[string]any   `json:"anchor"`
+		Style  map[string]any   `json:"style"`
+		Rows   []map[string]any `json:"rows"`
+	} `json:"boxes"`
+	Arrows []struct {
+		Name string `json:"name"`
+		From string `json:"from"`
+		To   string `json:"to"`
+	} `json:"arrows"`
+	Problems []struct {
+		Severity string `json:"severity"`
+		Message  string `json:"message"`
+		Line     int    `json:"line"`
+	} `json:"problems"`
+}
+
+// listBoxNames returns the names of a map's boxes.
+func listBoxNames(m mapAnswer) []string {
+	out := []string{}
+	for _, b := range m.Boxes {
+		out = append(out, b.Name)
+	}
+	return out
+}
+
 // getJSON reads one answer of the API.
 func getJSON(url string, into any) int {
 	GinkgoHelper()
@@ -67,10 +139,10 @@ func getJSON(url string, into any) int {
 }
 
 var _ = Describe("of-lang ui", func() {
-	var base string
+	var base, dir string
 
 	BeforeEach(func() {
-		dir := writeFiles(map[string]string{
+		dir = writeFiles(map[string]string{
 			"package.yaml": `package: "@acme/library"
 version: 0.1.0
 authors:
@@ -80,14 +152,42 @@ tags:
   - name: lending
     description: What lending needs.
 `,
-			"defs/library.of.yaml": `Book:
+			"defs/library.of.yaml": `# A book, not a copy of it.
+Book:
   is: Kind
   tags: [lending]
   definition: A title the library holds.
+  fields:
+    isbn:
+      type: ISBN
+
+Member:
+  is: Kind
+  tags: [lending]
+  definition: A person who may borrow books.
+
+borrowsBook:
+  is: Link
+  tags: [lending]
+  from: Member
+  to: Book
+  reads: "{from} borrows {to}"
+  definition: The member has the book now.
+
+ISBN:
+  is: ValueType
+  tags: [lending]
+  type: string
+  definition: The number of a book.
 `,
 			"styles/lending.yaml": `title: Lending
-show:
-  - { tag: lending }
+hide:
+  - { valueType: ISBN }
+style:
+  - select: { kind: Book }
+    color: crimson
+anchors:
+  Member: { rightOf: Book }
 `,
 		})
 		base = startUI(dir)
@@ -122,11 +222,115 @@ show:
 		Expect(p.Stylesheets[0].Title).To(Equal("Lending"))
 	})
 
-	It("answers 501 for an endpoint that is not built yet", func() {
-		var e struct {
-			Message string `json:"message"`
+	It("draws the default map", func() {
+		var m mapAnswer
+		Expect(getJSON(base+"/api/maps/default", &m)).To(Equal(http.StatusOK))
+		Expect(listBoxNames(m)).To(Equal([]string{"Book", "Member", "ISBN"}))
+		Expect(m.Arrows).To(HaveLen(1))
+		Expect(m.Arrows[0].Name).To(Equal("borrowsBook"))
+		Expect(m.Boxes[0].Rows).To(HaveLen(1))
+		Expect(m.Boxes[0].Rows[0]["type"]).To(Equal("ISBN"))
+		Expect(m.Problems).To(BeEmpty())
+	})
+
+	It("applies a stylesheet", func() {
+		var m mapAnswer
+		Expect(getJSON(base+"/api/maps/lending", &m)).To(Equal(http.StatusOK))
+		Expect(m.Title).To(Equal("Lending"))
+		Expect(listBoxNames(m)).To(Equal([]string{"Book", "Member"}))
+		Expect(m.Boxes[0].Style["color"]).To(Equal("crimson"))
+		Expect(m.Boxes[1].Anchor).To(Equal(map[string]any{"rightOf": "Book"}))
+	})
+
+	It("reports the problems of a stylesheet", func() {
+		var r editResult
+		Expect(sendJSON(http.MethodPut, base+"/api/stylesheets/broken", map[string]any{
+			"baseVersion": readVersion(base),
+			"text":        "show:\n  - { kind: Nope }\nstyle:\n  - select: { kind: Book }\n    color: light-dark(#fff, #000)\n",
+		}, &r)).To(Equal(http.StatusOK))
+		var m mapAnswer
+		Expect(getJSON(base+"/api/maps/broken", &m)).To(Equal(http.StatusOK))
+		Expect(m.Problems).To(HaveLen(3))
+		Expect(m.Problems[0].Message).To(ContainSubstring("put a color with # in quotes"))
+		Expect(m.Problems[1].Message).To(Equal("Nope is not a definition that the package can use"))
+		Expect(m.Problems[2].Message).To(Equal("the selector chooses nothing"))
+	})
+
+	It("answers 404 for a stylesheet that is not there", func() {
+		var e editResult
+		Expect(getJSON(base+"/api/maps/nope", &e)).To(Equal(http.StatusNotFound))
+	})
+
+	It("reads a definition with what names it", func() {
+		var d struct {
+			Text     string `json:"text"`
+			File     string `json:"file"`
+			Line     int    `json:"line"`
+			ReadOnly bool   `json:"readOnly"`
+			NamedBy  struct {
+				Links []struct {
+					Name string `json:"name"`
+				} `json:"links"`
+			} `json:"namedBy"`
 		}
-		Expect(getJSON(base+"/api/maps/default", &e)).To(Equal(http.StatusNotImplemented))
-		Expect(e.Message).To(Equal("not built yet"))
+		Expect(getJSON(base+"/api/definitions/Book", &d)).To(Equal(http.StatusOK))
+		Expect(d.File).To(Equal("defs/library.of.yaml"))
+		Expect(d.Line).To(Equal(1))
+		Expect(d.Text).To(HavePrefix("# A book, not a copy of it.\nBook:\n"))
+		Expect(d.ReadOnly).To(BeFalse())
+		Expect(d.NamedBy.Links).To(HaveLen(1))
+		Expect(d.NamedBy.Links[0].Name).To(Equal("borrowsBook"))
+	})
+
+	It("renames a definition in every file, and keeps the comments", func() {
+		var r editResult
+		Expect(sendJSON(http.MethodPost, base+"/api/edits", map[string]any{
+			"baseVersion": readVersion(base),
+			"operations":  []any{map[string]any{"op": "rename", "name": "Book", "newName": "Title"}},
+		}, &r)).To(Equal(http.StatusOK))
+		Expect(r.Problems).To(BeEmpty())
+		data, err := os.ReadFile(filepath.Join(dir, "defs", "library.of.yaml"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(data)).To(ContainSubstring("# A book, not a copy of it.\nTitle:\n"))
+		Expect(string(data)).To(ContainSubstring("to: Title"))
+		style, err := os.ReadFile(filepath.Join(dir, "styles", "lending.yaml"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(style)).To(ContainSubstring("{ kind: Title }"))
+	})
+
+	It("adds a kind in a new file, with its import", func() {
+		var r editResult
+		Expect(sendJSON(http.MethodPost, base+"/api/edits", map[string]any{
+			"baseVersion": readVersion(base),
+			"operations": []any{map[string]any{
+				"op": "addKind", "name": "Novel", "file": "defs/fiction.of.yaml",
+				"definition": "A book that tells a story.", "extends": "Book",
+			}},
+		}, &r)).To(Equal(http.StatusOK))
+		Expect(r.Problems).To(BeEmpty())
+		data, err := os.ReadFile(filepath.Join(dir, "defs", "fiction.of.yaml"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(data)).To(Equal("import:\n  - from: file:library.of.yaml\n    use: [Book]\n\nNovel:\n  is: Kind\n  extends: Book\n  definition: A book that tells a story.\n"))
+	})
+
+	It("refuses an edit made against an older version", func() {
+		var r editResult
+		Expect(sendJSON(http.MethodPost, base+"/api/edits", map[string]any{
+			"baseVersion": "old",
+			"operations":  []any{map[string]any{"op": "rename", "name": "Book", "newName": "Title"}},
+		}, &r)).To(Equal(http.StatusConflict))
+		Expect(r.Version).To(Equal(readVersion(base)))
+	})
+
+	It("replaces the text of a definition, and checks the package", func() {
+		var r editResult
+		Expect(sendJSON(http.MethodPut, base+"/api/definitions/ISBN", map[string]any{
+			"baseVersion": readVersion(base),
+			"text":        "ISBN:\n  is: ValueType\n  tags: [lending]\n  type: string\n  definition: The number of a book.\n  pattern: \"^[0-9-]+$\"\n",
+		}, &r)).To(Equal(http.StatusOK))
+		Expect(r.Problems).To(BeEmpty())
+		data, err := os.ReadFile(filepath.Join(dir, "defs", "library.of.yaml"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(data)).To(ContainSubstring("  pattern: \"^[0-9-]+$\"\n"))
 	})
 })

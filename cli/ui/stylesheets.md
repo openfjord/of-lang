@@ -1,6 +1,6 @@
 # Stylesheets of `of-lang ui`
 
-**Draft.** `of-lang ui` does not exist yet.
+**Draft.** `of-lang ui` reads this format, and may still change it.
 
 `of-lang ui` draws the definitions of a package as a map. A stylesheet
 changes that map: what it shows, how it groups and orders it, and how it
@@ -187,7 +187,7 @@ definition that two groups choose is in the first one.
 ```yaml
 style:
   - select: { tag: privacy }
-    color: light-dark(#2f6fb0, #7fb0e6)
+    color: "light-dark(#2f6fb0, #7fb0e6)"
   - select: { kind: DataClass }
     color: crimson
     emphasis: strong
@@ -213,10 +213,10 @@ crimson. Its `select` takes one selector, not a list.
 `color` takes any color of CSS (Cascading Style Sheets):
 
 ```yaml
-color: crimson                        # one of the color names of CSS
-color: "#2f6fb0"                      # hex, in quotes, since YAML reads # as a comment
-color: oklch(55% 0.15 250)            # rgb(), hsl(), oklch() and the other functions of CSS
-color: light-dark(#2f6fb0, #7fb0e6)   # the first on a light page, the second on a dark page
+color: crimson                          # one of the color names of CSS
+color: "#2f6fb0"                        # hex, in quotes, since YAML reads # as a comment
+color: oklch(55% 0.15 250)              # rgb(), hsl(), oklch() and the other functions of CSS
+color: "light-dark(#2f6fb0, #7fb0e6)"   # the first on a light page, the second on a dark page
 ```
 
 A color with no `light-dark()` is the same on light and dark pages. The map

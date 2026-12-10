@@ -40,6 +40,9 @@ func bindLocalPackage(dir string, searchDirs []string) (model.Package, model.Dep
 		MakePackageFolder: func(_ context.Context, pkg model.Package, folder string) error {
 			return dal.MakeDir(resolvePackageFile(pkg, folder))
 		},
+		RemovePackageFile: func(_ context.Context, pkg model.Package, file string) error {
+			return dal.RemoveFile(resolvePackageFile(pkg, file))
+		},
 	}
 }
 

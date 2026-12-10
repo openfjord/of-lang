@@ -1,17 +1,32 @@
 import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router";
 
-import { PackagePage } from "./package-page";
+import { AppPage, TABS, type AppSearch } from "./app-page";
 
 const rootRoute = createRootRoute({ component: Outlet });
 
-const packageRoute = createRoute({
+// Reads the view from the URL, dropping anything that is not part of it.
+function readSearch(raw: Record<string, unknown>): AppSearch {
+  const text = (v: unknown) => (typeof v === "string" && v !== "" ? v : undefined);
+  const s = text(raw["s"]);
+  const sel = text(raw["sel"]);
+  const tab = TABS.find((t) => t === raw["tab"]);
+  return {
+    ...(s !== undefined ? { s } : {}),
+    ...(sel !== undefined ? { sel } : {}),
+    ...(tab !== undefined ? { tab } : {}),
+    ...(raw["arrows"] === "all" ? { arrows: "all" as const } : {}),
+  };
+}
+
+const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  component: PackagePage,
+  validateSearch: readSearch,
+  component: AppPage,
 });
 
 export const router = createRouter({
-  routeTree: rootRoute.addChildren([packageRoute]),
+  routeTree: rootRoute.addChildren([appRoute]),
 });
 
 declare module "@tanstack/react-router" {

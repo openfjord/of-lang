@@ -15,6 +15,7 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/diag"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/engine"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/load"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/uimap"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/usecases"
 )
 
@@ -94,6 +95,65 @@ func DescribePackageContents(deps Dependencies, ctx context.Context, args Descri
 	return usecases.DescribePackageContents(deps, ctx, args)
 }
 
+// DrawMap builds the map of a package that a stylesheet gives, for of-lang
+// ui to lay out and draw.
+func DrawMap(deps Dependencies, ctx context.Context, args DrawMapArgs) (DrawMapResult, error) {
+	return usecases.DrawMap(deps, ctx, args)
+}
+
+// ReadStylesheet reads one stylesheet of a package, with its problems.
+func ReadStylesheet(deps Dependencies, ctx context.Context, args ReadStylesheetArgs) (ReadStylesheetResult, error) {
+	return usecases.ReadStylesheet(deps, ctx, args)
+}
+
+// WriteStylesheet writes a stylesheet, from its text or its plain data.
+func WriteStylesheet(deps Dependencies, ctx context.Context, args WriteStylesheetArgs) (EditResult, error) {
+	return usecases.WriteStylesheet(deps, ctx, args)
+}
+
+// DeleteStylesheet removes a stylesheet.
+func DeleteStylesheet(deps Dependencies, ctx context.Context, args DeleteStylesheetArgs) (EditResult, error) {
+	return usecases.DeleteStylesheet(deps, ctx, args)
+}
+
+// ReadDefinition reads one definition as its file writes it, with what
+// names it.
+func ReadDefinition(deps Dependencies, ctx context.Context, args ReadDefinitionArgs) (ReadDefinitionResult, error) {
+	return usecases.ReadDefinition(deps, ctx, args)
+}
+
+// ReplaceDefinitionText puts new text in the place of a definition.
+func ReplaceDefinitionText(deps Dependencies, ctx context.Context, args ReplaceDefinitionTextArgs) (EditResult, error) {
+	return usecases.ReplaceDefinitionText(deps, ctx, args)
+}
+
+// CreateDefinition adds statements to a file of defs/.
+func CreateDefinition(deps Dependencies, ctx context.Context, args CreateDefinitionArgs) (EditResult, error) {
+	return usecases.CreateDefinition(deps, ctx, args)
+}
+
+// DeleteDefinition removes a definition from its file.
+func DeleteDefinition(deps Dependencies, ctx context.Context, args DeleteDefinitionArgs) (EditResult, error) {
+	return usecases.DeleteDefinition(deps, ctx, args)
+}
+
+// ApplyEdits applies structured edits, all or none.
+func ApplyEdits(deps Dependencies, ctx context.Context, args ApplyEditsArgs) (EditResult, error) {
+	return usecases.ApplyEdits(deps, ctx, args)
+}
+
+// ReadFilesVersion returns the version of a package's files, which changes
+// with each change to them.
+func ReadFilesVersion(pkg Package) (string, error) {
+	return usecases.ReadFilesVersion(pkg)
+}
+
+// ReadFileVersions returns the version of a package's files, and a hash of
+// each file by its path, so a caller can tell which files changed.
+func ReadFileVersions(pkg Package) (string, map[string]string, error) {
+	return usecases.ReadFileVersions(pkg)
+}
+
 // RelateKinds reports how one kind relates to another: whether it is that kind,
 // and the shortest chains of links that connect the two.
 func RelateKinds(deps Dependencies, ctx context.Context, args RelateKindsArgs) (RelateKindsResult, error) {
@@ -137,6 +197,7 @@ type (
 	ReadDependencyFunc    = definitions.ReadDependencyFunc
 	WritePackageFileFunc  = definitions.WritePackageFileFunc
 	MakePackageFolderFunc = definitions.MakePackageFolderFunc
+	RemovePackageFileFunc = definitions.RemovePackageFileFunc
 )
 
 // What the use cases take.
@@ -147,6 +208,15 @@ type (
 	ListRulesArgs               = usecases.ListRulesArgs
 	DescribePackageArgs         = usecases.DescribePackageArgs
 	DescribePackageContentsArgs = usecases.DescribePackageContentsArgs
+	DrawMapArgs                 = usecases.DrawMapArgs
+	ReadStylesheetArgs          = usecases.ReadStylesheetArgs
+	WriteStylesheetArgs         = usecases.WriteStylesheetArgs
+	DeleteStylesheetArgs        = usecases.DeleteStylesheetArgs
+	ReadDefinitionArgs          = usecases.ReadDefinitionArgs
+	ReplaceDefinitionTextArgs   = usecases.ReplaceDefinitionTextArgs
+	CreateDefinitionArgs        = usecases.CreateDefinitionArgs
+	DeleteDefinitionArgs        = usecases.DeleteDefinitionArgs
+	ApplyEditsArgs              = usecases.ApplyEditsArgs
 	TestPackageArgs             = usecases.TestPackageArgs
 	MeasureTestCoverageArgs     = usecases.MeasureTestCoverageArgs
 	CheckValueArgs              = usecases.CheckValueArgs
@@ -169,6 +239,18 @@ type (
 	DescribePackageResult         = usecases.DescribePackageResult
 	DescribePackageContentsResult = usecases.DescribePackageContentsResult
 	StylesheetSummary             = usecases.StylesheetSummary
+	DrawMapResult                 = usecases.DrawMapResult
+	ReadStylesheetResult          = usecases.ReadStylesheetResult
+	ReadDefinitionResult          = usecases.ReadDefinitionResult
+	EditResult                    = usecases.EditResult
+	Reference                     = usecases.Reference
+	Operation                     = usecases.Operation
+	OperationType                 = usecases.OperationType
+	BadEditError                  = usecases.BadEditError
+	UIProblem                     = usecases.Problem
+	UIMap                         = uimap.Map
+	UIBox                         = uimap.Box
+	UIAnchor                      = uimap.Anchor
 	TestPackageResult             = usecases.TestPackageResult
 	MeasureTestCoverageResult     = usecases.MeasureTestCoverageResult
 	CheckValueResult              = usecases.CheckValueResult
@@ -279,3 +361,10 @@ func SortDiagnostics(ds []Diagnostic) []Diagnostic {
 func DescribeFact(w World, f Fact) string {
 	return engine.DescribeFact(w, f)
 }
+
+// The errors of of-lang ui's edits.
+var (
+	ErrVersionConflict = usecases.ErrVersionConflict
+	ErrNotFound        = usecases.ErrNotFound
+	ErrReadOnly        = usecases.ErrReadOnly
+)

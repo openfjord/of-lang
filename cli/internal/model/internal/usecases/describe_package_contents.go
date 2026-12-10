@@ -110,7 +110,15 @@ func listDependencies(dependsOn map[string]string) []definitions.Dependency {
 // hashFiles returns a hash of every file of a package, its path and its
 // bytes: it changes when any file changes, appears or goes.
 func hashFiles(files fs.FS) (string, error) {
+	version, _, err := hashEachFile(files)
+	return version, err
+}
+
+// hashEachFile returns the version of all the files, and a hash of each
+// file by its path, so a caller can tell which files changed.
+func hashEachFile(files fs.FS) (string, map[string]string, error) {
 	h := sha256.New()
+	each := map[string]string{}
 	err := fs.WalkDir(files, ".", func(p string, d fs.DirEntry, err error) error {
 		switch {
 		case err != nil:
@@ -126,12 +134,14 @@ func hashFiles(files fs.FS) (string, error) {
 		}
 		fmt.Fprintf(h, "%s\x00%d\x00", p, len(data))
 		h.Write(data)
+		sum := sha256.Sum256(data)
+		each[p] = hex.EncodeToString(sum[:8])
 		return nil
 	})
 	if err != nil {
-		return "", fmt.Errorf("read the files of the package: %w", err)
+		return "", nil, fmt.Errorf("read the files of the package: %w", err)
 	}
-	return hex.EncodeToString(h.Sum(nil))[:16], nil
+	return hex.EncodeToString(h.Sum(nil))[:16], each, nil
 }
 
 // listStylesheets returns the stylesheets in styles/, by name. A stylesheet

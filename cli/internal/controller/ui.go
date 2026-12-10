@@ -4,6 +4,7 @@ package controller
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -15,10 +16,6 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/controller/internal/webapp"
 	"github.com/openfjord/of-lang/cli/internal/model"
 )
-
-// errNotBuilt is the error of an endpoint of the contract that of-lang ui
-// does not serve yet.
-var errNotBuilt = errors.New("not built yet")
 
 // uiAPI serves the contract in api/ui.openapi.yaml for one package. Its
 // methods are the endpoints, as the generated interface names them.
@@ -36,7 +33,7 @@ func makeUIHandler(pkg model.Package, deps model.Dependencies) (http.Handler, er
 	}
 	mux := http.NewServeMux()
 	strict := uiapi.NewStrictHandlerWithOptions(uiAPI{pkg: pkg, deps: deps}, nil, uiapi.StrictHTTPServerOptions{
-		ResponseErrorHandlerFunc: writeAPIError,
+		ResponseErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) { writeAPIError(w, pkg, err) },
 	})
 	uiapi.HandlerWithOptions(strict, uiapi.StdHTTPServerOptions{
 		BaseURL:          "/api",
@@ -78,20 +75,32 @@ func writeNoAppPage(w http.ResponseWriter, _ *http.Request) {
 <p>The API is served under <code>/api/</code>.</p>`)
 }
 
-// writeAPIError answers an endpoint that failed.
-func writeAPIError(w http.ResponseWriter, _ *http.Request, err error) {
-	if errors.Is(err, errNotBuilt) {
-		writeJSONError(w, http.StatusNotImplemented, err)
-		return
+// writeAPIError answers an endpoint that failed, with the status that the
+// contract gives the error.
+func writeAPIError(w http.ResponseWriter, pkg model.Package, err error) {
+	var bad model.BadEditError
+	switch {
+	case errors.As(err, &bad):
+		writeJSONError(w, http.StatusBadRequest, err)
+	case errors.Is(err, model.ErrNotFound):
+		writeJSONError(w, http.StatusNotFound, err)
+	case errors.Is(err, model.ErrReadOnly):
+		writeJSONError(w, http.StatusForbidden, err)
+	case errors.Is(err, model.ErrVersionConflict):
+		version, _ := model.ReadFilesVersion(pkg)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		_ = json.NewEncoder(w).Encode(map[string]string{"message": err.Error(), "version": version})
+	default:
+		writeJSONError(w, http.StatusInternalServerError, err)
 	}
-	writeJSONError(w, http.StatusInternalServerError, err)
 }
 
 // writeJSONError answers with the contract's Error.
 func writeJSONError(w http.ResponseWriter, status int, err error) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_, _ = fmt.Fprintf(w, "{\"message\":%q}\n", err.Error())
+	_ = json.NewEncoder(w).Encode(map[string]string{"message": err.Error()})
 }
 
 // GetPackage answers GET /package.
@@ -129,61 +138,4 @@ func makeAPIPackage(c model.DescribePackageContentsResult) uiapi.Package {
 		p.Stylesheets = append(p.Stylesheets, uiapi.StylesheetEntry{Description: desc, Name: s.Name, Title: s.Title})
 	}
 	return p
-}
-
-// The endpoints that are not built yet.
-
-// GetProblems answers GET /problems.
-func (uiAPI) GetProblems(context.Context, uiapi.GetProblemsRequestObject) (uiapi.GetProblemsResponseObject, error) {
-	return nil, errNotBuilt
-}
-
-// GetMap answers GET /maps/{stylesheet}.
-func (uiAPI) GetMap(context.Context, uiapi.GetMapRequestObject) (uiapi.GetMapResponseObject, error) {
-	return nil, errNotBuilt
-}
-
-// CreateDefinition answers POST /definitions.
-func (uiAPI) CreateDefinition(context.Context, uiapi.CreateDefinitionRequestObject) (uiapi.CreateDefinitionResponseObject, error) {
-	return nil, errNotBuilt
-}
-
-// GetDefinition answers GET /definitions/{name}.
-func (uiAPI) GetDefinition(context.Context, uiapi.GetDefinitionRequestObject) (uiapi.GetDefinitionResponseObject, error) {
-	return nil, errNotBuilt
-}
-
-// ReplaceDefinitionText answers PUT /definitions/{name}.
-func (uiAPI) ReplaceDefinitionText(context.Context, uiapi.ReplaceDefinitionTextRequestObject) (uiapi.ReplaceDefinitionTextResponseObject, error) {
-	return nil, errNotBuilt
-}
-
-// DeleteDefinition answers DELETE /definitions/{name}.
-func (uiAPI) DeleteDefinition(context.Context, uiapi.DeleteDefinitionRequestObject) (uiapi.DeleteDefinitionResponseObject, error) {
-	return nil, errNotBuilt
-}
-
-// ApplyEdits answers POST /edits.
-func (uiAPI) ApplyEdits(context.Context, uiapi.ApplyEditsRequestObject) (uiapi.ApplyEditsResponseObject, error) {
-	return nil, errNotBuilt
-}
-
-// StreamEvents answers GET /events.
-func (uiAPI) StreamEvents(context.Context, uiapi.StreamEventsRequestObject) (uiapi.StreamEventsResponseObject, error) {
-	return nil, errNotBuilt
-}
-
-// GetStylesheet answers GET /stylesheets/{stylesheet}.
-func (uiAPI) GetStylesheet(context.Context, uiapi.GetStylesheetRequestObject) (uiapi.GetStylesheetResponseObject, error) {
-	return nil, errNotBuilt
-}
-
-// PutStylesheet answers PUT /stylesheets/{stylesheet}.
-func (uiAPI) PutStylesheet(context.Context, uiapi.PutStylesheetRequestObject) (uiapi.PutStylesheetResponseObject, error) {
-	return nil, errNotBuilt
-}
-
-// DeleteStylesheet answers DELETE /stylesheets/{stylesheet}.
-func (uiAPI) DeleteStylesheet(context.Context, uiapi.DeleteStylesheetRequestObject) (uiapi.DeleteStylesheetResponseObject, error) {
-	return nil, errNotBuilt
 }

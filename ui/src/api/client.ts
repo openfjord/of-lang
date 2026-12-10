@@ -5,6 +5,6 @@ import type { paths } from "./schema.gen";
 
 // The client of the contract in cli/api/ui.openapi.yaml. schema.gen.ts is
 // generated from it: run `pnpm gen:api` after changing the contract.
-const fetchClient = createFetchClient<paths>({ baseUrl: "/api" });
+export const fetchClient = createFetchClient<paths>({ baseUrl: "/api" });
 
 export const api = createClient(fetchClient);

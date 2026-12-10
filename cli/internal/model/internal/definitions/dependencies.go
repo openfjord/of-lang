@@ -19,12 +19,17 @@ type WritePackageFileFunc func(ctx context.Context, pkg Package, file string, da
 // within the package.
 type MakePackageFolderFunc func(ctx context.Context, pkg Package, folder string) error
 
+// RemovePackageFileFunc removes a file from a package, given the file's path
+// within the package. A file that is not there is not an error.
+type RemovePackageFileFunc func(ctx context.Context, pkg Package, file string) error
+
 // Dependencies are every way the model reaches outside itself. The caller
 // fills them in.
 type Dependencies struct {
 	ReadDependency    ReadDependencyFunc
 	WritePackageFile  WritePackageFileFunc
 	MakePackageFolder MakePackageFolderFunc
+	RemovePackageFile RemovePackageFileFunc
 }
 
 // ErrPackageNotFound is the error a package reader returns when it does not

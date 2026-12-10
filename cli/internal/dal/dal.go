@@ -64,3 +64,8 @@ func ReadLocalPackage(dir string) model.Package {
 func WriteFile(path string, data []byte) error {
 	return writeFile(path, data)
 }
+
+// RemoveFile removes a file. A file that is not there is not an error.
+func RemoveFile(path string) error {
+	return removeFile(path)
+}
