@@ -1,0 +1,812 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The contract between `of-lang ui` and the web app that it serves. The Go
+# server code and the TypeScript types are generated from this file; change it
+# first, then the code.
+openapi: 3.1.0
+info:
+  title: of-lang ui
+  version: 0.1.0
+  description: >-
+    Draft. The API of `of-lang ui`: it reads the package of the folder where
+    the command runs, draws its definitions as a map (see
+    cli/ui/stylesheets.md), and edits its definitions and its
+    stylesheets. The server listens only on 127.0.0.1.
+
+
+    The server edits only the package itself. Its dependencies are read only.
+    Each edit names the version of the package that it was made against; when
+    the files changed since then, the server refuses it with 409, and the app
+    reads the package again.
+
+
+    After each edit, the server writes the files, keeping their comments and
+    the order of their keys, and checks the package again. The answer to an
+    edit carries the problems that the check found. An edit is not refused
+    because the package has problems after it.
+servers:
+  - url: /api
+
+tags:
+  - name: package
+  - name: map
+  - name: definitions
+  - name: stylesheets
+  - name: events
+
+paths:
+  /package:
+    get:
+      tags: [package]
+      operationId: getPackage
+      summary: The package, its files, tags, dependencies and stylesheets
+      responses:
+        "200":
+          description: The package
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Package" }
+
+  /problems:
+    get:
+      tags: [package]
+      operationId: getProblems
+      summary: What `of-lang check` finds in the package
+      responses:
+        "200":
+          description: The problems; an empty list when there are none
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CheckResult" }
+
+  /maps/{stylesheet}:
+    get:
+      tags: [map]
+      operationId: getMap
+      summary: The map that a stylesheet gives, ready to lay out
+      description: >-
+        The server applies the stylesheet: it chooses what the map shows,
+        puts each box in its band, and gives each box and arrow its style.
+        The app lays out the boxes and routes the arrows. `default` gives the
+        default map when the package has no `styles/default.yaml`.
+      parameters:
+        - $ref: "#/components/parameters/StylesheetName"
+      responses:
+        "200":
+          description: The map
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Map" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /definitions:
+    post:
+      tags: [definitions]
+      operationId: createDefinition
+      summary: Add a statement to a file of defs/, from its YAML text
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewDefinition" }
+      responses:
+        "200": { $ref: "#/components/responses/Edited" }
+        "400": { $ref: "#/components/responses/BadEdit" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /definitions/{name}:
+    parameters:
+      - $ref: "#/components/parameters/DefinitionName"
+    get:
+      tags: [definitions]
+      operationId: getDefinition
+      summary: One definition, its YAML text, and what names it
+      responses:
+        "200":
+          description: The definition
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DefinitionDetail" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [definitions]
+      operationId: replaceDefinitionText
+      summary: Replace the YAML text of one statement
+      description: >-
+        The text editor's edit. The new text replaces the statement in its
+        file, with the comments right above it. A new name in the text
+        renames the statement, but not the references to it: use the
+        `rename` operation for that.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TextEdit" }
+      responses:
+        "200": { $ref: "#/components/responses/Edited" }
+        "400": { $ref: "#/components/responses/BadEdit" }
+        "403": { $ref: "#/components/responses/ReadOnly" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [definitions]
+      operationId: deleteDefinition
+      summary: Remove one statement from its file
+      parameters:
+        - $ref: "#/components/parameters/BaseVersion"
+      responses:
+        "200": { $ref: "#/components/responses/Edited" }
+        "403": { $ref: "#/components/responses/ReadOnly" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /edits:
+    post:
+      tags: [definitions]
+      operationId: applyEdits
+      summary: Apply structured operations, all or none
+      description: >-
+        The canvas's edits. The operations apply in order, as one edit: when
+        one of them cannot apply, none does.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EditBatch" }
+      responses:
+        "200": { $ref: "#/components/responses/Edited" }
+        "400": { $ref: "#/components/responses/BadEdit" }
+        "403": { $ref: "#/components/responses/ReadOnly" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /stylesheets/{stylesheet}:
+    parameters:
+      - $ref: "#/components/parameters/StylesheetName"
+    get:
+      tags: [stylesheets]
+      operationId: getStylesheet
+      summary: One stylesheet, as an object and as YAML text
+      responses:
+        "200":
+          description: The stylesheet
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StylesheetDetail" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [stylesheets]
+      operationId: putStylesheet
+      summary: Write a stylesheet, making it when it does not exist
+      description: >-
+        Give either `stylesheet`, the whole stylesheet as an object, or
+        `text`, its YAML text. With `stylesheet`, the server keeps the
+        comments of each key whose value did not change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StylesheetWrite" }
+      responses:
+        "200": { $ref: "#/components/responses/Edited" }
+        "400": { $ref: "#/components/responses/BadEdit" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [stylesheets]
+      operationId: deleteStylesheet
+      summary: Remove the file of a stylesheet
+      parameters:
+        - $ref: "#/components/parameters/BaseVersion"
+      responses:
+        "200": { $ref: "#/components/responses/Edited" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /events:
+    get:
+      tags: [events]
+      operationId: streamEvents
+      summary: Server-sent events, one each time the files of the package change
+      description: >-
+        A stream of server-sent events. Each event is `changed`, and its data
+        is a `ChangedEvent`. The server sends one for its own edits and for
+        changes that anything else makes to the files, such as a text editor.
+      responses:
+        "200":
+          description: The stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: "Lines of `event: changed` and `data:` with a ChangedEvent as JSON"
+
+components:
+  parameters:
+    DefinitionName:
+      name: name
+      in: path
+      required: true
+      description: The name of a statement of the package or of a dependency
+      schema: { type: string }
+    StylesheetName:
+      name: stylesheet
+      in: path
+      required: true
+      description: The name of a stylesheet, its file name without `.yaml`
+      schema: { $ref: "#/components/schemas/StylesheetName" }
+    BaseVersion:
+      name: baseVersion
+      in: query
+      required: true
+      description: The version of the package that the edit was made against
+      schema: { $ref: "#/components/schemas/Version" }
+
+  responses:
+    Edited:
+      description: The edit is written; the package was checked again
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/EditResult" }
+    BadEdit:
+      description: The edit cannot apply, such as text that is not YAML or a name that does not exist
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ReadOnly:
+      description: The definition belongs to a dependency, which the server does not edit
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: No such definition or stylesheet
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: The files changed since `baseVersion`
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Conflict" }
+
+  schemas:
+    Version:
+      type: string
+      description: >-
+        The version of the files of the package, which changes with each
+        change to them. It is not the `version` of the manifest.
+
+    StylesheetName:
+      type: string
+      pattern: "^[a-z][a-z0-9-]*$"
+
+    Sort:
+      type: string
+      description: What a statement is, from its `is:` key
+      enum: [kind, link, valueType, action, actor, rule, doc]
+
+    Color:
+      type: string
+      description: Any color of CSS, as the stylesheet writes it, such as `crimson`, `#2f6fb0` or `light-dark(#2f6fb0, #7fb0e6)`
+
+    Emphasis:
+      type: string
+      enum: [strong, normal, faint]
+
+    Package:
+      type: object
+      required: [name, version, packageVersion, files, tags, dependencies, stylesheets]
+      properties:
+        name: { type: string, examples: ["@acme/platform"] }
+        packageVersion:
+          type: string
+          description: The `version` of the manifest
+        version: { $ref: "#/components/schemas/Version" }
+        files:
+          type: array
+          description: The files of defs/, as paths from the package's folder
+          items: { type: string, examples: ["defs/service.of.yaml"] }
+        tags:
+          type: array
+          items: { $ref: "#/components/schemas/Tag" }
+        dependencies:
+          type: array
+          items:
+            type: object
+            required: [name, version]
+            properties:
+              name: { type: string }
+              version: { type: string }
+        stylesheets:
+          type: array
+          items:
+            type: object
+            required: [name, title]
+            properties:
+              name: { $ref: "#/components/schemas/StylesheetName" }
+              title: { type: string }
+              description: { type: string }
+
+    Tag:
+      type: object
+      required: [name, description]
+      properties:
+        name: { type: string }
+        description: { type: string }
+
+    Problem:
+      type: object
+      required: [severity, message]
+      properties:
+        severity:
+          type: string
+          enum: [error, warning]
+        rule:
+          type: string
+          description: The rule of the reference that the problem breaks; none for a problem of a stylesheet
+          examples: [LK3]
+        message: { type: string }
+        file: { type: string }
+        line: { type: integer, minimum: 1 }
+        definition:
+          type: string
+          description: The statement that the problem is about, when there is one
+
+    CheckResult:
+      type: object
+      required: [version, problems]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
+        problems:
+          type: array
+          items: { $ref: "#/components/schemas/Problem" }
+
+    # ---- the map
+
+    Map:
+      type: object
+      required: [stylesheet, title, version, bands, boxes, arrows, packages, tags]
+      properties:
+        stylesheet:
+          description: The stylesheet that gave the map; `default` for the default map
+          $ref: "#/components/schemas/StylesheetName"
+        title: { type: string }
+        version: { $ref: "#/components/schemas/Version" }
+        packages:
+          type: array
+          description: The package first, then each dependency that holds a box
+          items:
+            type: object
+            required: [name, own]
+            properties:
+              name: { type: string }
+              own:
+                type: boolean
+                description: true for the package itself, false for a dependency
+        bands:
+          type: array
+          description: In the order the map draws them
+          items: { $ref: "#/components/schemas/Band" }
+        boxes:
+          type: array
+          items: { $ref: "#/components/schemas/Box" }
+        arrows:
+          type: array
+          items: { $ref: "#/components/schemas/Arrow" }
+        tags:
+          type: array
+          description: The tags of the package, for the switches
+          items: { $ref: "#/components/schemas/Tag" }
+        css:
+          type: string
+          description: The `css` of the stylesheet, as written
+        problems:
+          type: array
+          description: What `of-lang ui` finds in the stylesheet itself
+          items: { $ref: "#/components/schemas/Problem" }
+
+    Band:
+      type: object
+      required: [id, title, package]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        package: { type: string }
+        file:
+          type: string
+          description: The file of defs/ for a file's band
+        folder:
+          type: string
+          description: The folder of that file, so the app can nest bands as the files are on disk
+        group:
+          type: string
+          description: The title of the group, for a band that a stylesheet adds
+
+    Box:
+      type: object
+      required: [name, sort, band, package, file, tags, future, pending, rows, style]
+      properties:
+        name: { type: string }
+        sort:
+          type: string
+          enum: [kind, valueType, action, actor]
+        band: { type: string, description: The id of its band }
+        package: { type: string }
+        file: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+        future: { type: boolean }
+        pending: { type: boolean }
+        extends:
+          type: string
+          description: The kind that a kind extends, which the layout puts above it
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/Row" }
+        style: { $ref: "#/components/schemas/Style" }
+
+    Row:
+      type: object
+      required: [name, sort]
+      properties:
+        name: { type: string }
+        sort:
+          type: string
+          enum: [field, link]
+        type:
+          type: string
+          description: The value type of a field, or the `to` kind of a link
+        count:
+          type: string
+          description: The count that the kind gives a link
+          examples: ["at most 1", "exactly 1", none]
+        inherited:
+          type: boolean
+          description: true when the row comes from a kind that this kind extends
+
+    Arrow:
+      type: object
+      required: [name, from, to, derived, style]
+      properties:
+        name: { type: string }
+        from: { type: string, description: The name of a box }
+        to: { type: string, description: The name of a box }
+        reads: { type: string }
+        derived:
+          type: boolean
+          description: true for a link that the package only derives; the map draws it dashed
+        style: { $ref: "#/components/schemas/Style" }
+
+    Style:
+      type: object
+      required: [emphasis, collapsed]
+      properties:
+        color: { $ref: "#/components/schemas/Color" }
+        emphasis: { $ref: "#/components/schemas/Emphasis" }
+        collapsed: { type: boolean }
+
+    # ---- definitions
+
+    DefinitionDetail:
+      type: object
+      required: [name, sort, package, file, text, readOnly, version, namedBy]
+      properties:
+        name: { type: string }
+        sort: { $ref: "#/components/schemas/Sort" }
+        package: { type: string }
+        file: { type: string }
+        line: { type: integer, minimum: 1 }
+        text:
+          type: string
+          description: The YAML text of the statement, with the comments right above it
+        readOnly:
+          type: boolean
+          description: true for a definition of a dependency
+        version: { $ref: "#/components/schemas/Version" }
+        definition: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+        namedBy:
+          type: object
+          description: The statements that name this one
+          required: [rules, docs, kinds, links]
+          properties:
+            rules:
+              type: array
+              items: { $ref: "#/components/schemas/Reference" }
+            docs:
+              type: array
+              items: { $ref: "#/components/schemas/Reference" }
+            kinds:
+              type: array
+              items: { $ref: "#/components/schemas/Reference" }
+            links:
+              type: array
+              items: { $ref: "#/components/schemas/Reference" }
+        problems:
+          type: array
+          items: { $ref: "#/components/schemas/Problem" }
+
+    Reference:
+      type: object
+      required: [name, package]
+      properties:
+        name: { type: string }
+        package: { type: string }
+        says:
+          type: string
+          description: A rule's `says`, or a doc's title
+
+    NewDefinition:
+      type: object
+      required: [baseVersion, file, text]
+      properties:
+        baseVersion: { $ref: "#/components/schemas/Version" }
+        file:
+          type: string
+          description: A file of defs/; the server makes it when it does not exist
+        text:
+          type: string
+          description: The YAML text of one statement or more
+        after:
+          type: string
+          description: The statement to put the new text after; without it, the end of the file
+
+    TextEdit:
+      type: object
+      required: [baseVersion, text]
+      properties:
+        baseVersion: { $ref: "#/components/schemas/Version" }
+        text: { type: string }
+
+    EditBatch:
+      type: object
+      required: [baseVersion, operations]
+      properties:
+        baseVersion: { $ref: "#/components/schemas/Version" }
+        operations:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/Operation" }
+
+    Operation:
+      oneOf:
+        - $ref: "#/components/schemas/RenameOperation"
+        - $ref: "#/components/schemas/AddKindOperation"
+        - $ref: "#/components/schemas/AddLinkOperation"
+        - $ref: "#/components/schemas/SetExtendsOperation"
+        - $ref: "#/components/schemas/SetLinkCountOperation"
+        - $ref: "#/components/schemas/SetFieldOperation"
+        - $ref: "#/components/schemas/RemoveFieldOperation"
+        - $ref: "#/components/schemas/MoveOperation"
+        - $ref: "#/components/schemas/SetTagsOperation"
+      discriminator:
+        propertyName: op
+        mapping:
+          rename: "#/components/schemas/RenameOperation"
+          addKind: "#/components/schemas/AddKindOperation"
+          addLink: "#/components/schemas/AddLinkOperation"
+          setExtends: "#/components/schemas/SetExtendsOperation"
+          setLinkCount: "#/components/schemas/SetLinkCountOperation"
+          setField: "#/components/schemas/SetFieldOperation"
+          removeField: "#/components/schemas/RemoveFieldOperation"
+          move: "#/components/schemas/MoveOperation"
+          setTags: "#/components/schemas/SetTagsOperation"
+
+    RenameOperation:
+      type: object
+      description: >-
+        Renames a statement and every reference to it in the package: in
+        definitions, facts, tests, docs, exports and stylesheets.
+      required: [op, name, newName]
+      properties:
+        op: { const: rename }
+        name: { type: string }
+        newName: { type: string }
+
+    AddKindOperation:
+      type: object
+      required: [op, name, file, definition]
+      properties:
+        op: { const: addKind }
+        name: { type: string }
+        file: { type: string }
+        definition: { type: string }
+        extends: { type: string }
+
+    AddLinkOperation:
+      type: object
+      required: [op, name, from, to, reads, definition]
+      properties:
+        op: { const: addLink }
+        name: { type: string }
+        from: { type: string }
+        to: { type: string }
+        reads: { type: string }
+        definition: { type: string }
+        file:
+          type: string
+          description: Without it, the file of the `from` kind
+
+    SetExtendsOperation:
+      type: object
+      required: [op, kind]
+      properties:
+        op: { const: setExtends }
+        kind: { type: string }
+        extends:
+          type: string
+          description: Without it, the kind extends no kind
+
+    SetLinkCountOperation:
+      type: object
+      required: [op, kind, link]
+      properties:
+        op: { const: setLinkCount }
+        kind: { type: string }
+        link: { type: string }
+        count:
+          type: string
+          description: Without it, the kind gives the link no count
+          examples: ["at most 1", "exactly 1", none]
+
+    SetFieldOperation:
+      type: object
+      description: Adds a field to a kind, or changes the field with this name
+      required: [op, kind, field, type]
+      properties:
+        op: { const: setField }
+        kind: { type: string }
+        field: { type: string }
+        type:
+          type: string
+          description: A value type, or a type of JSON Schema such as `string`
+
+    RemoveFieldOperation:
+      type: object
+      required: [op, kind, field]
+      properties:
+        op: { const: removeField }
+        kind: { type: string }
+        field: { type: string }
+
+    MoveOperation:
+      type: object
+      description: Moves a statement to a different file of defs/, and fixes the imports
+      required: [op, name, file]
+      properties:
+        op: { const: move }
+        name: { type: string }
+        file: { type: string }
+
+    SetTagsOperation:
+      type: object
+      required: [op, name, tags]
+      properties:
+        op: { const: setTags }
+        name: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+
+    EditResult:
+      type: object
+      required: [version, problems]
+      properties:
+        version:
+          description: The version of the package after the edit
+          $ref: "#/components/schemas/Version"
+        problems:
+          type: array
+          items: { $ref: "#/components/schemas/Problem" }
+
+    Conflict:
+      type: object
+      required: [message, version]
+      properties:
+        message: { type: string }
+        version:
+          description: The version of the files now
+          $ref: "#/components/schemas/Version"
+
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+        problems:
+          type: array
+          description: For text that the server cannot read as a statement or a stylesheet
+          items: { $ref: "#/components/schemas/Problem" }
+
+    # ---- stylesheets
+
+    Selector:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        kind: { type: string }
+        link: { type: string }
+        valueType: { type: string }
+        action: { type: string }
+        actor: { type: string }
+        extends: { type: string }
+        tag: { type: string }
+        file: { type: string }
+        package: { type: string }
+        future: { type: boolean }
+        pending: { type: boolean }
+
+    Stylesheet:
+      type: object
+      additionalProperties: false
+      properties:
+        title: { type: string }
+        description: { type: string }
+        show:
+          type: array
+          items: { $ref: "#/components/schemas/Selector" }
+        hide:
+          type: array
+          items: { $ref: "#/components/schemas/Selector" }
+        order:
+          type: array
+          items: { type: string }
+        groups:
+          type: array
+          items:
+            type: object
+            required: [title, select]
+            additionalProperties: false
+            properties:
+              title: { type: string }
+              select:
+                type: array
+                items: { $ref: "#/components/schemas/Selector" }
+        style:
+          type: array
+          items:
+            type: object
+            required: [select]
+            minProperties: 2
+            additionalProperties: false
+            properties:
+              select: { $ref: "#/components/schemas/Selector" }
+              color: { $ref: "#/components/schemas/Color" }
+              emphasis: { $ref: "#/components/schemas/Emphasis" }
+              collapsed: { type: boolean }
+        css: { type: string }
+
+    StylesheetDetail:
+      type: object
+      required: [name, stylesheet, text, version]
+      properties:
+        name: { $ref: "#/components/schemas/StylesheetName" }
+        stylesheet: { $ref: "#/components/schemas/Stylesheet" }
+        text: { type: string }
+        version: { $ref: "#/components/schemas/Version" }
+        problems:
+          type: array
+          items: { $ref: "#/components/schemas/Problem" }
+
+    StylesheetWrite:
+      type: object
+      required: [baseVersion]
+      properties:
+        baseVersion: { $ref: "#/components/schemas/Version" }
+        stylesheet: { $ref: "#/components/schemas/Stylesheet" }
+        text: { type: string }
+      oneOf:
+        - required: [stylesheet]
+        - required: [text]
+
+    ChangedEvent:
+      type: object
+      required: [version, files]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
+        files:
+          type: array
+          description: The files that changed, as paths from the package's folder
+          items: { type: string }

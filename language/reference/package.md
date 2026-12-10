@@ -36,6 +36,8 @@ platform/
     personal-data.md
   examples/                        # files of facts that describe particular cases
     personal-data-through-a-call.of.yaml
+  styles/                          # stylesheets of of-lang ui, which the language ignores
+    privacy.yaml
   tests/                           # tests, which check the definitions
     examples/                         # tests that hold their own facts
     matches/                          # tests of what a pattern finds in their facts
@@ -48,8 +50,9 @@ the authors and the RDF namespace, writes the manifest, and makes the folders
 answers ([`pkg init`](../../cli/README.md#pkg-init)).
 
 - **PK1.** The top level of a package MUST hold the manifest. It MAY hold
-  the lock file, `README.md`, `defs/`, `docs/`, `examples/` and `tests/`,
-  and MUST NOT hold anything else. A folder with no files is the same as no folder. The manifest
+  the lock file, `README.md`, `defs/`, `docs/`, `examples/`, `styles/` and `tests/`,
+  and MUST NOT hold anything else. The language ignores `styles/`: only
+  `of-lang ui` reads it. A folder with no files is the same as no folder. The manifest
   is a YAML file named `package.yaml` or `package.yml`, in every form of the
   language. A package MUST NOT hold both.
 - **PK2.** In `defs/`, `docs/`, `examples/` and `tests/`, the author chooses the layout.
