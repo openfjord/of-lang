@@ -141,9 +141,8 @@ type item struct {
 // draws, without what it cannot use.
 func Draw(l load.Loaded, st Stylesheet, version string) Map {
 	w := l.World
-	root := w.Packages[w.Root]
 	content := collect(l)
-	problems := checkStylesheet(st, content, root)
+	problems := checkStylesheet(w, st, content)
 	if problems == nil {
 		problems = []Problem{}
 	}
@@ -173,7 +172,7 @@ func Draw(l load.Loaded, st Stylesheet, version string) Map {
 		Stylesheet: st.Name,
 		Title:      st.Title,
 		Version:    version,
-		Packages:   []MapPackage{{Name: w.Root, Own: true}},
+		Packages:   []MapPackage{},
 		Tags:       []Tag{},
 		CSS:        st.CSS,
 		Problems:   problems,
@@ -181,8 +180,11 @@ func Draw(l load.Loaded, st Stylesheet, version string) Map {
 	if m.Title == "" {
 		m.Title = st.Name
 	}
-	for _, t := range root.Manifest.Tags {
-		m.Tags = append(m.Tags, Tag{Name: t.Name, Description: t.Description})
+	for _, name := range content.drawn {
+		m.Packages = append(m.Packages, MapPackage{Name: name, Own: true})
+		for _, t := range w.Packages[name].Manifest.Tags {
+			m.Tags = append(m.Tags, Tag{Name: t.Name, Description: t.Description})
+		}
 	}
 
 	used := map[string]bool{}
@@ -191,7 +193,7 @@ func Draw(l load.Loaded, st Stylesheet, version string) Map {
 		if !visible[b.Name] {
 			continue
 		}
-		if g, ok := groupOf[b.Name]; ok && b.Package == w.Root {
+		if g, ok := groupOf[b.Name]; ok && slices.Contains(content.drawn, b.Package) {
 			b.Band = g
 		}
 		b.Style = styleFor(st, content.byName[b.Name])
@@ -205,7 +207,7 @@ func Draw(l load.Loaded, st Stylesheet, version string) Map {
 	for _, g := range st.Groups {
 		id := "group:" + g.Title
 		if used[id] {
-			m.Bands = append(m.Bands, Band{ID: id, Title: g.Title, Package: w.Root, Group: g.Title})
+			m.Bands = append(m.Bands, Band{ID: id, Title: g.Title, Package: content.drawn[0], Group: g.Title})
 		}
 	}
 	for _, b := range bands {
@@ -214,7 +216,7 @@ func Draw(l load.Loaded, st Stylesheet, version string) Map {
 		}
 	}
 	for _, b := range m.Bands {
-		if b.Package != w.Root && !slices.ContainsFunc(m.Packages, func(p MapPackage) bool { return p.Name == b.Package }) {
+		if !slices.Contains(content.drawn, b.Package) && !slices.ContainsFunc(m.Packages, func(p MapPackage) bool { return p.Name == b.Package }) {
 			m.Packages = append(m.Packages, MapPackage{Name: b.Package})
 		}
 	}
@@ -241,6 +243,9 @@ func Draw(l load.Loaded, st Stylesheet, version string) Map {
 // content is every definition that the map can show, before a stylesheet
 // chooses.
 type content struct {
+	// drawn is the packages whose definitions are all on the map: the root
+	// package, or, when it defines nothing, every package it reads.
+	drawn  []string
 	bands  []Band
 	boxes  []Box
 	arrows []Arrow
@@ -252,10 +257,10 @@ type content struct {
 // the definitions it uses from its dependencies.
 func collect(l load.Loaded) content {
 	w := l.World
-	c := content{byName: map[string]item{}}
+	c := content{byName: map[string]item{}, drawn: listDrawn(w)}
 	refs := map[definitions.QName]bool{}
 	note := func(q definitions.QName) {
-		if q.Pkg != "" && q.Pkg != w.Root {
+		if q.Pkg != "" && !slices.Contains(c.drawn, q.Pkg) {
 			refs[q] = true
 		}
 	}
@@ -290,18 +295,18 @@ func collect(l load.Loaded) content {
 		c.bands = append(c.bands, Band{ID: id, Title: path.Base(file), Package: pkgName, File: file, Folder: folder})
 	}
 
-	root := w.Packages[w.Root]
-	for _, f := range root.Files {
-		addBand(w.Root, strings.TrimPrefix(f, root.Dir+"/"))
-	}
 	var defined []lang.Ref
-	for _, f := range root.Files {
-		for _, e := range l.Files[f].Entries {
-			d, ok := root.Defs[e.Name]
-			if !ok || d.InverseOf != "" {
-				continue
+	for _, name := range c.drawn {
+		pkg := w.Packages[name]
+		for _, f := range pkg.Files {
+			addBand(name, strings.TrimPrefix(f, pkg.Dir+"/"))
+			for _, e := range l.Files[f].Entries {
+				d, ok := pkg.Defs[e.Name]
+				if !ok || d.InverseOf != "" {
+					continue
+				}
+				defined = append(defined, lang.Ref{Sort: d.Sort, Q: definitions.QName{Pkg: name, Name: e.Name}})
 			}
-			defined = append(defined, lang.Ref{Sort: d.Sort, Q: definitions.QName{Pkg: w.Root, Name: e.Name}})
 		}
 	}
 
@@ -534,4 +539,44 @@ func hasValueType(w definitions.World, q definitions.QName) bool {
 func hasActor(w definitions.World, q definitions.QName) bool {
 	_, ok := w.Actors[q]
 	return ok
+}
+
+// listDrawn lists the packages that the map draws in full. A package that
+// defines nothing, such as one that only gathers others, is drawn as the
+// packages it reads: those that depend on fewer packages first, then by name.
+func listDrawn(w definitions.World) []string {
+	root := w.Packages[w.Root]
+	if len(root.Defs) > 0 || len(w.Packages) == 1 {
+		return []string{w.Root}
+	}
+	depth := map[string]int{}
+	var measure func(name string) int
+	measure = func(name string) int {
+		if d, ok := depth[name]; ok {
+			return d
+		}
+		depth[name] = 0
+		d := 0
+		for dep := range w.Packages[name].Manifest.DependsOn {
+			if _, ok := w.Packages[dep]; ok {
+				d = max(d, measure(dep)+1)
+			}
+		}
+		depth[name] = d
+		return d
+	}
+	var out []string
+	for name := range w.Packages {
+		if name != w.Root {
+			out = append(out, name)
+			measure(name)
+		}
+	}
+	slices.SortFunc(out, func(a, b string) int {
+		if depth[a] != depth[b] {
+			return depth[a] - depth[b]
+		}
+		return strings.Compare(a, b)
+	})
+	return out
 }

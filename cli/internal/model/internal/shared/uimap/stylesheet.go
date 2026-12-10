@@ -408,20 +408,23 @@ func (st *Stylesheet) readAnchor(k, v *yaml.Node) (AnchorRule, bool) {
 
 // checkStylesheet returns the problems of a stylesheet against what the map
 // can show: what the file could not say, then names that are not there.
-func checkStylesheet(st Stylesheet, c content, root definitions.LoadedPackage) []Problem {
+func checkStylesheet(w definitions.World, st Stylesheet, c content) []Problem {
 	out := slices.Clone(st.parsed)
 	files := map[string]bool{}
 	for _, b := range c.bands {
-		if b.Package == root.Name {
+		if slices.Contains(c.drawn, b.Package) {
 			files[b.File] = true
 		}
 	}
 	tags := map[string]bool{}
-	for _, t := range root.Manifest.Tags {
-		tags[t.Name] = true
+	pkgs := map[string]bool{w.Root: true}
+	for _, name := range c.drawn {
+		pkgs[name] = true
+		for _, t := range w.Packages[name].Manifest.Tags {
+			tags[t.Name] = true
+		}
 	}
-	pkgs := map[string]bool{root.Name: true}
-	for name := range root.Manifest.DependsOn {
+	for name := range w.Packages[w.Root].Manifest.DependsOn {
 		pkgs[name] = true
 	}
 	checkSel := func(s Selector) {

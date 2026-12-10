@@ -334,3 +334,75 @@ anchors:
 		Expect(string(data)).To(ContainSubstring("  pattern: \"^[0-9-]+$\"\n"))
 	})
 })
+
+var _ = Describe("of-lang ui on a package that defines nothing", func() {
+	var base string
+
+	BeforeEach(func() {
+		dir := writeFiles(map[string]string{
+			"library/package.yaml": `package: "@acme/library"
+version: 0.1.0
+authors:
+  - Ana Lima <ana@acme.example>
+rdfNamespace: library
+exports:
+  kinds: [Book]
+`,
+			"library/defs/library.of.yaml": `Book:
+  is: Kind
+  definition: A title the library holds.
+`,
+			"lending/package.yaml": `package: "@acme/lending"
+version: 0.1.0
+authors:
+  - Ana Lima <ana@acme.example>
+rdfNamespace: library
+dependsOn:
+  "@acme/library": ^0.1
+`,
+			"lending/defs/lending.of.yaml": `import:
+  - from: pkg:@acme/library
+    use: [Book]
+
+Member:
+  is: Kind
+  definition: A person who may borrow books.
+
+borrowsBook:
+  is: Link
+  from: Member
+  to: Book
+  reads: "{from} borrows {to}"
+  definition: The member has the book now.
+`,
+			"all/package.yaml": `package: "@acme/all"
+version: 0.1.0
+authors:
+  - Ana Lima <ana@acme.example>
+rdfNamespace: library
+dependsOn:
+  "@acme/library": ^0.1
+  "@acme/lending": ^0.1
+`,
+		})
+		base = startUI(filepath.Join(dir, "all"))
+	})
+
+	It("draws every package it reads, the one with fewer dependencies first", func() {
+		var m struct {
+			mapAnswer
+			Packages []struct {
+				Name string `json:"name"`
+				Own  bool   `json:"own"`
+			} `json:"packages"`
+		}
+		Expect(getJSON(base+"/api/maps/default", &m)).To(Equal(http.StatusOK))
+		Expect(listBoxNames(m.mapAnswer)).To(Equal([]string{"Book", "Member"}))
+		Expect(m.Arrows).To(HaveLen(1))
+		Expect(m.Packages).To(HaveLen(2))
+		Expect(m.Packages[0].Name).To(Equal("@acme/library"))
+		Expect(m.Packages[1].Name).To(Equal("@acme/lending"))
+		Expect(m.Packages[0].Own && m.Packages[1].Own).To(BeTrue())
+		Expect(m.Problems).To(BeEmpty())
+	})
+})
