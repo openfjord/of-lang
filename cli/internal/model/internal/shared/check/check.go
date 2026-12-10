@@ -374,7 +374,7 @@ func checkExports(w definitions.World, pkg definitions.LoadedPackage) []definiti
 	for _, list := range []struct {
 		sort  definitions.Sort
 		names []string
-	}{{definitions.SortKind, ex.Kinds}, {definitions.SortLink, ex.Links}, {definitions.SortValueType, ex.ValueTypes}} {
+	}{{definitions.SortKind, ex.Kinds}, {definitions.SortLink, ex.Links}, {definitions.SortValueType, ex.ValueTypes}, {definitions.SortActor, ex.Actors}} {
 		for _, n := range list.names {
 			d, ok := pkg.Defs[n]
 			switch {
@@ -382,10 +382,6 @@ func checkExports(w definitions.World, pkg definitions.LoadedPackage) []definiti
 				ds = append(ds, diag.Make(pkg.Manifest.Pos, "PK11", "exports %s, which the package does not define", n))
 			case d.Sort == definitions.SortAction:
 				ds = append(ds, diag.Make(pkg.Manifest.Pos, "AC8", "exports %s, an action; an action is internal to its package", n))
-			case d.Sort == definitions.SortActor:
-				ds = append(ds, diag.Make(pkg.Manifest.Pos, "AT5", "exports %s, an actor; an actor is internal to its package", n))
-			case d.Sort == definitions.SortLink && d.InverseOf == "" && world.TouchesActor(w, definitions.QName{Pkg: pkg.Name, Name: n}):
-				ds = append(ds, diag.Make(pkg.Manifest.Pos, "AT5", "exports %s, which starts or ends at an actor; such a link is internal to its package", n))
 			case d.InverseOf != "":
 				ds = append(ds, diag.Make(pkg.Manifest.Pos, "PK11", "exports %s, an inverse name; export its link %s, which exports both", n, d.InverseOf))
 			case d.Sort != list.sort:

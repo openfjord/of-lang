@@ -100,7 +100,7 @@ tags:                             # the labels that definitions of this package 
 | `rdfNamespace` | yes | the prefix that the tool puts in front of each name in the exported RDF |
 | `purpose` | no | `app` or `lib` ([purpose](#purpose)); the default is `lib` |
 | `dependsOn` | no | a mapping from package names to version ranges |
-| `exports` | no | the `kinds`, `links` and `valueTypes` that other packages can import |
+| `exports` | no | the `kinds`, `links`, `valueTypes` and `actors` that other packages can import |
 | `openFor` | no | a list of extension points, each `extend: <kind>` or `under: <link>` |
 | `tags` | no | a list of [tags](tag.md), each with a `name` and a `description` |
 

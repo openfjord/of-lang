@@ -456,6 +456,7 @@ type Exports struct {
 	Kinds      []string
 	Links      []string
 	ValueTypes []string
+	Actors     []string
 }
 
 // OpenPoint is an extension point a package opens to others.

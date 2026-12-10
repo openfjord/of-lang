@@ -403,7 +403,7 @@ func (r reporter) printPackageInfo(info model.DescribePackageResult) error {
 		}
 		return writeJSON(r.out, map[string]any{
 			"package": info.Package, "version": info.Version, "authors": info.Authors, "purpose": info.Purpose, "defines": info.Defines,
-			"exports":   map[string]any{"kinds": defaultToEmpty(e.Kinds), "links": defaultToEmpty(e.Links), "valueTypes": defaultToEmpty(e.ValueTypes)},
+			"exports":   map[string]any{"kinds": defaultToEmpty(e.Kinds), "links": defaultToEmpty(e.Links), "valueTypes": defaultToEmpty(e.ValueTypes), "actors": defaultToEmpty(e.Actors)},
 			"dependsOn": deps,
 		})
 	}
@@ -434,7 +434,7 @@ func (r reporter) printPackageInfo(info model.DescribePackageResult) error {
 	for _, g := range []struct {
 		key   string
 		names []string
-	}{{"exports kinds:", e.Kinds}, {"exports links:", e.Links}, {"exports value types:", e.ValueTypes}} {
+	}{{"exports kinds:", e.Kinds}, {"exports links:", e.Links}, {"exports value types:", e.ValueTypes}, {"exports actors:", e.Actors}} {
 		if len(g.names) > 0 {
 			rows = append(rows, []string{g.key, strings.Join(g.names, ", ")})
 			exported = true

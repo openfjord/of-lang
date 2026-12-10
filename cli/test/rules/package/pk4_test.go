@@ -32,7 +32,7 @@ var _ = Describe("package", func() {
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK4",
-				"PK4: docs is not allowed here; allowed: [kinds links valueTypes]",
+				"PK4: docs is not allowed here; allowed: [kinds links valueTypes actors]",
 			))
 		})
 

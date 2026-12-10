@@ -501,9 +501,9 @@ func resolveImportSource(files source.Files, pkgs map[string]definitions.LoadedP
 
 func isExported(pkg definitions.LoadedPackage, name string, d definitions.Definition) bool {
 	ex := pkg.Manifest.Exports
-	// An actor is internal to its package, also when exports lists it (AT5).
+	// An actor leaves its package only through the actors list (AT5).
 	if d.Sort == definitions.SortActor {
-		return false
+		return slices.Contains(ex.Actors, name)
 	}
 	if d.InverseOf != "" {
 		return slices.Contains(ex.Links, d.InverseOf)

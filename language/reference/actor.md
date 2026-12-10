@@ -74,6 +74,8 @@ tool checks that each one is correct, but no fact uses them.
 - **AT4.** No fact links to an actor. A fact, a rule and a test MUST NOT use
   a link that starts or ends at an actor. A kind MUST NOT give a count for
   such a link.
-- **AT5.** An actor is internal to its package. `exports` does not list it,
-  or a link that starts or ends at it, and a different package cannot
-  import it.
+- **AT5.** An actor is internal to its package unless `actors` in
+  `exports` lists it. A different package MAY import an exported actor and
+  name it in the `actors` of its own actions. A link that starts or ends at
+  an actor is exported in `links`, like any link, and AT4 holds for it in
+  every package.

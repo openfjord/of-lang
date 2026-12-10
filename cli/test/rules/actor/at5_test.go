@@ -17,54 +17,7 @@ var _ = Describe("actor", func() {
 
 	Describe(rules.Rule("AT5"), func() {
 		const exportedActorManifest = `
-			package: "@acme/library"  # breaks AT5
-			version: 0.1.0
-			authors:
-			  - Ana Lima <ana@acme.example>
-			rdfNamespace: library
-			exports:
-			  kinds: [Branch, Librarian]
-		`
-
-		const exportedActorDefs = `
-			Branch:
-			  is: Kind
-			  definition: A building of the library.
-
-			Loan:
-			  is: Kind
-			  definition: One book lent to one member.
-
-			Librarian:
-			  is: Actor
-			  links:
-			    worksAt: exactly 1
-
-			worksAt:
-			  is: Link
-			  from: Librarian
-			  to: Branch
-			  reads: "{from} works at {to}"
-			  definition: The branch where the librarian works.
-		`
-
-		It("rejects an exported actor", func(ctx SpecContext) {
-			library := rules.Pkg(
-				rules.File(rules.ManifestPath, exportedActorManifest),
-				rules.File(rules.DefsPath, exportedActorDefs),
-			)
-			result := rules.Check(ctx, library)
-			Expect(result).To(rules.BreakRule("AT5",
-				"AT5: exports Librarian, an actor; an actor is internal to its package",
-			))
-		})
-
-		//
-		// ---
-		//
-
-		const exportedLinkToAnActorManifest = `
-			package: "@acme/library"  # breaks AT5
+			package: "@acme/library"
 			version: 0.1.0
 			authors:
 			  - Ana Lima <ana@acme.example>
@@ -72,16 +25,13 @@ var _ = Describe("actor", func() {
 			exports:
 			  kinds: [Branch]
 			  links: [worksAt]
+			  actors: [Librarian]
 		`
 
-		const exportedLinkToAnActorDefs = `
+		const exportedActorDefs = `
 			Branch:
 			  is: Kind
 			  definition: A building of the library.
-
-			Loan:
-			  is: Kind
-			  definition: One book lent to one member.
 
 			Librarian:
 			  is: Actor
@@ -96,15 +46,13 @@ var _ = Describe("actor", func() {
 			  definition: The branch where the librarian works.
 		`
 
-		It("rejects an exported link that starts at an actor", func(ctx SpecContext) {
+		It("accepts an exported actor and a link that starts at it", func(ctx SpecContext) {
 			library := rules.Pkg(
-				rules.File(rules.ManifestPath, exportedLinkToAnActorManifest),
-				rules.File(rules.DefsPath, exportedLinkToAnActorDefs),
+				rules.File(rules.ManifestPath, exportedActorManifest),
+				rules.File(rules.DefsPath, exportedActorDefs),
 			)
 			result := rules.Check(ctx, library)
-			Expect(result).To(rules.BreakRule("AT5",
-				"AT5: exports worksAt, which starts or ends at an actor; such a link is internal to its package",
-			))
+			Expect(result).To(rules.Pass())
 		})
 
 		//
@@ -165,7 +113,7 @@ var _ = Describe("actor", func() {
 			  kinds: [Team]
 		`
 
-		It("rejects an actor from another package", func(ctx SpecContext) {
+		It("rejects an actor that another package does not export", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, actorFromAnotherPackageManifest),
 				rules.File(rules.DefsPath, actorFromAnotherPackageDefs),
@@ -176,6 +124,49 @@ var _ = Describe("actor", func() {
 			Expect(result).To(rules.BreakRule("AT5",
 				"FL11: Clerk is not exported by package @acme/org",
 			))
+		})
+
+		//
+		// ---
+		//
+
+		const exportedActorFromAnotherPackageDefs = `
+			import:
+			  - from: pkg:@acme/org
+			    use: [Clerk]
+
+			Loan:
+			  is: Kind
+			  definition: One book lent to one member.
+
+			renewLoan:
+			  is: Action
+			  definition: Gives a loan more time.
+			  target: Loan
+			  actors: [Clerk]
+		`
+
+		const exportedActorFromAnotherPackageOrgManifest = `
+			package: "@acme/org"
+			version: 1.2.0
+			authors:
+			  - Org team
+			rdfNamespace: org
+			exports:
+			  kinds: [Team]
+			  links: [memberOfTeam]
+			  actors: [Clerk]
+		`
+
+		It("accepts an actor that another package exports", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File(rules.ManifestPath, actorFromAnotherPackageManifest),
+				rules.File(rules.DefsPath, exportedActorFromAnotherPackageDefs),
+				rules.File("../org/defs/org.of.yaml", actorFromAnotherPackageOrgDefs),
+				rules.File("../org/package.yaml", exportedActorFromAnotherPackageOrgManifest),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.Pass())
 		})
 
 		//

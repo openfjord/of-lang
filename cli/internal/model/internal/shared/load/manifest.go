@@ -76,10 +76,11 @@ func parseManifest(path string, data []byte) (definitions.Manifest, []definition
 	}
 	if n, ok := source.Get(mm, "exports"); ok {
 		if em, ok := source.ReadMap(path, n, &ds); ok {
-			reportUnknownKeys(em, []string{"kinds", "links", "valueTypes"}, "PK4", &ds)
+			reportUnknownKeys(em, []string{"kinds", "links", "valueTypes", "actors"}, "PK4", &ds)
 			m.Exports.Kinds = readOptionalStrings(path, em, "kinds", &ds)
 			m.Exports.Links = readOptionalStrings(path, em, "links", &ds)
 			m.Exports.ValueTypes = readOptionalStrings(path, em, "valueTypes", &ds)
+			m.Exports.Actors = readOptionalStrings(path, em, "actors", &ds)
 		}
 	}
 	if n, ok := source.Get(mm, "openFor"); ok {
