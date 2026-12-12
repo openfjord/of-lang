@@ -423,6 +423,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
     }
   }
   const placeText = new Map(toPlace.map((l) => [l.key, l.text]));
+  const placeWidth = new Map(toPlace.map((l) => [l.key, l.width]));
   const fileNames = placeLabels(
     toPlace.map((l) => ({
       key: l.key,
@@ -753,18 +754,24 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
           </text>
         </g>
       )}
-      {[...fileNames].map(([id, at]) => (
-        <text
-          key={id}
-          className="of-place of-hex-file"
-          x={at.x}
-          y={at.y + FILE_FONT * 0.35}
-          fontSize={FILE_FONT}
-          textAnchor="middle"
-        >
-          {placeText.get(id)}
-        </text>
-      ))}
+      {/* A file's name sits on a dark pill, so it reads over borders and cells alike. */}
+      {[...fileNames].map(([id, at]) => {
+        const w = (placeWidth.get(id) ?? 0) + 8;
+        return (
+          <g key={id} className="of-hex-file">
+            <rect
+              x={at.x - w / 2}
+              y={at.y - FILE_FONT / 2 - 2}
+              width={w}
+              height={FILE_FONT + 4}
+              rx={3}
+            />
+            <text x={at.x} y={at.y + FILE_FONT * 0.35} fontSize={FILE_FONT} textAnchor="middle">
+              {placeText.get(id)}
+            </text>
+          </g>
+        );
+      })}
       {/* Every package shows its whole name, at the same size on the screen at every zoom,
           above its area where that is clear and on the screen; never over another package or
           another name. See placeNames. */}

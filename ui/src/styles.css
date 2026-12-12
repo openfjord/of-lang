@@ -753,8 +753,25 @@ textarea {
 }
 
 .of-hex-file {
+  pointer-events: none;
+}
+
+.of-hex-file rect {
+  fill: light-dark(rgb(255 255 255 / 0.85), rgb(10 12 15 / 0.78));
+}
+
+.of-hex-file text {
+  fill: var(--ink);
   font-weight: 600;
-  opacity: 0.9;
+}
+
+/* Names on cells keep a halo of the background, so a border under them does not hide them. */
+.hex-map .of-hex-name,
+.hex-map .of-hex-sort {
+  stroke: light-dark(rgb(255 255 255 / 0.8), rgb(10 12 15 / 0.8));
+  stroke-width: 0.25em;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 
 /* Shadows and borders never take a click: it goes to the board under them, which deselects. */
