@@ -21,7 +21,6 @@ import {
   cornersOf,
   drawnRadiusOf,
   HEX,
-  fileNamesOf,
   layoutHex,
   liftOf,
   placeLabels,
@@ -33,6 +32,7 @@ import {
 } from "./hex";
 import { fitPlace, isReadable, PLACE } from "./layers";
 import { sortLabel, type Box, type MapData } from "./layout";
+import { groupLevelOf, groupTitleOf, topEntriesOf } from "./groups";
 import { findHub } from "./summary";
 import { grainOf } from "./textures";
 
@@ -42,6 +42,9 @@ type Props = {
   readonly hiddenTags: ReadonlySet<string>;
   readonly showAllArrows: boolean;
   readonly onSelect: (name: string | undefined) => void;
+  /** The package or top-level entry selected when zoomed out (see groups.ts), if any */
+  readonly group: string | undefined;
+  readonly onGroup: (key: string | undefined) => void;
   /** Draw in 2.5D: in perspective, with raised cells and arcs; else flat */
   readonly depth: boolean;
 };
@@ -107,14 +110,18 @@ const edgeKeyOf = (e: { x1: number; y1: number; x2: number; y2: number }) =>
     .sort()
     .join(" ");
 
-export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, depth }: Props) {
+export function HexView({
+  map,
+  selected,
+  hiddenTags,
+  showAllArrows,
+  onSelect,
+  group,
+  onGroup,
+  depth,
+}: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity);
-  // The package (picked at level 0) or top-level entry (picked at level 1) that is selected; a
-  // definition picked at level 2 is \`selected\`, in the address. Only one of the two is set.
-  const [pickedGroup, setGroup] = useState<{ key: string; title: string } | undefined>(undefined);
-  // A definition selected from elsewhere, such as the side panel, takes over from the group.
-  const group = selected === undefined ? pickedGroup : undefined;
   const fitted = useRef(false);
   const hub = useMemo(() => findHub(map), [map]);
   // Cells come from the whole map, so hiding a tag moves nothing.
@@ -139,12 +146,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
   // under the folders all its files share, such as defs), with their widths on the screen. Each
   // file belongs to its top-level entry: itself, or the folder it is in.
   const labels = useMemo(() => {
-    const byPackage = new Map<string, { id: string; path: string }[]>();
-    for (const b of map.bands)
-      byPackage.set(b.package, [
-        ...(byPackage.get(b.package) ?? []),
-        { id: b.id, path: b.file ?? b.title },
-      ]);
+    const entries = topEntriesOf(map);
     const context = document.createElement("canvas").getContext("2d");
     if (context !== null) context.font = `400 ${FILE_FONT}px ${MAP_FONT}`;
     const labelOf = (text: string) => ({
@@ -154,18 +156,10 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
     const files = new Map<string, { text: string; width: number }>();
     const tops = new Map<string, { text: string; width: number }>();
     const topOf = new Map<string, string>();
-    for (const [pkg, list] of byPackage) {
-      const names = fileNamesOf(list.map((f) => f.path));
-      for (const f of list) {
-        const text = names.get(f.path) ?? f.path;
-        files.set(f.id, labelOf(text));
-        const parts = text.split("/");
-        const top = parts.length > 1 ? `${parts[0] ?? ""}/` : text;
-        const key = `${pkg}\n${top}`;
-        topOf.set(f.id, key);
-        // A folder's key ends in a slash, apart from a file of the same name; its name does not.
-        if (!tops.has(key)) tops.set(key, labelOf(top.replace(/\/$/, "")));
-      }
+    for (const [id, e] of entries) {
+      files.set(id, labelOf(e.fileName));
+      topOf.set(id, e.key);
+      if (!tops.has(e.key)) tops.set(e.key, labelOf(e.name));
     }
     return { files, tops, topOf };
   }, [map]);
@@ -376,30 +370,20 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
     if (at === 1) return labels.topOf.get(own.file);
     return n;
   };
-  const groupLevel = group === undefined ? 2 : group.key.includes("\n") ? 1 : 0;
-  const picked = group?.key ?? selected;
-  // A click on a cell picks its group at the level shown.
+  const groupLevel = group === undefined ? 2 : groupLevelOf(group);
+  const picked = group ?? selected;
+  // A click on a cell picks its group at the level shown, or the cell itself at level 2; a
+  // second click on the same group lets it go.
   const pick = (n: string) => {
     if (level === 2) {
-      setGroup(undefined);
       onSelect(n);
       return;
     }
     const key = groupAt(n, level);
-    if (key === undefined) return;
-    setGroup(
-      key === group?.key
-        ? undefined
-        : {
-            key,
-            title:
-              level === 0 ? key : `${key.split("\n")[0] ?? ""} ${labels.tops.get(key)?.text ?? ""}`,
-          },
-    );
-    onSelect(undefined);
+    if (key !== undefined) onGroup(key === group ? undefined : key);
   };
   const unpick = () => {
-    setGroup(undefined);
+    onGroup(undefined);
     onSelect(undefined);
   };
   // The arrows drawn. With a group picked, one arrow for each other group it links to or that
@@ -422,7 +406,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
       const from = groupAt(a.from, groupLevel);
       const to = groupAt(a.to, groupLevel);
       if (from === undefined || to === undefined || from === to) continue;
-      if (from !== group.key && to !== group.key) continue;
+      if (from !== group && to !== group) continue;
       const pair = `${from}\t${to}`;
       count.set(pair, (count.get(pair) ?? 0) + 1);
     }
@@ -696,7 +680,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
       ? []
       : (
           [
-            ["selected", new Set([group.key])],
+            ["selected", new Set([group])],
             ["target", targets],
             ["source", sources],
           ] as const
@@ -899,7 +883,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
               ← incoming: what links to {title}
             </text>
           </g>
-        ))(group?.title ?? selected)}
+        ))(group !== undefined ? groupTitleOf(group) : selected)}
       {/* A file's name sits on a dark pill, so it reads over borders and cells alike. */}
       {[...fileNames].map(([id, at]) => {
         const w = (placeWidth.get(id) ?? 0) + 8;

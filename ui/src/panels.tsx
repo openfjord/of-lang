@@ -1,4 +1,4 @@
-// The side panel: the selected definition, the stylesheet, adding definitions, and the problems
+// The side panel: the selected definition or group, the stylesheet, adding definitions, and the problems
 // of the package.
 import { yaml } from "@codemirror/lang-yaml";
 import CodeMirror from "@uiw/react-codemirror";
@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { api, fetchClient } from "./api/client";
 import type { components } from "./api/schema.gen";
 import { useEdit, useUI, type Problem } from "./edit";
+import { describeGroup, groupTitleOf } from "./map/groups";
 import type { MapData } from "./map/layout";
 
 type Schemas = components["schemas"];
@@ -664,6 +665,73 @@ export function ProblemsPanel({ onSelect }: { onSelect: (name: string) => void }
         What <span className="mono">of-lang check</span> finds now.
       </p>
       <ProblemList problems={query.data.problems ?? last ?? []} onSelect={onSelect} />
+    </div>
+  );
+}
+
+type GroupProps = {
+  readonly groupKey: string;
+  readonly map: MapData;
+  readonly onSelect: (name: string | undefined) => void;
+  readonly onGroup: (key: string | undefined) => void;
+};
+
+/**
+ * A package or top-level entry selected on the hexagon map: its files and their definitions,
+ * and the groups it links to and that link to it, with the number of links each stands for.
+ */
+export function GroupPanel({ groupKey, map, onSelect, onGroup }: GroupProps) {
+  const g = describeGroup(map, groupKey);
+  if (g === undefined) return <p className="panel-body muted">{groupKey} is not on the map.</p>;
+  const count = g.files.reduce((s, f) => s + f.definitions.length, 0);
+  const links = (title: string, list: typeof g.outgoing) =>
+    list.length === 0 ? null : (
+      <section>
+        <h3>{title}</h3>
+        <ul className="refs">
+          {list.map((l) => (
+            <li key={l.key}>
+              <button className="link mono" onClick={() => onGroup(l.key)}>
+                {groupTitleOf(l.key)}
+              </button>
+              <span className="muted">
+                {" "}
+                {l.links} link{l.links === 1 ? "" : "s"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  return (
+    <div className="panel-body">
+      <header className="def-head">
+        <h2 className="mono">{g.title}</h2>
+        <span className="chip">{g.kind}</span>
+      </header>
+      <p className="muted small">
+        {g.files.length} file{g.files.length === 1 ? "" : "s"}, {count} definition
+        {count === 1 ? "" : "s"}
+      </p>
+      {links("Links to", g.outgoing)}
+      {links("Linked from", g.incoming)}
+      <section>
+        <h3>Files</h3>
+        {g.files.map((f) => (
+          <div key={f.name}>
+            <p className="mono small">{f.name}</p>
+            <ul className="refs">
+              {f.definitions.map((d) => (
+                <li key={d}>
+                  <button className="link mono" onClick={() => onSelect(d)}>
+                    {d}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </section>
     </div>
   );
 }

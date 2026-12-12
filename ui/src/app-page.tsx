@@ -1,5 +1,5 @@
 // The one page of the app: a bar on top, the map, and the side panel. The stylesheet, the
-// selected definition and the open tab are in the URL, so a link opens the same view.
+// selected definition or group and the open tab are in the URL, so a link opens the same view.
 import { Tabs } from "@base-ui/react/tabs";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -8,7 +8,14 @@ import { api } from "./api/client";
 import { useLiveUpdates, useUI } from "./edit";
 import { HexView } from "./map/hex-view";
 import { MapView } from "./map/map-view";
-import { AddPanel, DefinitionPanel, ProblemsPanel, StylesheetPanel, usePinning } from "./panels";
+import {
+  AddPanel,
+  DefinitionPanel,
+  GroupPanel,
+  ProblemsPanel,
+  StylesheetPanel,
+  usePinning,
+} from "./panels";
 
 export type Tab = "selected" | "stylesheet" | "add" | "problems";
 
@@ -17,6 +24,8 @@ export const TABS: readonly Tab[] = ["selected", "stylesheet", "add", "problems"
 export type AppSearch = {
   readonly s?: string;
   readonly sel?: string;
+  /** The package or folder selected on the hexagon map when zoomed out (see map/groups.ts) */
+  readonly group?: string;
   readonly tab?: Tab;
   readonly arrows?: "all";
   /** The map on hexagons, a prototype, instead of the map of boxes: flat, or in 2.5D */
@@ -50,8 +59,11 @@ export function AppPage() {
           Object.entries({ ...prev, ...next }).filter(([, v]) => v !== undefined),
         ) as AppSearch,
     });
+  // A definition and a group are never selected together.
   const select = (name: string | undefined) =>
-    go({ sel: name, tab: name === undefined ? search.tab : "selected" });
+    go({ sel: name, group: undefined, tab: name === undefined ? search.tab : "selected" });
+  const selectGroup = (key: string | undefined) =>
+    go({ group: key, sel: undefined, tab: key === undefined ? search.tab : "selected" });
 
   if (pkg.error || map.error) {
     return (
@@ -76,7 +88,9 @@ export function AppPage() {
   const closed = new Set(
     m.packages.map((x) => x.name).filter((name) => !(search.open ?? []).includes(name)),
   );
-  const tab: Tab = search.tab ?? (search.sel !== undefined ? "selected" : "stylesheet");
+  const tab: Tab =
+    search.tab ??
+    (search.sel !== undefined || search.group !== undefined ? "selected" : "stylesheet");
 
   return (
     <div className="app">
@@ -179,6 +193,8 @@ export function AppPage() {
             hiddenTags={hiddenTags}
             showAllArrows={search.arrows === "all"}
             onSelect={select}
+            group={search.group}
+            onGroup={selectGroup}
           />
         ) : (
           <MapView
@@ -211,7 +227,15 @@ export function AppPage() {
               <Tabs.Tab value="problems">Problems{errors > 0 ? ` (${errors})` : ""}</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="selected">
-              {search.sel === undefined ? (
+              {search.group !== undefined && search.view !== undefined ? (
+                <GroupPanel
+                  key={search.group}
+                  groupKey={search.group}
+                  map={m}
+                  onSelect={select}
+                  onGroup={selectGroup}
+                />
+              ) : search.sel === undefined ? (
                 <p className="panel-body muted">
                   Click a box to see its definition and its arrows. Drag a box to pin it in the
                   stylesheet. Drag the background to pan, and scroll to zoom.
