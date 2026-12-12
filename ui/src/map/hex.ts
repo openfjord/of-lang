@@ -92,9 +92,10 @@ export function cellGapOf(k: number, radius: number = HEX.radius): number {
 /**
  * The zoom levels of the hexagon map. Zoom moves smoothly, but what the map shows changes by
  * level. A level is set by how big a cell is on the screen, its radius in pixels, so a level
- * means the same on every map: level 0 lasts while a cell's radius is under `0`.
+ * means the same on every map. Level 0, the whole map, lasts while a cell's radius is under 32
+ * pixels; level 1, files, while it is under 64; level 2, cells, from there on.
  */
-export const ZOOM_LEVELS = [32] as const;
+export const ZOOM_LEVELS = [32, 64] as const;
 
 /** The zoom level at zoom k: 0 for the whole map, one more for each step in ZOOM_LEVELS passed */
 export function zoomLevelOf(k: number, radius: number = HEX.radius): number {

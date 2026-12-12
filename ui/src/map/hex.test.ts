@@ -331,10 +331,12 @@ describe("layoutHex with folders", () => {
 });
 
 describe("zoomLevelOf", () => {
-  it("is 0 while a cell's radius on the screen is under 32 pixels, and 1 from there", () => {
+  it("is 0 under 32 pixels of a cell's radius on the screen, 1 under 64, and 2 from there", () => {
     expect(zoomLevelOf(0.3, 64)).toBe(0);
     expect(zoomLevelOf(0.49, 64)).toBe(0);
     expect(zoomLevelOf(0.5, 64)).toBe(1);
-    expect(zoomLevelOf(3, 64)).toBe(1);
+    expect(zoomLevelOf(0.99, 64)).toBe(1);
+    expect(zoomLevelOf(1, 64)).toBe(2);
+    expect(zoomLevelOf(3, 64)).toBe(2);
   });
 });

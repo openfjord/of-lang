@@ -782,8 +782,9 @@ textarea {
   pointer-events: none;
 }
 
-/* Level 0 of the hexagon map: cells have no outlines. */
-.hex-map.level-0 .of-hex-grain {
+/* Levels 0 and 1 of the hexagon map: cells have no outlines. */
+.hex-map.level-0 .of-hex-grain,
+.hex-map.level-1 .of-hex-grain {
   stroke: none;
 }
 

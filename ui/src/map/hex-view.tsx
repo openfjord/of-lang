@@ -56,9 +56,6 @@ const MAP_FONT = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 const PACKAGE_LIFT = 8;
 // The size of a file's name on the screen, in pixels: small, but still readable.
 const FILE_FONT = 9;
-// How wide, in pixels on the screen, a folder's area must be for each of its files before it
-// names its files instead of itself.
-const FOLDER_OPENS_FROM = 90;
 // The share of a cell's radius that an arrow stops short of its middle: its edge.
 const EDGE = Math.sqrt(3) / 2;
 // In 2.5D, a raised cell is a piece standing on its printed cell, this share of its size.
@@ -301,8 +298,12 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
   }, [layout, see, depth]);
 
   const k = transform.k;
-  // Level 0, the whole map: no cell outlines, no names on cells, and the borders only around
-  // packages and their top-level entries, each named.
+  // The zoom levels (see ZOOM_LEVELS):
+  // 0, the whole map: no cell outlines, no names on cells, and the borders only around packages
+  //   and their top-level entries in defs, each named;
+  // 1, files: folders open into their files, with borders between files, each file named; still
+  //   no cell outlines and no names on cells;
+  // 2, cells: cells have outlines and show their names where they fit.
   const level = zoomLevelOf(k);
   // The layers: a cell shows its name where it fits; a file names itself in its middle once none
   // of its cells shows a name; a package once none of its files does.
@@ -315,7 +316,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
   const cellName = new Map(
     boxes.map((b) => [
       b.name,
-      level === 0
+      level < 2
         ? undefined
         : (fitPlace(b.name, cellRoom, namePx, k) ?? fitPlace(b.name, cellRoom, PLACE.box, k)),
     ]),
@@ -417,16 +418,11 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
     const top = labels.topOf.get(id);
     if (top !== undefined) membersOf.set(top, [...(membersOf.get(top) ?? []), id]);
   }
-  // Borders between files show only once the map is close enough to name files inside folders,
-  // or cells; zoomed out, a package is one area with its top-level names on it.
-  let fileBordersShown = namedFiles.size > 0;
   const toPlace: { key: string; text: string; width: number; at: { x: number; y: number } }[] = [];
   for (const [top, a] of [...areas.tops].sort(([, x], [, y]) => y.cells - x.cells)) {
     const members = membersOf.get(top) ?? [];
     const m = see(a);
-    const split =
-      level > 0 && members.length > 1 && a.width * m.s * k >= FOLDER_OPENS_FROM * members.length;
-    if (split) fileBordersShown = true;
+    const split = level > 0 && members.length > 1;
     if (split)
       for (const id of members) {
         const f = areas.files.get(id);
@@ -515,7 +511,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
           points={pointsOf(corners)}
           style={((fill) =>
             // At level 0 a cell has no outline: its edge is its own colour, so an area is solid.
-            level === 0 && !highlighted(b) ? { fill, stroke: fill } : { fill })(
+            level < 2 && !highlighted(b) ? { fill, stroke: fill } : { fill })(
             `light-dark(hsl(${hue} 40% 90%), hsl(${hue} 22% 21%))`,
           )}
         />
@@ -668,13 +664,11 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
         )}
         {flatBoxes.map(cellView)}
         <g className="of-hex-borders file">
-          {(level === 0 ? areas.topBorders : fileBordersShown ? areas.fileBorders : []).map(
-            (e, i) => {
-              const a = see({ x: e.x1, y: e.y1 });
-              const b = see({ x: e.x2, y: e.y2 });
-              return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
-            },
-          )}
+          {(level === 0 ? areas.topBorders : areas.fileBorders).map((e, i) => {
+            const a = see({ x: e.x1, y: e.y1 });
+            const b = see({ x: e.x2, y: e.y2 });
+            return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
+          })}
         </g>
         <g className="of-hex-borders package">
           {areas.packageBorders.map((e, i) => {
