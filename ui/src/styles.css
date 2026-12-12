@@ -798,3 +798,25 @@ textarea {
 .hex-map.depth {
   background: light-dark(#d7dbd4, #2a3038);
 }
+
+/* The picked package or folder, and those it links with, outlined. */
+.of-hex-group line {
+  stroke-width: 4;
+  stroke-linecap: round;
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.of-hex-group.selected line {
+  stroke: var(--accent);
+}
+
+.hex-map .of-hex-group.target line {
+  stroke: var(--out);
+  stroke-width: 3;
+}
+
+.hex-map .of-hex-group.source line {
+  stroke: var(--in);
+  stroke-width: 3;
+}

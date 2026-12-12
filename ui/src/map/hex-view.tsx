@@ -110,6 +110,11 @@ const edgeKeyOf = (e: { x1: number; y1: number; x2: number; y2: number }) =>
 export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, depth }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity);
+  // The package (picked at level 0) or top-level entry (picked at level 1) that is selected; a
+  // definition picked at level 2 is \`selected\`, in the address. Only one of the two is set.
+  const [pickedGroup, setGroup] = useState<{ key: string; title: string } | undefined>(undefined);
+  // A definition selected from elsewhere, such as the side panel, takes over from the group.
+  const group = selected === undefined ? pickedGroup : undefined;
   const fitted = useRef(false);
   const hub = useMemo(() => findHub(map), [map]);
   // Cells come from the whole map, so hiding a tag moves nothing.
@@ -362,29 +367,76 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
   );
   const sortReadable = isReadable(SORT_FONT, k);
 
-  const arrows = map.arrows.filter(
-    (a) =>
-      a.from !== a.to &&
-      shown.has(a.from) &&
-      shown.has(a.to) &&
-      (showAllArrows || a.from === selected || a.to === selected),
-  );
-  // The cells the selected one links to (its outgoing arrows) and those that link to it (its
-  // incoming ones), each drawn in its own colour.
-  const targets = new Set(
-    selected === undefined ? [] : map.arrows.filter((a) => a.from === selected).map((a) => a.to),
-  );
-  const sources = new Set(
-    selected === undefined ? [] : map.arrows.filter((a) => a.to === selected).map((a) => a.from),
-  );
+  // The group of a definition at a level: at level 0 its package, at level 1 its top-level
+  // entry, at level 2 itself.
+  const groupAt = (n: string, at: number): string | undefined => {
+    const own = layout.owner.get(n);
+    if (own === undefined) return undefined;
+    if (at === 0) return own.pkg;
+    if (at === 1) return labels.topOf.get(own.file);
+    return n;
+  };
+  const groupLevel = group === undefined ? 2 : group.key.includes("\n") ? 1 : 0;
+  const picked = group?.key ?? selected;
+  // A click on a cell picks its group at the level shown.
+  const pick = (n: string) => {
+    if (level === 2) {
+      setGroup(undefined);
+      onSelect(n);
+      return;
+    }
+    const key = groupAt(n, level);
+    if (key === undefined) return;
+    setGroup(
+      key === group?.key
+        ? undefined
+        : {
+            key,
+            title:
+              level === 0 ? key : `${key.split("\n")[0] ?? ""} ${labels.tops.get(key)?.text ?? ""}`,
+          },
+    );
+    onSelect(undefined);
+  };
+  const unpick = () => {
+    setGroup(undefined);
+    onSelect(undefined);
+  };
+  // The arrows drawn. With a group picked, one arrow for each other group it links to or that
+  // links to it, between the groups' middles, read as the number of links it stands for.
+  const arrows: { name: string; from: string; to: string; reads?: string }[] = [];
+  if (group === undefined)
+    arrows.push(
+      ...map.arrows.filter(
+        (a) =>
+          a.from !== a.to &&
+          shown.has(a.from) &&
+          shown.has(a.to) &&
+          (showAllArrows || a.from === selected || a.to === selected),
+      ),
+    );
+  else {
+    const count = new Map<string, number>();
+    for (const a of map.arrows) {
+      if (!shown.has(a.from) || !shown.has(a.to)) continue;
+      const from = groupAt(a.from, groupLevel);
+      const to = groupAt(a.to, groupLevel);
+      if (from === undefined || to === undefined || from === to) continue;
+      if (from !== group.key && to !== group.key) continue;
+      const pair = `${from}\t${to}`;
+      count.set(pair, (count.get(pair) ?? 0) + 1);
+    }
+    for (const [pair, n] of count) {
+      const [from = "", to = ""] = pair.split("\t");
+      arrows.push({ name: pair, from, to, reads: `${n} link${n === 1 ? "" : "s"}` });
+    }
+  }
+  // The cells, or groups, the picked one links to (its outgoing arrows) and those that link to
+  // it (its incoming ones), each drawn in its own colour.
+  const targets = new Set(arrows.filter((a) => a.from === picked).map((a) => a.to));
+  const sources = new Set(arrows.filter((a) => a.to === picked).map((a) => a.from));
   const directionOf = (a: { from: string; to: string }): "out" | "in" | "plain" =>
-    selected === undefined
-      ? "plain"
-      : a.from === selected
-        ? "out"
-        : a.to === selected
-          ? "in"
-          : "plain";
+    picked === undefined ? "plain" : a.from === picked ? "out" : a.to === picked ? "in" : "plain";
   // In 2.5D, the cells that stand raised: the selected one and the ends of the arrows drawn,
   // each as high as its number of links calls for.
   const linkCount = new Map<string, number>();
@@ -540,7 +592,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
         data-name={b.name}
         data-package={b.package}
         data-file={b.file}
-        onClick={() => onSelect(b.name)}
+        onClick={() => pick(b.name)}
       >
         <title>{`${b.name} — ${sortLabel(b)} in ${b.file}, ${b.package}`}</title>
         <polygon
@@ -575,7 +627,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
         data-name={b.name}
         data-package={b.package}
         data-file={b.file}
-        onClick={() => onSelect(b.name)}
+        onClick={() => pick(b.name)}
       >
         <title>{`${b.name} — ${sortLabel(b)} in ${b.file}, ${b.package}`}</title>
         {SIDE_SHADE.map((shade, e) => {
@@ -630,10 +682,32 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
       ),
     };
   })();
+  const cellAt = new Map([...layout.cells].map(([n, c]) => [keyOf(c), n]));
+  // The middle of a cell, or of a group's area.
   const centreAt = (n: string) => {
     const c = layout.cells.get(n);
-    return c === undefined ? undefined : centreOf(c);
+    if (c !== undefined) return centreOf(c);
+    const a = areas.tops.get(n) ?? areas.packages.get(n);
+    return a === undefined ? undefined : { x: a.x, y: a.y };
   };
+  // The outlines of the picked group and of the groups it links with.
+  const groupOutlines =
+    group === undefined
+      ? []
+      : (
+          [
+            ["selected", new Set([group.key])],
+            ["target", targets],
+            ["source", sources],
+          ] as const
+        ).map(([role, keys]) => ({
+          role,
+          edges: bordersOf(layout.cells.values(), (c) => {
+            const n = cellAt.get(keyOf(c));
+            const key = n === undefined ? undefined : groupAt(n, groupLevel);
+            return key !== undefined && keys.has(key) ? key : undefined;
+          }),
+        }));
   // Tiles go farther ones first, so nearer ones hide their sides; raised cells go over the
   // board and its borders.
   const byDepth = (a: Box, b: Box) => (centreAt(a.name)?.y ?? 0) - (centreAt(b.name)?.y ?? 0);
@@ -647,7 +721,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
       ref={svgRef}
       className={`map hex-map level-${level}${depth ? " depth" : ""}`}
       onClick={(e) => {
-        if (e.target === svgRef.current) onSelect(undefined);
+        if (e.target === svgRef.current) unpick();
       }}
     >
       {map.css !== undefined && <style>{map.css}</style>}
@@ -694,7 +768,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
               points={board.shadow}
               filter="url(#of-blur-board)"
             />
-            <polygon className="of-board" points={board.mat} onClick={() => onSelect(undefined)} />
+            <polygon className="of-board" points={board.mat} onClick={unpick} />
             <polygon className="of-board-grain" points={board.mat} />
           </>
         )}
@@ -718,6 +792,15 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
             return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
           })}
         </g>
+        {groupOutlines.map(({ role, edges }) => (
+          <g key={role} className={`of-hex-group ${role}`}>
+            {edges.map((e, i) => {
+              const a = see({ x: e.x1, y: e.y1 });
+              const b = see({ x: e.x2, y: e.y2 });
+              return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
+            })}
+          </g>
+        ))}
         {depth && (
           <g className="of-shadows" filter="url(#of-soft)">
             {raisedBoxes.map(pieceShadow)}
@@ -805,17 +888,18 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
       <text className="of-hex-level" x={view.width - 12} y={view.height - 12} textAnchor="end">
         zoom level {level}
       </text>
-      {selected !== undefined && (
-        <g className="of-hex-key" transform={`translate(12, ${view.height - 14})`}>
-          <rect x={-8} y={-34} width={(selected.length + 26) * 7.4 + 16} height={44} rx={6} />
-          <text className="out" x={0} y={-18}>
-            → outgoing: what {selected} links to
-          </text>
-          <text className="in" x={0} y={0}>
-            ← incoming: what links to {selected}
-          </text>
-        </g>
-      )}
+      {((title) =>
+        title !== undefined && (
+          <g className="of-hex-key" transform={`translate(12, ${view.height - 14})`}>
+            <rect x={-8} y={-34} width={(title.length + 26) * 7.4 + 16} height={44} rx={6} />
+            <text className="out" x={0} y={-18}>
+              → outgoing: what {title} links to
+            </text>
+            <text className="in" x={0} y={0}>
+              ← incoming: what links to {title}
+            </text>
+          </g>
+        ))(group?.title ?? selected)}
       {/* A file's name sits on a dark pill, so it reads over borders and cells alike. */}
       {[...fileNames].map(([id, at]) => {
         const w = (placeWidth.get(id) ?? 0) + 8;
