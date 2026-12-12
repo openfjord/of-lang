@@ -792,3 +792,8 @@ textarea {
   font-size: 11px;
   pointer-events: none;
 }
+
+/* In 2.5D, the room around the board is lighter than the board, so the board stands out. */
+.hex-map.depth {
+  background: light-dark(#d7dbd4, #2a3038);
+}
