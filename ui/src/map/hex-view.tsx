@@ -54,7 +54,10 @@ const MAP_FONT = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 // How far above its area, in pixels on the screen, a package's name sits.
 const PACKAGE_LIFT = 8;
 // The size of a file's name on the screen, in pixels: small, but still readable.
-const FILE_FONT = 10;
+const FILE_FONT = 9;
+// How wide, in pixels on the screen, a folder's area must be for each of its files before it
+// names its files instead of itself.
+const FOLDER_OPENS_FROM = 90;
 // The share of a cell's radius that an arrow stops short of its middle: its edge.
 const EDGE = Math.sqrt(3) / 2;
 // In 2.5D, a raised cell is a piece standing on its printed cell, this share of its size.
@@ -119,6 +122,39 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
     [packages],
   );
 
+  // The names of the files and of the top-level entries of each package (its files and folders
+  // under the folders all its files share, such as defs), with their widths on the screen. Each
+  // file belongs to its top-level entry: itself, or the folder it is in.
+  const labels = useMemo(() => {
+    const byPackage = new Map<string, { id: string; path: string }[]>();
+    for (const b of map.bands)
+      byPackage.set(b.package, [
+        ...(byPackage.get(b.package) ?? []),
+        { id: b.id, path: b.file ?? b.title },
+      ]);
+    const context = document.createElement("canvas").getContext("2d");
+    if (context !== null) context.font = `600 ${FILE_FONT}px ${MAP_FONT}`;
+    const labelOf = (text: string) => ({
+      text,
+      width: context?.measureText(text).width ?? text.length * FILE_FONT * 0.62,
+    });
+    const files = new Map<string, { text: string; width: number }>();
+    const tops = new Map<string, { text: string; width: number }>();
+    const topOf = new Map<string, string>();
+    for (const [pkg, list] of byPackage) {
+      const names = fileNamesOf(list.map((f) => f.path));
+      for (const f of list) {
+        const text = names.get(f.path) ?? f.path;
+        files.set(f.id, labelOf(text));
+        const parts = text.split("/");
+        const top = parts.length > 1 ? `${parts[0] ?? ""}/` : text;
+        const key = `${pkg}\n${top}`;
+        topOf.set(f.id, key);
+        if (!tops.has(key)) tops.set(key, labelOf(top));
+      }
+    }
+    return { files, tops, topOf };
+  }, [map]);
   // The areas: the cells of each file and of each package, and their borders.
   const areas = useMemo(() => {
     const at = new Map<string, string>();
@@ -169,9 +205,13 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
       fileBorders: bordersOf(cells, fileOf),
       packageBorders: bordersOf(cells, pkgOf),
       files: middles((n) => layout.owner.get(n)?.file),
+      tops: middles((n) => {
+        const file = layout.owner.get(n)?.file;
+        return file === undefined ? undefined : labels.topOf.get(file);
+      }),
       packages: middles((n) => layout.owner.get(n)?.pkg),
     };
-  }, [layout]);
+  }, [layout, labels]);
 
   // The width of each package's name on the screen, in the map's font (.map in styles.css).
   const nameWidths = useMemo(() => {
@@ -180,29 +220,6 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
     context.font = `700 ${PLACE.package}px ${MAP_FONT}`;
     return new Map(packages.map((p) => [p, context.measureText(p).width]));
   }, [packages]);
-  // The name of each file, by its path inside its package, and its width on the screen.
-  const fileLabels = useMemo(() => {
-    const byPackage = new Map<string, { id: string; path: string }[]>();
-    for (const b of map.bands)
-      byPackage.set(b.package, [
-        ...(byPackage.get(b.package) ?? []),
-        { id: b.id, path: b.file ?? b.title },
-      ]);
-    const context = document.createElement("canvas").getContext("2d");
-    if (context !== null) context.font = `600 ${FILE_FONT}px ${MAP_FONT}`;
-    const out = new Map<string, { text: string; width: number }>();
-    for (const files of byPackage.values()) {
-      const names = fileNamesOf(files.map((f) => f.path));
-      for (const f of files) {
-        const text = names.get(f.path) ?? f.path;
-        out.set(f.id, {
-          text,
-          width: context?.measureText(text).width ?? text.length * FILE_FONT * 0.62,
-        });
-      }
-    }
-    return out;
-  }, [map]);
   // The texture of the board, drawn once.
   const textures = useMemo(() => ({ grain: grainOf() }), []);
   // The size of the view, for placing the names: kept by an observer of the svg.
@@ -381,24 +398,39 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
       bottom: at.y + PLACE.package / 2 + 2,
     };
   });
+  // At the widest zoom each package names its top-level entries; once a folder's area is wide
+  // enough on the screen, it names its files instead.
+  const membersOf = new Map<string, string[]>();
+  for (const id of areas.files.keys()) {
+    const top = labels.topOf.get(id);
+    if (top !== undefined) membersOf.set(top, [...(membersOf.get(top) ?? []), id]);
+  }
+  const toPlace: { key: string; text: string; width: number; at: { x: number; y: number } }[] = [];
+  for (const [top, a] of [...areas.tops].sort(([, x], [, y]) => y.cells - x.cells)) {
+    const members = membersOf.get(top) ?? [];
+    const m = see(a);
+    const split = members.length > 1 && a.width * m.s * k >= FOLDER_OPENS_FROM * members.length;
+    if (split)
+      for (const id of members) {
+        const f = areas.files.get(id);
+        const label = labels.files.get(id);
+        if (f === undefined || label === undefined || namedFiles.has(id)) continue;
+        toPlace.push({ key: id, ...label, at: see(f) });
+      }
+    else if (!members.some((id) => namedFiles.has(id))) {
+      const label = labels.tops.get(top);
+      if (label !== undefined) toPlace.push({ key: top, ...label, at: m });
+    }
+  }
+  const placeText = new Map(toPlace.map((l) => [l.key, l.text]));
   const fileNames = placeLabels(
-    [...areas.files]
-      .filter(([id]) => !namedFiles.has(id))
-      .sort(([, a], [, b]) => b.cells - a.cells)
-      .flatMap(([id, a]) => {
-        const label = fileLabels.get(id);
-        if (label === undefined) return [];
-        const m = see(a);
-        return [
-          {
-            key: id,
-            width: label.width,
-            height: FILE_FONT,
-            x: transform.applyX(m.x),
-            y: transform.applyY(m.y),
-          },
-        ];
-      }),
+    toPlace.map((l) => ({
+      key: l.key,
+      width: l.width,
+      height: FILE_FONT,
+      x: transform.applyX(l.at.x),
+      y: transform.applyY(l.at.y),
+    })),
     taken,
     view,
   );
@@ -730,7 +762,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
           fontSize={FILE_FONT}
           textAnchor="middle"
         >
-          {fileLabels.get(id)?.text}
+          {placeText.get(id)}
         </text>
       ))}
       {/* Every package shows its whole name, at the same size on the screen at every zoom,
