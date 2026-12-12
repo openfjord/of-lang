@@ -584,6 +584,51 @@ textarea {
   stroke-width: 2;
 }
 
+/* The selected cell's outgoing arrows, and the cells they reach, in one colour; its incoming
+   ones, and the cells they come from, in another. */
+.hex-map {
+  --out: var(--accent);
+  --in: light-dark(#c2410c, #f5a25d);
+}
+
+.hex-map .of-arrow.out {
+  --c: var(--out);
+}
+
+.hex-map .of-arrow.in {
+  --c: var(--in);
+}
+
+.of-hex-head.out .of-head {
+  fill: var(--out);
+}
+
+.of-hex-head.in .of-head {
+  fill: var(--in);
+}
+
+.of-hex-key rect {
+  fill: var(--panel);
+  stroke: var(--line);
+  opacity: 0.92;
+}
+
+.of-hex-key text {
+  font-size: 12px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+}
+
+.of-hex-key .out {
+  fill: var(--out);
+}
+
+.of-hex-key .in {
+  fill: var(--in);
+}
+
 .of-hex.selected polygon {
   stroke: var(--accent);
   stroke-width: 4;
@@ -652,4 +697,20 @@ textarea {
 .hex-map .of-hex.raised > polygon:not(.of-hex-side) {
   stroke: light-dark(#ffffff, #8b95a3);
   stroke-width: 1.5;
+}
+
+/* After the raised tiles' outline, so the colours of direction win over it. */
+.hex-map .of-hex.related.source > polygon:not(.of-hex-side) {
+  stroke: var(--in);
+  stroke-width: 2;
+}
+
+.hex-map .of-hex.related.target > polygon:not(.of-hex-side) {
+  stroke: var(--out);
+  stroke-width: 2;
+}
+
+.hex-map .of-hex.selected > polygon:not(.of-hex-side) {
+  stroke: var(--accent);
+  stroke-width: 4;
 }

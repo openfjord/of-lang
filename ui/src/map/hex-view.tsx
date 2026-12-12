@@ -268,13 +268,22 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
       shown.has(a.to) &&
       (showAllArrows || a.from === selected || a.to === selected),
   );
-  const related = new Set(
-    selected === undefined
-      ? []
-      : map.arrows.flatMap((a) =>
-          a.from === selected ? [a.to] : a.to === selected ? [a.from] : [],
-        ),
+  // The cells the selected one links to (its outgoing arrows) and those that link to it (its
+  // incoming ones), each drawn in its own colour.
+  const targets = new Set(
+    selected === undefined ? [] : map.arrows.filter((a) => a.from === selected).map((a) => a.to),
   );
+  const sources = new Set(
+    selected === undefined ? [] : map.arrows.filter((a) => a.to === selected).map((a) => a.from),
+  );
+  const directionOf = (a: { from: string; to: string }): "out" | "in" | "plain" =>
+    selected === undefined
+      ? "plain"
+      : a.from === selected
+        ? "out"
+        : a.to === selected
+          ? "in"
+          : "plain";
   // In 2.5D, the cells that stand raised: the selected one and the ends of the arrows drawn,
   // each as high as its number of links calls for.
   const linkCount = new Map<string, number>();
@@ -343,7 +352,8 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
       "of-hex",
       `sort-${b.sort}`,
       b.name === selected ? "selected" : "",
-      related.has(b.name) ? "related" : "",
+      targets.has(b.name) ? "related target" : "",
+      sources.has(b.name) ? "related source" : "",
       raised.has(b.name) ? "raised" : "",
     ].join(" ");
     return (
@@ -415,17 +425,21 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
     >
       {map.css !== undefined && <style>{map.css}</style>}
       <defs>
-        <marker
-          id="of-hex-head"
-          viewBox="0 0 10 10"
-          refX="9"
-          refY="5"
-          markerWidth="7"
-          markerHeight="7"
-          orient="auto"
-        >
-          <path d="M0,0 L10,5 L0,10 z" className="of-head" />
-        </marker>
+        {(["plain", "out", "in"] as const).map((d) => (
+          <marker
+            key={d}
+            id={`of-hex-head-${d}`}
+            className={`of-hex-head ${d}`}
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto"
+          >
+            <path d="M0,0 L10,5 L0,10 z" className="of-head" />
+          </marker>
+        ))}
       </defs>
       <g transform={transform.toString()}>
         {flatBoxes.map(cellView)}
@@ -466,12 +480,12 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
               })
               .join(" ");
             return (
-              <g key={a.name} className="of-arrow" data-name={a.name}>
+              <g key={a.name} className={`of-arrow ${directionOf(a)}`} data-name={a.name}>
                 <title>{a.reads ?? a.name}</title>
                 <path
                   d={d}
                   style={{ strokeWidth: ARROW_WIDTH / k }}
-                  markerEnd="url(#of-hex-head)"
+                  markerEnd={`url(#of-hex-head-${directionOf(a)})`}
                 />
               </g>
             );
@@ -485,7 +499,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
           const x2 = Q.x - (Q.x - P.x) * cut;
           const y2 = Q.y - (Q.y - P.y) * cut;
           return (
-            <g key={a.name} className="of-arrow" data-name={a.name}>
+            <g key={a.name} className={`of-arrow ${directionOf(a)}`} data-name={a.name}>
               <title>{a.reads ?? a.name}</title>
               <line
                 x1={x1}
@@ -493,7 +507,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
                 x2={x2}
                 y2={y2}
                 strokeWidth={ARROW_WIDTH / k}
-                markerEnd="url(#of-hex-head)"
+                markerEnd={`url(#of-hex-head-${directionOf(a)})`}
               />
             </g>
           );
@@ -516,6 +530,17 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
           );
         })}
       </g>
+      {selected !== undefined && (
+        <g className="of-hex-key" transform={`translate(12, ${view.height - 14})`}>
+          <rect x={-8} y={-34} width={(selected.length + 26) * 7.4 + 16} height={44} rx={6} />
+          <text className="out" x={0} y={-18}>
+            → outgoing: what {selected} links to
+          </text>
+          <text className="in" x={0} y={0}>
+            ← incoming: what links to {selected}
+          </text>
+        </g>
+      )}
       {/* Every package shows its whole name, at the same size on the screen at every zoom,
           above its area where that is clear and on the screen; never over another package or
           another name. See placeNames. */}
