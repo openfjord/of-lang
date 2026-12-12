@@ -90,9 +90,6 @@ export const PACKAGE = {
   rowWidth: 2600,
 } as const;
 
-/** Room kept around a focused box, for its arrows */
-export const FOCUS_MARGIN = 70;
-
 /** Room around a box with many arrows: one lane of `width` for every `per` arrows past the first `per`, up to `max` */
 export const LANE = { width: 36, per: 4, max: 240 } as const;
 
@@ -525,19 +522,6 @@ function layoutBand(
 
 type Slot = { x: number; y: number; w: number; h: number };
 
-// Grow one item by (dw, dh) without rearranging: items in a later column slide right, items
-// further down the same column slide down.
-function slide(items: readonly Slot[], grown: Slot, dw: number, dh: number): void {
-  for (const s of items) {
-    if (s === grown) continue;
-    if (s.x >= grown.x + grown.w - 1) s.x += dw;
-    else if (s.x < grown.x + grown.w && s.x + s.w > grown.x && s.y >= grown.y + grown.h - 1)
-      s.y += dh;
-  }
-  grown.w += dw;
-  grown.h += dh;
-}
-
 // ---- bands in a package: kept close where arrows join them
 
 type BandUnit = {
@@ -685,7 +669,6 @@ function layoutPackage(
   bands: readonly BandUnit[],
   arrows: MapData["arrows"],
   ancestry: Ancestry,
-  focus: ReadonlySet<string>,
 ): PackageLayout {
   const bandSlots = placeBands(bands, arrows, ancestry);
   const boxSlots = bands.flatMap((b) =>
@@ -698,32 +681,16 @@ function layoutPackage(
       h: r.height,
     })),
   );
-  // Grow each focused box by the margin on every side, inside its band, and the band with it;
-  // then make room for each grown band in the package.
-  const rectOf = (s: Slot): Rect => ({ x: s.x, y: s.y, width: s.w, height: s.h });
-  bands.forEach((b, i) => {
-    const slots = boxSlots.filter((s) => s.band === b.band.id);
-    const grown = slots.filter((s) => focus.has(s.name));
-    if (!grown.length) return;
-    const before = extent(slots.map(rectOf));
-    for (const s of grown) slide(slots, s, 2 * FOCUS_MARGIN, 2 * FOCUS_MARGIN);
-    const after = extent(slots.map(rectOf));
-    // The slot grew; the box sits in its middle.
-    for (const s of grown) {
-      s.x += FOCUS_MARGIN;
-      s.y += FOCUS_MARGIN;
-      s.w -= 2 * FOCUS_MARGIN;
-      s.h -= 2 * FOCUS_MARGIN;
-    }
-    const slot = bandSlots[i];
-    if (slot) slide(bandSlots, slot, after.w - before.w, after.h - before.h);
-  });
   const e = extent(bandSlots.map((s) => ({ x: s.x, y: s.y, width: s.w, height: s.h })));
   const title = textWidth(name, PACKAGE.titleFont) + 2 * PACKAGE.pad;
   return {
     name,
-    w: Math.ceil(Math.max(e.w + 2 * PACKAGE.pad, title)),
-    h: PACKAGE.header + Math.max(e.h, 24) + PACKAGE.pad,
+    // At least the size of its card, so the package takes the same place open or closed.
+    w: Math.ceil(Math.max(e.w + 2 * PACKAGE.pad, title, PACKAGE.cardWidth)),
+    h: Math.max(
+      PACKAGE.header + Math.max(e.h, 24) + PACKAGE.pad,
+      PACKAGE.header + PACKAGE.cardHeight + PACKAGE.pad,
+    ),
     bands: bandSlots,
     boxes: boxSlots,
   };
@@ -933,12 +900,9 @@ function placeAround(hub: Sized, others: readonly Sized[]): Map<string, Pt> {
 // The package is the large box on the left; each dependency is a smaller box in a column to its
 // right. Inside each, bands pack as the files of a namespace do, and boxes pack inside bands.
 // With a hub, the hub is in the middle and the other own packages are around it.
-export function layoutMap(
-  map: MapData,
-  focus: ReadonlySet<string> = new Set(),
-  closed: ReadonlySet<string> = new Set(),
-  hub?: string,
-): Layout {
+// The layout does not depend on what is selected or which packages are open: every package is
+// laid out whole, and takes the same place open or closed, so nothing moves under the reader.
+export function layoutMap(map: MapData, hub?: string): Layout {
   const ancestry = ancestryOf(map.boxes);
   const ends = new Map<string, number>();
   for (const a of map.arrows) {
@@ -958,23 +922,14 @@ export function layoutMap(
   ];
   const own = new Set(map.packages.filter((p) => p.own).map((p) => p.name));
   const packages = names.map((name) =>
-    closed.has(name)
-      ? {
-          name,
-          w: PACKAGE.cardWidth,
-          h: PACKAGE.header + PACKAGE.cardHeight + PACKAGE.pad,
-          bands: [],
-          boxes: [],
-        }
-      : layoutPackage(
-          name,
-          map.bands
-            .filter((b) => b.package === name)
-            .map((b) => bandBox(b, layoutBand(inBand.get(b.id) ?? [], ancestry, room, map.arrows))),
-          map.arrows,
-          ancestry,
-          focus,
-        ),
+    layoutPackage(
+      name,
+      map.bands
+        .filter((b) => b.package === name)
+        .map((b) => bandBox(b, layoutBand(inBand.get(b.id) ?? [], ancestry, room, map.arrows))),
+      map.arrows,
+      ancestry,
+    ),
   );
   const ownPackages = packages.filter((p) => own.has(p.name));
   const deps = packages.filter((p) => !own.has(p.name));

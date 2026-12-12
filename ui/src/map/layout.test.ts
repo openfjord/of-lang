@@ -2,7 +2,17 @@
 import { describe, expect, it } from "vitest";
 
 import { box, inside, mapOf, overlap } from "./fixture.test-helpers";
-import { BAND, BOX, bandOrigin, LANE, layoutMap, type Rect, roomFor, sizeBox } from "./layout";
+import {
+  BAND,
+  BOX,
+  bandOrigin,
+  LANE,
+  layoutMap,
+  PACKAGE,
+  type Rect,
+  roomFor,
+  sizeBox,
+} from "./layout";
 
 const sample = mapOf(
   [
@@ -31,8 +41,8 @@ const sample = mapOf(
   ],
 );
 
-function checkNesting(map: typeof sample, focus?: ReadonlySet<string>): void {
-  const l = layoutMap(map, focus);
+function checkNesting(map: typeof sample): void {
+  const l = layoutMap(map);
   const rects = [...l.boxes.values()];
   rects.forEach((a, i) => rects.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBe(false)));
   for (const b of map.boxes) {
@@ -70,8 +80,15 @@ describe("layoutMap", () => {
     checkNesting(sample);
   });
 
-  it("keeps the nesting when boxes are focused", () => {
-    checkNesting(sample, new Set(["Service", "Column"]));
+  it("gives each package at least the size of its card, so it takes one place open or closed", () => {
+    const l = layoutMap({
+      ...sample,
+      packages: [...sample.packages, { name: "@acme/empty", own: true, readme: "" }],
+    });
+    for (const r of l.packages.values()) {
+      expect(r.width).toBeGreaterThanOrEqual(PACKAGE.cardWidth);
+      expect(r.height).toBeGreaterThanOrEqual(PACKAGE.header + PACKAGE.cardHeight + PACKAGE.pad);
+    }
   });
 
   it("puts the package on the left and a dependency beside it", () => {
@@ -158,8 +175,8 @@ describe("layoutMap", () => {
   });
 
   it("gives the same layout for the same input", () => {
-    const a = layoutMap(sample, new Set(["Table"]));
-    const b = layoutMap(structuredClone(sample), new Set(["Table"]));
+    const a = layoutMap(sample);
+    const b = layoutMap(structuredClone(sample));
     expect([...b.boxes]).toEqual([...a.boxes]);
     expect([...b.bands]).toEqual([...a.bands]);
     expect([...b.packages]).toEqual([...a.packages]);
@@ -171,7 +188,7 @@ describe("layoutMap", () => {
       ...mapOf([]),
       packages: names.map((name) => ({ name, own: true, readme: "" })),
     };
-    const l = layoutMap(map, new Set(), new Set(names), "@viber/core");
+    const l = layoutMap(map, "@viber/core");
     const rects = [...l.packages.values()];
     rects.forEach((a, i) => rects.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBe(false)));
     const hub = l.packages.get("@viber/core");
@@ -185,7 +202,7 @@ describe("layoutMap", () => {
     expect(Math.abs(above - (others.length - above))).toBeLessThanOrEqual(3);
   });
 
-  it("moves an open package off another that is pinned where it reaches", () => {
+  it("moves a package off another that is pinned where it reaches", () => {
     const map = {
       ...mapOf(
         [box("A", "a", { rows: 12 }), box("B", "b", { pkg: "@acme/org", rows: 12 })],
@@ -203,7 +220,7 @@ describe("layoutMap", () => {
         anchor: p.name === "@acme/platform" ? { x: 0, y: 0 } : { x: 0, y: 40 },
       })),
     };
-    const l = layoutMap(pinned, new Set(), new Set(["@acme/platform", "@acme/org"]));
+    const l = layoutMap(pinned);
     const [a, b] = [l.packages.get("@acme/platform"), l.packages.get("@acme/org")];
     expect(a && b).toBeTruthy();
     if (a && b) expect(overlap(a, b)).toBe(false);
@@ -251,7 +268,7 @@ describe("layoutMap", () => {
       ),
       packages: names.map((name) => ({ name, own: true, readme: "" })),
     };
-    const l = layoutMap(map, new Set(), new Set(names), "@a/hub");
+    const l = layoutMap(map, "@a/hub");
     const middle = (n: string) => {
       const r = l.packages.get(n);
       return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : { x: 0, y: 0 };

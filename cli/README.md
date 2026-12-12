@@ -725,7 +725,8 @@ checked again after it.
   definitions the package uses from its dependencies are in a box of their
   own. A package that defines nothing, and only depends on others, is drawn
   as all the packages it reads. Click a box to draw its arrows, and double-click it to zoom in on it. Drag the background or scroll to
-  pan, and pinch, or hold Ctrl and scroll, to zoom. Zooming out stops while the
+  pan, and pinch, or hold Ctrl and scroll, to zoom. Nothing moves when you select
+  a box, open or close a package, or hide a tag: a closed package keeps the place it has open. Zooming out stops while the
   smallest text can still be read; a map larger than the window starts there, at its middle. The switches on top hide
   the boxes of a tag. A button at the end of the bar hides the side panel.
 - **Stylesheets.** The picker on top opens another stylesheet of `styles/`.

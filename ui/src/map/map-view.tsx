@@ -101,15 +101,19 @@ export function MapView({
     return { ...map, bands, boxes, arrows };
   }, [map, hiddenTags, closed]);
 
-  const focus = useMemo(
-    () => new Set(selected !== undefined && !showAllArrows ? [selected] : []),
-    [selected, showAllArrows],
-  );
   const hub = useMemo(() => findHub(map), [map]);
-  const layout = useMemo(
-    () => layoutMap(visible, focus, closed, hub),
-    [visible, focus, closed, hub],
-  );
+  // Every package, band and box has its place from the whole map, whatever is selected, open or
+  // hidden: only what is drawn changes, so nothing moves under the reader.
+  const placed = useMemo(() => layoutMap(map, hub), [map, hub]);
+  const layout = useMemo(() => {
+    const bandIds = new Set(visible.bands.map((b) => b.id));
+    const names = new Set(visible.boxes.map((b) => b.name));
+    return {
+      ...placed,
+      bands: new Map([...placed.bands].filter(([id]) => bandIds.has(id))),
+      boxes: new Map([...placed.boxes].filter(([name]) => names.has(name))),
+    };
+  }, [placed, visible]);
   const routed = useMemo(() => {
     const arrows = showAllArrows
       ? visible.arrows
@@ -206,9 +210,9 @@ export function MapView({
   }, [layout, hub]);
 
   // A double click on a box selects it and zooms in on it, until what it holds is large enough to
-  // read. The first click changes the selection, and with it the layout, so the box may no longer
-  // be under the second: a double click is two presses close in time and place, the first on a
-  // box. The zoom waits for the layout that the selection brings.
+  // read. The first click changes the selection, which draws the box's arrows over it, so the
+  // second may not land on the box: a double click is two presses close in time and place, the
+  // first on a box. The zoom waits for the drawing that the selection brings.
   const press = useRef<{ name: string; time: number; x: number; y: number } | null>(null);
   const swallow = useRef(false);
   const focusTarget = useRef<string | undefined>(undefined);
