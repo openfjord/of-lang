@@ -9,6 +9,7 @@ import (
 	"io/fs"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/load"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/uimap"
 )
 
@@ -42,7 +43,28 @@ func DrawMap(deps definitions.Dependencies, ctx context.Context, args DrawMapArg
 	if err != nil {
 		return DrawMapResult{}, err
 	}
-	return DrawMapResult{Map: uimap.Draw(l, st, version)}, nil
+	m := uimap.Draw(l, st, version)
+	for i, p := range m.Packages {
+		text, err := readReadme(l, p.Name)
+		if err != nil {
+			return DrawMapResult{}, err
+		}
+		m.Packages[i].Readme = text
+	}
+	return DrawMapResult{Map: m}, nil
+}
+
+// readReadme reads the README of a loaded package, or "" when it has none.
+func readReadme(l load.Loaded, name string) (string, error) {
+	pkg, ok := l.World.Packages[name]
+	if !ok || pkg.Readme == "" {
+		return "", nil
+	}
+	data, err := l.Source.ReadFile(pkg.Readme)
+	if err != nil {
+		return "", fmt.Errorf("read the README of %s: %w", name, err)
+	}
+	return string(data), nil
 }
 
 // readStylesheet reads and parses a stylesheet of a package. With no file,

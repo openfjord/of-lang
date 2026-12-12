@@ -41,7 +41,7 @@ export function mapOf(
     stylesheet: "default",
     title: "test",
     version: "1",
-    packages: packages.map((name, i) => ({ name, own: i === 0 })),
+    packages: packages.map((name, i) => ({ name, own: i === 0, readme: "" })),
     bands: ids.map(([id, pkg]) => ({ id, title: `defs/${id}.of.yaml`, package: pkg })),
     boxes,
     arrows: arrows.map(([name, from, to]) => ({

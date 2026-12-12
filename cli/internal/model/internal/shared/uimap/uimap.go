@@ -42,6 +42,7 @@ type Map struct {
 type MapPackage struct {
 	Name   string  `json:"name"`
 	Own    bool    `json:"own"`
+	Readme string  `json:"readme"`
 	Anchor *Anchor `json:"anchor,omitempty"`
 }
 

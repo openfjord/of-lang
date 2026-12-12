@@ -18,6 +18,8 @@ export type AppSearch = {
   readonly sel?: string;
   readonly tab?: Tab;
   readonly arrows?: "all";
+  /** The packages drawn open; every other package is a closed card with its README */
+  readonly open?: readonly string[];
 };
 
 export function AppPage() {
@@ -68,6 +70,9 @@ export function AppPage() {
   const p = pkg.data;
   const m = map.data;
   const errors = (problems.data?.problems ?? []).filter((x) => x.severity === "error").length;
+  const closed = new Set(
+    m.packages.map((x) => x.name).filter((name) => !(search.open ?? []).includes(name)),
+  );
   const tab: Tab = search.tab ?? (search.sel !== undefined ? "selected" : "stylesheet");
 
   return (
@@ -148,6 +153,13 @@ export function AppPage() {
           showAllArrows={search.arrows === "all"}
           onSelect={select}
           onPin={(name, at) => void pin(name, at)}
+          closed={closed}
+          onTogglePackage={(name) => {
+            const open = search.open ?? [];
+            const next = open.includes(name) ? open.filter((n) => n !== name) : [...open, name];
+            go({ open: next.length > 0 ? next : undefined });
+          }}
+          onOpenPackages={(names) => go({ open: [...new Set([...(search.open ?? []), ...names])] })}
         />
         <aside className="side" hidden={!sideOpen}>
           <Tabs.Root

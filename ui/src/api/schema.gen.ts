@@ -238,6 +238,8 @@ export interface components {
                 name: string;
                 /** @description true for the package itself, false for a dependency */
                 own: boolean;
+                /** @description The README.md at the top of the package, as written, or an empty string when the package has none */
+                readme: string;
                 /** @description Where the stylesheet pins the package: its top left corner on the map. Left out when it is not pinned. */
                 anchor?: components["schemas"]["PositionAnchor"];
             }[];

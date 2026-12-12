@@ -10,11 +10,15 @@ function readSearch(raw: Record<string, unknown>): AppSearch {
   const s = text(raw["s"]);
   const sel = text(raw["sel"]);
   const tab = TABS.find((t) => t === raw["tab"]);
+  const open = Array.isArray(raw["open"])
+    ? raw["open"].filter((v): v is string => typeof v === "string" && v !== "")
+    : [];
   return {
     ...(s !== undefined ? { s } : {}),
     ...(sel !== undefined ? { sel } : {}),
     ...(tab !== undefined ? { tab } : {}),
     ...(raw["arrows"] === "all" ? { arrows: "all" as const } : {}),
+    ...(open.length > 0 ? { open } : {}),
   };
 }
 

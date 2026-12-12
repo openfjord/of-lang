@@ -83,6 +83,11 @@ export const PACKAGE = {
   gap: 60,
   /** Between two dependencies in their column */
   stack: 40,
+  /** A closed package is a card that shows its README */
+  cardWidth: 560,
+  cardHeight: 420,
+  /** The packages of the map wrap into a new row past this width */
+  rowWidth: 2600,
 } as const;
 
 /** Room kept around a focused box, for its arrows */
@@ -701,7 +706,11 @@ function clear(r: Rect, others: readonly Rect[], axis: "x" | "y", gap: number): 
 
 // The package is the large box on the left; each dependency is a smaller box in a column to its
 // right. Inside each, bands pack as the files of a namespace do, and boxes pack inside bands.
-export function layoutMap(map: MapData, focus: ReadonlySet<string> = new Set()): Layout {
+export function layoutMap(
+  map: MapData,
+  focus: ReadonlySet<string> = new Set(),
+  closed: ReadonlySet<string> = new Set(),
+): Layout {
   const ancestry = ancestryOf(map.boxes);
   const bandIds = new Set(map.bands.map((b) => b.id));
   const inBand = new Map<string, Box[]>();
@@ -715,15 +724,23 @@ export function layoutMap(map: MapData, focus: ReadonlySet<string> = new Set()):
   ];
   const own = new Set(map.packages.filter((p) => p.own).map((p) => p.name));
   const packages = names.map((name) =>
-    layoutPackage(
-      name,
-      map.bands
-        .filter((b) => b.package === name)
-        .map((b) => bandBox(b, layoutBand(inBand.get(b.id) ?? [], ancestry))),
-      map.arrows,
-      ancestry,
-      focus,
-    ),
+    closed.has(name)
+      ? {
+          name,
+          w: PACKAGE.cardWidth,
+          h: PACKAGE.header + PACKAGE.cardHeight + PACKAGE.pad,
+          bands: [],
+          boxes: [],
+        }
+      : layoutPackage(
+          name,
+          map.bands
+            .filter((b) => b.package === name)
+            .map((b) => bandBox(b, layoutBand(inBand.get(b.id) ?? [], ancestry))),
+          map.arrows,
+          ancestry,
+          focus,
+        ),
   );
   const ownPackages = packages.filter((p) => own.has(p.name));
   const deps = packages.filter((p) => !own.has(p.name));
@@ -736,14 +753,23 @@ export function layoutMap(map: MapData, focus: ReadonlySet<string> = new Set()):
     .filter((p) => pins.has(p.name))
     .map((p) => ({ ...(pins.get(p.name) ?? { x: 0, y: 0 }), width: p.w, height: p.h }));
   let x = 0;
-  let y = 0;
+  let row = 0;
+  let rowHeight = 0;
   for (const p of ownPackages) {
     if (pins.has(p.name)) continue;
-    const r = clear({ x, y: 0, width: p.w, height: p.h }, taken, "x", PACKAGE.gap);
+    if (x > 0 && x + p.w > PACKAGE.rowWidth) {
+      x = 0;
+      row += rowHeight + PACKAGE.gap;
+      rowHeight = 0;
+    }
+    const r = clear({ x, y: row, width: p.w, height: p.h }, taken, "x", PACKAGE.gap);
     placed.set(p.name, { x: r.x, y: r.y });
     taken.push(r);
     x = r.x + p.w + PACKAGE.gap;
+    rowHeight = Math.max(rowHeight, p.h);
   }
+  x = Math.max(0, ...taken.map((r) => r.x + r.width + PACKAGE.gap));
+  let y = 0;
   for (const p of deps) {
     if (pins.has(p.name)) continue;
     const r = clear({ x, y, width: p.w, height: p.h }, taken, "y", PACKAGE.stack);

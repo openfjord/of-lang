@@ -19,7 +19,9 @@ import {
   type MapData,
   type Rect,
 } from "./layout";
+import { Markdown } from "../markdown";
 import { LABEL, routeArrows } from "./route";
+import { summarizeArrows } from "./summary";
 
 type Props = {
   readonly map: MapData;
@@ -29,7 +31,16 @@ type Props = {
   readonly onSelect: (name: string | undefined) => void;
   /** A box dropped somewhere new: its position from the origin of its band */
   readonly onPin: (name: string, at: { x: number; y: number }) => void;
+  /** The packages drawn closed, as a card with their README */
+  readonly closed: ReadonlySet<string>;
+  /** A click on the title of a package: open it, or close it */
+  readonly onTogglePackage: (name: string) => void;
+  /** A click on an arrow between packages: open both */
+  readonly onOpenPackages: (names: readonly string[]) => void;
 };
+
+// The count on an arrow between packages, large enough to read when the map is zoomed out.
+const COUNT = { font: 22, pad: 12, height: 34 } as const;
 
 type Drag = {
   /** What moves: a box, a band or a package; the name is the box's, the band's id or the package's */
@@ -46,7 +57,17 @@ function isHiddenByTags(box: Box, hidden: ReadonlySet<string>): boolean {
   return box.tags.length > 0 && box.tags.every((t) => hidden.has(t));
 }
 
-export function MapView({ map, selected, hiddenTags, showAllArrows, onSelect, onPin }: Props) {
+export function MapView({
+  map,
+  selected,
+  hiddenTags,
+  showAllArrows,
+  onSelect,
+  onPin,
+  closed,
+  onTogglePackage,
+  onOpenPackages,
+}: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity);
@@ -60,23 +81,41 @@ export function MapView({ map, selected, hiddenTags, showAllArrows, onSelect, on
   const fitted = useRef(false);
 
   const visible = useMemo(() => {
-    const boxes = map.boxes.filter((b) => !isHiddenByTags(b, hiddenTags));
+    const bands = map.bands.filter((b) => !closed.has(b.package));
+    const shown = new Set(bands.map((b) => b.id));
+    const boxes = map.boxes.filter((b) => shown.has(b.band) && !isHiddenByTags(b, hiddenTags));
     const names = new Set(boxes.map((b) => b.name));
     const arrows = map.arrows.filter((a) => names.has(a.from) && names.has(a.to));
-    return { ...map, boxes, arrows };
-  }, [map, hiddenTags]);
+    return { ...map, bands, boxes, arrows };
+  }, [map, hiddenTags, closed]);
 
   const focus = useMemo(
     () => new Set(selected !== undefined && !showAllArrows ? [selected] : []),
     [selected, showAllArrows],
   );
-  const layout = useMemo(() => layoutMap(visible, focus), [visible, focus]);
+  const layout = useMemo(() => layoutMap(visible, focus, closed), [visible, focus, closed]);
   const routed = useMemo(() => {
     const arrows = showAllArrows
       ? visible.arrows
       : visible.arrows.filter((a) => a.from === selected || a.to === selected);
     return routeArrows(arrows, layout);
   }, [visible.arrows, layout, selected, showAllArrows]);
+  // One arrow for each pair of packages of which one is closed, routed between the packages.
+  const between = useMemo(() => {
+    const pairs = summarizeArrows(map, closed);
+    const arrows = pairs.map((pair) => ({
+      name: `${pair.from} → ${pair.to}`,
+      from: pair.from,
+      to: pair.to,
+      derived: false,
+      style: { emphasis: "normal" as const, collapsed: false },
+    }));
+    const routes = routeArrows(arrows, { ...layout, boxes: layout.packages });
+    return routes.flatMap((r, i) => {
+      const pair = pairs.find((x) => `${x.from} → ${x.to}` === r.name) ?? pairs[i];
+      return pair === undefined ? [] : [{ route: r, pair }];
+    });
+  }, [map, closed, layout]);
   const arrowByName = useMemo(() => new Map(visible.arrows.map((a) => [a.name, a])), [visible]);
 
   // Pan and zoom on the background.
@@ -97,6 +136,9 @@ export function MapView({ map, selected, hiddenTags, showAllArrows, onSelect, on
     // A scroll, in either direction, moves the map by as much as it scrolled.
     const pan = (event: WheelEvent) => {
       if (event.ctrlKey) return;
+      // A README longer than its card scrolls inside the card.
+      const card = event.target instanceof Element ? event.target.closest(".of-readme") : null;
+      if (card !== null && card.scrollHeight > card.clientHeight) return;
       event.preventDefault();
       const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
       const k = zoomTransform(svg).k;
@@ -144,7 +186,8 @@ export function MapView({ map, selected, hiddenTags, showAllArrows, onSelect, on
     setDrag(null);
     if (done.what === "package") {
       const r = layout.packages.get(name);
-      if (moved && r !== undefined)
+      if (!moved) onTogglePackage(name);
+      else if (r !== undefined)
         onPin(name, {
           x: Math.max(0, Math.round(r.x + done.dx)),
           y: Math.max(0, Math.round(r.y + done.dy)),
@@ -178,6 +221,7 @@ export function MapView({ map, selected, hiddenTags, showAllArrows, onSelect, on
   }
 
   const bandOf = new Map(visible.bands.map((b) => [b.id, b]));
+  const readmes = new Map(map.packages.map((p) => [p.name, p.readme]));
   const ownPackages = new Set(map.packages.filter((p) => p.own).map((p) => p.name));
   // While a band or a package moves, it carries what is inside it.
   const carried = (pkg: string | undefined, band: string | undefined, box?: string): boolean =>
@@ -211,6 +255,16 @@ export function MapView({ map, selected, hiddenTags, showAllArrows, onSelect, on
         </marker>
       </defs>
       <g transform={transform.toString()}>
+        {between.map(({ route, pair }) => (
+          <g
+            key={route.name}
+            className="of-arrow of-package-arrow"
+            data-from={pair.from}
+            data-to={pair.to}
+          >
+            <path d={route.d} markerEnd="url(#of-head)" />
+          </g>
+        ))}
         {[...layout.packages].map(([name, at]) => {
           const r = shift(at, carried(name, undefined));
           return (
@@ -226,11 +280,58 @@ export function MapView({ map, selected, hiddenTags, showAllArrows, onSelect, on
                 onPointerMove={moveDrag}
                 onPointerUp={(e) => endDrag(name, e)}
               >
-                <title>Drag to pin {name}</title>
+                <title>
+                  {closed.has(name) ? "Click to open" : "Click to close"} {name}; drag to pin it
+                </title>
               </rect>
               <text x={r.x + PACKAGE.pad} y={r.y + PACKAGE.label} fontSize={PACKAGE.titleFont}>
+                {closed.has(name) ? "▸ " : "▾ "}
                 {name}
               </text>
+              {closed.has(name) && (
+                <foreignObject
+                  x={r.x + PACKAGE.pad}
+                  y={r.y + PACKAGE.header}
+                  width={r.width - 2 * PACKAGE.pad}
+                  height={r.height - PACKAGE.header - PACKAGE.pad}
+                >
+                  <div className="of-readme">
+                    {readmes.get(name) ? (
+                      <Markdown text={readmes.get(name) ?? ""} skipTitle={name} />
+                    ) : (
+                      <p className="muted">This package has no README.md.</p>
+                    )}
+                  </div>
+                </foreignObject>
+              )}
+            </g>
+          );
+        })}
+        {between.map(({ route, pair }) => {
+          const count = String(pair.links.length);
+          const width = count.length * COUNT.font * 0.62 + 2 * COUNT.pad;
+          return (
+            <g key={route.name} className="of-arrow of-package-arrow">
+              <g className="of-arrow-label" onClick={() => onOpenPackages([pair.from, pair.to])}>
+                <title>
+                  {`${pair.links.length} link${pair.links.length === 1 ? "" : "s"} from ${pair.from} to ${pair.to}: ${pair.links.join(", ")}. Click to open both packages.`}
+                </title>
+                <rect
+                  x={route.label.x - width / 2}
+                  y={route.label.y - COUNT.height / 2}
+                  width={width}
+                  height={COUNT.height}
+                  rx={COUNT.height / 2}
+                />
+                <text
+                  x={route.label.x}
+                  y={route.label.y + COUNT.font * 0.36}
+                  fontSize={COUNT.font}
+                  textAnchor="middle"
+                >
+                  {count}
+                </text>
+              </g>
             </g>
           );
         })}

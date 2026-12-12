@@ -348,6 +348,7 @@ rdfNamespace: library
 exports:
   kinds: [Book]
 `,
+			"library/README.md": "# Library\n\nThe books of the library.\n",
 			"library/defs/library.of.yaml": `Book:
   is: Kind
   definition: A title the library holds.
@@ -398,8 +399,9 @@ anchors:
 		var m struct {
 			mapAnswer
 			Packages []struct {
-				Name string `json:"name"`
-				Own  bool   `json:"own"`
+				Name   string `json:"name"`
+				Own    bool   `json:"own"`
+				Readme string `json:"readme"`
 			} `json:"packages"`
 		}
 		Expect(getJSON(base+"/api/maps/default", &m)).To(Equal(http.StatusOK))
@@ -409,6 +411,8 @@ anchors:
 		Expect(m.Packages[0].Name).To(Equal("@acme/library"))
 		Expect(m.Packages[1].Name).To(Equal("@acme/lending"))
 		Expect(m.Packages[0].Own && m.Packages[1].Own).To(BeTrue())
+		Expect(m.Packages[0].Readme).To(Equal("# Library\n\nThe books of the library.\n"))
+		Expect(m.Packages[1].Readme).To(BeEmpty())
 		Expect(m.Problems).To(BeEmpty())
 	})
 

@@ -485,3 +485,78 @@ textarea {
 .of-band text {
   pointer-events: none;
 }
+
+.of-readme {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  padding: 4px 6px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: light-dark(#2a2f36, #d6dae0);
+}
+
+.of-readme h2 {
+  font-size: 18px;
+  margin: 0.2em 0 0.5em;
+}
+
+.of-readme h3,
+.of-readme h4,
+.of-readme h5,
+.of-readme h6 {
+  font-size: 14px;
+  margin: 1em 0 0.4em;
+}
+
+.of-readme p,
+.of-readme ul,
+.of-readme ol,
+.of-readme pre,
+.of-readme table,
+.of-readme blockquote {
+  margin: 0 0 0.7em;
+}
+
+.of-readme table {
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.of-readme th,
+.of-readme td {
+  border: 1px solid light-dark(#d5d9de, #3a4048);
+  padding: 2px 6px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.of-readme pre,
+.of-readme code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.of-readme pre {
+  padding: 6px 8px;
+  background: light-dark(#f2f4f6, #23272d);
+  border-radius: 4px;
+  overflow: auto;
+}
+
+.of-readme blockquote {
+  padding-left: 10px;
+  border-left: 3px solid light-dark(#d5d9de, #3a4048);
+}
+
+.of-readme .md-link {
+  text-decoration: underline dotted;
+}
+
+.of-package-arrow path {
+  stroke-width: 2.5;
+}
+
+.of-package-arrow .of-arrow-label {
+  cursor: pointer;
+}

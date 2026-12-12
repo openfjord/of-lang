@@ -382,12 +382,17 @@ components:
           description: The package first, then each dependency that holds a box
           items:
             type: object
-            required: [name, own]
+            required: [name, own, readme]
             properties:
               name: { type: string }
               own:
                 type: boolean
                 description: true for the package itself, false for a dependency
+              readme:
+                type: string
+                description: >-
+                  The README.md at the top of the package, as written, or
+                  an empty string when the package has none
               anchor:
                 description: >-
                   Where the stylesheet pins the package: its top left

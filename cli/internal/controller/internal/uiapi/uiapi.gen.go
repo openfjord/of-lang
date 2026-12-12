@@ -324,6 +324,9 @@ type Map struct {
 
 		// Own true for the package itself, false for a dependency
 		Own bool `json:"own"`
+
+		// Readme The README.md at the top of the package, as written, or an empty string when the package has none
+		Readme string `json:"readme"`
 	} `json:"packages"`
 
 	// Problems What `of-lang ui` finds in the stylesheet itself

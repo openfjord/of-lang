@@ -712,11 +712,16 @@ reach the package. The app draws the package's definitions as a map, and
 edits them: each change goes to the files of the package, and the package is
 checked again after it.
 
-- **The map.** Each file of `defs/` is a band, and each kind, value type,
-  action and actor is a box in it, with its fields and the links it counts.
-  The definitions the package uses from its dependencies are in a box of
-  their own. A package that defines nothing, and only depends on others, is
-  drawn as all the packages it reads. Click a box to draw its arrows. Drag the background or scroll to
+- **The map.** Each package starts closed: a card that shows its
+  `README.md`. One arrow joins two packages when links go from one to the
+  other, and says how many. Click the title of a package to open it or close
+  it, and click the number on an arrow to open both of its packages. The
+  address of the page keeps which packages are open. In an open package,
+  each file of `defs/` is a band, and each kind, value type, action and
+  actor is a box in it, with its fields and the links it counts. The
+  definitions the package uses from its dependencies are in a box of their
+  own. A package that defines nothing, and only depends on others, is drawn
+  as all the packages it reads. Click a box to draw its arrows. Drag the background or scroll to
   pan, and pinch, or hold Ctrl and scroll, to zoom. The switches on top hide
   the boxes of a tag. A button at the end of the bar hides the side panel.
 - **Stylesheets.** The picker on top opens another stylesheet of `styles/`.
