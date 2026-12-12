@@ -273,3 +273,58 @@ describe("placeLabels", () => {
     });
   });
 });
+
+describe("layoutHex with folders", () => {
+  // One package: four files in its top folder, three in a folder below it, linked across.
+  const files = [
+    "accounts",
+    "chats",
+    "calls",
+    "safety",
+    "actions/accounts",
+    "actions/chats",
+    "actions/calls",
+  ];
+  const boxes = files.flatMap((f) =>
+    [0, 1, 2].map((j) => box(`${f.replace("/", "_")}${j}`, f, { pkg: "@v/core" })),
+  );
+  const map = mapOf(
+    boxes,
+    files
+      .slice(4)
+      .map(
+        (f, i) =>
+          [`l${i}`, `${f.replace("/", "_")}0`, `${files[i] ?? ""}0`] as [string, string, string],
+      ),
+    files.map((f) => [f, "@v/core"] as [string, string]),
+  );
+  const withFolders = {
+    ...map,
+    bands: map.bands.map((b) => ({
+      ...b,
+      file: `defs/${b.id}.of.yaml`,
+      folder: b.id.includes("/") ? "defs/actions" : "defs",
+    })),
+  };
+  const l = layoutHex(withFolders, "@v/core");
+
+  it("keeps each folder one connected area", () => {
+    for (const inActions of [true, false]) {
+      const mine = [...l.cells]
+        .filter(([n]) => (l.owner.get(n)?.file.includes("/") ?? false) === inActions)
+        .map(([, c]) => c);
+      const keys = new Set(mine.map(key));
+      const first = mine[0];
+      if (first === undefined) throw new Error("no cells");
+      const seen = new Set([key(first)]);
+      const todo = [first];
+      for (let c = todo.pop(); c !== undefined; c = todo.pop())
+        for (const m of neighboursOf(c))
+          if (keys.has(key(m)) && !seen.has(key(m))) {
+            seen.add(key(m));
+            todo.push(m);
+          }
+      expect(seen.size).toBe(mine.length);
+    }
+  });
+});

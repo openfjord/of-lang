@@ -1,6 +1,6 @@
 // A prototype of the map on hexagons: every definition takes one hexagonal cell. A package is a
-// connected area of cells, with GAP empty cells between it and any other package; the files of a
-// package are areas inside it. Each definition goes in the free cell nearest the definitions it
+// connected area of cells, with GAP empty cells between it and any other package; the folders of
+// a package are areas inside it, and the files of a folder areas inside that. Each definition goes in the free cell nearest the definitions it
 // links to, so linked definitions sit close; nothing placed moves to make room. Pure functions:
 // the same map gives the same cells.
 //
@@ -143,6 +143,17 @@ export function bordersOf(
  */
 export function layoutHex(map: MapData, hub?: string): HexLayout {
   const owner = new Map(map.boxes.map((b) => [b.name, { pkg: b.package, file: b.band }] as const));
+  // The folder of each file, so a folder's files are placed together.
+  const folderOfFile = new Map(
+    map.bands.map((b) => {
+      const path = b.file ?? b.title;
+      return [b.id, `${b.package}:${b.folder ?? path.split("/").slice(0, -1).join("/")}`] as const;
+    }),
+  );
+  const folderOf = (name: string): string | undefined => {
+    const file = owner.get(name)?.file;
+    return file === undefined ? undefined : (folderOfFile.get(file) ?? file);
+  };
   const links = new Map<string, string[]>();
   for (const a of map.arrows) {
     if (a.from === a.to || !owner.has(a.from) || !owner.has(a.to)) continue;
@@ -199,6 +210,8 @@ export function layoutHex(map: MapData, hub?: string): HexLayout {
     const own = owner.get(name);
     if (own === undefined) return;
     const fileCells = [...cells].filter(([n]) => owner.get(n)?.file === own.file).map(([, c]) => c);
+    const folder = folderOf(name);
+    const folderCells = [...cells].filter(([n]) => folderOf(n) === folder).map(([, c]) => c);
     const pkgCells = [...cells].filter(([n]) => owner.get(n)?.pkg === own.pkg).map(([, c]) => c);
     // A free cell with no cell of another package within GAP steps: packages keep GAP empty
     // cells between them.
@@ -224,11 +237,14 @@ export function layoutHex(map: MapData, hub?: string): HexLayout {
       }
       return [...seen.values()].filter(allowed);
     };
+    // Next to its file; else next to its folder; else next to its package.
     let candidates = fileCells.length > 0 ? around(fileCells, 1) : [];
+    if (candidates.length === 0 && folderCells.length > 0) candidates = around(folderCells, 1);
     if (candidates.length === 0 && pkgCells.length > 0) candidates = around(pkgCells, 1);
     if (candidates.length === 0)
       candidates = taken.size === 0 ? [{ q: 0, r: 0 }] : around([...cells.values()], GAP + 2);
     const fileMid = mid(fileCells);
+    const folderMid = mid(folderCells);
     const pkgMid = mid(pkgCells);
     const linked = (links.get(name) ?? []).flatMap((n) => {
       const c = cells.get(n);
@@ -237,6 +253,7 @@ export function layoutHex(map: MapData, hub?: string): HexLayout {
     const cost = (c: Cell): number =>
       linked.reduce((s, l) => s + hexDistance(c, l), 0) +
       0.6 * away(c, fileMid) +
+      0.45 * away(c, folderMid) +
       0.3 * away(c, pkgMid) +
       (pkgCells.length === 0 ? 0.2 * away(c, { x: 0, y: 0 }) : 0);
     let best: Cell | undefined;
@@ -267,16 +284,32 @@ export function layoutHex(map: MapData, hub?: string): HexLayout {
     const fileScore = (f: string): number =>
       boxes.filter((b) => b.band === f).reduce((s, b) => s + placedLinks(b.name), 0) +
       boxes.filter((b) => b.band === f).length / 1000;
-    const files = [...new Set(boxes.map((b) => b.band))];
-    for (let f = takeBest(files, fileScore); f !== undefined; f = takeBest(files, fileScore)) {
-      const file = f;
-      const all = (n: string): number => (links.get(n) ?? []).length;
-      const defs = boxes
-        .filter((b) => b.band === file)
-        .map((b) => b.name)
-        .sort((a, b) => all(b) - all(a) || (a < b ? -1 : 1));
-      const score = (n: string): number => placedLinks(n) + all(n) / 1000;
-      for (let d = takeBest(defs, score); d !== undefined; d = takeBest(defs, score)) place(d);
+    // Folder by folder, each the one with the most links to what is placed, so a folder's files
+    // are placed one after another, next to each other.
+    const folderFiles = new Map<string, string[]>();
+    for (const f of new Set(boxes.map((b) => b.band))) {
+      const folder = folderOfFile.get(f) ?? f;
+      folderFiles.set(folder, [...(folderFiles.get(folder) ?? []), f]);
+    }
+    const folders = [...folderFiles.keys()];
+    const folderScore = (folder: string): number =>
+      (folderFiles.get(folder) ?? []).reduce((s, f) => s + fileScore(f), 0);
+    for (
+      let folder = takeBest(folders, folderScore);
+      folder !== undefined;
+      folder = takeBest(folders, folderScore)
+    ) {
+      const files = [...(folderFiles.get(folder) ?? [])];
+      for (let f = takeBest(files, fileScore); f !== undefined; f = takeBest(files, fileScore)) {
+        const file = f;
+        const all = (n: string): number => (links.get(n) ?? []).length;
+        const defs = boxes
+          .filter((b) => b.band === file)
+          .map((b) => b.name)
+          .sort((a, b) => all(b) - all(a) || (a < b ? -1 : 1));
+        const score = (n: string): number => placedLinks(n) + all(n) / 1000;
+        for (let d = takeBest(defs, score); d !== undefined; d = takeBest(defs, score)) place(d);
+      }
     }
   }
   return { cells, owner };
