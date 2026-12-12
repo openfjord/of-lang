@@ -150,7 +150,8 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
         const top = parts.length > 1 ? `${parts[0] ?? ""}/` : text;
         const key = `${pkg}\n${top}`;
         topOf.set(f.id, key);
-        if (!tops.has(key)) tops.set(key, labelOf(top));
+        // A folder's key ends in a slash, apart from a file of the same name; its name does not.
+        if (!tops.has(key)) tops.set(key, labelOf(top.replace(/\/$/, "")));
       }
     }
     return { files, tops, topOf };
