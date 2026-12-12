@@ -96,3 +96,41 @@ export function underOf(
   }
   return out;
 }
+
+/**
+ * Each arrow whose line passes through an arrowhead: the last `head` of an arrow's path, and
+ * `head` across it. An arrow's own head counts only against its other runs.
+ */
+export function headHitsOf(routes: readonly { name: string; d: string }[], head: number): string[] {
+  const out: string[] = [];
+  const zones = routes.map((r) => {
+    const pts = cornersOf(r.d);
+    const tip = pts[pts.length - 1] ?? [0, 0];
+    const prev = pts[pts.length - 2] ?? tip;
+    const dx = Math.sign(tip[0] - prev[0]);
+    const dy = Math.sign(tip[1] - prev[1]);
+    const back: P = [tip[0] - dx * head, tip[1] - dy * head];
+    const half = head / 2;
+    return {
+      x0: Math.min(tip[0], back[0]) - (dx === 0 ? half : 0),
+      x1: Math.max(tip[0], back[0]) + (dx === 0 ? half : 0),
+      y0: Math.min(tip[1], back[1]) - (dy === 0 ? half : 0),
+      y1: Math.max(tip[1], back[1]) + (dy === 0 ? half : 0),
+    };
+  });
+  routes.forEach((r, i) => {
+    const segs = segments(cornersOf(r.d));
+    zones.forEach((z, j) => {
+      const mine = i === j ? segs.slice(0, -1) : segs;
+      const hit = mine.some(([a, c]) => {
+        const x0 = Math.min(a[0], c[0]);
+        const x1 = Math.max(a[0], c[0]);
+        const y0 = Math.min(a[1], c[1]);
+        const y1 = Math.max(a[1], c[1]);
+        return x1 > z.x0 + 0.5 && x0 < z.x1 - 0.5 && y1 > z.y0 + 0.5 && y0 < z.y1 - 0.5;
+      });
+      if (hit) out.push(`${r.name} through the head of ${routes[j]?.name ?? ""}`);
+    });
+  });
+  return out;
+}

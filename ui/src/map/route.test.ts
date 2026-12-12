@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { box, mapOf } from "./fixture.test-helpers";
 import { layoutMap, type Layout, type Rect } from "./layout";
-import { clashesOf, cornersOf, underOf } from "./paths.test-helpers";
-import { routeArrows, type Arrow } from "./route";
+import { clashesOf, cornersOf, headHitsOf, underOf } from "./paths.test-helpers";
+import { HEAD, routeArrows, type Arrow } from "./route";
 
 const map = mapOf(
   [
@@ -122,16 +122,50 @@ function arrowsOf(links: readonly (readonly [string, string])[]): Arrow[] {
   }));
 }
 
-// The arrows must stay readable: none crosses another, none runs on top of another, and none runs
-// under a box.
+// The arrows must stay readable: none crosses another, none runs on top of another, none runs
+// under a box, and no line passes through an arrowhead.
 function expectClear(routed: ReturnType<typeof routeArrows>, layout: Layout) {
   const { crossings, hidden } = clashesOf(routed);
   expect(crossings).toEqual([]);
   expect(hidden).toEqual([]);
   expect(underOf(routed, layout.boxes)).toEqual([]);
+  expect(headHitsOf(routed, HEAD)).toEqual([]);
 }
 
 describe("routeArrows on a busy map", () => {
+  it("passes no line through an arrowhead, many arrows into one side", () => {
+    const layout = layoutOf({
+      C: [400, 300, 240, 330],
+      A: [0, 0, 240, 57],
+      B: [0, 300, 240, 57],
+      D: [0, 600, 240, 57],
+      E: [0, 900, 240, 57],
+    });
+    const arrows = arrowsOf(
+      ["A", "B", "D", "E"].flatMap((b) => [
+        [b, "C"] as const,
+        [b, "C"] as const,
+        ["C", b] as const,
+      ]),
+    );
+    const routed = routeArrows(arrows, layout);
+    expect(routed).toHaveLength(arrows.length);
+    expect(headHitsOf(routed, HEAD)).toEqual([]);
+    expect(underOf(routed, layout.boxes)).toEqual([]);
+  });
+
+  it("loops a self-link off another side when a box sits close to its right", () => {
+    const layout = layoutOf({ A: [0, 0, 240, 200], B: [258, 0, 170, 140] });
+    const arrows = arrowsOf([
+      ["A", "A"],
+      ["A", "A"],
+      ["A", "B"],
+    ]);
+    const routed = routeArrows(arrows, layout);
+    expect(underOf(routed, layout.boxes)).toEqual([]);
+    expect(headHitsOf(routed, HEAD)).toEqual([]);
+  });
+
   it("joins two boxes from the middle of one side to the middle of the other", () => {
     const layout = layoutOf({ A: [0, 0, 240, 57], B: [400, 100, 240, 57] });
     const [r] = routeArrows(arrowsOf([["A", "B"]]), layout);

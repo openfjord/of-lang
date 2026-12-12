@@ -50,12 +50,22 @@ const STEP: readonly Pt[] = [
   [-1, 0],
   [0, -1],
 ];
-/** How far an arrow runs straight out of a side, by default: the middle of the gap between boxes */
-const LEAD = 11;
-/** How close an arrow may pass a box it does not join */
-const CLEAR = 5;
-/** The distance between two arrows that run side by side, and between two ends on a side */
-const TRACK = 8;
+/**
+ * The length of an arrowhead, and its width: the marker of the map view, 7 times the line's 1.6
+ * of stroke, rounded up. No line may pass through a head.
+ */
+export const HEAD = 12;
+/**
+ * How close an arrow may pass a box it does not join: more than a head, so a line that runs
+ * along a side never passes through the heads on it
+ */
+const CLEAR = HEAD + 2;
+/** How far an arrow runs straight out of a side, by default: past the heads, then it may turn */
+const LEAD = CLEAR + 6;
+/** The distance between two arrows that run side by side */
+const TRACK = 12;
+/** The distance between two ends on a side: an arrowhead, 11.2 across, and room between heads */
+const SLOT = 18;
 /** The radius of a rounded corner, at most */
 const CORNER = 10;
 // The cost of a bend, in units of length: among routes of the same length, the one with fewer
@@ -78,13 +88,13 @@ const dist = (a: Pt, b: Pt): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const round = (v: number): number => Math.round(v * 100) / 100;
 const fmt = (p: Pt): string => `${round(p[0])},${round(p[1])}`;
 
-// The places along a side where ends may sit: its middle first, then outward by TRACK each way.
+// The places along a side where ends may sit: its middle first, then outward by SLOT each way.
 function slotsOf(b: Rect, side: Side): number[] {
   const horizontal = side === "top" || side === "bottom";
   const mid = horizontal ? b.x + b.width / 2 : b.y + b.height / 2;
-  const half = (horizontal ? b.width : b.height) / 2 - TRACK;
+  const half = (horizontal ? b.width : b.height) / 2 - SLOT / 2;
   const out = [mid];
-  for (let k = 1; k * TRACK <= half; k++) out.push(mid - k * TRACK, mid + k * TRACK);
+  for (let k = 1; k * SLOT <= half; k++) out.push(mid - k * SLOT, mid + k * SLOT);
   return out;
 }
 
@@ -653,7 +663,7 @@ function separate(
           [before[k], i - 1 === 0],
           [after[k], i + 2 === pts.length - 1],
         ] as const) {
-          const keep = port ? lead * 0.6 : TRACK / 2;
+          const keep = port ? Math.max(lead * 0.6, CLEAR + 1) : TRACK / 2;
           if (e < a[k]) min = Math.max(min, e + keep);
           else max = Math.min(max, e - keep);
         }
@@ -732,9 +742,13 @@ export function routeArrows(
   });
   if (specs.length === 0) return [];
 
-  // Shortest first, so the short arrows get the most direct routes.
+  // Shortest first, so the short arrows get the most direct routes; loops last, so each takes
+  // the side that the other arrows leave freest.
   const order = specs
-    .map((s, i) => [dist(centre(s.p), centre(s.q)), i] as const)
+    .map(
+      (s, i) =>
+        [s.arrow.from === s.arrow.to ? Infinity : dist(centre(s.p), centre(s.q)), i] as const,
+    )
     .sort(([m, i], [n, j]) => m - n || i - j)
     .map(([, i]) => i);
   const margin = 4 * lead + 40;
@@ -869,16 +883,46 @@ export function routeArrows(
     };
   };
 
-  // A box linked to itself: a loop off its right side, between two places.
-  const loopOf = (b: Rect, y0: number, y1: number): Pt[] => {
-    const x = b.x + b.width + 1;
-    const [a, c] = y0 < y1 ? [y0, y1] : [y1, y0];
-    return [
-      [x, a],
-      [x + 2 * lead, a],
-      [x + 2 * lead, c],
-      [x, c],
-    ];
+  // A box linked to itself: a loop off one side, between two places along it.
+  const loopOf = (b: Rect, side: Side, v0: number, v1: number): Pt[] => {
+    const [o, d] = [portAt(b, side, v0), STEP[OUT[side]] ?? [1, 0]];
+    const q = portAt(b, side, v1);
+    const far = (p: Pt): Pt => [p[0] + d[0] * 2 * lead, p[1] + d[1] * 2 * lead];
+    return [o, far(o), far(q), q];
+  };
+  // The side a loop leaves from: of the sides with room for the loop, where no other box lies
+  // within two leads and a clearance of it, the one with the fewest ends so far.
+  const loopSideOf = (box: string, b: Rect): Side => {
+    const depth = 2 * lead + CLEAR;
+    const free = (side: Side): boolean => {
+      const r =
+        side === "right"
+          ? { x: b.x + b.width, y: b.y, width: depth, height: b.height }
+          : side === "left"
+            ? { x: b.x - depth, y: b.y, width: depth, height: b.height }
+            : side === "bottom"
+              ? { x: b.x, y: b.y + b.height, width: b.width, height: depth }
+              : { x: b.x, y: b.y - depth, width: b.width, height: depth };
+      return !blocks.some(
+        (o) =>
+          o !== b &&
+          o.x < r.x + r.width &&
+          r.x < o.x + o.width &&
+          o.y < r.y + r.height &&
+          r.y < o.y + o.height,
+      );
+    };
+    const fits = (side: Side): boolean =>
+      (load.get(sideKey(box, side)) ?? 0) + 2 <= slotsOf(b, side).length;
+    const all = (["right", "bottom", "left", "top"] as const).filter(free);
+    const roomy = all.some(fits) ? all.filter(fits) : all;
+    const ends = (side: Side): number => load.get(sideKey(box, side)) ?? 0;
+    return (
+      roomy.reduce<Side | undefined>(
+        (best, side) => (best === undefined || ends(side) < ends(best) ? side : best),
+        undefined,
+      ) ?? "right"
+    );
   };
   const self = (i: number): boolean => specs[i]?.arrow.from === specs[i]?.arrow.to;
 
@@ -892,20 +936,26 @@ export function routeArrows(
   );
   const load = new Map<string, number>();
   const sideKey = (box: string, side: Side): string => `${box}\u0000${side}`;
-  const middleEnds = (box: string, b: Rect): End[] =>
-    SIDES.map((side) => {
+  // A full side takes no more ends, so ends never sit closer than a head is wide; only when
+  // every side is full does one take more, at a cost.
+  const middleEnds = (box: string, b: Rect): End[] => {
+    const ends = SIDES.map((side) => {
       const full = (load.get(sideKey(box, side)) ?? 0) >= slotsOf(b, side).length;
-      return endOf(b, side, slotsOf(b, side)[0] ?? 0, full ? CROSS : 0);
+      return { full, end: endOf(b, side, slotsOf(b, side)[0] ?? 0, full ? CROSS : 0) };
     });
+    const open = ends.filter((e) => !e.full);
+    return (open.length > 0 ? open : ends).map((e) => e.end);
+  };
   const sketch: Pt[][] = specs.map(() => []);
   const sidesOf: [Side, Side][] = specs.map(() => ["right", "left"]);
   for (const idx of order) {
     const s = specs[idx];
     if (!s) continue;
     if (self(idx)) {
-      const mid = s.p.y + s.p.height / 2;
-      sketch[idx] = loopOf(s.p, mid, mid + TRACK);
-      sidesOf[idx] = ["right", "right"];
+      const side = loopSideOf(s.arrow.from, s.p);
+      const mid = slotsOf(s.p, side)[0] ?? 0;
+      sketch[idx] = loopOf(s.p, side, mid, mid + SLOT);
+      sidesOf[idx] = [side, side];
     } else {
       const found = first.route(middleEnds(s.arrow.from, s.p), middleEnds(s.arrow.to, s.q), false);
       if (!found) continue;
@@ -931,6 +981,13 @@ export function routeArrows(
     }
   });
   const places = specs.map((): [number, number] => [0, 0]);
+  // The places taken on each side, so a fallback end never sits on another.
+  const usedSlots = new Map<string, Set<number>>();
+  const take = (key: string, v: number): void => {
+    const set = usedSlots.get(key) ?? new Set<number>();
+    set.add(round(v));
+    usedSlots.set(key, set);
+  };
   const slotXs: number[] = [];
   const slotYs: number[] = [];
   for (const list of groups.values()) {
@@ -968,12 +1025,13 @@ export function routeArrows(
     const mid = slots[0] ?? 0;
     const n = tips.length;
     const length = vertical ? b.height : b.width;
-    const gap = n <= slots.length ? TRACK : Math.max(1, (length - 2) / (n + 1));
+    const gap = n <= slots.length ? SLOT : Math.max(1, (length - 2) / (n + 1));
     const low = Math.floor(n / 2);
     tips.forEach((g, m) => {
       const v = round(mid + (m - low) * gap);
       const pl = places[g.idx];
       if (pl) pl[g.end] = v;
+      take(sideKey(g0.end === 0 ? (s0?.arrow.from ?? "") : (s0?.arrow.to ?? ""), side), v);
       (vertical ? slotYs : slotXs).push(v);
     });
   }
@@ -988,19 +1046,26 @@ export function routeArrows(
     const sides = sidesOf[idx];
     if (!s || !pl || !sides) continue;
     if (self(idx)) {
-      // A loop off the right side, between its two places, kept clear of the boxes around.
-      const loop = final.route([endOf(s.p, "right", pl[0])], [endOf(s.p, "right", pl[1])], true);
+      // A loop off its side, between its two places, kept clear of the boxes around.
+      const loop = final.route([endOf(s.p, sides[0], pl[0])], [endOf(s.p, sides[1], pl[1])], true);
       placed[idx] = loop;
-      raw[idx] = loop ? loop.pts : loopOf(s.p, pl[0], pl[1]);
+      raw[idx] = loop ? loop.pts : loopOf(s.p, sides[0], pl[0], pl[1]);
       continue;
     }
+    // When its own places give no route: any free place on any side of each box.
+    const freeEnds = (box: string, b: Rect): End[] =>
+      SIDES.flatMap((side) =>
+        slotsOf(b, side)
+          .filter((v) => !usedSlots.get(sideKey(box, side))?.has(round(v)))
+          .map((v) => endOf(b, side, v)),
+      );
     const found =
       final.route([endOf(s.p, sides[0], pl[0])], [endOf(s.q, sides[1], pl[1])], true) ??
-      final.route(
-        SIDES.map((side) => endOf(s.p, side, slotsOf(s.p, side)[0] ?? 0)),
-        SIDES.map((side) => endOf(s.q, side, slotsOf(s.q, side)[0] ?? 0)),
-        true,
-      );
+      final.route(freeEnds(s.arrow.from, s.p), freeEnds(s.arrow.to, s.q), true);
+    if (found && (found.start.slot !== pl[0] || found.finish.slot !== pl[1])) {
+      take(sideKey(s.arrow.from, found.start.side), found.start.slot);
+      take(sideKey(s.arrow.to, found.finish.side), found.finish.slot);
+    }
     if (found) {
       placed[idx] = found;
       raw[idx] = found.pts;

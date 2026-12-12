@@ -43,6 +43,11 @@ type Props = {
 // and how long the zoom takes, in milliseconds.
 const FOCUS = { share: 0.6, most: 3, duration: 450 } as const;
 
+// The most the map zooms out: until its smallest text, the sort label of a box, is this many
+// pixels high on the screen, the least that is still readable.
+const READABLE = 7;
+const LEAST_ZOOM = READABLE / Math.min(BOX.sortFont, BOX.noteFont, LABEL.font);
+
 // Two presses make a double click when they come this close: in milliseconds, and in pixels.
 const DOUBLE = { time: 400, distance: 6 } as const;
 
@@ -146,7 +151,7 @@ export function MapView({
     const svg = svgRef.current;
     if (svg === null) return undefined;
     const behavior = zoom<SVGSVGElement, unknown>()
-      .scaleExtent([0.1, 3])
+      .scaleExtent([LEAST_ZOOM, FOCUS.most])
       .filter((event: Event) => {
         // A pinch on a trackpad arrives as a wheel event with ctrlKey set; a plain scroll pans.
         if (event instanceof WheelEvent) return event.ctrlKey;
@@ -174,16 +179,31 @@ export function MapView({
     };
   }, []);
 
-  // Fit the map in view the first time it is drawn.
+  // Fit the map in view the first time it is drawn; a map too large to fit at a readable size
+  // starts at that size, at its middle, where the most-used package is.
   useEffect(() => {
     const svg = svgRef.current;
     const behavior = zoomRef.current;
     if (svg === null || behavior === null || fitted.current || layout.width === 0) return;
     fitted.current = true;
     const { width, height } = svg.getBoundingClientRect();
-    const k = Math.min(1, (width - 40) / layout.width, (height - 40) / layout.height);
-    behavior.transform(select(svg), zoomIdentity.translate(20, 20).scale(k));
-  }, [layout]);
+    const fits = Math.min(1, (width - 40) / layout.width, (height - 40) / layout.height);
+    const k = Math.max(LEAST_ZOOM, fits);
+    const middle = (hub === undefined ? undefined : layout.packages.get(hub)) ?? {
+      x: 0,
+      y: 0,
+      width: layout.width,
+      height: layout.height,
+    };
+    const at =
+      fits >= LEAST_ZOOM
+        ? zoomIdentity.translate(20, 20)
+        : zoomIdentity.translate(
+            width / 2 - (middle.x + middle.width / 2) * k,
+            height / 2 - (middle.y + middle.height / 2) * k,
+          );
+    behavior.transform(select(svg), at.scale(k));
+  }, [layout, hub]);
 
   // A double click on a box selects it and zooms in on it, until what it holds is large enough to
   // read. The first click changes the selection, and with it the layout, so the box may no longer
@@ -506,10 +526,9 @@ function zoomOnto(
   if (svg === null || behavior === null) return;
   const { width, height } = svg.getBoundingClientRect();
   const from = zoomTransform(svg);
-  const to = Math.min(
-    FOCUS.most,
-    (width * FOCUS.share) / r.width,
-    (height * FOCUS.share) / r.height,
+  const to = Math.max(
+    LEAST_ZOOM,
+    Math.min(FOCUS.most, (width * FOCUS.share) / r.width, (height * FOCUS.share) / r.height),
   );
   const [x0, y0] = from.invert([width / 2, height / 2]);
   const x1 = r.x + r.width / 2;

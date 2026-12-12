@@ -38,7 +38,7 @@ export const BOX = {
   /** Below the last row */
   rowsPad: 6,
   /** Space between boxes in a band, across and down; the default gap of an anchor */
-  gap: 22,
+  gap: 48,
   /** The name's font size, bold monospace */
   nameFont: 12,
   /** The sort label's font size, small capitals on the right of the header */
@@ -67,9 +67,9 @@ export const BAND = {
   /** The baseline of the title, from the top of the band */
   label: 19,
   titleFont: 11,
-  pad: 12,
+  pad: 24,
   /** Between bands in a package */
-  gap: 22,
+  gap: 48,
 } as const;
 
 // A package: a tinted box with its name on top, holding its bands.
@@ -94,7 +94,7 @@ export const PACKAGE = {
 export const FOCUS_MARGIN = 70;
 
 /** Room around a box with many arrows: one lane of `width` for every `per` arrows past the first `per`, up to `max` */
-export const LANE = { width: 24, per: 4, max: 240 } as const;
+export const LANE = { width: 36, per: 4, max: 240 } as const;
 
 /** The room that a box with n arrows keeps on each side, so its arrows pass side by side. */
 export function roomFor(n: number): number {
