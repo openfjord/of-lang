@@ -29,6 +29,13 @@ func FindLocalPackage(start string) (string, error) {
 	return findLocalPackage(start)
 }
 
+// OpenWindow opens a page in an app window of Chrome, Edge, Chromium or
+// Brave, the first that it finds, or else in the default browser. It
+// returns what opened the page.
+func OpenWindow(url string) (string, error) {
+	return openWindow(url)
+}
+
 // IsFile says whether a path is a file, not a folder.
 func IsFile(path string) bool {
 	return isFile(path)

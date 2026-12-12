@@ -66,7 +66,7 @@ of-lang pkg init [-y]
 of-lang pkg info
 of-lang check [<package-dir>...]
 of-lang test [<package-dir>] [--coverage]
-of-lang ui [--port <port>]
+of-lang ui [--port <port>] [--no-window]
 
 of-lang explain [--tree]
 of-lang explain --rules
@@ -86,7 +86,7 @@ of-lang why <thing> [<link-or-kind> [<object>]] [--facts <facts-file>]
 | `pkg info` | the name, the version, the authors and the purpose of the package, what it defines, what it exports, and each package that it depends on, with the names that its files use from it |
 | `check` | with packages, or none for the current one: checks the definitions, the docs and the files of facts in `examples/`, but does not run the rules over the facts; `run` does |
 | `test` | runs every test in the package's `tests/`, including tests of derived terms and tests of what a pattern finds (`matches`); each test runs with only its own facts. It lists acceptance tests as not run. `--coverage` tells, for each rule, which tests cover it, and for each doc and action, which acceptance tests cover it |
-| `ui` | serves a web app that shows the package's definitions, at `http://127.0.0.1:7070` until Ctrl-C; `--port` takes a different port, and `0` a free one. See [the user interface](#the-user-interface) |
+| `ui` | serves a web app that shows the package's definitions, at `http://127.0.0.1:7070` until Ctrl-C, and opens it in a window; `--port` takes a different port, and `0` a free one; `--no-window` only serves. See [the user interface](#the-user-interface) |
 | `explain` | with no name: each kind with its definition; `--tree` shows which kinds extend which, and the kinds of each union. `--rules`: each constraint rule with its `says`, and each link count. With one name: the kind, value type or action, with its definition, examples, fields, link counts and id, or the values that it allows, or what the action works on, takes and who can do it; `--value` tells whether a value is a value of the value type, and why not. With two kinds: whether the first is the second, and the shortest chains of links that connect them |
 | `run` | derives what follows from a file of facts, checks the constraint rules and the link counts, and lists every derived fact and every rejection. `--against` names a second file of facts, and shows what changes from that file to this one: stated, derived and rejected |
 | `why` | with only a thing: the thing, as sentences, with the facts that the rules add to it. With a link and an object (`thing link object`), or a kind (`thing Kind`): why that fact holds |
@@ -708,7 +708,10 @@ needs them to.
 
 **Draft.** `of-lang ui` serves a web app for the package of the current
 folder. It listens at 127.0.0.1 only, so nothing outside the machine can
-reach the package. The app draws the package's definitions as a map, and
+reach the package. It opens the app in an app window of Chrome, Edge,
+Chromium or Brave, the first that it finds: a window with no tabs, address
+bar or toolbar. Without any of them, the default browser opens the app.
+`--no-window` only serves it. The app draws the package's definitions as a map, and
 edits them: each change goes to the files of the package, and the package is
 checked again after it.
 

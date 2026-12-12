@@ -74,5 +74,6 @@ type whyCmd struct {
 }
 
 type uiCmd struct {
-	Port int `default:"7070" help:"The port to listen on, at 127.0.0.1; 0 takes a free one."`
+	Port     int  `default:"7070" help:"The port to listen on, at 127.0.0.1; 0 takes a free one."`
+	NoWindow bool `name:"no-window" help:"Only serve the app; do not open a window on it."`
 }

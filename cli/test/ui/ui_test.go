@@ -29,7 +29,7 @@ func startUI(dir string) string {
 	out, w := io.Pipe()
 	done := make(chan int, 1)
 	go func() {
-		done <- operator.Run(ctx, []string{"-C", dir, "ui", "--port", "0"}, strings.NewReader(""), w, GinkgoWriter, "test")
+		done <- operator.Run(ctx, []string{"-C", dir, "ui", "--port", "0", "--no-window"}, strings.NewReader(""), w, GinkgoWriter, "test")
 		_ = w.Close()
 	}()
 	DeferCleanup(func() {

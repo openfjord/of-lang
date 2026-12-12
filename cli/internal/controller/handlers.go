@@ -381,6 +381,8 @@ func Why(e Env, ctx context.Context, c WhyArgs) (int, error) {
 type UIArgs struct {
 	// Port is the port to listen on, at 127.0.0.1; 0 takes a free one.
 	Port int
+	// NoWindow is true when ui only serves, and opens no window.
+	NoWindow bool
 }
 
 // UI serves the web app of of-lang ui and its API for the package of the
@@ -391,5 +393,5 @@ func UI(e Env, ctx context.Context, c UIArgs) (int, error) {
 	if err != nil {
 		return describeFailure(r, err)
 	}
-	return serveUI(e, ctx, pkg, deps, c.Port)
+	return serveUI(e, ctx, pkg, deps, c)
 }
