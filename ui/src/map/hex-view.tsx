@@ -21,8 +21,10 @@ import {
   cornersOf,
   drawnRadiusOf,
   HEX,
+  fileNamesOf,
   layoutHex,
   liftOf,
+  placeLabels,
   placeNames,
   type Cell,
 } from "./hex";
@@ -51,8 +53,8 @@ const ARROW_WIDTH = 2;
 const MAP_FONT = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 // How far above its area, in pixels on the screen, a package's name sits.
 const PACKAGE_LIFT = 8;
-// How wide, in pixels on the screen, a file's area must be before it shows its name.
-const FILE_NAMES_FROM = 220;
+// The size of a file's name on the screen, in pixels: small, but still readable.
+const FILE_FONT = 10;
 // The share of a cell's radius that an arrow stops short of its middle: its edge.
 const EDGE = Math.sqrt(3) / 2;
 // In 2.5D, a raised cell is a piece standing on its printed cell, this share of its size.
@@ -61,7 +63,7 @@ const PIECE = 0.84;
 // board this many times z toward the near right.
 const LIGHT = { x: 0.35, y: 0.45 } as const;
 // In 2.5D, how far the board reaches past its outermost cells, in cell radii.
-const BOARD_MARGIN = 2.2;
+const BOARD_MARGIN = 3.6;
 // In 2.5D, how much each side of a piece is darker than its top, in points of lightness, from
 // the side facing right round to the side facing left: lit from the far left.
 const SIDE_SHADE = [12, 9, 6, 4] as const;
@@ -109,10 +111,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
     [map, layout, hiddenTags],
   );
   const shown = useMemo(() => new Set(boxes.map((b) => b.name)), [boxes]);
-  const fileTitle = useMemo(
-    () => new Map(map.bands.map((b) => [b.id, b.group ?? b.file ?? b.title])),
-    [map],
-  );
+
   const packages = useMemo(() => [...new Set(map.boxes.map((b) => b.package))], [map]);
   const hueOf = useMemo(
     () =>
@@ -181,6 +180,29 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
     context.font = `700 ${PLACE.package}px ${MAP_FONT}`;
     return new Map(packages.map((p) => [p, context.measureText(p).width]));
   }, [packages]);
+  // The name of each file, by its path inside its package, and its width on the screen.
+  const fileLabels = useMemo(() => {
+    const byPackage = new Map<string, { id: string; path: string }[]>();
+    for (const b of map.bands)
+      byPackage.set(b.package, [
+        ...(byPackage.get(b.package) ?? []),
+        { id: b.id, path: b.file ?? b.title },
+      ]);
+    const context = document.createElement("canvas").getContext("2d");
+    if (context !== null) context.font = `600 ${FILE_FONT}px ${MAP_FONT}`;
+    const out = new Map<string, { text: string; width: number }>();
+    for (const files of byPackage.values()) {
+      const names = fileNamesOf(files.map((f) => f.path));
+      for (const f of files) {
+        const text = names.get(f.path) ?? f.path;
+        out.set(f.id, {
+          text,
+          width: context?.measureText(text).width ?? text.length * FILE_FONT * 0.62,
+        });
+      }
+    }
+    return out;
+  }, [map]);
   // The texture of the board, drawn once.
   const textures = useMemo(() => ({ grain: grainOf() }), []);
   // The size of the view, for placing the names: kept by an observer of the svg.
@@ -215,14 +237,30 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
     // The map first shows whole, and zooms out a little past that at most.
     if (!fitted.current && layout.cells.size > 0) {
       fitted.current = true;
-      const ms = [...layout.cells.values()].map((c) => see(centreOf(c)));
-      const x0 = Math.min(...ms.map((m) => m.x - HEX.radius * m.s));
-      const x1 = Math.max(...ms.map((m) => m.x + HEX.radius * m.s));
-      const y0 = Math.min(...ms.map((m) => m.y - HEX.radius * m.s));
-      const y1 = Math.max(...ms.map((m) => m.y + HEX.radius * m.s));
+      // In 2.5D, the whole board shows; flat, every cell.
+      const flat = [...layout.cells.values()].map((c) => centreOf(c));
+      const margin = depth ? HEX.radius * BOARD_MARGIN : HEX.radius;
+      const bx0 = Math.min(...flat.map((m) => m.x)) - margin;
+      const bx1 = Math.max(...flat.map((m) => m.x)) + margin;
+      const by0 = Math.min(...flat.map((m) => m.y)) - margin;
+      const by1 = Math.max(...flat.map((m) => m.y)) + margin;
+      const ms = depth
+        ? [
+            see({ x: bx0, y: by0 }),
+            see({ x: bx1, y: by0 }),
+            see({ x: bx1, y: by1 }),
+            see({ x: bx0, y: by1 }),
+          ]
+        : flat.map((m) => see(m));
+      const pad = depth ? 0 : HEX.radius;
+      const x0 = Math.min(...ms.map((m) => m.x - pad * m.s));
+      const x1 = Math.max(...ms.map((m) => m.x + pad * m.s));
+      const y0 = Math.min(...ms.map((m) => m.y - pad * m.s));
+      const y1 = Math.max(...ms.map((m) => m.y + pad * m.s));
       const { width, height } = svg.getBoundingClientRect();
-      // Room above the board for the names of the packages in its top row.
-      const above = PLACE.package + 2 * PACKAGE_LIFT;
+      // Flat, room above the map for the names of the packages in its top row; in 2.5D the
+      // board has room for them.
+      const above = depth ? 0 : PLACE.package + 2 * PACKAGE_LIFT;
       const k = Math.min(2, (width - 40) / (x1 - x0), (height - 40 - above) / (y1 - y0));
       behavior.scaleExtent([k * 0.8, 4]);
       behavior.transform(
@@ -236,7 +274,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
       svg.removeEventListener("wheel", pan);
       select(svg).on(".zoom", null);
     };
-  }, [layout, see]);
+  }, [layout, see, depth]);
 
   const k = transform.k;
   // The layers: a cell shows its name where it fits; a file names itself in its middle once none
@@ -255,20 +293,6 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
   );
   const namedFiles = new Set(
     boxes.filter((b) => cellName.get(b.name) !== undefined).map((b) => b.band),
-  );
-  // A file names itself, by its short name, only once its area is wide enough on the screen;
-  // until then its package does, as a map names a country before its regions.
-  const fileName = new Map(
-    [...areas.files].map(([id, a]) => {
-      const title = fileTitle.get(id) ?? id;
-      const short = (title.split("/").pop() ?? title).replace(/\.of\.ya?ml$/, "");
-      return [
-        id,
-        namedFiles.has(id) || a.width * k < FILE_NAMES_FROM
-          ? undefined
-          : fitPlace(short, { width: a.width, height: a.width }, PLACE.band, k),
-      ];
-    }),
   );
   const sortReadable = isReadable(SORT_FONT, k);
 
@@ -344,6 +368,39 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
     onScreen,
     view,
     PACKAGE_LIFT,
+  );
+
+  // A file whose cells show no names names itself, small, in its area: always so at the widest
+  // zoom. Bigger files go first; no file's name covers another's, or a package's name.
+  const taken = [...names].map(([pkg, at]) => {
+    const w = nameWidths.get(pkg) ?? pkg.length * PLACE.package * 0.62;
+    return {
+      left: at.x - w / 2 - 4,
+      right: at.x + w / 2 + 4,
+      top: at.y - PLACE.package / 2 - 2,
+      bottom: at.y + PLACE.package / 2 + 2,
+    };
+  });
+  const fileNames = placeLabels(
+    [...areas.files]
+      .filter(([id]) => !namedFiles.has(id))
+      .sort(([, a], [, b]) => b.cells - a.cells)
+      .flatMap(([id, a]) => {
+        const label = fileLabels.get(id);
+        if (label === undefined) return [];
+        const m = see(a);
+        return [
+          {
+            key: id,
+            width: label.width,
+            height: FILE_FONT,
+            x: transform.applyX(m.x),
+            y: transform.applyY(m.y),
+          },
+        ];
+      }),
+    taken,
+    view,
   );
 
   const pointsOf = (ps: readonly { x: number; y: number }[]) =>
@@ -550,7 +607,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
               points={board.shadow}
               filter="url(#of-blur-board)"
             />
-            <polygon className="of-board" points={board.mat} />
+            <polygon className="of-board" points={board.mat} onClick={() => onSelect(undefined)} />
             <polygon className="of-board-grain" points={board.mat} />
           </>
         )}
@@ -652,23 +709,6 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
             </g>
           );
         })}
-        {[...areas.files].map(([id, a]) => {
-          const name = fileName.get(id);
-          if (name === undefined) return null;
-          const at = see(a);
-          return (
-            <text
-              key={id}
-              className="of-place"
-              x={at.x}
-              y={at.y + name.font * 0.35 * at.s}
-              fontSize={name.font * at.s}
-              textAnchor="middle"
-            >
-              {name.text}
-            </text>
-          );
-        })}
       </g>
       {selected !== undefined && (
         <g className="of-hex-key" transform={`translate(12, ${view.height - 14})`}>
@@ -681,6 +721,18 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
           </text>
         </g>
       )}
+      {[...fileNames].map(([id, at]) => (
+        <text
+          key={id}
+          className="of-place of-hex-file"
+          x={at.x}
+          y={at.y + FILE_FONT * 0.35}
+          fontSize={FILE_FONT}
+          textAnchor="middle"
+        >
+          {fileLabels.get(id)?.text}
+        </text>
+      ))}
       {/* Every package shows its whole name, at the same size on the screen at every zoom,
           above its area where that is clear and on the screen; never over another package or
           another name. See placeNames. */}

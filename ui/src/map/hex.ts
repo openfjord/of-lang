@@ -469,3 +469,82 @@ export function arcPointsOf(
   }
   return out;
 }
+
+/** A small label to place near a point on the screen: its size, and where it would rather be */
+export type LabelToPlace = {
+  readonly key: string;
+  readonly width: number;
+  readonly height: number;
+  readonly x: number;
+  readonly y: number;
+};
+
+/**
+ * Places small labels on the screen near the points they name, so that none overlaps another or
+ * any of `taken`, and each is whole on the screen. Labels go in the order given; each tries its
+ * point first, then rows above and below it, each from the middle outward. A label with no clear
+ * place near its point is left out.
+ */
+export function placeLabels(
+  labels: readonly LabelToPlace[],
+  taken: readonly Frame[],
+  view: { readonly width: number; readonly height: number },
+): Map<string, { x: number; y: number }> {
+  const placed = new Map<string, { x: number; y: number }>();
+  const frames: Frame[] = [...taken];
+  const overlaps = (f: Frame, g: Frame): boolean =>
+    f.left < g.right && g.left < f.right && f.top < g.bottom && g.top < f.bottom;
+  for (const l of labels) {
+    const row = l.height + 2;
+    const rows = [0, -1, 1, -2, 2, -3, 3, -4, 4].map((i) => i * row);
+    const columns = [0, -0.5, 0.5, -1, 1].map((i) => i * (l.width + 6));
+    let found: Frame | undefined;
+    for (const dy of rows) {
+      for (const dx of columns) {
+        const x = l.x + dx;
+        const y = l.y + dy;
+        const f = {
+          left: x - l.width / 2 - 2,
+          right: x + l.width / 2 + 2,
+          top: y - l.height / 2 - 1,
+          bottom: y + l.height / 2 + 1,
+        };
+        const whole = f.left >= 0 && f.top >= 0 && f.right <= view.width && f.bottom <= view.height;
+        if (whole && !frames.some((g) => overlaps(f, g))) {
+          found = f;
+          placed.set(l.key, { x, y });
+          break;
+        }
+      }
+      if (found) break;
+    }
+    if (found) frames.push(found);
+  }
+  return placed;
+}
+
+/**
+ * The names of a package's files, by the path inside the package: the folders all of them share
+ * are left out, and so is `.of.yaml`, so `defs/actions/chats.of.yaml` is `actions/chats` when
+ * every file is under `defs/`.
+ */
+export function fileNamesOf(paths: readonly string[]): Map<string, string> {
+  const folders = paths.map((p) => p.split("/").slice(0, -1));
+  const first = folders[0] ?? [];
+  let shared = first.length;
+  for (const f of folders) {
+    let i = 0;
+    while (i < shared && f[i] === first[i]) i++;
+    shared = i;
+  }
+  return new Map(
+    paths.map((p) => [
+      p,
+      p
+        .split("/")
+        .slice(shared)
+        .join("/")
+        .replace(/\.of\.ya?ml$/, ""),
+    ]),
+  );
+}

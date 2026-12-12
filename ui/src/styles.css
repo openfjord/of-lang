@@ -751,3 +751,15 @@ textarea {
 .hex-map.depth .of-hex.raised {
   filter: none;
 }
+
+.of-hex-file {
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+/* Shadows and borders never take a click: it goes to the board under them, which deselects. */
+.of-shadows,
+.of-arc-shadows,
+.of-board-shadow {
+  pointer-events: none;
+}

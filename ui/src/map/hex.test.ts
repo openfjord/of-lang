@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { box, mapOf } from "./fixture.test-helpers";
 import {
   arcPointsOf,
+  fileNamesOf,
+  placeLabels,
   cameraOf,
   cellGapOf,
   centreOf,
@@ -224,5 +226,50 @@ describe("arcPointsOf", () => {
     expect(top).toBeGreaterThan(20);
     expect(points[0]?.z ?? 0).toBeLessThan(top);
     expect(points.at(-1)?.z ?? 0).toBeLessThan(top);
+  });
+});
+
+describe("fileNamesOf", () => {
+  it("leaves out the folders every file shares, and .of.yaml", () => {
+    const names = fileNamesOf(["defs/accounts.of.yaml", "defs/actions/chats.of.yaml"]);
+    expect([...names.values()]).toEqual(["accounts", "actions/chats"]);
+  });
+
+  it("keeps a lone file's name", () => {
+    expect([...fileNamesOf(["defs/pay.of.yaml"]).values()]).toEqual(["pay"]);
+  });
+});
+
+describe("placeLabels", () => {
+  // Five labels that would all sit on one point, and a frame taken just above it.
+  const labels = ["a", "b", "c", "d", "e"].map((name) => ({
+    key: name,
+    width: 60,
+    height: 10,
+    x: 200,
+    y: 150,
+  }));
+  const taken = [{ left: 150, right: 250, top: 120, bottom: 138 }];
+  const placed = placeLabels(labels, taken, { width: 400, height: 300 });
+  const frameOf = (at: { x: number; y: number }) => ({
+    left: at.x - 30,
+    right: at.x + 30,
+    top: at.y - 5,
+    bottom: at.y + 5,
+  });
+
+  it("places every label that has room, near its point", () => {
+    expect(placed.size).toBe(5);
+    for (const at of placed.values()) expect(Math.hypot(at.x - 200, at.y - 150)).toBeLessThan(120);
+  });
+
+  it("lets no label overlap another, or what is taken", () => {
+    const frames = [...placed.values()].map(frameOf);
+    const overlaps = (f: (typeof frames)[number], g: (typeof frames)[number]) =>
+      f.left < g.right && g.left < f.right && f.top < g.bottom && g.top < f.bottom;
+    frames.forEach((f, i) => {
+      for (const g of frames.slice(i + 1)) expect(overlaps(f, g)).toBe(false);
+      for (const g of taken) expect(overlaps(f, g)).toBe(false);
+    });
   });
 });
