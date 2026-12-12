@@ -27,6 +27,7 @@ import {
   placeLabels,
   placeNames,
   type Cell,
+  zoomLevelOf,
 } from "./hex";
 import { fitPlace, isReadable, PLACE } from "./layers";
 import { sortLabel, type Box, type MapData } from "./layout";
@@ -204,6 +205,11 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
     };
     return {
       fileBorders: bordersOf(cells, fileOf),
+      // Around each package's top-level entries: its files and folders under defs.
+      topBorders: bordersOf(cells, (c) => {
+        const file = fileOf(c);
+        return file === undefined ? undefined : labels.topOf.get(file);
+      }),
       packageBorders: bordersOf(cells, pkgOf),
       files: middles((n) => layout.owner.get(n)?.file),
       tops: middles((n) => {
@@ -295,6 +301,9 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
   }, [layout, see, depth]);
 
   const k = transform.k;
+  // Level 0, the whole map: no cell outlines, no names on cells, and the borders only around
+  // packages and their top-level entries, each named.
+  const level = zoomLevelOf(k);
   // The layers: a cell shows its name where it fits; a file names itself in its middle once none
   // of its cells shows a name; a package once none of its files does.
   // Cells are drawn apart as one zooms in, leaving room between them for arrows.
@@ -306,7 +315,9 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
   const cellName = new Map(
     boxes.map((b) => [
       b.name,
-      fitPlace(b.name, cellRoom, namePx, k) ?? fitPlace(b.name, cellRoom, PLACE.box, k),
+      level === 0
+        ? undefined
+        : (fitPlace(b.name, cellRoom, namePx, k) ?? fitPlace(b.name, cellRoom, PLACE.box, k)),
     ]),
   );
   const namedFiles = new Set(
@@ -413,7 +424,8 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
   for (const [top, a] of [...areas.tops].sort(([, x], [, y]) => y.cells - x.cells)) {
     const members = membersOf.get(top) ?? [];
     const m = see(a);
-    const split = members.length > 1 && a.width * m.s * k >= FOLDER_OPENS_FROM * members.length;
+    const split =
+      level > 0 && members.length > 1 && a.width * m.s * k >= FOLDER_OPENS_FROM * members.length;
     if (split) fileBordersShown = true;
     if (split)
       for (const id of members) {
@@ -482,6 +494,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
   };
   // A cell as printed on the board; in flat mode, every cell. Its name shows here unless a
   // piece stands on it.
+  const highlighted = (b: Box) => b.name === selected || targets.has(b.name) || sources.has(b.name);
   const cellView = (b: Box) => {
     const c = layout.cells.get(b.name);
     if (c === undefined) return null;
@@ -500,7 +513,11 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
         <title>{`${b.name} — ${sortLabel(b)} in ${b.file}, ${b.package}`}</title>
         <polygon
           points={pointsOf(corners)}
-          style={{ fill: `light-dark(hsl(${hue} 40% 90%), hsl(${hue} 22% 21%))` }}
+          style={((fill) =>
+            // At level 0 a cell has no outline: its edge is its own colour, so an area is solid.
+            level === 0 && !highlighted(b) ? { fill, stroke: fill } : { fill })(
+            `light-dark(hsl(${hue} 40% 90%), hsl(${hue} 22% 21%))`,
+          )}
         />
         {depth && <polygon className="of-hex-grain" points={pointsOf(corners)} />}
         {!onIt && nameView(b, see(centreOf(c)))}
@@ -596,7 +613,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
   return (
     <svg
       ref={svgRef}
-      className={depth ? "map hex-map depth" : "map hex-map"}
+      className={`map hex-map level-${level}${depth ? " depth" : ""}`}
       onClick={(e) => {
         if (e.target === svgRef.current) onSelect(undefined);
       }}
@@ -651,11 +668,13 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
         )}
         {flatBoxes.map(cellView)}
         <g className="of-hex-borders file">
-          {(fileBordersShown ? areas.fileBorders : []).map((e, i) => {
-            const a = see({ x: e.x1, y: e.y1 });
-            const b = see({ x: e.x2, y: e.y2 });
-            return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
-          })}
+          {(level === 0 ? areas.topBorders : fileBordersShown ? areas.fileBorders : []).map(
+            (e, i) => {
+              const a = see({ x: e.x1, y: e.y1 });
+              const b = see({ x: e.x2, y: e.y2 });
+              return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
+            },
+          )}
         </g>
         <g className="of-hex-borders package">
           {areas.packageBorders.map((e, i) => {
@@ -748,6 +767,9 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
           );
         })}
       </g>
+      <text className="of-hex-level" x={view.width - 12} y={view.height - 12} textAnchor="end">
+        zoom level {level}
+      </text>
       {selected !== undefined && (
         <g className="of-hex-key" transform={`translate(12, ${view.height - 14})`}>
           <rect x={-8} y={-34} width={(selected.length + 26) * 7.4 + 16} height={44} rx={6} />

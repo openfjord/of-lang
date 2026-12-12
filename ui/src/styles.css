@@ -781,3 +781,14 @@ textarea {
 .of-board-shadow {
   pointer-events: none;
 }
+
+/* Level 0 of the hexagon map: cells have no outlines. */
+.hex-map.level-0 .of-hex-grain {
+  stroke: none;
+}
+
+.of-hex-level {
+  fill: var(--ink-2);
+  font-size: 11px;
+  pointer-events: none;
+}
