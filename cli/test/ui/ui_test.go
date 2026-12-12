@@ -8,8 +8,10 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -46,9 +48,19 @@ func startUI(dir string) string {
 }
 
 // writeFiles writes a package into a new folder, and returns the folder.
+// Each package that has no README.md gets a short one (PK19).
 func writeFiles(files map[string]string) string {
 	GinkgoHelper()
 	dir := GinkgoT().TempDir()
+	files = maps.Clone(files)
+	for name := range maps.Keys(files) {
+		if path.Base(name) != "package.yaml" {
+			continue
+		}
+		if readme := path.Join(path.Dir(name), "README.md"); files[readme] == "" {
+			files[readme] = "# A package of a spec\n"
+		}
+	}
 	for name, text := range files {
 		p := filepath.Join(dir, filepath.FromSlash(name))
 		Expect(os.MkdirAll(filepath.Dir(p), 0o755)).To(Succeed())
@@ -412,7 +424,7 @@ anchors:
 		Expect(m.Packages[1].Name).To(Equal("@acme/lending"))
 		Expect(m.Packages[0].Own && m.Packages[1].Own).To(BeTrue())
 		Expect(m.Packages[0].Readme).To(Equal("# Library\n\nThe books of the library.\n"))
-		Expect(m.Packages[1].Readme).To(BeEmpty())
+		Expect(m.Packages[1].Readme).To(Equal("# A package of a spec\n"))
 		Expect(m.Problems).To(BeEmpty())
 	})
 

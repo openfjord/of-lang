@@ -13,7 +13,7 @@ nowhere else.
 
 A package is also the unit that people version, own, review and depend on.
 It holds definitions: kinds, links, value types, constraints and
-derivatives. Its `README.md` introduces it. Its docs tell what the
+derivatives. Its `README.md`, which every package has, introduces it. Its docs tell what the
 definitions cannot say: the reasons, the processes and the context. Its
 examples are facts that describe particular cases. Its tests prove the
 definitions, and its acceptance tests state how to check what no rule can
@@ -45,12 +45,13 @@ platform/
 ```
 
 `of-lang pkg init` makes a new package: it asks for the name, the version,
-the authors and the RDF namespace, writes the manifest, and makes the folders
-`defs/`, `examples/` and `tests/`. `of-lang pkg init -y` accepts the default
-answers ([`pkg init`](../../cli/README.md#pkg-init)).
+the authors and the RDF namespace, writes the manifest and a `README.md` that
+names the package, and makes the folders `defs/`, `examples/` and `tests/`.
+`of-lang pkg init -y` accepts the default answers ([`pkg init`](../../cli/README.md#pkg-init)).
 
-- **PK1.** The top level of a package MUST hold the manifest. It MAY hold
-  the lock file, `README.md`, `defs/`, `docs/`, `examples/`, `styles/` and `tests/`,
+- **PK1.** The top level of a package MUST hold the manifest and
+  `README.md` ([PK19](#the-readme)). It MAY hold
+  the lock file, `defs/`, `docs/`, `examples/`, `styles/` and `tests/`,
   and MUST NOT hold anything else. The language ignores `styles/`: only
   `of-lang ui` reads it. A folder with no files is the same as no folder. The manifest
   is a YAML file named `package.yaml` or `package.yml`, in every form of the
@@ -273,6 +274,8 @@ for, what it holds, and where a reader starts. A viewer of a repository shows
 it when the reader opens the folder of the package. It is a doc: it can have
 Markdown links to definitions and to docs, and embed definitions. It needs no
 `Doc`, because no kind lists it in `docs`.
+
+- **PK19.** Every package MUST have `README.md` at its top.
 
 ### Doc definitions
 

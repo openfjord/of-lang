@@ -55,11 +55,12 @@ authors:
     url: https://acme.example/ana
 ```
 
-It also creates the folders:
+It also writes `README.md` and creates the folders:
 
 ```text
 library/
   package.yaml    ← your answers
+  README.md       ← what the package is for; every package has one
   defs/           ← the model goes here
   examples/       ← facts that describe particular cases go here
   tests/          ← facts that check the model go here

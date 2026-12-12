@@ -6,7 +6,7 @@ title: Hello, kind — The OpenFjord modeling language by example
 
 > Part of [the language by example](README.md).
 
-The smallest package has a manifest and one definition. This one defines a
+The smallest package has a manifest, a README and one definition. This one defines a
 kind: a category of things.
 
 <table>
@@ -40,6 +40,25 @@ Description Framework) uses `rdfNamespace`, and nothing else does.
 authors:
   - Platform team <platform@acme.example>
 rdfNamespace: hello-kind
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
+`README.md` tells a reader what the package is for. Every package has one.
+
+</td>
+<td>
+
+```markdown
+<!-- README.md -->
+# Hello, kind
+
+The smallest package has a manifest, a README and one definition. This one defines a kind: a category of things.
+
+This package is the example of the page “Hello, kind” in the language by example.
 ```
 
 </td>
@@ -102,5 +121,6 @@ $ of-lang check hello-kind
 ok
 ```
 
-More about this: [kinds](../../language/reference/kind.md) and
-[the manifest](../../language/reference/package.md#the-manifest).
+More about this: [kinds](../../language/reference/kind.md),
+[the manifest](../../language/reference/package.md#the-manifest) and
+[the README](../../language/reference/package.md#the-readme).

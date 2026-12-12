@@ -118,7 +118,7 @@ var ManifestNames = []string{"package.yaml", "package.yml"}
 
 var lockNames = []string{"package.lock.yaml", "package.lock.yml"}
 
-// ReadmeName is the file at the top of a package that introduces it (PK1).
+// ReadmeName is the file at the top of a package that introduces it (PK19).
 const ReadmeName = "README.md"
 
 // findManifestPath finds the manifest of the package in dir.
@@ -232,6 +232,9 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage, version source.Vers
 		default:
 			st.diags = append(st.diags, diag.Make(definitions.Pos{File: path.Join(pkg.Dir, name)}, "PK1", "the top level of a package holds only the manifest, the lock file, README.md, defs/, docs/, examples/, styles/ and tests/"))
 		}
+	}
+	if pkg.Readme == "" && len(manifests) > 0 {
+		st.diags = append(st.diags, diag.Make(definitions.Pos{File: path.Join(pkg.Dir, manifests[0])}, "PK19", "the package has no README.md"))
 	}
 	if len(manifests) > 1 {
 		st.diags = append(st.diags, diag.Make(definitions.Pos{File: path.Join(pkg.Dir, manifests[1])}, "PK1", "a package has package.yaml or package.yml, not both"))

@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/onsi/ginkgo/v2"
@@ -135,6 +136,15 @@ func dedent(text string) string {
 // Package is a small of-lang package that a spec runs the tool on.
 type Package struct {
 	files []PackageFile
+	// noReadme is true when the package and the packages next to it get no
+	// README.md unless a spec gives one.
+	noReadme bool
+}
+
+// OmitReadme returns the package without the README.md that each package
+// gets when a spec does not give one (PK19).
+func OmitReadme(p Package) Package {
+	return Package{files: p.files, noReadme: true}
 }
 
 // Pkg returns a package with the given files. If none of them is a manifest
@@ -250,12 +260,13 @@ func runCommand(ctx context.Context, p Package, command string, paths ...string)
 
 // writePackage writes a package to a new temporary folder named library and
 // returns its path. A file with a path such as ../org/package.yaml is
-// written next to that folder, as a second package.
+// written next to that folder, as a second package. Each package that has
+// no README.md gets a short one (PK19), unless OmitReadme made p.
 func writePackage(p Package) string {
 	ginkgo.GinkgoHelper()
 	dir := filepath.Join(ginkgo.GinkgoT().TempDir(), "library")
 	gomega.Expect(os.MkdirAll(dir, 0o750)).To(gomega.Succeed())
-	for _, f := range p.files {
+	for _, f := range addReadmes(p) {
 		path := filepath.Join(dir, f.path)
 		if strings.HasSuffix(f.path, "/") {
 			gomega.Expect(os.MkdirAll(path, 0o750)).To(gomega.Succeed())
@@ -265,6 +276,30 @@ func writePackage(p Package) string {
 		gomega.Expect(os.WriteFile(path, []byte(f.text), 0o600)).To(gomega.Succeed())
 	}
 	return dir
+}
+
+// addReadmes returns the files of a package, with a README.md next to
+// each manifest that has none, unless OmitReadme made p.
+func addReadmes(p Package) []PackageFile {
+	if p.noReadme {
+		return p.files
+	}
+	given := map[string]bool{}
+	for _, f := range p.files {
+		given[f.path] = true
+	}
+	files := slices.Clone(p.files)
+	for _, f := range p.files {
+		if name := filepath.Base(f.path); name != ManifestPath && name != "package.yml" {
+			continue
+		}
+		readme := filepath.Join(filepath.Dir(f.path), "README.md")
+		if !given[readme] {
+			given[readme] = true
+			files = append(files, File(readme, "# A package of a spec\n"))
+		}
+	}
+	return files
 }
 
 // jsonOutput is the part of the --format json output of check, run and test
