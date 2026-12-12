@@ -6,6 +6,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 
 import { api } from "./api/client";
 import { useLiveUpdates, useUI } from "./edit";
+import { HexView } from "./map/hex-view";
 import { MapView } from "./map/map-view";
 import { AddPanel, DefinitionPanel, ProblemsPanel, StylesheetPanel, usePinning } from "./panels";
 
@@ -18,6 +19,8 @@ export type AppSearch = {
   readonly sel?: string;
   readonly tab?: Tab;
   readonly arrows?: "all";
+  /** The map on hexagons, a prototype, instead of the map of boxes */
+  readonly view?: "hex";
   /** The packages drawn open; every other package is a closed card with its README */
   readonly open?: readonly string[];
 };
@@ -118,6 +121,14 @@ export function AppPage() {
           />
           all arrows
         </label>
+        <label className="tag-switch" title="Show the map on hexagons, a prototype">
+          <input
+            type="checkbox"
+            checked={search.view === "hex"}
+            onChange={(e) => go({ view: e.target.checked ? "hex" : undefined })}
+          />
+          hexagons
+        </label>
         <span className="spacer" />
         {notice !== null && (
           <span className={`notice ${notice.kind}`}>
@@ -146,21 +157,33 @@ export function AppPage() {
         </button>
       </header>
       <main className={sideOpen ? "main" : "main side-closed"}>
-        <MapView
-          map={m}
-          selected={search.sel}
-          hiddenTags={hiddenTags}
-          showAllArrows={search.arrows === "all"}
-          onSelect={select}
-          onPin={(name, at) => void pin(name, at)}
-          closed={closed}
-          onTogglePackage={(name) => {
-            const open = search.open ?? [];
-            const next = open.includes(name) ? open.filter((n) => n !== name) : [...open, name];
-            go({ open: next.length > 0 ? next : undefined });
-          }}
-          onOpenPackages={(names) => go({ open: [...new Set([...(search.open ?? []), ...names])] })}
-        />
+        {search.view === "hex" ? (
+          <HexView
+            map={m}
+            selected={search.sel}
+            hiddenTags={hiddenTags}
+            showAllArrows={search.arrows === "all"}
+            onSelect={select}
+          />
+        ) : (
+          <MapView
+            map={m}
+            selected={search.sel}
+            hiddenTags={hiddenTags}
+            showAllArrows={search.arrows === "all"}
+            onSelect={select}
+            onPin={(name, at) => void pin(name, at)}
+            closed={closed}
+            onTogglePackage={(name) => {
+              const open = search.open ?? [];
+              const next = open.includes(name) ? open.filter((n) => n !== name) : [...open, name];
+              go({ open: next.length > 0 ? next : undefined });
+            }}
+            onOpenPackages={(names) =>
+              go({ open: [...new Set([...(search.open ?? []), ...names])] })
+            }
+          />
+        )}
         <aside className="side" hidden={!sideOpen}>
           <Tabs.Root
             value={tab}

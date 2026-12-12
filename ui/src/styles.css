@@ -567,3 +567,67 @@ textarea {
 .of-package-arrow .of-arrow-label {
   cursor: pointer;
 }
+
+/* The hexagon map, a prototype: see map/hex-view.tsx. */
+.of-hex {
+  cursor: pointer;
+}
+
+.of-hex polygon {
+  stroke: var(--bg);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.of-hex.related polygon {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.of-hex.selected polygon {
+  stroke: var(--accent);
+  stroke-width: 4;
+}
+
+.of-hex-name {
+  fill: var(--ink);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.of-hex-sort {
+  fill: var(--ink-2);
+  letter-spacing: 0.4px;
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.of-hex-borders line {
+  stroke-linecap: round;
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.of-hex-borders.file line {
+  stroke: var(--ink-2);
+  stroke-width: 1.5;
+  opacity: 0.5;
+}
+
+.of-hex-borders.package line {
+  stroke: var(--ink);
+  stroke-width: 3;
+  opacity: 0.8;
+}
+
+.hex-map .of-arrow line {
+  stroke: var(--c, var(--accent));
+}
+
+.hex-map .of-place {
+  fill: var(--ink);
+  stroke: var(--bg);
+  stroke-width: 3px;
+  paint-order: stroke;
+  vector-effect: non-scaling-stroke;
+}
