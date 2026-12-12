@@ -20,6 +20,7 @@ import {
   type Rect,
 } from "./layout";
 import { Markdown } from "../markdown";
+import { bodyOf, fitName, fitPlace, isReadable, PLACE } from "./layers";
 import { LABEL, routeArrows } from "./route";
 import { findHub, summarizeArrows } from "./summary";
 
@@ -43,10 +44,8 @@ type Props = {
 // and how long the zoom takes, in milliseconds.
 const FOCUS = { share: 0.6, most: 3, duration: 450 } as const;
 
-// The most the map zooms out: until its smallest text, the sort label of a box, is this many
-// pixels high on the screen, the least that is still readable.
-const READABLE = 7;
-const LEAST_ZOOM = READABLE / Math.min(BOX.sortFont, BOX.noteFont, LABEL.font);
+// The most the map zooms out, as a share of the zoom at which the whole map fits.
+const WHOLE = 0.8;
 
 // Two presses make a double click when they come this close: in milliseconds, and in pixels.
 const DOUBLE = { time: 400, distance: 6 } as const;
@@ -155,7 +154,7 @@ export function MapView({
     const svg = svgRef.current;
     if (svg === null) return undefined;
     const behavior = zoom<SVGSVGElement, unknown>()
-      .scaleExtent([LEAST_ZOOM, FOCUS.most])
+      .scaleExtent([0.1, FOCUS.most])
       .filter((event: Event) => {
         // A pinch on a trackpad arrives as a wheel event with ctrlKey set; a plain scroll pans.
         if (event instanceof WheelEvent) return event.ctrlKey;
@@ -183,31 +182,18 @@ export function MapView({
     };
   }, []);
 
-  // Fit the map in view the first time it is drawn; a map too large to fit at a readable size
-  // starts at that size, at its middle, where the most-used package is.
+  // Zoom out goes as far as the whole map, with room around it; the map first shows whole.
   useEffect(() => {
     const svg = svgRef.current;
     const behavior = zoomRef.current;
-    if (svg === null || behavior === null || fitted.current || layout.width === 0) return;
-    fitted.current = true;
+    if (svg === null || behavior === null || layout.width === 0) return;
     const { width, height } = svg.getBoundingClientRect();
     const fits = Math.min(1, (width - 40) / layout.width, (height - 40) / layout.height);
-    const k = Math.max(LEAST_ZOOM, fits);
-    const middle = (hub === undefined ? undefined : layout.packages.get(hub)) ?? {
-      x: 0,
-      y: 0,
-      width: layout.width,
-      height: layout.height,
-    };
-    const at =
-      fits >= LEAST_ZOOM
-        ? zoomIdentity.translate(20, 20)
-        : zoomIdentity.translate(
-            width / 2 - (middle.x + middle.width / 2) * k,
-            height / 2 - (middle.y + middle.height / 2) * k,
-          );
-    behavior.transform(select(svg), at.scale(k));
-  }, [layout, hub]);
+    behavior.scaleExtent([fits * WHOLE, FOCUS.most]);
+    if (fitted.current) return;
+    fitted.current = true;
+    behavior.transform(select(svg), zoomIdentity.translate(20, 20).scale(fits));
+  }, [layout]);
 
   // A double click on a box selects it and zooms in on it, until what it holds is large enough to
   // read. The first click changes the selection, which draws the box's arrows over it, so the
@@ -312,6 +298,46 @@ export function MapView({
   const bandOf = new Map(visible.bands.map((b) => [b.id, b]));
   const readmes = new Map(map.packages.map((p) => [p.name, p.readme]));
   const ownPackages = new Set(map.packages.filter((p) => p.own).map((p) => p.name));
+
+  // The layers of the map at this zoom: see layers.ts. Boxes show their rows while those can be
+  // read; further out, each place shows its name where it fits, and a band or a package shows its
+  // name in its middle once nothing inside it shows one.
+  const k = transform.k;
+  const detail = isReadable(BOX.sortFont, k);
+  const boxName = new Map<string, number | undefined>();
+  if (!detail)
+    for (const [name, r] of layout.boxes) boxName.set(name, fitName(name, r, PLACE.box, k));
+  const bandName = new Map<string, { text: string; font: number; middle: boolean } | undefined>();
+  const namedBands = new Set<string>();
+  if (!detail) {
+    const named = new Set<string>();
+    for (const b of visible.boxes) if (boxName.get(b.name) !== undefined) named.add(b.band);
+    for (const [id, r] of layout.bands) {
+      const band = bandOf.get(id);
+      const title = band?.group ?? band?.file ?? band?.title ?? "";
+      const head = fitPlace(title, { width: r.width, height: BAND.header }, PLACE.band, k);
+      const middle = named.has(id)
+        ? undefined
+        : fitPlace(title, bodyOf(r, BAND.header), PLACE.band, k);
+      const place =
+        head !== undefined
+          ? { ...head, middle: false }
+          : middle !== undefined
+            ? { ...middle, middle: true }
+            : undefined;
+      bandName.set(id, place);
+      if (place !== undefined) namedBands.add(bandOf.get(id)?.package ?? "");
+      else if (named.has(id)) namedBands.add(bandOf.get(id)?.package ?? "");
+    }
+  }
+  const readmeReadable = isReadable(13, k);
+  const titleReadable = isReadable(PACKAGE.titleFont, k);
+  // A package's name in its middle: when its README cannot be read, or, open, when nothing
+  // inside it shows a name.
+  const packageName = (name: string, r: Rect) =>
+    (closed.has(name) ? !readmeReadable : !detail && !namedBands.has(name))
+      ? fitPlace(name, bodyOf(r, PACKAGE.header), PLACE.package, k)
+      : undefined;
   // While a band or a package moves, it carries what is inside it.
   const carried = (pkg: string | undefined, band: string | undefined, box?: string): boolean =>
     drag !== null &&
@@ -363,6 +389,7 @@ export function MapView({
         ))}
         {[...layout.packages].map(([name, at]) => {
           const r = shift(at, carried(name, undefined));
+          const middleName = packageName(name, r);
           return (
             <g key={name} className={ownPackages.has(name) ? "of-package own" : "of-package"}>
               <rect x={r.x} y={r.y} width={r.width} height={r.height} rx={14} />
@@ -380,11 +407,26 @@ export function MapView({
                   {closed.has(name) ? "Click to open" : "Click to close"} {name}; drag to pin it
                 </title>
               </rect>
-              <text x={r.x + PACKAGE.pad} y={r.y + PACKAGE.label} fontSize={PACKAGE.titleFont}>
-                {closed.has(name) ? "▸ " : "▾ "}
-                {name}
-              </text>
-              {closed.has(name) && (
+              {titleReadable && (
+                <text x={r.x + PACKAGE.pad} y={r.y + PACKAGE.label} fontSize={PACKAGE.titleFont}>
+                  {closed.has(name) ? "▸ " : "▾ "}
+                  {name}
+                </text>
+              )}
+              {middleName === undefined ? null : (
+                <text
+                  className="of-place"
+                  x={r.x + r.width / 2}
+                  y={
+                    r.y + PACKAGE.header + (r.height - PACKAGE.header) / 2 + middleName.font * 0.35
+                  }
+                  fontSize={middleName.font}
+                  textAnchor="middle"
+                >
+                  {middleName.text}
+                </text>
+              )}
+              {closed.has(name) && readmeReadable && (
                 <foreignObject
                   x={r.x + PACKAGE.pad}
                   y={r.y + PACKAGE.header}
@@ -408,7 +450,11 @@ export function MapView({
           const width = count.length * COUNT.font * 0.62 + 2 * COUNT.pad;
           return (
             <g key={route.name} className="of-arrow of-package-arrow">
-              <g className="of-arrow-label" onClick={() => onOpenPackages([pair.from, pair.to])}>
+              <g
+                className="of-arrow-label"
+                onClick={() => onOpenPackages([pair.from, pair.to])}
+                transform={countScale(route.label, k)}
+              >
                 <title>
                   {`${pair.links.length} link${pair.links.length === 1 ? "" : "s"} from ${pair.from} to ${pair.to}: ${pair.links.join(", ")}. Click to open both packages.`}
                 </title>
@@ -455,9 +501,30 @@ export function MapView({
               >
                 <title>Drag to pin this band</title>
               </rect>
-              <text x={r.x + BAND.pad} y={r.y + BAND.label} fontSize={BAND.titleFont}>
-                {band?.group ?? band?.file ?? band?.title}
-              </text>
+              {detail ? (
+                <text x={r.x + BAND.pad} y={r.y + BAND.label} fontSize={BAND.titleFont}>
+                  {band?.group ?? band?.file ?? band?.title}
+                </text>
+              ) : (
+                (() => {
+                  const place = bandName.get(id);
+                  if (place === undefined) return null;
+                  const y = place.middle
+                    ? r.y + BAND.header + (r.height - BAND.header) / 2 + place.font * 0.35
+                    : r.y + BAND.header / 2 + place.font * 0.35;
+                  return (
+                    <text
+                      className={place.middle ? "of-place" : undefined}
+                      x={place.middle ? r.x + r.width / 2 : r.x + BAND.pad}
+                      y={y}
+                      fontSize={place.font}
+                      textAnchor={place.middle ? "middle" : "start"}
+                    >
+                      {place.text}
+                    </text>
+                  );
+                })()
+              )}
             </g>
           );
         })}
@@ -474,19 +541,21 @@ export function MapView({
               style={arrow?.style.color ? { ["--c" as string]: arrow.style.color } : undefined}
             >
               <path d={a.d} markerEnd="url(#of-head)" />
-              <g className="of-arrow-label" onClick={() => onSelect(a.name)}>
-                <title>{arrow?.reads ?? a.name}</title>
-                <rect
-                  x={a.label.x - width / 2}
-                  y={a.label.y - LABEL.height / 2}
-                  width={width}
-                  height={LABEL.height}
-                  rx={4}
-                />
-                <text x={a.label.x} y={a.label.y + 4} fontSize={LABEL.font} textAnchor="middle">
-                  {a.name}
-                </text>
-              </g>
+              {isReadable(LABEL.font, k) && (
+                <g className="of-arrow-label" onClick={() => onSelect(a.name)}>
+                  <title>{arrow?.reads ?? a.name}</title>
+                  <rect
+                    x={a.label.x - width / 2}
+                    y={a.label.y - LABEL.height / 2}
+                    width={width}
+                    height={LABEL.height}
+                    rx={4}
+                  />
+                  <text x={a.label.x} y={a.label.y + 4} fontSize={LABEL.font} textAnchor="middle">
+                    {a.name}
+                  </text>
+                </g>
+              )}
             </g>
           );
         })}
@@ -500,6 +569,8 @@ export function MapView({
               box={box}
               rect={shift(r, moving)}
               selected={box.name === selected}
+              detail={detail}
+              nameFont={boxName.get(box.name)}
               related={
                 selected !== undefined &&
                 visible.arrows.some(
@@ -531,7 +602,7 @@ function zoomOnto(
   const { width, height } = svg.getBoundingClientRect();
   const from = zoomTransform(svg);
   const to = Math.max(
-    LEAST_ZOOM,
+    behavior.scaleExtent()[0],
     Math.min(FOCUS.most, (width * FOCUS.share) / r.width, (height * FOCUS.share) / r.height),
   );
   const [x0, y0] = from.invert([width / 2, height / 2]);
@@ -569,12 +640,16 @@ type BoxProps = {
   readonly rect: Rect;
   readonly selected: boolean;
   readonly related: boolean;
+  /** Whether the box shows its header and rows; when not, only its name, if it fits */
+  readonly detail: boolean;
+  /** The font of its name in its middle, when it does not show detail */
+  readonly nameFont: number | undefined;
   readonly onPointerDown: (e: React.PointerEvent) => void;
   readonly onPointerMove: (e: React.PointerEvent) => void;
   readonly onPointerUp: (e: React.PointerEvent) => void;
 };
 
-function BoxView({ box, rect, selected, related, ...handlers }: BoxProps) {
+function BoxView({ box, rect, selected, related, detail, nameFont, ...handlers }: BoxProps) {
   const rows = visibleRows(box);
   const classes = [
     "of-box",
@@ -600,43 +675,66 @@ function BoxView({ box, rect, selected, related, ...handlers }: BoxProps) {
       {...handlers}
     >
       <rect className="of-box-body" width={rect.width} height={rect.height} rx={6} />
-      <path
-        className="of-box-header"
-        d={`M0,6 a6,6 0 0 1 6,-6 h${rect.width - 12} a6,6 0 0 1 6,6 v${BOX.header - 6} h${-rect.width} z`}
-      />
-      <text className="of-box-name" x={12} y={19} fontSize={BOX.nameFont}>
-        {box.name}
-      </text>
-      <text
-        className="of-box-sort"
-        x={rect.width - 10}
-        y={19}
-        fontSize={BOX.sortFont}
-        textAnchor="end"
-        letterSpacing={BOX.sortSpacing}
-      >
-        {box.anchor ? "📌 " : ""}
-        {sortLabel(box).toUpperCase()}
-      </text>
-      {rows.map((row, i) => {
-        const y = BOX.header + BOX.rowsPad / 2 + i * BOX.row + 15;
-        return (
-          <g key={row.name + i} className={`of-row ${row.sort}`}>
-            <text x={BOX.rowInset + 4} y={y} fontSize={BOX.rowFont} className="of-row-name">
-              {row.name}
-            </text>
-            <text
-              x={rect.width - BOX.rowInset - 4}
-              y={y}
-              fontSize={BOX.noteFont}
-              textAnchor="end"
-              className="of-row-note"
-            >
-              {rowNote(row)}
-            </text>
-          </g>
-        );
-      })}
+      {!detail && nameFont !== undefined && (
+        <text
+          className="of-box-name"
+          x={rect.width / 2}
+          y={rect.height / 2 + nameFont * 0.35}
+          fontSize={nameFont}
+          textAnchor="middle"
+        >
+          {box.name}
+        </text>
+      )}
+      {detail && (
+        <>
+          <path
+            className="of-box-header"
+            d={`M0,6 a6,6 0 0 1 6,-6 h${rect.width - 12} a6,6 0 0 1 6,6 v${BOX.header - 6} h${-rect.width} z`}
+          />
+          <text className="of-box-name" x={12} y={19} fontSize={BOX.nameFont}>
+            {box.name}
+          </text>
+          <text
+            className="of-box-sort"
+            x={rect.width - 10}
+            y={19}
+            fontSize={BOX.sortFont}
+            textAnchor="end"
+            letterSpacing={BOX.sortSpacing}
+          >
+            {box.anchor ? "📌 " : ""}
+            {sortLabel(box).toUpperCase()}
+          </text>
+          {rows.map((row, i) => {
+            const y = BOX.header + BOX.rowsPad / 2 + i * BOX.row + 15;
+            return (
+              <g key={row.name + i} className={`of-row ${row.sort}`}>
+                <text x={BOX.rowInset + 4} y={y} fontSize={BOX.rowFont} className="of-row-name">
+                  {row.name}
+                </text>
+                <text
+                  x={rect.width - BOX.rowInset - 4}
+                  y={y}
+                  fontSize={BOX.noteFont}
+                  textAnchor="end"
+                  className="of-row-note"
+                >
+                  {rowNote(row)}
+                </text>
+              </g>
+            );
+          })}
+        </>
+      )}
     </g>
   );
+}
+
+// A count on an arrow between packages grows as the map zooms out, so it stays readable.
+function countScale(at: { readonly x: number; readonly y: number }, k: number): string | undefined {
+  const s = Math.max(1, PLACE.box / (COUNT.font * k));
+  return s === 1
+    ? undefined
+    : `translate(${at.x},${at.y}) scale(${s}) translate(${-at.x},${-at.y})`;
 }

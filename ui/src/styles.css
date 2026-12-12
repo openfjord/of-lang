@@ -371,6 +371,13 @@ textarea {
   fill: var(--ink-2);
 }
 
+/* The name of a place in its middle, when the map is zoomed out: see map/layers.ts. */
+.of-place {
+  font-weight: 700;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
 .of-box {
   cursor: pointer;
 }

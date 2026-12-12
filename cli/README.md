@@ -726,8 +726,10 @@ checked again after it.
   own. A package that defines nothing, and only depends on others, is drawn
   as all the packages it reads. Click a box to draw its arrows, and double-click it to zoom in on it. Drag the background or scroll to
   pan, and pinch, or hold Ctrl and scroll, to zoom. Nothing moves when you select
-  a box, open or close a package, or hide a tag: a closed package keeps the place it has open. Zooming out stops while the
-  smallest text can still be read; a map larger than the window starts there, at its middle. The switches on top hide
+  a box, open or close a package, or hide a tag: a closed package keeps the place it has open. The map starts whole.
+  Zoomed out, it shows less: rows and the names of arrows go once they can no longer be read,
+  and each box, file and package shows its name, at a size you can read, where the name fits;
+  a file or a package names itself in its middle once nothing inside it shows a name. The switches on top hide
   the boxes of a tag. A button at the end of the bar hides the side panel.
 - **Stylesheets.** The picker on top opens another stylesheet of `styles/`.
   The Stylesheet tab edits it as YAML and lists its problems. Dragging a box
