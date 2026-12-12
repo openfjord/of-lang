@@ -45,11 +45,29 @@ func ReadFile(path string) ([]byte, error) {
 	return readFile(path)
 }
 
-// ReadLocalDependency gives the package with a name: the first folder, in
-// one of the search folders, whose manifest names it. The search folders
-// are absolute.
-func ReadLocalDependency(searchDirs []string, name string) (model.Package, error) {
-	return readLocalDependency(searchDirs, name)
+// DependencyPlaces are the places outside the packages themselves where the
+// tool looks for a dependency (PK9): the root package, whose
+// .of-lang/packages/ folder it reads, the home folder, whose
+// .of-lang/packages/ folder it reads, and the folders that --packages names.
+// Every folder is absolute; Home is "" when there is none.
+type DependencyPlaces struct {
+	Root    string
+	Home    string
+	Folders []string
+}
+
+// ReadLocalDependency gives the package with a name that the package in the
+// folder from depends on. It looks in from's packages/ folder, then in the
+// packages/ folder of the package that embeds from, then in the places, and
+// takes the first folder that holds a manifest.
+func ReadLocalDependency(places DependencyPlaces, from, name string) (model.Package, error) {
+	return readLocalDependency(places, from, name)
+}
+
+// FindRootPackage gives the outermost package that embeds the package in a
+// folder, or that folder when no package embeds it.
+func FindRootPackage(dir string) string {
+	return findRootPackage(dir)
 }
 
 // ReadLocalPackage gives the package in a folder, by its absolute path. Its

@@ -64,8 +64,8 @@ var _ = Describe("package", func() {
 			library := rules.OmitReadme(rules.Pkg(
 				rules.File(rules.ManifestPath, dependencyWithNoReadmeManifest),
 				rules.File("README.md", "# @acme/library\n"),
-				rules.File("../org/package.yaml", orgManifest),
-				rules.File("../org/defs/team.of.yaml", orgDefs),
+				rules.File(".of-lang/packages/@acme/org/package.yaml", orgManifest),
+				rules.File(".of-lang/packages/@acme/org/defs/team.of.yaml", orgDefs),
 			))
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK19",

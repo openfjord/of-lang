@@ -14,8 +14,10 @@ type Env struct {
 	In         io.Reader
 	Out        io.Writer
 	WorkingDir string
-	Packages   []string
-	JSON       bool
+	// Home is the home folder of the user, or "" when there is none.
+	Home     string
+	Packages []string
+	JSON     bool
 }
 
 // Exit codes.

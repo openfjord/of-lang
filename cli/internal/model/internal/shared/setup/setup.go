@@ -33,8 +33,10 @@ type Prepared struct {
 // in one version: with or without the pending change.
 func loadPackage(deps definitions.Dependencies, ctx context.Context, pkg definitions.Package, v source.Version) (load.Loaded, []definitions.Diagnostic, error) {
 	return load.Read(pkg, load.Options{
-		ReadDependency: func(name string) (definitions.Package, error) { return deps.ReadDependency(ctx, name) },
-		Version:        v,
+		ReadDependency: func(from definitions.Package, name string) (definitions.Package, error) {
+			return deps.ReadDependency(ctx, from, name)
+		},
+		Version: v,
 	})
 }
 

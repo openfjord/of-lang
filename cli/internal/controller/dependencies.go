@@ -22,17 +22,16 @@ func resolve(wd, path string) string {
 }
 
 // bindLocalPackage reads the package in a folder and binds the model's
-// dependencies for it: the command line works in local package mode. The
-// packages it depends on are looked for in searchDirs, or else in the folder
-// that holds it. Every folder is absolute.
-func bindLocalPackage(dir string, searchDirs []string) (model.Package, model.Dependencies) {
-	dirs := searchDirs
-	if len(dirs) == 0 {
-		dirs = []string{filepath.Dir(dir)}
-	}
+// dependencies for it: the command line works in local package mode. A
+// dependency is looked for in the packages/ folders of the package that
+// needs it and of the package that embeds that one, then in .of-lang/packages/
+// of the root package and of the home folder, then in the folders of
+// --packages (PK9). Every folder is absolute.
+func bindLocalPackage(dir string, e Env) (model.Package, model.Dependencies) {
+	places := dal.DependencyPlaces{Root: dal.FindRootPackage(dir), Home: e.Home, Folders: e.Packages}
 	return dal.ReadLocalPackage(dir), model.Dependencies{
-		ReadDependency: func(_ context.Context, name string) (model.Package, error) {
-			return dal.ReadLocalDependency(dirs, name)
+		ReadDependency: func(_ context.Context, from model.Package, name string) (model.Package, error) {
+			return dal.ReadLocalDependency(places, filepath.FromSlash(from.Origin), name)
 		},
 		WritePackageFile: func(_ context.Context, pkg model.Package, file string, data []byte) error {
 			return dal.WriteFile(resolvePackageFile(pkg, file), data)
@@ -64,7 +63,7 @@ func readPackageAt(e Env, dir string) (model.Package, model.Dependencies, error)
 	if dir == "" {
 		return readPackageHere(e)
 	}
-	pkg, deps := bindLocalPackage(resolve(e.WorkingDir, dir), e.Packages)
+	pkg, deps := bindLocalPackage(resolve(e.WorkingDir, dir), e)
 	return pkg, deps, nil
 }
 
@@ -74,7 +73,7 @@ func readPackageAround(e Env, dir string) (model.Package, model.Dependencies, er
 	if err != nil {
 		return model.Package{}, model.Dependencies{}, err
 	}
-	pkg, deps := bindLocalPackage(found, e.Packages)
+	pkg, deps := bindLocalPackage(found, e)
 	return pkg, deps, nil
 }
 

@@ -197,8 +197,8 @@ var _ = Describe("package", func() {
 				rules.File(rules.DefsPath, packagesThatDependOnEachOtherDefs),
 				rules.File("examples/busy-week.of.yaml", packagesThatDependOnEachOtherFacts),
 				rules.File("tests/loans.of.yaml", packagesThatDependOnEachOtherTests),
-				rules.File("../org/defs/org.of.yaml", packagesThatDependOnEachOtherOrgDefs),
-				rules.File("../org/package.yaml", packagesThatDependOnEachOtherOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", packagesThatDependOnEachOtherOrgDefs),
+				rules.File(".of-lang/packages/@acme/org/package.yaml", packagesThatDependOnEachOtherOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK10",
@@ -254,9 +254,9 @@ var _ = Describe("package", func() {
 		It("accepts a dependency that depends on a third package", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, dependencyThatDependsOnAThirdPackageManifest),
-				rules.File("../org/defs/org.of.yaml", dependencyThatDependsOnAThirdPackageOrgDefs),
-				rules.File("../org/package.yaml", dependencyThatDependsOnAThirdPackageOrgManifest),
-				rules.File("../people/package.yaml", dependencyThatDependsOnAThirdPackagePeopleManifest),
+				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", dependencyThatDependsOnAThirdPackageOrgDefs),
+				rules.File(".of-lang/packages/@acme/org/package.yaml", dependencyThatDependsOnAThirdPackageOrgManifest),
+				rules.File(".of-lang/packages/@acme/people/package.yaml", dependencyThatDependsOnAThirdPackagePeopleManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

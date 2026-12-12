@@ -24,7 +24,7 @@ var _ = Describe("package", func() {
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK1",
-				"PK1: the top level of a package holds only the manifest, the lock file, README.md, defs/, docs/, examples/, styles/ and tests/",
+				"PK1: the top level of a package holds only the manifest, the lock file, README.md, defs/, docs/, examples/, packages/, styles/ and tests/",
 			))
 		})
 
@@ -159,7 +159,7 @@ var _ = Describe("package", func() {
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK1",
-				"PK1: the top level of a package holds only the manifest, the lock file, README.md, defs/, docs/, examples/, styles/ and tests/",
+				"PK1: the top level of a package holds only the manifest, the lock file, README.md, defs/, docs/, examples/, packages/, styles/ and tests/",
 			))
 		})
 

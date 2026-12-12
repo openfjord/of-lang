@@ -96,7 +96,7 @@ of-lang why <thing> [<link-or-kind> [<object>]] [--facts <facts-file>]
 | `-C <dir>`, `--dir <dir>` | run as if in `<dir>` |
 | `-h`, `--help` | the commands; after a command, that command's arguments and flags |
 | `--facts <facts-file>` | for `why`: the file of facts to look at. By default, it looks at the files in `examples/` that the rules accept, together |
-| `--packages <dir>` | where to look for dependencies; repeatable; by default the folder that holds the package |
+| `--packages <dir>` | one more folder to look for dependencies in, after the package's `packages/` and the `.of-lang/packages/` folders ([where the tool finds a dependency](../language/reference/package.md#where-the-tool-finds-a-dependency)); repeatable |
 | `--format text\|json` | the output format; `text` by default |
 | `--version` | prints the tool's version |
 | `--` | the arguments after it are not flags |

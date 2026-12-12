@@ -50,8 +50,8 @@ var _ = Describe("package", func() {
 		It("rejects a dependency outside the range", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, dependencyOutsideTheRangeManifest),
-				rules.File("../org/defs/org.of.yaml", dependencyOutsideTheRangeOrgDefs),
-				rules.File("../org/package.yaml", dependencyOutsideTheRangeOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", dependencyOutsideTheRangeOrgDefs),
+				rules.File(".of-lang/packages/@acme/org/package.yaml", dependencyOutsideTheRangeOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK9",
@@ -224,7 +224,7 @@ var _ = Describe("package", func() {
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK9",
-				"PK9: dependency @acme/stock not found in [..]",
+				"PK9: dependency @acme/stock not found in packages/, .of-lang/packages/ or ~/.of-lang/packages/",
 			))
 		})
 
@@ -266,8 +266,8 @@ var _ = Describe("package", func() {
 		It("rejects a range of an unknown form", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, rangeOfAnUnknownFormManifest),
-				rules.File("../org/defs/org.of.yaml", rangeOfAnUnknownFormOrgDefs),
-				rules.File("../org/package.yaml", rangeOfAnUnknownFormOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", rangeOfAnUnknownFormOrgDefs),
+				rules.File(".of-lang/packages/@acme/org/package.yaml", rangeOfAnUnknownFormOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK9",
@@ -314,8 +314,8 @@ var _ = Describe("package", func() {
 		It("accepts a dependency in each form of range", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, dependencyInEachFormOfRangeManifest),
-				rules.File("../org/defs/org.of.yaml", dependencyInEachFormOfRangeOrgDefs),
-				rules.File("../org/package.yaml", dependencyInEachFormOfRangeOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", dependencyInEachFormOfRangeOrgDefs),
+				rules.File(".of-lang/packages/@acme/org/package.yaml", dependencyInEachFormOfRangeOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

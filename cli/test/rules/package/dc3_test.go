@@ -54,8 +54,8 @@ var _ = Describe("package", func() {
 		It("rejects a path to a file outside docs", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, pathToAFileOutsideDocsDefs),
-				rules.File("../org/package.yaml", pathToAFileOutsideDocsOrgManifest),
-				rules.File("../org/docs/lending.md", pathToAFileOutsideDocsOrgLending),
+				rules.File(".of-lang/packages/@acme/org/package.yaml", pathToAFileOutsideDocsOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/docs/lending.md", pathToAFileOutsideDocsOrgLending),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("DC3",

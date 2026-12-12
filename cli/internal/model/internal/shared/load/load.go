@@ -21,9 +21,10 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// ReadDependencyFunc reads a package that a manifest names under dependsOn.
-// It returns definitions.ErrPackageNotFound when there is no such package.
-type ReadDependencyFunc func(name string) (definitions.Package, error)
+// ReadDependencyFunc reads a package that the manifest of the package from
+// names under dependsOn. It returns definitions.ErrPackageNotFound when there
+// is no such package.
+type ReadDependencyFunc func(from definitions.Package, name string) (definitions.Package, error)
 
 // Options says how to read a package's dependencies, and which version of
 // the root package to read if it has a pending change. Other packages are
@@ -118,6 +119,53 @@ var ManifestNames = []string{"package.yaml", "package.yml"}
 
 var lockNames = []string{"package.lock.yaml", "package.lock.yml"}
 
+// embeddedFolder is the folder of a package that holds the packages it
+// embeds, one folder each (PK20).
+const embeddedFolder = "packages"
+
+// checkEmbedded checks that each folder in packages/ holds a package whose
+// name ends with the folder's name, and that the manifest depends on it
+// (PK20). The package itself is checked when it is loaded as a dependency.
+func checkEmbedded(st *state, pkg *definitions.LoadedPackage) {
+	dir := path.Join(pkg.Dir, embeddedFolder)
+	entries, err := st.view.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		name := e.Name()
+		at := path.Join(dir, name)
+		switch {
+		case strings.HasPrefix(name, "."):
+			continue
+		case !e.IsDir():
+			st.diags = append(st.diags, diag.Make(definitions.Pos{File: at}, "PK20", "packages/ holds only folders, one for each package"))
+			continue
+		}
+		file, ok := findManifestPath(st.view, at)
+		if !ok {
+			if hasFiles(st.view, at) {
+				st.diags = append(st.diags, diag.Make(definitions.Pos{File: at}, "PK20", "packages/%s holds no package", name))
+			}
+			continue
+		}
+		data, err := st.view.ReadFile(file)
+		if err != nil {
+			continue
+		}
+		m, _ := parseManifest(file, data)
+		if m.Package == "" {
+			continue
+		}
+		if m.Package[strings.LastIndex(m.Package, "/")+1:] != name {
+			st.diags = append(st.diags, diag.Make(definitions.Pos{File: file}, "PK20", "packages/%s holds %s; its folder has the last part of its name", name, m.Package))
+		}
+		if _, ok := pkg.Manifest.DependsOn[m.Package]; !ok {
+			st.diags = append(st.diags, diag.Make(pkg.Manifest.Pos, "PK20", "the package embeds %s in packages/%s, but dependsOn does not name it", m.Package, name))
+		}
+	}
+}
+
 // ReadmeName is the file at the top of a package that introduces it (PK19).
 const ReadmeName = "README.md"
 
@@ -181,7 +229,7 @@ func loadPackage(st *state, src definitions.Package, wantName string, from defin
 			st.diags = append(st.diags, diag.Make(m.Pos, "PK10", "packages depend on each other in a circle through %s", dep))
 			continue
 		}
-		depSrc, err := st.opts.ReadDependency(dep)
+		depSrc, err := st.opts.ReadDependency(src, dep)
 		if errors.Is(err, definitions.ErrPackageNotFound) {
 			st.diags = append(st.diags, diag.Make(m.Pos, "PK9", "dependency %s %v", dep, err))
 			continue
@@ -227,10 +275,12 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage, version source.Vers
 			// Read below.
 		case name == "styles" && e.IsDir():
 			// The stylesheets of of-lang ui, which the language ignores.
+		case name == embeddedFolder && e.IsDir():
+			checkEmbedded(st, pkg)
 		case e.IsDir() && !hasFiles(st.view, path.Join(pkg.Dir, name)):
 			// A folder with no files is the same as no folder (PK1).
 		default:
-			st.diags = append(st.diags, diag.Make(definitions.Pos{File: path.Join(pkg.Dir, name)}, "PK1", "the top level of a package holds only the manifest, the lock file, README.md, defs/, docs/, examples/, styles/ and tests/"))
+			st.diags = append(st.diags, diag.Make(definitions.Pos{File: path.Join(pkg.Dir, name)}, "PK1", "the top level of a package holds only the manifest, the lock file, README.md, defs/, docs/, examples/, packages/, styles/ and tests/"))
 		}
 	}
 	if pkg.Readme == "" && len(manifests) > 0 {

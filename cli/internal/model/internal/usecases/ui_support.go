@@ -44,8 +44,10 @@ type Problem = uimap.Problem
 // problems: a tool that edits a package must show it while it is broken.
 func loadLeniently(deps definitions.Dependencies, ctx context.Context, pkg definitions.Package) (load.Loaded, []definitions.Diagnostic, error) {
 	return load.Read(pkg, load.Options{
-		ReadDependency: func(name string) (definitions.Package, error) { return deps.ReadDependency(ctx, name) },
-		Version:        source.WithChange,
+		ReadDependency: func(from definitions.Package, name string) (definitions.Package, error) {
+			return deps.ReadDependency(ctx, from, name)
+		},
+		Version: source.WithChange,
 	})
 }
 

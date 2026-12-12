@@ -53,7 +53,7 @@ type PkgInitArgs struct {
 func PkgInit(e Env, ctx context.Context, c PkgInitArgs) (int, error) {
 	r := reporter{out: e.Out, json: e.JSON, wd: e.WorkingDir}
 	dir := e.WorkingDir
-	pkg, deps := bindLocalPackage(dir, e.Packages)
+	pkg, deps := bindLocalPackage(dir, e)
 	d, err := model.SuggestInitDefaults(deps, ctx, model.SuggestInitDefaultsArgs{
 		Package: pkg, Author: dal.FindDefaultAuthor(ctx),
 		Place: filepath.Base(dir), AroundPlace: filepath.Base(filepath.Dir(dir)),
@@ -166,7 +166,7 @@ func Check(e Env, ctx context.Context, c CheckArgs) (int, error) {
 	}
 	var all []model.Diagnostic
 	for _, d := range dirs {
-		pkg, deps := bindLocalPackage(d, e.Packages)
+		pkg, deps := bindLocalPackage(d, e)
 		checked, err := model.CheckPackage(deps, ctx, model.CheckPackageArgs{Package: pkg})
 		if err != nil {
 			return describeFailure(r, err)

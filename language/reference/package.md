@@ -38,6 +38,7 @@ platform/
     personal-data-through-a-call.of.yaml
   styles/                          # stylesheets of of-lang ui, which the language ignores
     privacy.yaml
+  packages/                        # packages that this package embeds, one folder each
   tests/                           # tests, which check the definitions
     examples/                         # tests that hold their own facts
     matches/                          # tests of what a pattern finds in their facts
@@ -51,7 +52,8 @@ names the package, and makes the folders `defs/`, `examples/` and `tests/`.
 
 - **PK1.** The top level of a package MUST hold the manifest and
   `README.md` ([PK19](#the-readme)). It MAY hold
-  the lock file, `defs/`, `docs/`, `examples/`, `styles/` and `tests/`,
+  the lock file, `defs/`, `docs/`, `examples/`, `packages/`
+  ([embedded packages](#embedded-packages)), `styles/` and `tests/`,
   and MUST NOT hold anything else. The language ignores `styles/`: only
   `of-lang ui` reads it. A folder with no files is the same as no folder. The manifest
   is a YAML file named `package.yaml` or `package.yml`, in every form of the
@@ -198,6 +200,50 @@ A version range is one of:
 - **PK9.** The tool MUST find every package in `dependsOn`, and the version
   of each package MUST be in the range.
 - **PK10.** Packages MUST NOT depend on each other in a circle.
+
+### Where the tool finds a dependency
+
+The tool looks for each package in `dependsOn` in these places, in this
+order, and takes the first that it finds:
+
+1. the `packages/` folder of the package that depends on it;
+2. the `packages/` folder of the package that embeds that package, if a
+   package embeds it;
+3. `.of-lang/packages/` at the root: the folder of the package that the tool
+   checks, or of the outermost package that embeds it;
+4. `.of-lang/packages/` in the home folder of the user;
+5. each folder that `--packages` names
+   ([`--packages`](../../cli/README.md#commands)).
+
+In `packages/`, the folder of a package has the last part of its name:
+`@viber/core` is in `packages/core/`. In the two `.of-lang/packages/`
+folders, which hold packages that no package embeds, the folder of a package
+has its full name: `@acme/org` is in `.of-lang/packages/@acme/org/`. With
+`--packages`, the tool reads the manifest of each folder in the named folder.
+
+### Embedded packages
+
+A package can embed other packages: it holds each one in a folder of
+`packages/`. For example, a meta package gathers the packages of one system,
+and its definitions are only the links between them:
+
+```
+viber/                             # @viber/all
+  package.yaml
+  README.md
+  packages/
+    core/                          # @viber/core
+    pay/                           # @viber/pay, which depends on @viber/core
+```
+
+An embedded package is a package like any other, with its own manifest,
+README and version. It finds its own dependencies in its own `packages/`,
+then among the packages beside it. The package that embeds it uses it only
+as a dependency.
+
+- **PK20.** Each folder in `packages/` MUST hold a package whose name ends
+  with the name of the folder, and `dependsOn` of the package that embeds it
+  MUST name that package.
 
 ## Exports
 

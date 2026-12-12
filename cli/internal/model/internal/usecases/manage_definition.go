@@ -15,6 +15,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/source"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/yamledit"
 )
 
@@ -68,7 +69,7 @@ func ReadDefinition(deps definitions.Dependencies, ctx context.Context, args Rea
 		return ReadDefinitionResult{}, fmt.Errorf("definition %s: %w", args.Name, ErrNotFound)
 	}
 	pkg := w.Packages[pkgName]
-	data, err := readLoadedFile(deps, ctx, args.Package, pkg, def.File, pkgName == w.Root)
+	data, err := readLoadedFile(l.Source, args.Package, pkg, def.File, pkgName == w.Root)
 	if err != nil {
 		return ReadDefinitionResult{}, err
 	}
@@ -117,18 +118,17 @@ func findDefinition(w definitions.World, name string) (string, definitions.Defin
 }
 
 // readLoadedFile reads a file of a loaded package: through the package's
-// files for the root package, which is what edits change, and from its
-// folder for a dependency.
-func readLoadedFile(deps definitions.Dependencies, ctx context.Context, root definitions.Package, pkg definitions.LoadedPackage, file string, own bool) ([]byte, error) {
-	rel := strings.TrimPrefix(file, pkg.Dir+"/")
+// files for the root package, which is what edits change, and through the
+// files that the load read for a dependency.
+func readLoadedFile(loaded source.Files, root definitions.Package, pkg definitions.LoadedPackage, file string, own bool) ([]byte, error) {
 	if own {
-		return readPackageFile(root, rel)
+		return readPackageFile(root, strings.TrimPrefix(file, pkg.Dir+"/"))
 	}
-	dep, err := deps.ReadDependency(ctx, pkg.Name)
+	data, err := loaded.ReadFile(file)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", pkg.Name, err)
 	}
-	return readPackageFile(dep, rel)
+	return data, nil
 }
 
 // describeSort names a sort as the contract does.

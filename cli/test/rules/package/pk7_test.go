@@ -195,8 +195,8 @@ var _ = Describe("package", func() {
 				rules.File(rules.DefsPath, dependsonWithoutTheNamespaceDefs),
 				rules.File("examples/busy-week.of.yaml", dependsonWithoutTheNamespaceFacts),
 				rules.File("tests/loans.of.yaml", dependsonWithoutTheNamespaceTests),
-				rules.File("../org/defs/org.of.yaml", dependsonWithoutTheNamespaceOrgDefs),
-				rules.File("../org/package.yaml", dependsonWithoutTheNamespaceOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", dependsonWithoutTheNamespaceOrgDefs),
+				rules.File(".of-lang/packages/@acme/org/package.yaml", dependsonWithoutTheNamespaceOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK7",
@@ -242,8 +242,8 @@ var _ = Describe("package", func() {
 		It("accepts dependsOn with the full name", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, dependsonWithTheFullNameManifest),
-				rules.File("../org/defs/org.of.yaml", dependsonWithTheFullNameOrgDefs),
-				rules.File("../org/package.yaml", dependsonWithTheFullNameOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", dependsonWithTheFullNameOrgDefs),
+				rules.File(".of-lang/packages/@acme/org/package.yaml", dependsonWithTheFullNameOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

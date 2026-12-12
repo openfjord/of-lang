@@ -64,10 +64,13 @@ func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		packages = append(packages, resolve(wd, d))
 	}
 
+	// A missing home folder only removes one place to look for packages.
+	home, _ := os.UserHomeDir()
 	code, err := run(controller.Env{
 		In:         in,
 		Out:        out,
 		WorkingDir: wd,
+		Home:       home,
 		Packages:   packages,
 		JSON:       req.cli.Format == "json",
 	}, ctx)

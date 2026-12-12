@@ -113,8 +113,19 @@ publicServiceIsAService:
 </tr>
 </table>
 
-The tool looks for each dependency in the folder that holds the package. The
-folder `open-for` is next to the folder `dependencies`, so `test` finds it:
+The tool looks for each dependency in the package's own `packages/`, then in
+`.of-lang/packages/` of the package, then in `~/.of-lang/packages/`. Here,
+`.of-lang/packages/@by-example/open-for` is a link to the folder `open-for`,
+so `test` finds it:
+
+```text
+dependencies/
+  package.yaml
+  .of-lang/
+    packages/
+      @by-example/
+        open-for/   ← a link to ../../../../open-for
+```
 
 ```console
 $ of-lang test dependencies
@@ -123,5 +134,6 @@ $ of-lang test dependencies
 ```
 
 More about this: [dependencies](../../language/reference/package.md#dependencies),
+[where the tool finds a dependency](../../language/reference/package.md#where-the-tool-finds-a-dependency),
 [exports](../../language/reference/package.md#exports) and
 [imports](../../language/reference/files.md#imports).

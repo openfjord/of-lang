@@ -26,6 +26,19 @@ dependsOn:
   "@acme/library": ^0.1
 ```
 
+The tool finds `@acme/library` in that package's
+`.of-lang/packages/@acme/library/`, or in `~/.of-lang/packages/@acme/library/`
+for every package of the computer:
+
+```text
+loans/
+  package.yaml
+  .of-lang/
+    packages/
+      @acme/
+        library/    ← your package
+```
+
 Then each of its files imports only the names it needs:
 
 <!-- snippet: skip, a file of another package -->

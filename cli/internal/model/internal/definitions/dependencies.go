@@ -7,9 +7,10 @@ import (
 	"errors"
 )
 
-// ReadDependencyFunc reads, by name, a package that another package depends
-// on. It returns ErrPackageNotFound when there is no such package.
-type ReadDependencyFunc func(ctx context.Context, name string) (Package, error)
+// ReadDependencyFunc reads, by name, a package that the package from depends
+// on. Where it looks depends on where from is: its own packages/ folder comes
+// first (PK9). It returns ErrPackageNotFound when there is no such package.
+type ReadDependencyFunc func(ctx context.Context, from Package, name string) (Package, error)
 
 // WritePackageFileFunc writes a whole file into a package, given the file's
 // path within the package, replacing its previous contents.

@@ -352,7 +352,7 @@ var _ = Describe("of-lang ui on a package that defines nothing", func() {
 
 	BeforeEach(func() {
 		dir := writeFiles(map[string]string{
-			"library/package.yaml": `package: "@acme/library"
+			"all/packages/library/package.yaml": `package: "@acme/library"
 version: 0.1.0
 authors:
   - Ana Lima <ana@acme.example>
@@ -360,12 +360,12 @@ rdfNamespace: library
 exports:
   kinds: [Book]
 `,
-			"library/README.md": "# Library\n\nThe books of the library.\n",
-			"library/defs/library.of.yaml": `Book:
+			"all/packages/library/README.md": "# Library\n\nThe books of the library.\n",
+			"all/packages/library/defs/library.of.yaml": `Book:
   is: Kind
   definition: A title the library holds.
 `,
-			"lending/package.yaml": `package: "@acme/lending"
+			"all/packages/lending/package.yaml": `package: "@acme/lending"
 version: 0.1.0
 authors:
   - Ana Lima <ana@acme.example>
@@ -373,7 +373,7 @@ rdfNamespace: library
 dependsOn:
   "@acme/library": ^0.1
 `,
-			"lending/defs/lending.of.yaml": `import:
+			"all/packages/lending/defs/lending.of.yaml": `import:
   - from: pkg:@acme/library
     use: [Book]
 

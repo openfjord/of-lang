@@ -61,8 +61,10 @@ const stylesDir = "styles"
 // edits the package must show it while it is broken.
 func DescribePackageContents(deps definitions.Dependencies, ctx context.Context, args DescribePackageContentsArgs) (DescribePackageContentsResult, error) {
 	l, ds, err := load.Read(args.Package, load.Options{
-		ReadDependency: func(name string) (definitions.Package, error) { return deps.ReadDependency(ctx, name) },
-		Version:        source.WithChange,
+		ReadDependency: func(from definitions.Package, name string) (definitions.Package, error) {
+			return deps.ReadDependency(ctx, from, name)
+		},
+		Version: source.WithChange,
 	})
 	if err != nil {
 		return DescribePackageContentsResult{}, err
