@@ -26,6 +26,8 @@ const NAME_FONT = 14;
 const SORT_FONT = 9;
 // The width of an arrow on the screen, in pixels, at any zoom: its head scales with it.
 const ARROW_WIDTH = 2;
+// How far above its area, in pixels on the screen, a package's name sits.
+const PACKAGE_LIFT = 8;
 // How wide, in pixels on the screen, a file's area must be before it shows its name.
 const FILE_NAMES_FROM = 220;
 // The share of a cell's radius that an arrow stops short of its middle: its edge.
@@ -74,16 +76,20 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect }: 
     };
     const cells = [...layout.cells.values()];
     const middles = (by: (n: string) => string | undefined) => {
-      const sums = new Map<string, { x: number; y: number; n: number; xs: number[] }>();
+      const sums = new Map<
+        string,
+        { x: number; y: number; n: number; xs: number[]; ys: number[] }
+      >();
       for (const [n, c] of layout.cells) {
         const a = by(n);
         if (a === undefined) continue;
         const m = centreOf(c);
-        const s = sums.get(a) ?? { x: 0, y: 0, n: 0, xs: [] };
+        const s = sums.get(a) ?? { x: 0, y: 0, n: 0, xs: [], ys: [] };
         s.x += m.x;
         s.y += m.y;
         s.n += 1;
         s.xs.push(m.x);
+        s.ys.push(m.y);
         sums.set(a, s);
       }
       return new Map(
@@ -93,6 +99,10 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect }: 
             x: s.x / s.n,
             y: s.y / s.n,
             width: Math.max(...s.xs) - Math.min(...s.xs) + HEX.radius * Math.sqrt(3),
+            top: Math.min(...s.ys) - HEX.radius,
+            bottom: Math.max(...s.ys) + HEX.radius,
+            left: Math.min(...s.xs) - (HEX.radius * Math.sqrt(3)) / 2,
+            right: Math.max(...s.xs) + (HEX.radius * Math.sqrt(3)) / 2,
             cells: s.n,
           },
         ]),
@@ -170,11 +180,6 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect }: 
           : fitPlace(short, { width: a.width, height: a.width }, PLACE.band, k),
       ];
     }),
-  );
-  const namedPackages = new Set(
-    boxes
-      .filter((b) => namedFiles.has(b.band) || fileName.get(b.band) !== undefined)
-      .map((b) => b.package),
   );
   const sortReadable = isReadable(SORT_FONT, k);
 
@@ -323,24 +328,41 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect }: 
             </text>
           );
         })}
-        {[...areas.packages].map(([pkg, a]) => {
-          if (namedPackages.has(pkg)) return null;
-          const name = fitPlace(pkg, { width: a.width, height: a.width }, PLACE.package, k);
-          if (name === undefined) return null;
-          return (
-            <text
-              key={pkg}
-              className="of-place"
-              x={a.x}
-              y={a.y + name.font * 0.35}
-              fontSize={name.font}
-              textAnchor="middle"
-            >
-              {name.text}
-            </text>
-          );
-        })}
       </g>
+      {/* Every package shows its whole name, at the same size on the screen at every zoom: above
+          its area, or, once that is off the screen, at the top of the screen while any of the
+          area is on it, so it stays a landmark. */}
+      {[...areas.packages].map(([pkg, a]) => {
+        const view = svgRef.current?.getBoundingClientRect();
+        const width = view?.width ?? Infinity;
+        const height = view?.height ?? Infinity;
+        const left = transform.applyX(a.left);
+        const right = transform.applyX(a.right);
+        const top = transform.applyY(a.top);
+        const bottom = transform.applyY(a.bottom);
+        if (right < 0 || left > width || bottom < 0 || top > height) return null;
+        const half = (pkg.length * PLACE.package * 0.62) / 2 + 6;
+        const lo = Math.max(left, 0) + half;
+        const hi = Math.min(right, width) - half;
+        const middle = (left + right) / 2;
+        const x =
+          lo <= hi
+            ? Math.min(Math.max(middle, lo), hi)
+            : (Math.max(left, 0) + Math.min(right, width)) / 2;
+        const y = Math.min(Math.max(top - PACKAGE_LIFT, PLACE.package + 6), bottom);
+        return (
+          <text
+            key={pkg}
+            className="of-place of-hex-package"
+            x={x}
+            y={y}
+            fontSize={PLACE.package}
+            textAnchor="middle"
+          >
+            {pkg}
+          </text>
+        );
+      })}
     </svg>
   );
 }
