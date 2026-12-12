@@ -61,6 +61,9 @@ const MAP_FONT = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 const PACKAGE_LIFT = 8;
 // The size of a file's name on the screen, in pixels: small, but still readable.
 const FILE_FONT = 9;
+// The size of package names at zoom level 0, in pixels on the screen; from level 1 they are
+// PLACE.package.
+const PACKAGE_FONT_WHOLE = 13;
 // The room between folders at zoom level 1, in pixels on the screen.
 const FOLDER_GAP = 10;
 // The share of a cell's radius that an arrow stops short of its middle: its edge.
@@ -460,11 +463,14 @@ export function HexView({
     });
   }
   // The names of the packages, placed on the screen for this zoom.
+  // Package names are smaller at level 0, where the whole map shows.
+  const packageFont = level === 0 ? PACKAGE_FONT_WHOLE : PLACE.package;
   const names = placeNames(
     [...frames].map(([pkg, area]) => ({
       pkg,
-      width: nameWidths.get(pkg) ?? pkg.length * PLACE.package * 0.62,
-      height: PLACE.package,
+      width:
+        (nameWidths.get(pkg) ?? pkg.length * PLACE.package * 0.62) * (packageFont / PLACE.package),
+      height: packageFont,
       area,
     })),
     onScreen,
@@ -475,12 +481,13 @@ export function HexView({
   // A file whose cells show no names names itself, small, in its area: always so at the widest
   // zoom. Bigger files go first; no file's name covers another's, or a package's name.
   const taken = [...names].map(([pkg, at]) => {
-    const w = nameWidths.get(pkg) ?? pkg.length * PLACE.package * 0.62;
+    const w =
+      (nameWidths.get(pkg) ?? pkg.length * PLACE.package * 0.62) * (packageFont / PLACE.package);
     return {
       left: at.x - w / 2 - 4,
       right: at.x + w / 2 + 4,
-      top: at.y - PLACE.package / 2 - 2,
-      bottom: at.y + PLACE.package / 2 + 2,
+      top: at.y - packageFont / 2 - 2,
+      bottom: at.y + packageFont / 2 + 2,
     };
   });
   // At the widest zoom each package names its top-level entries; once a folder's area is wide
@@ -910,8 +917,8 @@ export function HexView({
           key={pkg}
           className="of-place of-hex-package"
           x={at.x}
-          y={at.y + PLACE.package * 0.35}
-          fontSize={PLACE.package}
+          y={at.y + packageFont * 0.35}
+          fontSize={packageFont}
           textAnchor="middle"
         >
           {pkg}
