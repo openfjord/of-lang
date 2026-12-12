@@ -396,3 +396,61 @@ export function placeNames(
   }
   return placed;
 }
+
+/** How high a raised cell stands: a share of its drawn radius, by its links */
+export const LIFT = { least: 0.12, most: 0.6 } as const;
+
+/**
+ * How high a raised cell stands, in map units: by its number of links against the most any
+ * cell has, on a square root so a few links already show; at least LIFT.least of its radius.
+ */
+export function liftOf(links: number, mostLinks: number, radius: number): number {
+  const share = mostLinks > 0 ? Math.sqrt(Math.min(links, mostLinks) / mostLinks) : 0;
+  return radius * (LIFT.least + (LIFT.most - LIFT.least) * share);
+}
+
+type Point = { readonly x: number; readonly y: number };
+
+/**
+ * An arrow as an arc from one cell's top to another's, as an SVG path. It rises above the
+ * straight line by `rise` times its length, and starts and ends `cutFrom` and `cutTo` away from
+ * the middles of the cells, so it leaves from the edge of one and lands on the edge of the other.
+ */
+export function arcOf(
+  from: Point,
+  to: Point,
+  cutFrom: number,
+  cutTo: number,
+  rise: number,
+): string {
+  const length = Math.hypot(to.x - from.x, to.y - from.y);
+  const control = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 - length * rise };
+  const at = (t: number): Point => ({
+    x: (1 - t) * (1 - t) * from.x + 2 * (1 - t) * t * control.x + t * t * to.x,
+    y: (1 - t) * (1 - t) * from.y + 2 * (1 - t) * t * control.y + t * t * to.y,
+  });
+  // The first and last points of the curve outside each cell, found by halving.
+  const leave = (centre: Point, cut: number, inside: number, outside: number): number => {
+    let a = inside;
+    let b = outside;
+    for (let i = 0; i < 30; i++) {
+      const m = (a + b) / 2;
+      const p = at(m);
+      if (Math.hypot(p.x - centre.x, p.y - centre.y) < cut) a = m;
+      else b = m;
+    }
+    return b;
+  };
+  const t0 = leave(from, cutFrom, 0, 0.5);
+  const t1 = leave(to, cutTo, 1, 0.5);
+  // The part of the curve between t0 and t1 is itself a quadratic curve.
+  const p0 = at(t0);
+  const p1 = at(t1);
+  const lerp = (a: Point, b: Point, t: number): Point => ({
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+  });
+  const c0 = lerp(lerp(from, control, t0), lerp(control, to, t0), (t1 - t0) / (1 - t0));
+  const r = (n: number) => Math.round(n * 100) / 100;
+  return `M${r(p0.x)},${r(p0.y)} Q${r(c0.x)},${r(c0.y)} ${r(p1.x)},${r(p1.y)}`;
+}

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { box, mapOf } from "./fixture.test-helpers";
 import {
+  arcOf,
   cellGapOf,
   centreOf,
   cornersOf,
@@ -11,6 +12,8 @@ import {
   HEX,
   hexDistance,
   layoutHex,
+  LIFT,
+  liftOf,
   neighboursOf,
   placeNames,
   type Cell,
@@ -172,5 +175,37 @@ describe("cellGapOf", () => {
     const edge = ((a[1]?.x ?? 0) + (a[2]?.x ?? 0)) / 2;
     const theirs = b.x - (drawnRadiusOf(k) * Math.sqrt(3)) / 2;
     expect(theirs - edge).toBeCloseTo(cellGapOf(k), 6);
+  });
+});
+
+describe("liftOf", () => {
+  it("raises a cell with more links higher, between the least and the most", () => {
+    const heights = [0, 1, 4, 20].map((n) => liftOf(n, 20, 100));
+    expect(heights[0]).toBeCloseTo(LIFT.least * 100);
+    expect(heights[3]).toBeCloseTo(LIFT.most * 100);
+    for (let i = 1; i < heights.length; i++)
+      expect(heights[i]).toBeGreaterThan(heights[i - 1] ?? 0);
+  });
+});
+
+describe("arcOf", () => {
+  const ends = (d: string) => {
+    const n = d.match(/-?[\d.]+/g)?.map(Number) ?? [];
+    return {
+      start: { x: n[0] ?? 0, y: n[1] ?? 0 },
+      control: { x: n[2] ?? 0, y: n[3] ?? 0 },
+      end: { x: n[4] ?? 0, y: n[5] ?? 0 },
+    };
+  };
+
+  it("leaves from the edge of one cell and lands on the edge of the other", () => {
+    const { start, end } = ends(arcOf({ x: 0, y: 0 }, { x: 400, y: 0 }, 50, 60, 0.3));
+    expect(Math.hypot(start.x, start.y)).toBeCloseTo(50, 0);
+    expect(Math.hypot(end.x - 400, end.y)).toBeCloseTo(60, 0);
+  });
+
+  it("rises above the straight line", () => {
+    const { start, control, end } = ends(arcOf({ x: 0, y: 0 }, { x: 400, y: 0 }, 50, 50, 0.3));
+    expect(control.y).toBeLessThan(Math.min(start.y, end.y));
   });
 });

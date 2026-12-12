@@ -19,8 +19,8 @@ export type AppSearch = {
   readonly sel?: string;
   readonly tab?: Tab;
   readonly arrows?: "all";
-  /** The map on hexagons, a prototype, instead of the map of boxes */
-  readonly view?: "hex";
+  /** The map on hexagons, a prototype, instead of the map of boxes: flat, or in 2.5D */
+  readonly view?: "hex" | "hex-2.5d";
   /** The packages drawn open; every other package is a closed card with its README */
   readonly open?: readonly string[];
 };
@@ -124,11 +124,24 @@ export function AppPage() {
         <label className="tag-switch" title="Show the map on hexagons, a prototype">
           <input
             type="checkbox"
-            checked={search.view === "hex"}
+            checked={search.view !== undefined}
             onChange={(e) => go({ view: e.target.checked ? "hex" : undefined })}
           />
           hexagons
         </label>
+        {search.view !== undefined && (
+          <label
+            className="tag-switch"
+            title="Tilt the hexagons, raise the cells at the ends of the arrows, and draw arrows as arcs"
+          >
+            <input
+              type="checkbox"
+              checked={search.view === "hex-2.5d"}
+              onChange={(e) => go({ view: e.target.checked ? "hex-2.5d" : "hex" })}
+            />
+            2.5D
+          </label>
+        )}
         <span className="spacer" />
         {notice !== null && (
           <span className={`notice ${notice.kind}`}>
@@ -157,8 +170,10 @@ export function AppPage() {
         </button>
       </header>
       <main className={sideOpen ? "main" : "main side-closed"}>
-        {search.view === "hex" ? (
+        {search.view !== undefined ? (
           <HexView
+            key={search.view}
+            depth={search.view === "hex-2.5d"}
             map={m}
             selected={search.sel}
             hiddenTags={hiddenTags}

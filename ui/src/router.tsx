@@ -18,7 +18,7 @@ function readSearch(raw: Record<string, unknown>): AppSearch {
     ...(sel !== undefined ? { sel } : {}),
     ...(tab !== undefined ? { tab } : {}),
     ...(raw["arrows"] === "all" ? { arrows: "all" as const } : {}),
-    ...(raw["view"] === "hex" ? { view: "hex" as const } : {}),
+    ...(raw["view"] === "hex" || raw["view"] === "hex-2.5d" ? { view: raw["view"] } : {}),
     ...(open.length > 0 ? { open } : {}),
   };
 }

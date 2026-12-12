@@ -3,17 +3,24 @@
 // cells where they fit, and further out the names of files, then of packages. Click a cell to
 // select its definition and draw its arrows. Scrolling and dragging the background pan, a pinch
 // (or a wheel with Ctrl held) zooms. Nothing is pinned or dragged here yet.
+//
+// It has two modes. Flat: the board seen from straight above, arrows as straight lines. 2.5D:
+// the board tilted away from the viewer; the selected cell and the cells at the other ends of
+// the arrows drawn stand raised, each by its number of links, and arrows are arcs from the top
+// of one raised cell to the top of another.
 import { select } from "d3-selection";
 import { zoom, zoomIdentity, zoomTransform, type ZoomTransform } from "d3-zoom";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
+  arcOf,
   bordersOf,
   centreOf,
   cornersOf,
   drawnRadiusOf,
   HEX,
   layoutHex,
+  liftOf,
   placeNames,
   type Cell,
 } from "./hex";
@@ -27,6 +34,8 @@ type Props = {
   readonly hiddenTags: ReadonlySet<string>;
   readonly showAllArrows: boolean;
   readonly onSelect: (name: string | undefined) => void;
+  /** Draw in 2.5D: tilted, with raised cells and arcs; else flat */
+  readonly depth: boolean;
 };
 
 // The size of a cell's name in map units, when that is larger than its least size on the screen;
@@ -43,6 +52,11 @@ const PACKAGE_LIFT = 8;
 const FILE_NAMES_FROM = 220;
 // The share of a cell's radius that an arrow stops short of its middle: its edge.
 const EDGE = Math.sqrt(3) / 2;
+// In 2.5D, how much the board's depth shrinks on the screen: the tilt away from the viewer.
+const TILT = 0.62;
+// In 2.5D, how high an arc rises above its chord, as a share of the chord's length; arcs
+// between the same two cells rise one step more each.
+const ARC_RISE = { first: 0.22, step: 0.08 } as const;
 
 const keyOf = (c: Cell): string => `${c.q},${c.r}`;
 
@@ -50,7 +64,10 @@ function isHiddenByTags(box: Box, hidden: ReadonlySet<string>): boolean {
   return box.tags.length > 0 && box.tags.every((t) => hidden.has(t));
 }
 
-export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect }: Props) {
+export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, depth }: Props) {
+  // A point of the board at height z, on the map's plane: flat is the identity.
+  const tilt = depth ? TILT : 1;
+  const proj = (p: { x: number; y: number }, z = 0) => ({ x: p.x, y: p.y * tilt - z });
   const svgRef = useRef<SVGSVGElement>(null);
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity);
   const fitted = useRef(false);
@@ -169,8 +186,8 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect }: 
       const ms = [...layout.cells.values()].map((c) => centreOf(c));
       const x0 = Math.min(...ms.map((m) => m.x)) - HEX.radius;
       const x1 = Math.max(...ms.map((m) => m.x)) + HEX.radius;
-      const y0 = Math.min(...ms.map((m) => m.y)) - HEX.radius;
-      const y1 = Math.max(...ms.map((m) => m.y)) + HEX.radius;
+      const y0 = (Math.min(...ms.map((m) => m.y)) - HEX.radius) * (depth ? TILT : 1);
+      const y1 = (Math.max(...ms.map((m) => m.y)) + HEX.radius) * (depth ? TILT : 1);
       const { width, height } = svg.getBoundingClientRect();
       const k = Math.min(2, (width - 40) / (x1 - x0), (height - 40) / (y1 - y0));
       behavior.scaleExtent([k * 0.8, 4]);
@@ -185,7 +202,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect }: 
       svg.removeEventListener("wheel", pan);
       select(svg).on(".zoom", null);
     };
-  }, [layout]);
+  }, [layout, depth]);
 
   const k = transform.k;
   // The layers: a cell shows its name where it fits; a file names itself in its middle once none
@@ -235,6 +252,21 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect }: 
           a.from === selected ? [a.to] : a.to === selected ? [a.from] : [],
         ),
   );
+  // In 2.5D, the cells that stand raised: the selected one and the ends of the arrows drawn,
+  // each as high as its number of links calls for.
+  const linkCount = new Map<string, number>();
+  for (const a of map.arrows)
+    if (a.from !== a.to)
+      for (const n of [a.from, a.to]) linkCount.set(n, (linkCount.get(n) ?? 0) + 1);
+  const mostLinks = Math.max(0, ...linkCount.values());
+  const raised = new Map<string, number>();
+  if (depth)
+    for (const n of [
+      ...(selected !== undefined ? [selected] : []),
+      ...arrows.flatMap((a) => [a.from, a.to]),
+    ])
+      if (shown.has(n)) raised.set(n, liftOf(linkCount.get(n) ?? 0, mostLinks, drawn));
+  const liftAt = (n: string): number => raised.get(n) ?? 0;
 
   // The names of the packages, placed on the screen for this zoom.
   const names = placeNames(
@@ -245,12 +277,12 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect }: 
       area: {
         left: transform.applyX(a.left),
         right: transform.applyX(a.right),
-        top: transform.applyY(a.top),
-        bottom: transform.applyY(a.bottom),
+        top: transform.applyY(a.top * tilt),
+        bottom: transform.applyY(a.bottom * tilt),
       },
     })),
     [...layout.cells].map(([n, c]) => {
-      const m = centreOf(c);
+      const m = proj(centreOf(c), liftAt(n));
       return {
         pkg: layout.owner.get(n)?.pkg ?? "",
         x: transform.applyX(m.x),
@@ -262,10 +294,89 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect }: 
     PACKAGE_LIFT,
   );
 
+  const pointsOf = (ps: readonly { x: number; y: number }[]) =>
+    ps.map((p) => `${p.x},${p.y}`).join(" ");
+  // One cell: in 2.5D a raised one shows its side below its top.
+  const cellView = (b: Box) => {
+    const c = layout.cells.get(b.name);
+    if (c === undefined) return null;
+    const h = liftAt(b.name);
+    const m = proj(centreOf(c), h);
+    const name = cellName.get(b.name);
+    const hue = hueOf.get(b.package) ?? 0;
+    const flat = cornersOf(c, HEX.radius, drawn);
+    const top = flat.map((p) => proj(p, h));
+    const base = flat.map((p) => proj(p));
+    const classes = [
+      "of-hex",
+      `sort-${b.sort}`,
+      b.name === selected ? "selected" : "",
+      related.has(b.name) ? "related" : "",
+      h > 0 ? "raised" : "",
+    ].join(" ");
+    return (
+      <g
+        key={b.name}
+        className={classes}
+        data-name={b.name}
+        data-package={b.package}
+        data-file={b.file}
+        onClick={() => onSelect(b.name)}
+      >
+        <title>{`${b.name} — ${sortLabel(b)} in ${b.file}, ${b.package}`}</title>
+        {h > 0 && (
+          <polygon
+            className="of-hex-side"
+            points={pointsOf([...top.slice(1, 6), ...base.slice(1, 6).reverse()])}
+            style={{
+              fill: `light-dark(hsl(${hue} 30% 62%), hsl(${hue} 28% 13%))`,
+            }}
+          />
+        )}
+        <polygon
+          points={pointsOf(top)}
+          style={{ fill: `light-dark(hsl(${hue} 40% 90%), hsl(${hue} 22% 21%))` }}
+        />
+        {name !== undefined && (
+          <text
+            className="of-hex-name"
+            x={m.x}
+            y={m.y + name.font * 0.35 - (sortReadable ? SORT_FONT * 0.6 : 0)}
+            fontSize={name.font}
+            textAnchor="middle"
+          >
+            {name.text}
+          </text>
+        )}
+        {name !== undefined && sortReadable && (
+          <text
+            className="of-hex-sort"
+            x={m.x}
+            y={m.y + name.font * 0.35 + SORT_FONT * 1.1}
+            fontSize={SORT_FONT}
+            textAnchor="middle"
+          >
+            {sortLabel(b).toUpperCase()}
+          </text>
+        )}
+      </g>
+    );
+  };
+  const centreAt = (n: string) => {
+    const c = layout.cells.get(n);
+    return c === undefined ? undefined : centreOf(c);
+  };
+  // Raised cells go over the board, the farther ones first, so nearer ones hide them.
+  const raisedBoxes = boxes
+    .filter((b) => raised.has(b.name))
+    .sort((a, b) => (centreAt(a.name)?.y ?? 0) - (centreAt(b.name)?.y ?? 0));
+  const flatBoxes = boxes.filter((b) => !raised.has(b.name));
+  const pairCount = new Map<string, number>();
+
   return (
     <svg
       ref={svgRef}
-      className="map hex-map"
+      className={depth ? "map hex-map depth" : "map hex-map"}
       onClick={(e) => {
         if (e.target === svgRef.current) onSelect(undefined);
       }}
@@ -285,77 +396,50 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect }: 
         </marker>
       </defs>
       <g transform={transform.toString()}>
-        {boxes.map((b) => {
-          const c = layout.cells.get(b.name);
-          if (c === undefined) return null;
-          const m = centreOf(c);
-          const name = cellName.get(b.name);
-          const hue = hueOf.get(b.package) ?? 0;
-          const classes = [
-            "of-hex",
-            `sort-${b.sort}`,
-            b.name === selected ? "selected" : "",
-            related.has(b.name) ? "related" : "",
-          ].join(" ");
-          return (
-            <g
-              key={b.name}
-              className={classes}
-              data-name={b.name}
-              data-package={b.package}
-              data-file={b.file}
-              onClick={() => onSelect(b.name)}
-            >
-              <title>{`${b.name} — ${sortLabel(b)} in ${b.file}, ${b.package}`}</title>
-              <polygon
-                points={cornersOf(c, HEX.radius, drawn)
-                  .map((p) => `${p.x},${p.y}`)
-                  .join(" ")}
-                style={{
-                  fill: `light-dark(hsl(${hue} 40% 90%), hsl(${hue} 22% 21%))`,
-                }}
-              />
-              {name !== undefined && (
-                <text
-                  className="of-hex-name"
-                  x={m.x}
-                  y={m.y + name.font * 0.35 - (sortReadable ? SORT_FONT * 0.6 : 0)}
-                  fontSize={name.font}
-                  textAnchor="middle"
-                >
-                  {name.text}
-                </text>
-              )}
-              {name !== undefined && sortReadable && (
-                <text
-                  className="of-hex-sort"
-                  x={m.x}
-                  y={m.y + name.font * 0.35 + SORT_FONT * 1.1}
-                  fontSize={SORT_FONT}
-                  textAnchor="middle"
-                >
-                  {sortLabel(b).toUpperCase()}
-                </text>
-              )}
-            </g>
-          );
-        })}
+        {flatBoxes.map(cellView)}
         <g className="of-hex-borders file">
-          {areas.fileBorders.map((e, i) => (
-            <line key={i} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} />
-          ))}
+          {areas.fileBorders.map((e, i) => {
+            const a = proj({ x: e.x1, y: e.y1 });
+            const b = proj({ x: e.x2, y: e.y2 });
+            return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
+          })}
         </g>
         <g className="of-hex-borders package">
-          {areas.packageBorders.map((e, i) => (
-            <line key={i} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} />
-          ))}
+          {areas.packageBorders.map((e, i) => {
+            const a = proj({ x: e.x1, y: e.y1 });
+            const b = proj({ x: e.x2, y: e.y2 });
+            return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
+          })}
         </g>
+        {raisedBoxes.map(cellView)}
         {arrows.map((a) => {
-          const p = layout.cells.get(a.from);
-          const q = layout.cells.get(a.to);
-          if (!p || !q) return null;
-          const P = centreOf(p);
-          const Q = centreOf(q);
+          const P0 = centreAt(a.from);
+          const Q0 = centreAt(a.to);
+          if (!P0 || !Q0) return null;
+          if (depth) {
+            const pair = a.from < a.to ? `${a.from}\n${a.to}` : `${a.to}\n${a.from}`;
+            const nth = pairCount.get(pair) ?? 0;
+            pairCount.set(pair, nth + 1);
+            const d = arcOf(
+              proj(P0, liftAt(a.from)),
+              proj(Q0, liftAt(a.to)),
+              drawn * EDGE * 0.8,
+              drawn * EDGE * 0.8,
+              ARC_RISE.first + ARC_RISE.step * nth,
+            );
+            return (
+              <g key={a.name} className="of-arrow" data-name={a.name}>
+                <title>{a.reads ?? a.name}</title>
+                <path
+                  d={d}
+                  style={{ strokeWidth: ARROW_WIDTH / k }}
+                  markerEnd="url(#of-hex-head)"
+                />
+              </g>
+            );
+          }
+          const P = P0;
+          const Q = Q0;
           const d = Math.hypot(Q.x - P.x, Q.y - P.y);
           const cut = (drawn * EDGE) / d;
           const x1 = P.x + (Q.x - P.x) * cut;
@@ -379,12 +463,13 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect }: 
         {[...areas.files].map(([id, a]) => {
           const name = fileName.get(id);
           if (name === undefined) return null;
+          const at = proj(a);
           return (
             <text
               key={id}
               className="of-place"
-              x={a.x}
-              y={a.y + name.font * 0.35}
+              x={at.x}
+              y={at.y + name.font * 0.35}
               fontSize={name.font}
               textAnchor="middle"
             >

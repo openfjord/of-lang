@@ -631,3 +631,25 @@ textarea {
   paint-order: stroke;
   vector-effect: non-scaling-stroke;
 }
+
+/* The hexagon map in 2.5D: arcs, and raised cells with their sides. */
+.hex-map .of-arrow path {
+  fill: none;
+  stroke: var(--c, var(--accent));
+}
+
+.hex-map .of-hex.raised {
+  filter: drop-shadow(0 6px 5px rgb(0 0 0 / 0.55));
+}
+
+.hex-map .of-hex.raised > .of-hex-side {
+  stroke: light-dark(#ffffff, #8b95a3);
+  stroke-width: 1;
+  stroke-opacity: 0.6;
+  vector-effect: non-scaling-stroke;
+}
+
+.hex-map .of-hex.raised > polygon:not(.of-hex-side) {
+  stroke: light-dark(#ffffff, #8b95a3);
+  stroke-width: 1.5;
+}
