@@ -704,12 +704,58 @@ function clear(r: Rect, others: readonly Rect[], axis: "x" | "y", gap: number): 
   }
 }
 
+type Sized = { readonly name: string; readonly w: number; readonly h: number };
+
+// The other packages around the hub, clockwise from the top left: a row above, a column on each
+// side and a row below. The columns sit beside the hub, and the rows above and below everything.
+function placeAround(hub: Sized, others: readonly Sized[]): Map<string, Pt> {
+  const gap = PACKAGE.gap * 2;
+  const n = others.length;
+  const right = n >= 2 ? Math.max(1, Math.floor(n / 4)) : 0;
+  const left = n >= 4 ? Math.floor(n / 4) : 0;
+  const top = Math.ceil((n - right - left) / 2);
+  const groups = {
+    top: others.slice(0, top),
+    right: others.slice(top, top + right),
+    bottom: others.slice(top + right, n - left).reverse(),
+    left: others.slice(n - left).reverse(),
+  };
+  const out = new Map<string, Pt>([[hub.name, { x: 0, y: 0 }]]);
+  const middle = hub.h / 2;
+  const column = (items: readonly Sized[], x: (p: Sized) => number) => {
+    const height = items.reduce((s, p) => s + p.h, 0) + gap * Math.max(0, items.length - 1);
+    let y = middle - height / 2;
+    for (const p of items) {
+      out.set(p.name, { x: x(p), y });
+      y += p.h + gap;
+    }
+    return { top: middle - height / 2, bottom: middle + height / 2 };
+  };
+  const r = column(groups.right, () => hub.w + gap);
+  const l = column(groups.left, (p) => -gap - p.w);
+  const above = Math.min(0, r.top, l.top) - gap;
+  const below = Math.max(hub.h, r.bottom, l.bottom) + gap;
+  const row = (items: readonly Sized[], y: (p: Sized) => number) => {
+    const width = items.reduce((s, p) => s + p.w, 0) + gap * Math.max(0, items.length - 1);
+    let x = hub.w / 2 - width / 2;
+    for (const p of items) {
+      out.set(p.name, { x, y: y(p) });
+      x += p.w + gap;
+    }
+  };
+  row(groups.top, (p) => above - p.h);
+  row(groups.bottom, () => below);
+  return out;
+}
+
 // The package is the large box on the left; each dependency is a smaller box in a column to its
 // right. Inside each, bands pack as the files of a namespace do, and boxes pack inside bands.
+// With a hub, the hub is in the middle and the other own packages are around it.
 export function layoutMap(
   map: MapData,
   focus: ReadonlySet<string> = new Set(),
   closed: ReadonlySet<string> = new Set(),
+  hub?: string,
 ): Layout {
   const ancestry = ancestryOf(map.boxes);
   const bandIds = new Set(map.bands.map((b) => b.id));
@@ -752,10 +798,31 @@ export function layoutMap(
   const taken: Rect[] = packages
     .filter((p) => pins.has(p.name))
     .map((p) => ({ ...(pins.get(p.name) ?? { x: 0, y: 0 }), width: p.w, height: p.h }));
+  const center = ownPackages.find((p) => p.name === hub);
+  if (center !== undefined) {
+    const around = placeAround(
+      center,
+      ownPackages.filter((p) => p !== center),
+    );
+    const left = Math.min(...[...around.values()].map((a) => a.x));
+    const top = Math.min(...[...around.values()].map((a) => a.y));
+    for (const p of ownPackages) {
+      if (pins.has(p.name)) continue;
+      const a = around.get(p.name) ?? { x: 0, y: 0 };
+      const r = clear(
+        { x: a.x - left, y: a.y - top, width: p.w, height: p.h },
+        taken,
+        "x",
+        PACKAGE.gap,
+      );
+      placed.set(p.name, { x: r.x, y: r.y });
+      taken.push(r);
+    }
+  }
   let x = 0;
   let row = 0;
   let rowHeight = 0;
-  for (const p of ownPackages) {
+  for (const p of center === undefined ? ownPackages : []) {
     if (pins.has(p.name)) continue;
     if (x > 0 && x + p.w > PACKAGE.rowWidth) {
       x = 0;

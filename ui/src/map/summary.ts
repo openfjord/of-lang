@@ -27,3 +27,25 @@ export function summarizeArrows(map: MapData, closed: ReadonlySet<string>): Pack
   }
   return [...byPair.values()];
 }
+
+/**
+ * Finds the package of the map's own packages that the most other packages link to: the map puts
+ * it in the middle. It needs links from two packages or more; a tie goes to the earlier package.
+ */
+export function findHub(map: MapData): string | undefined {
+  const own = map.packages.filter((p) => p.own).map((p) => p.name);
+  if (own.length < 3) return undefined;
+  const pairs = summarizeArrows(map, new Set(own));
+  let hub: string | undefined;
+  let most = 1;
+  for (const name of own) {
+    const from = new Set(
+      pairs.filter((a) => a.to === name && own.includes(a.from)).map((a) => a.from),
+    );
+    if (from.size > most) {
+      hub = name;
+      most = from.size;
+    }
+  }
+  return hub;
+}

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { box, inside, mapOf, overlap } from "./fixture.test-helpers";
-import { BAND, BOX, bandOrigin, layoutMap, sizeBox } from "./layout";
+import { BAND, BOX, bandOrigin, layoutMap, type Rect, sizeBox } from "./layout";
 
 const sample = mapOf(
   [
@@ -163,5 +163,25 @@ describe("layoutMap", () => {
     expect([...b.boxes]).toEqual([...a.boxes]);
     expect([...b.bands]).toEqual([...a.bands]);
     expect([...b.packages]).toEqual([...a.packages]);
+  });
+
+  it("puts the hub in the middle and the other packages around it, apart", () => {
+    const names = ["@viber/core", ...Array.from({ length: 9 }, (_, i) => `@viber/p${i}`)];
+    const map = {
+      ...mapOf([]),
+      packages: names.map((name) => ({ name, own: true, readme: "" })),
+    };
+    const l = layoutMap(map, new Set(), new Set(names), "@viber/core");
+    const rects = [...l.packages.values()];
+    rects.forEach((a, i) => rects.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBe(false)));
+    const hub = l.packages.get("@viber/core");
+    expect(hub).toBeDefined();
+    if (hub === undefined) return;
+    const middle = (r: Rect) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+    const others = rects.filter((r) => r !== hub);
+    const left = others.filter((r) => middle(r).x < middle(hub).x).length;
+    const above = others.filter((r) => middle(r).y < middle(hub).y).length;
+    expect(Math.abs(left - (others.length - left))).toBeLessThanOrEqual(2);
+    expect(Math.abs(above - (others.length - above))).toBeLessThanOrEqual(3);
   });
 });

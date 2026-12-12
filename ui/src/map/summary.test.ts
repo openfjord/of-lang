@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { box, mapOf } from "./fixture.test-helpers";
-import { summarizeArrows } from "./summary";
+import { findHub, summarizeArrows } from "./summary";
 
 const core = "@viber/core";
 const plus = "@viber/plus";
@@ -40,5 +40,18 @@ describe("summarizeArrows", () => {
     expect(summarizeArrows(map, new Set([pay]))).toEqual([
       { from: pay, to: core, links: ["walletOf"] },
     ]);
+  });
+});
+
+describe("findHub", () => {
+  const ownAll = { ...map, packages: map.packages.map((p) => ({ ...p, own: true })) };
+
+  it("finds the package that the most other packages link to", () => {
+    expect(findHub(ownAll)).toBe(core);
+  });
+
+  it("finds none when no package has links from two others", () => {
+    const fewer = { ...ownAll, arrows: ownAll.arrows.filter((a) => a.name !== "walletOf") };
+    expect(findHub(fewer)).toBeUndefined();
   });
 });

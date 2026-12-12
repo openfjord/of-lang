@@ -21,7 +21,7 @@ import {
 } from "./layout";
 import { Markdown } from "../markdown";
 import { LABEL, routeArrows } from "./route";
-import { summarizeArrows } from "./summary";
+import { findHub, summarizeArrows } from "./summary";
 
 type Props = {
   readonly map: MapData;
@@ -93,7 +93,11 @@ export function MapView({
     () => new Set(selected !== undefined && !showAllArrows ? [selected] : []),
     [selected, showAllArrows],
   );
-  const layout = useMemo(() => layoutMap(visible, focus, closed), [visible, focus, closed]);
+  const hub = useMemo(() => findHub(map), [map]);
+  const layout = useMemo(
+    () => layoutMap(visible, focus, closed, hub),
+    [visible, focus, closed, hub],
+  );
   const routed = useMemo(() => {
     const arrows = showAllArrows
       ? visible.arrows
