@@ -58,6 +58,30 @@ describe("routeArrows", () => {
     }
   });
 
+  it("runs each arrow along the axes, and rounds its corners", () => {
+    const along = (a: number[], b: number[]) =>
+      Math.abs((a[0] ?? 0) - (b[0] ?? 0)) < 0.02 || Math.abs((a[1] ?? 0) - (b[1] ?? 0)) < 0.02;
+    let corners = 0;
+    for (const r of routed) {
+      const parts = r.d.match(/[MLQ][^MLQ]*/g) ?? [];
+      let at: number[] = [];
+      for (const part of parts) {
+        const pts = part
+          .slice(1)
+          .trim()
+          .split(" ")
+          .map((xy) => xy.split(",").map(Number));
+        if (part[0] === "Q") corners++;
+        for (const pt of part[0] === "M" ? [] : pts) {
+          expect(along(at, pt)).toBe(true);
+          at = pt;
+        }
+        if (part[0] === "M") at = pts[0] ?? [];
+      }
+    }
+    expect(corners).toBeGreaterThan(0);
+  });
+
   it("loops a self-link off one side", () => {
     const self = routed.find((r) => r.name === "parent");
     const b = layout.boxes.get("Service");

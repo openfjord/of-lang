@@ -24,8 +24,9 @@ export const LABEL = { font: 11, pad: 10, height: 15 } as const;
 
 type Pt = readonly [number, number];
 type Side = "top" | "bottom" | "left" | "right";
-// Four points of a cubic Bézier curve, then a straight run to the tail on the border.
-type Curve = { readonly c: readonly [Pt, Pt, Pt, Pt]; readonly tail: Pt };
+// A run of straight segments, each along the x or the y axis, from the border of one box to the
+// tail on the border of the other. The drawing rounds its corners.
+type Curve = { readonly pts: readonly Pt[]; readonly tail: Pt };
 type Pick = { sides: readonly [Side, Side]; k: number; fixed: readonly [number, number] | null };
 
 type Spec = {
@@ -51,17 +52,20 @@ const DIR: Readonly<Record<Side, Pt>> = {
   left: [-1, 0],
   right: [1, 0],
 };
-// How far each end's control point reaches, as a share of the distance.
-const BENDS = [0.4, 0.15, 0.75];
-// The curve proper stops this short of the border, so the head sits on a straight stretch.
-const STRAIGHT = 14;
+// Where the middle bend sits, as a share of the way from one end to the other.
+const BENDS = [0.5, 0.25, 0.75];
+const PLAIN = 0.5;
+// How far an arrow runs straight out of a side, and into one, so the head sits on a straight
+// stretch.
+const STRAIGHT = 24;
+// The radius of a rounded corner, at most.
+const CORNER = 12;
 const N = 24;
 // Past this many arrows, a short arrow tries only the middles of its sides.
 const MANY = 40;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 const centre = (b: Rect): Pt => [b.x + b.width / 2, b.y + b.height / 2];
-const dot = (u: Pt, v: Pt): number => u[0] * v[0] + u[1] * v[1];
 const dist = (a: Pt, b: Pt): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 // Where on a side ends may sit: on the left and right, within the header line, so the rows
@@ -88,54 +92,111 @@ function facing(b: Rect, o: Rect): Side {
   return centre(o)[1] > centre(b)[1] ? "bottom" : "top";
 }
 
-function straighten(c: readonly [Pt, Pt, Pt, Pt]): Curve {
-  const away: Pt = [c[2][0] - c[3][0], c[2][1] - c[3][1]];
-  const len = Math.hypot(...away) || 1;
-  const u: Pt = [away[0] / len, away[1] / len];
-  return {
-    c: [
-      c[0],
-      c[1],
-      [c[2][0] + u[0] * STRAIGHT, c[2][1] + u[1] * STRAIGHT],
-      [c[3][0] + u[0] * STRAIGHT, c[3][1] + u[1] * STRAIGHT],
-    ],
-    tail: c[3],
-  };
-}
-
-function curveOf(P: Pt, dP: Pt, Q: Pt, dQ: Pt, self: boolean, k = 0.4): Curve {
-  // A box linked to itself: a loop off its right side.
-  if (self) return straighten([P, [P[0] + 70, P[1] - 26], [Q[0] + 70, Q[1] + 26], Q]);
-  const d = clamp(dist(P, Q) * k, 22, 260);
-  let d1 = d;
-  let d2 = d;
-  // Both ends face the same way: reach past the farther one.
-  if (dP[0] === dQ[0] && dP[1] === dQ[1]) {
-    const off = dot([Q[0] - P[0], Q[1] - P[1]], dP);
-    d1 = d * 0.6 + Math.max(0, off);
-    d2 = d * 0.6 + Math.max(0, -off);
+// Drops the points that add nothing: repeats, and points in the middle of a straight run.
+function simplify(pts: readonly Pt[]): Pt[] {
+  const out: Pt[] = [];
+  for (const p of pts) {
+    const last = out[out.length - 1];
+    if (last && Math.abs(last[0] - p[0]) < 0.01 && Math.abs(last[1] - p[1]) < 0.01) continue;
+    const before = out[out.length - 2];
+    if (
+      before &&
+      last &&
+      ((Math.abs(before[0] - last[0]) < 0.01 && Math.abs(last[0] - p[0]) < 0.01) ||
+        (Math.abs(before[1] - last[1]) < 0.01 && Math.abs(last[1] - p[1]) < 0.01))
+    )
+      out[out.length - 1] = p;
+    else out.push(p);
   }
-  return straighten([
-    P,
-    [P[0] + dP[0] * d1, P[1] + dP[1] * d1],
-    [Q[0] + dQ[0] * d2, Q[1] + dQ[1] * d2],
-    Q,
-  ]);
+  return out;
 }
 
-function at(c: readonly [Pt, Pt, Pt, Pt], t: number): Pt {
-  const u = 1 - t;
-  const v = (k: 0 | 1): number =>
-    u * u * u * c[0][k] + 3 * u * u * t * c[1][k] + 3 * u * t * t * c[2][k] + t * t * t * c[3][k];
-  return [v(0), v(1)];
+// An orthogonal route from P, leaving along dP, to Q, arriving against dQ. k says where the
+// middle bend sits between the two ends.
+function curveOf(P: Pt, dP: Pt, Q: Pt, dQ: Pt, self: boolean, k = PLAIN): Curve {
+  const lead = self ? STRAIGHT + 8 : STRAIGHT;
+  const S: Pt = [P[0] + dP[0] * lead, P[1] + dP[1] * lead];
+  const E: Pt = [Q[0] + dQ[0] * lead, Q[1] + dQ[1] * lead];
+  const across = (d: Pt): 0 | 1 => (d[0] !== 0 ? 0 : 1);
+  const a = across(dP);
+  const b = across(dQ);
+  const o = a === 0 ? 1 : 0;
+  const pt = (along: number, other: number, axis: 0 | 1): Pt =>
+    axis === 0 ? [along, other] : [other, along];
+  let pts: Pt[];
+  if (a === b) {
+    const sign = dP[a];
+    if (dQ[a] === -sign && (E[a] - S[a]) * sign >= 0) {
+      // The two sides face each other: one bend across, in the gap between them.
+      const m = S[a] + (E[a] - S[a]) * k;
+      pts = [P, pt(m, P[o], a), pt(m, Q[o], a), Q];
+    } else if (dQ[a] === sign) {
+      // Both ends face the same way: swing out past the farther one.
+      const m = sign > 0 ? Math.max(S[a], E[a]) : Math.min(S[a], E[a]);
+      pts = [P, pt(m, P[o], a), pt(m, Q[o], a), Q];
+    } else {
+      // The sides face away from each other: go round, through the middle.
+      const m = S[o] + (E[o] - S[o]) * k;
+      pts = [P, S, pt(S[a], m, a), pt(E[a], m, a), E, Q];
+    }
+  } else {
+    // One end leaves along x and the other along y: one corner, when both runs go forward.
+    const C = pt(Q[a], P[o], a);
+    const out = (C[a] - P[a]) * dP[a];
+    const into = (Q[b] - C[b]) * -dQ[b];
+    pts = out >= lead && into >= lead ? [P, C, Q] : [P, S, pt(S[a], E[o], a), E, Q];
+  }
+  const route = simplify(pts);
+  return { pts: route, tail: route[route.length - 1] ?? Q };
 }
 
-// Points along a curve, about every 8 units, so no box it passes is missed.
+const lengthOf = (pts: readonly Pt[]): number =>
+  pts.reduce((s, p, i) => {
+    const prev = pts[i - 1];
+    return prev ? s + dist(prev, p) : s;
+  }, 0);
+
+// The point at a share t of the way along a route.
+function at(pts: readonly Pt[], t: number): Pt {
+  let left = lengthOf(pts) * t;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    if (!a || !b) continue;
+    const d = dist(a, b);
+    if (left <= d && d > 0)
+      return [a[0] + ((b[0] - a[0]) * left) / d, a[1] + ((b[1] - a[1]) * left) / d];
+    left -= d;
+  }
+  return pts[pts.length - 1] ?? [0, 0];
+}
+
+// Points along a route, about every 8 units, so no box it passes is missed.
 function pointsOf(curve: Curve): Pt[] {
-  const c = curve.c;
-  const reach = dist(c[0], c[3]) + dist(c[0], c[1]) + dist(c[2], c[3]);
-  const n = clamp(Math.ceil(reach / 8), N, 220);
-  return Array.from({ length: n + 1 }, (_, i) => at(c, i / n));
+  const n = clamp(Math.ceil(lengthOf(curve.pts) / 8), N, 220);
+  return Array.from({ length: n + 1 }, (_, i) => at(curve.pts, i / n));
+}
+
+// The SVG path of a route, with each corner rounded.
+function pathOf(pts: readonly Pt[]): string {
+  const first = pts[0];
+  if (!first) return "";
+  let d = `M${fmt(first)}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = pts[i - 1];
+    const c = pts[i];
+    const b = pts[i + 1];
+    if (!a || !c || !b) continue;
+    const r = Math.min(CORNER, dist(a, c) / 2, dist(c, b) / 2);
+    const inA = dist(a, c) || 1;
+    const outB = dist(c, b) || 1;
+    const p1: Pt = [c[0] + ((a[0] - c[0]) * r) / inA, c[1] + ((a[1] - c[1]) * r) / inA];
+    const p2: Pt = [c[0] + ((b[0] - c[0]) * r) / outB, c[1] + ((b[1] - c[1]) * r) / outB];
+    d += ` L${fmt(p1)} Q${fmt(c)} ${fmt(p2)}`;
+  }
+  const last = pts[pts.length - 1];
+  if (last && pts.length > 1) d += ` L${fmt(last)}`;
+  return d;
 }
 
 const inBox = (pt: Pt, b: Rect, m = 2): boolean =>
@@ -169,12 +230,6 @@ function boundsOf(pts: readonly Pt[]): Rect {
 const overlaps = (a: Rect, b: Rect): boolean =>
   a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.height && b.y <= a.y + a.height;
 
-const lengthOf = (pts: readonly Pt[]): number =>
-  pts.reduce((s, p, i) => {
-    const prev = pts[i - 1];
-    return prev ? s + dist(prev, p) : s;
-  }, 0);
-
 const round = (v: number): number => Math.round(v * 100) / 100;
 const fmt = (p: Pt): string => `${round(p[0])},${round(p[1])}`;
 
@@ -191,7 +246,7 @@ export function routeArrows(arrows: readonly Arrow[], layout: Layout): RoutedArr
         q,
         self: arrow.from === arrow.to,
         labelW: textWidth(arrow.name, LABEL.font) + LABEL.pad,
-        k: 0.4,
+        k: PLAIN,
         f: null,
         fixed: null,
       },
@@ -240,7 +295,7 @@ export function routeArrows(arrows: readonly Arrow[], layout: Layout): RoutedArr
     extra = 0,
   ): number => {
     const ends = s.self ? [s.p] : [s.p, s.q];
-    const P = curve.c[0];
+    const P = curve.pts[0] ?? curve.tail;
     const Q = curve.tail;
     let away = 0;
     let busy = 0;
@@ -272,7 +327,7 @@ export function routeArrows(arrows: readonly Arrow[], layout: Layout): RoutedArr
     const cheap = chord + away * 1500 + busy * 45 + crowd * 700 + extra;
     if (cheap >= bound) return Infinity;
     const pts = pointsOf(curve);
-    const box = boundsOf([...curve.c, curve.tail]);
+    const box = boundsOf(curve.pts);
     const near = solid.filter(
       (b) =>
         b.x < box.x + box.width &&
@@ -300,7 +355,7 @@ export function routeArrows(arrows: readonly Arrow[], layout: Layout): RoutedArr
     return partial + crossings(pts, boundsOf(pts), ends, s) * 800;
   };
 
-  const geometry = (s: Spec, sides: readonly [Side, Side], fa = 0.5, fb = 0.5, k = 0.4): Curve =>
+  const geometry = (s: Spec, sides: readonly [Side, Side], fa = 0.5, fb = 0.5, k = PLAIN): Curve =>
     curveOf(
       portAt(s.p, sides[0], fa),
       DIR[sides[0]],
@@ -339,10 +394,10 @@ export function routeArrows(arrows: readonly Arrow[], layout: Layout): RoutedArr
   };
 
   const choose = (s: Spec): Pick => {
-    if (s.self) return { sides: ["right", "right"], k: 0.4, fixed: null };
+    if (s.self) return { sides: ["right", "right"], k: PLAIN, fixed: null };
     // A long arrow takes the facing sides and the plain bend: the most direct line across.
     const short = dist(centre(s.p), centre(s.q)) < 700;
-    if (!short) return { sides: [facing(s.p, s.q), facing(s.q, s.p)], k: 0.4, fixed: null };
+    if (!short) return { sides: [facing(s.p, s.q), facing(s.q, s.p)], k: PLAIN, fixed: null };
     // A short arrow may also leave and arrive off the middle of its sides, to slip through a gap.
     // With many arrows, only the middles are tried, so routing the whole map stays quick.
     const offsets: readonly (readonly [number, number])[] =
@@ -365,7 +420,7 @@ export function routeArrows(arrows: readonly Arrow[], layout: Layout): RoutedArr
             const same = s.sides && s.sides[0] === sa && s.sides[1] === sb;
             const f = plain && same && s.f ? s.f : off;
             // Plain unless another clears something.
-            const extra = (k === 0.4 ? 0 : 25) + (plain ? 0 : 30);
+            const extra = (k === PLAIN ? 0 : 25) + (plain ? 0 : 30);
             const score = scoreOf(
               s,
               geometry(s, sides, f[0], f[1], k),
@@ -376,7 +431,7 @@ export function routeArrows(arrows: readonly Arrow[], layout: Layout): RoutedArr
             if (!best || score < best.score)
               best = { score, pick: { sides, k, fixed: plain ? null : off } };
           }
-    return best?.pick ?? { sides: [facing(s.p, s.q), facing(s.q, s.p)], k: 0.4, fixed: null };
+    return best?.pick ?? { sides: [facing(s.p, s.q), facing(s.q, s.p)], k: PLAIN, fixed: null };
   };
 
   // Shortest first, so the short arrows get the best sides.
@@ -467,7 +522,7 @@ export function routeArrows(arrows: readonly Arrow[], layout: Layout): RoutedArr
     if (!s.curve) continue;
     let best: { c: number; pt: Pt; r: Rect } | undefined;
     for (const t of [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82]) {
-      const pt = at(s.curve.c, t);
+      const pt = at(s.curve.pts, t);
       const r = {
         x: pt[0] - s.labelW / 2,
         y: pt[1] - 8,
@@ -487,19 +542,19 @@ export function routeArrows(arrows: readonly Arrow[], layout: Layout): RoutedArr
   return specs.flatMap((s) => {
     const curve = s.curve;
     if (!curve) return [];
-    const [P, c1, c2, c3] = curve.c;
     const tail = curve.tail;
-    const run: Pt = [tail[0] - c3[0], tail[1] - c3[1]];
-    // The head points along the straight run; a run of no length points into the box.
+    const before = curve.pts[curve.pts.length - 2] ?? tail;
+    const run: Pt = [tail[0] - before[0], tail[1] - before[1]];
+    // The head points along the last run; a run of no length points into the box.
     const into = s.sides ? DIR[s.sides[1]] : DIR.right;
     const way: Pt = Math.hypot(...run) > 1e-6 ? run : [-into[0], -into[1]];
-    const label = labels.get(s) ?? at(curve.c, 0.5);
+    const label = labels.get(s) ?? at(curve.pts, 0.5);
     return [
       {
         name: s.arrow.name,
         from: s.arrow.from,
         to: s.arrow.to,
-        d: `M${fmt(P)} C${fmt(c1)} ${fmt(c2)} ${fmt(c3)} L${fmt(tail)}`,
+        d: pathOf(curve.pts),
         head: {
           x: round(tail[0]),
           y: round(tail[1]),
