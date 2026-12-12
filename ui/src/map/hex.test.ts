@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { box, mapOf } from "./fixture.test-helpers";
 import {
-  arcOf,
+  arcPointsOf,
+  cameraOf,
   cellGapOf,
   centreOf,
   cornersOf,
@@ -15,6 +16,7 @@ import {
   LIFT,
   liftOf,
   neighboursOf,
+  PERSPECTIVE,
   placeNames,
   type Cell,
   type CellOnScreen,
@@ -188,24 +190,39 @@ describe("liftOf", () => {
   });
 });
 
-describe("arcOf", () => {
-  const ends = (d: string) => {
-    const n = d.match(/-?[\d.]+/g)?.map(Number) ?? [];
-    return {
-      start: { x: n[0] ?? 0, y: n[1] ?? 0 },
-      control: { x: n[2] ?? 0, y: n[3] ?? 0 },
-      end: { x: n[4] ?? 0, y: n[5] ?? 0 },
-    };
-  };
+describe("cameraOf", () => {
+  const see = cameraOf({ x: 0, y: 0, halfDepth: 500 });
 
-  it("leaves from the edge of one cell and lands on the edge of the other", () => {
-    const { start, end } = ends(arcOf({ x: 0, y: 0 }, { x: 400, y: 0 }, 50, 60, 0.3));
-    expect(Math.hypot(start.x, start.y)).toBeCloseTo(50, 0);
-    expect(Math.hypot(end.x - 400, end.y)).toBeCloseTo(60, 0);
+  it("draws the far edge of the board smaller than the near edge, by PERSPECTIVE.far", () => {
+    expect(see({ x: 0, y: -500 }).s / see({ x: 0, y: 500 }).s).toBeCloseTo(PERSPECTIVE.far, 6);
   });
 
-  it("rises above the straight line", () => {
-    const { start, control, end } = ends(arcOf({ x: 0, y: 0 }, { x: 400, y: 0 }, 50, 50, 0.3));
-    expect(control.y).toBeLessThan(Math.min(start.y, end.y));
+  it("draws the far side above the near side, and depth shorter than width", () => {
+    const far = see({ x: 0, y: -500 });
+    const near = see({ x: 0, y: 500 });
+    expect(far.y).toBeLessThan(near.y);
+    expect(near.y - far.y).toBeLessThan(1000);
+  });
+
+  it("draws a raised point higher on the screen than the board under it", () => {
+    expect(see({ x: 100, y: 100 }, 40).y).toBeLessThan(see({ x: 100, y: 100 }).y);
+  });
+});
+
+describe("arcPointsOf", () => {
+  const points = arcPointsOf({ x: 0, y: 0 }, { x: 400, y: 0 }, 10, 20, 0.25, 50);
+
+  it("leaves out the parts over the two cells", () => {
+    for (const { p } of points) {
+      expect(Math.hypot(p.x, p.y)).toBeGreaterThanOrEqual(50);
+      expect(Math.hypot(p.x - 400, p.y)).toBeGreaterThanOrEqual(50);
+    }
+  });
+
+  it("rises highest in the middle, above both ends", () => {
+    const top = Math.max(...points.map((q) => q.z));
+    expect(top).toBeGreaterThan(20);
+    expect(points[0]?.z ?? 0).toBeLessThan(top);
+    expect(points.at(-1)?.z ?? 0).toBeLessThan(top);
   });
 });

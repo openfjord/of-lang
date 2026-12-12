@@ -132,7 +132,7 @@ export function AppPage() {
         {search.view !== undefined && (
           <label
             className="tag-switch"
-            title="Tilt the hexagons, raise the cells at the ends of the arrows, and draw arrows as arcs"
+            title="Show the hexagons in perspective, raise the cells at the ends of the arrows, and draw arrows as arcs"
           >
             <input
               type="checkbox"

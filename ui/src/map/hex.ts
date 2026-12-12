@@ -411,46 +411,61 @@ export function liftOf(links: number, mostLinks: number, radius: number): number
 
 type Point = { readonly x: number; readonly y: number };
 
+/** A point of the board seen through the camera: where it is drawn, and how much it is scaled */
+export type Seen = { readonly x: number; readonly y: number; readonly s: number };
+
 /**
- * An arrow as an arc from one cell's top to another's, as an SVG path. It rises above the
- * straight line by `rise` times its length, and starts and ends `cutFrom` and `cutTo` away from
- * the middles of the cells, so it leaves from the edge of one and lands on the edge of the other.
+ * The camera of the 2.5D board, as in a photo of a board game on a table: looking down at the
+ * board from `elevation` degrees above it, from in front, close enough that its far edge looks
+ * `far` times as wide as its near edge.
  */
-export function arcOf(
+export const PERSPECTIVE = { elevation: 50, far: 0.82 } as const;
+
+/**
+ * Sees the board through the camera. `board` is the board's middle and its half depth, in map
+ * units; a point at height z above the board is drawn where the camera sees it, in map units
+ * around the same middle, with the scale it has there. The board's far side, at the top, is
+ * smaller than its near side.
+ */
+export function cameraOf(board: {
+  readonly x: number;
+  readonly y: number;
+  readonly halfDepth: number;
+}): (p: Point, z?: number) => Seen {
+  const a = (PERSPECTIVE.elevation * Math.PI) / 180;
+  const sin = Math.sin(a);
+  const cos = Math.cos(a);
+  const distance = (board.halfDepth * cos * (1 + PERSPECTIVE.far)) / (1 - PERSPECTIVE.far);
+  return (p, z = 0) => {
+    const dy = p.y - board.y;
+    const s = distance / (distance - dy * cos - z * sin);
+    return { x: board.x + (p.x - board.x) * s, y: board.y + (dy * sin - z * cos) * s, s };
+  };
+}
+
+/**
+ * An arrow as an arc in the air, from a point at height `zFrom` to one at `zTo`: points along
+ * it, each with its height. It rises `rise` times its length above the straight line, at its
+ * middle, and leaves out the parts within `cut` of either end, measured along the board, so it
+ * leaves from the edge of one cell and lands on the edge of the other.
+ */
+export function arcPointsOf(
   from: Point,
   to: Point,
-  cutFrom: number,
-  cutTo: number,
+  zFrom: number,
+  zTo: number,
   rise: number,
-): string {
+  cut: number,
+  steps = 32,
+): { p: Point; z: number }[] {
   const length = Math.hypot(to.x - from.x, to.y - from.y);
-  const control = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 - length * rise };
-  const at = (t: number): Point => ({
-    x: (1 - t) * (1 - t) * from.x + 2 * (1 - t) * t * control.x + t * t * to.x,
-    y: (1 - t) * (1 - t) * from.y + 2 * (1 - t) * t * control.y + t * t * to.y,
-  });
-  // The first and last points of the curve outside each cell, found by halving.
-  const leave = (centre: Point, cut: number, inside: number, outside: number): number => {
-    let a = inside;
-    let b = outside;
-    for (let i = 0; i < 30; i++) {
-      const m = (a + b) / 2;
-      const p = at(m);
-      if (Math.hypot(p.x - centre.x, p.y - centre.y) < cut) a = m;
-      else b = m;
-    }
-    return b;
-  };
-  const t0 = leave(from, cutFrom, 0, 0.5);
-  const t1 = leave(to, cutTo, 1, 0.5);
-  // The part of the curve between t0 and t1 is itself a quadratic curve.
-  const p0 = at(t0);
-  const p1 = at(t1);
-  const lerp = (a: Point, b: Point, t: number): Point => ({
-    x: a.x + (b.x - a.x) * t,
-    y: a.y + (b.y - a.y) * t,
-  });
-  const c0 = lerp(lerp(from, control, t0), lerp(control, to, t0), (t1 - t0) / (1 - t0));
-  const r = (n: number) => Math.round(n * 100) / 100;
-  return `M${r(p0.x)},${r(p0.y)} Q${r(c0.x)},${r(c0.y)} ${r(p1.x)},${r(p1.y)}`;
+  const out: { p: Point; z: number }[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const p = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
+    if (Math.hypot(p.x - from.x, p.y - from.y) < cut) continue;
+    if (Math.hypot(p.x - to.x, p.y - to.y) < cut) continue;
+    out.push({ p, z: zFrom + (zTo - zFrom) * t + 4 * rise * length * t * (1 - t) });
+  }
+  return out;
 }
