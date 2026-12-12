@@ -29,6 +29,7 @@ import {
 import { fitPlace, isReadable, PLACE } from "./layers";
 import { sortLabel, type Box, type MapData } from "./layout";
 import { findHub } from "./summary";
+import { grainOf, woodOf } from "./textures";
 
 type Props = {
   readonly map: MapData;
@@ -54,8 +55,16 @@ const PACKAGE_LIFT = 8;
 const FILE_NAMES_FROM = 220;
 // The share of a cell's radius that an arrow stops short of its middle: its edge.
 const EDGE = Math.sqrt(3) / 2;
-// In 2.5D, how thick every cell's tile is, as a share of its drawn radius.
-const TILE = 0.08;
+// In 2.5D, a raised cell is a piece standing on its printed cell, this share of its size.
+const PIECE = 0.84;
+// In 2.5D, the light comes from the far left: something at height z casts its shadow on the
+// board this many times z toward the near right.
+const LIGHT = { x: 0.35, y: 0.45 } as const;
+// In 2.5D, how far the board reaches past its outermost cells, in cell radii.
+const BOARD_MARGIN = 2.2;
+// In 2.5D, how much each side of a piece is darker than its top, in points of lightness, from
+// the side facing right round to the side facing left: lit from the far left.
+const SIDE_SHADE = [12, 9, 6, 4] as const;
 // In 2.5D, how high an arc rises above its chord, as a share of the chord's length; arcs
 // between the same two cells rise one step more each.
 const ARC_RISE = { first: 0.22, step: 0.08 } as const;
@@ -172,6 +181,8 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
     context.font = `700 ${PLACE.package}px ${MAP_FONT}`;
     return new Map(packages.map((p) => [p, context.measureText(p).width]));
   }, [packages]);
+  // The textures of the board and the table, drawn once.
+  const textures = useMemo(() => ({ grain: grainOf(), wood: woodOf() }), []);
   // The size of the view, for placing the names: kept by an observer of the svg.
   const [view, setView] = useState({ width: 0, height: 0 });
   useEffect(() => {
@@ -299,8 +310,8 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
     ])
       if (shown.has(n)) raised.set(n, liftOf(linkCount.get(n) ?? 0, mostLinks, drawn));
   // Every tile's top: its thickness, and on a raised cell its lift.
-  const tile = depth ? TILE * drawn : 0;
-  const liftAt = (n: string): number => tile + (raised.get(n) ?? 0);
+  const liftAt = (n: string): number => raised.get(n) ?? 0;
+  const piece = drawn * PIECE;
 
   // The cells on the screen, and the frame of each package's area there.
   const onScreen = [...layout.cells].map(([n, c]) => {
@@ -336,19 +347,9 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
   );
 
   const pointsOf = (ps: readonly { x: number; y: number }[]) =>
-    ps.map((p) => `${p.x},${p.y}`).join(" ");
-  // One cell: in 2.5D a raised one shows its side below its top.
-  const cellView = (b: Box) => {
-    const c = layout.cells.get(b.name);
-    if (c === undefined) return null;
-    const h = liftAt(b.name);
-    const m = see(centreOf(c), h);
-    const name = cellName.get(b.name);
-    const hue = hueOf.get(b.package) ?? 0;
-    const flat = cornersOf(c, HEX.radius, drawn);
-    const top = flat.map((p) => see(p, h));
-    const base = flat.map((p) => see(p));
-    const classes = [
+    ps.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  const classesOf = (b: Box) =>
+    [
       "of-hex",
       `sort-${b.sort}`,
       b.name === selected ? "selected" : "",
@@ -356,41 +357,21 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
       sources.has(b.name) ? "related source" : "",
       raised.has(b.name) ? "raised" : "",
     ].join(" ");
+  const nameView = (b: Box, m: { x: number; y: number; s: number }) => {
+    const name = cellName.get(b.name);
+    if (name === undefined) return null;
     return (
-      <g
-        key={b.name}
-        className={classes}
-        data-name={b.name}
-        data-package={b.package}
-        data-file={b.file}
-        onClick={() => onSelect(b.name)}
-      >
-        <title>{`${b.name} — ${sortLabel(b)} in ${b.file}, ${b.package}`}</title>
-        {h > 0 && (
-          <polygon
-            className="of-hex-side"
-            points={pointsOf([...top.slice(1, 6), ...base.slice(1, 6).reverse()])}
-            style={{
-              fill: `light-dark(hsl(${hue} 30% 62%), hsl(${hue} 28% 13%))`,
-            }}
-          />
-        )}
-        <polygon
-          points={pointsOf(top)}
-          style={{ fill: `light-dark(hsl(${hue} 40% 90%), hsl(${hue} 22% 21%))` }}
-        />
-        {name !== undefined && (
-          <text
-            className="of-hex-name"
-            x={m.x}
-            y={m.y + (name.font * 0.35 - (sortReadable ? SORT_FONT * 0.6 : 0)) * m.s}
-            fontSize={name.font * m.s}
-            textAnchor="middle"
-          >
-            {name.text}
-          </text>
-        )}
-        {name !== undefined && sortReadable && (
+      <>
+        <text
+          className="of-hex-name"
+          x={m.x}
+          y={m.y + (name.font * 0.35 - (sortReadable ? SORT_FONT * 0.6 : 0)) * m.s}
+          fontSize={name.font * m.s}
+          textAnchor="middle"
+        >
+          {name.text}
+        </text>
+        {sortReadable && (
           <text
             className="of-hex-sort"
             x={m.x}
@@ -401,9 +382,116 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
             {sortLabel(b).toUpperCase()}
           </text>
         )}
+      </>
+    );
+  };
+  // A cell as printed on the board; in flat mode, every cell. Its name shows here unless a
+  // piece stands on it.
+  const cellView = (b: Box) => {
+    const c = layout.cells.get(b.name);
+    if (c === undefined) return null;
+    const hue = hueOf.get(b.package) ?? 0;
+    const corners = cornersOf(c, HEX.radius, drawn).map((p) => see(p));
+    const onIt = raised.has(b.name);
+    return (
+      <g
+        key={b.name}
+        className={onIt ? "of-hex printed" : classesOf(b)}
+        data-name={b.name}
+        data-package={b.package}
+        data-file={b.file}
+        onClick={() => onSelect(b.name)}
+      >
+        <title>{`${b.name} — ${sortLabel(b)} in ${b.file}, ${b.package}`}</title>
+        <polygon
+          points={pointsOf(corners)}
+          style={{ fill: `light-dark(hsl(${hue} 40% 90%), hsl(${hue} 22% 21%))` }}
+        />
+        {depth && <polygon className="of-hex-grain" points={pointsOf(corners)} />}
+        {!onIt && nameView(b, see(centreOf(c)))}
       </g>
     );
   };
+  // In 2.5D, a piece standing on its cell: its sides, shaded by the light, its top with a sheen,
+  // and its name on top.
+  const pieceView = (b: Box) => {
+    const c = layout.cells.get(b.name);
+    if (c === undefined) return null;
+    const h = liftAt(b.name);
+    const hue = hueOf.get(b.package) ?? 0;
+    const flat = cornersOf(c, HEX.radius, piece);
+    const top = flat.map((p) => see(p, h));
+    const base = flat.map((p) => see(p));
+    const tone = (shade: number) =>
+      `light-dark(hsl(${hue} 34% ${88 - shade * 2.6}%), hsl(${hue} 30% ${26 - shade}%))`;
+    return (
+      <g
+        key={b.name}
+        className={classesOf(b)}
+        data-name={b.name}
+        data-package={b.package}
+        data-file={b.file}
+        onClick={() => onSelect(b.name)}
+      >
+        <title>{`${b.name} — ${sortLabel(b)} in ${b.file}, ${b.package}`}</title>
+        {SIDE_SHADE.map((shade, e) => {
+          const i = e + 1;
+          const j = e + 2;
+          const quad = [top[i], top[j], base[j], base[i]].filter((p) => p !== undefined);
+          return (
+            <polygon
+              key={i}
+              className="of-hex-side"
+              points={pointsOf(quad)}
+              style={{ fill: tone(shade) }}
+            />
+          );
+        })}
+        <polygon points={pointsOf(top)} style={{ fill: tone(0) }} />
+        <polygon className="of-hex-sheen" points={pointsOf(top)} />
+        {nameView(b, see(centreOf(c), h))}
+      </g>
+    );
+  };
+  // In 2.5D, the shadow a piece casts on the board, toward the near right.
+  const pieceShadow = (b: Box) => {
+    const c = layout.cells.get(b.name);
+    if (c === undefined) return null;
+    const h = liftAt(b.name);
+    const corners = cornersOf(c, HEX.radius, piece).map((p) =>
+      see({ x: p.x + h * LIGHT.x, y: p.y + h * LIGHT.y }),
+    );
+    return <polygon key={b.name} points={pointsOf(corners)} />;
+  };
+  // In 2.5D, the board: a mat under all the cells, with room around them.
+  const board = (() => {
+    if (!depth || layout.cells.size === 0) return undefined;
+    const ms = [...layout.cells.values()].map((c) => centreOf(c));
+    const margin = HEX.radius * BOARD_MARGIN;
+    const x0 = Math.min(...ms.map((m) => m.x)) - margin;
+    const x1 = Math.max(...ms.map((m) => m.x)) + margin;
+    const y0 = Math.min(...ms.map((m) => m.y)) - margin;
+    const y1 = Math.max(...ms.map((m) => m.y)) + margin;
+    const corners = [
+      { x: x0, y: y0 },
+      { x: x1, y: y0 },
+      { x: x1, y: y1 },
+      { x: x0, y: y1 },
+    ];
+    const lift = HEX.radius * 0.5;
+    return {
+      mat: pointsOf(corners.map((p) => see(p))),
+      shadow: pointsOf(
+        corners.map((p) => see({ x: p.x + lift * LIGHT.x, y: p.y + lift * LIGHT.y })),
+      ),
+      table: {
+        x: x0 - 40 * HEX.radius,
+        y: y0 - 40 * HEX.radius,
+        w: x1 - x0 + 80 * HEX.radius,
+        h: y1 - y0 + 80 * HEX.radius,
+      },
+    };
+  })();
   const centreAt = (n: string) => {
     const c = layout.cells.get(n);
     return c === undefined ? undefined : centreOf(c);
@@ -412,7 +500,8 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
   // board and its borders.
   const byDepth = (a: Box, b: Box) => (centreAt(a.name)?.y ?? 0) - (centreAt(b.name)?.y ?? 0);
   const raisedBoxes = boxes.filter((b) => raised.has(b.name)).sort(byDepth);
-  const flatBoxes = boxes.filter((b) => !raised.has(b.name)).sort(byDepth);
+  // Every cell is printed on the board; a raised one has a piece on it too.
+  const flatBoxes = [...boxes].sort(byDepth);
   const pairCount = new Map<string, number>();
 
   return (
@@ -425,6 +514,27 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
     >
       {map.css !== undefined && <style>{map.css}</style>}
       <defs>
+        {depth && (
+          <>
+            <pattern id="of-grain" patternUnits="userSpaceOnUse" width={160} height={160}>
+              <image href={textures.grain} width={160} height={160} />
+            </pattern>
+            <pattern id="of-wood" patternUnits="userSpaceOnUse" width={1024} height={1024}>
+              <image href={textures.wood} width={1024} height={1024} />
+            </pattern>
+            <linearGradient id="of-sheen" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#fff" stopOpacity="0.22" />
+              <stop offset="0.45" stopColor="#fff" stopOpacity="0" />
+              <stop offset="1" stopColor="#000" stopOpacity="0.22" />
+            </linearGradient>
+            <filter id="of-soft" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation={HEX.radius * 0.09} />
+            </filter>
+            <filter id="of-blur-board" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation={HEX.radius * 0.6} />
+            </filter>
+          </>
+        )}
         {(["plain", "out", "in"] as const).map((d) => (
           <marker
             key={d}
@@ -442,22 +552,68 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
         ))}
       </defs>
       <g transform={transform.toString()}>
+        {board !== undefined && (
+          <>
+            <rect
+              className="of-table"
+              x={board.table.x}
+              y={board.table.y}
+              width={board.table.w}
+              height={board.table.h}
+            />
+            <polygon
+              className="of-board-shadow"
+              points={board.shadow}
+              filter="url(#of-blur-board)"
+            />
+            <polygon className="of-board" points={board.mat} />
+            <polygon className="of-board-grain" points={board.mat} />
+          </>
+        )}
         {flatBoxes.map(cellView)}
         <g className="of-hex-borders file">
           {areas.fileBorders.map((e, i) => {
-            const a = see({ x: e.x1, y: e.y1 }, tile);
-            const b = see({ x: e.x2, y: e.y2 }, tile);
+            const a = see({ x: e.x1, y: e.y1 });
+            const b = see({ x: e.x2, y: e.y2 });
             return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
           })}
         </g>
         <g className="of-hex-borders package">
           {areas.packageBorders.map((e, i) => {
-            const a = see({ x: e.x1, y: e.y1 }, tile);
-            const b = see({ x: e.x2, y: e.y2 }, tile);
+            const a = see({ x: e.x1, y: e.y1 });
+            const b = see({ x: e.x2, y: e.y2 });
             return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
           })}
         </g>
-        {raisedBoxes.map(cellView)}
+        {depth && (
+          <g className="of-shadows" filter="url(#of-soft)">
+            {raisedBoxes.map(pieceShadow)}
+          </g>
+        )}
+        {depth && (
+          <g className="of-arc-shadows" filter="url(#of-soft)">
+            {arrows.map((a) => {
+              const P0 = centreAt(a.from);
+              const Q0 = centreAt(a.to);
+              if (!P0 || !Q0) return null;
+              const d = arcPointsOf(
+                P0,
+                Q0,
+                liftAt(a.from),
+                liftAt(a.to),
+                ARC_RISE.first,
+                piece * EDGE * 0.8,
+              )
+                .map(({ p, z }, i) => {
+                  const s = see({ x: p.x + z * LIGHT.x, y: p.y + z * LIGHT.y });
+                  return `${i === 0 ? "M" : "L"}${s.x.toFixed(1)},${s.y.toFixed(1)}`;
+                })
+                .join(" ");
+              return <path key={a.name} d={d} style={{ strokeWidth: (ARROW_WIDTH * 1.5) / k }} />;
+            })}
+          </g>
+        )}
+        {depth ? raisedBoxes.map(pieceView) : raisedBoxes.map(cellView)}
         {arrows.map((a) => {
           const P0 = centreAt(a.from);
           const Q0 = centreAt(a.to);
@@ -472,7 +628,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
               liftAt(a.from),
               liftAt(a.to),
               ARC_RISE.first + ARC_RISE.step * nth,
-              drawn * EDGE * 0.8,
+              piece * EDGE * 0.8,
             )
               .map(({ p, z }, i) => {
                 const s = see(p, z);
@@ -515,7 +671,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
         {[...areas.files].map(([id, a]) => {
           const name = fileName.get(id);
           if (name === undefined) return null;
-          const at = see(a, tile);
+          const at = see(a);
           return (
             <text
               key={id}

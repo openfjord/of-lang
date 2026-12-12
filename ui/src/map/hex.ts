@@ -398,7 +398,7 @@ export function placeNames(
 }
 
 /** How high a raised cell stands: a share of its drawn radius, by its links */
-export const LIFT = { least: 0.12, most: 0.6 } as const;
+export const LIFT = { least: 0.3, most: 0.9 } as const;
 
 /**
  * How high a raised cell stands, in map units: by its number of links against the most any

@@ -714,3 +714,44 @@ textarea {
   stroke: var(--accent);
   stroke-width: 4;
 }
+
+/* The 2.5D board: a wooden table, a dark mat with a fine grain, cells printed on it, pieces
+   with a sheen, and the shadows of pieces and arcs. */
+.of-table {
+  fill: url(#of-wood);
+}
+
+.of-board {
+  fill: light-dark(#2b2f36, #111317);
+  stroke: rgb(0 0 0 / 0.6);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.of-board-grain,
+.of-hex-grain {
+  fill: url(#of-grain);
+  pointer-events: none;
+}
+
+.of-board-shadow {
+  fill: rgb(0 0 0 / 0.65);
+}
+
+.of-hex-sheen {
+  fill: url(#of-sheen);
+  pointer-events: none;
+}
+
+.of-shadows polygon {
+  fill: rgb(0 0 0 / 0.55);
+}
+
+.of-arc-shadows path {
+  fill: none;
+  stroke: rgb(0 0 0 / 0.45);
+}
+
+.hex-map.depth .of-hex.raised {
+  filter: none;
+}
