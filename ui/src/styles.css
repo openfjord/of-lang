@@ -715,12 +715,8 @@ textarea {
   stroke-width: 4;
 }
 
-/* The 2.5D board: a wooden table, a dark mat with a fine grain, cells printed on it, pieces
+/* The 2.5D board: a dark mat with a fine grain, cells printed on it, pieces
    with a sheen, and the shadows of pieces and arcs. */
-.of-table {
-  fill: url(#of-wood);
-}
-
 .of-board {
   fill: light-dark(#2b2f36, #111317);
   stroke: rgb(0 0 0 / 0.6);

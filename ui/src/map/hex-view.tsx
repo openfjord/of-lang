@@ -5,7 +5,7 @@
 // (or a wheel with Ctrl held) zooms. Nothing is pinned or dragged here yet.
 //
 // It has two modes. Flat: the board seen from straight above, arrows as straight lines. 2.5D:
-// the board seen in perspective, as in a photo of a board game on a table (cameraOf), every cell
+// the board seen in perspective, as in a photo of a board game (cameraOf), every cell
 // a thin tile; the selected cell and the cells at the other ends of
 // the arrows drawn stand raised, each by its number of links, and arrows are arcs from the top
 // of one raised cell to the top of another.
@@ -29,7 +29,7 @@ import {
 import { fitPlace, isReadable, PLACE } from "./layers";
 import { sortLabel, type Box, type MapData } from "./layout";
 import { findHub } from "./summary";
-import { grainOf, woodOf } from "./textures";
+import { grainOf } from "./textures";
 
 type Props = {
   readonly map: MapData;
@@ -181,8 +181,8 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
     context.font = `700 ${PLACE.package}px ${MAP_FONT}`;
     return new Map(packages.map((p) => [p, context.measureText(p).width]));
   }, [packages]);
-  // The textures of the board and the table, drawn once.
-  const textures = useMemo(() => ({ grain: grainOf(), wood: woodOf() }), []);
+  // The texture of the board, drawn once.
+  const textures = useMemo(() => ({ grain: grainOf() }), []);
   // The size of the view, for placing the names: kept by an observer of the svg.
   const [view, setView] = useState({ width: 0, height: 0 });
   useEffect(() => {
@@ -484,12 +484,6 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
       shadow: pointsOf(
         corners.map((p) => see({ x: p.x + lift * LIGHT.x, y: p.y + lift * LIGHT.y })),
       ),
-      table: {
-        x: x0 - 40 * HEX.radius,
-        y: y0 - 40 * HEX.radius,
-        w: x1 - x0 + 80 * HEX.radius,
-        h: y1 - y0 + 80 * HEX.radius,
-      },
     };
   })();
   const centreAt = (n: string) => {
@@ -518,9 +512,6 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
           <>
             <pattern id="of-grain" patternUnits="userSpaceOnUse" width={160} height={160}>
               <image href={textures.grain} width={160} height={160} />
-            </pattern>
-            <pattern id="of-wood" patternUnits="userSpaceOnUse" width={1024} height={1024}>
-              <image href={textures.wood} width={1024} height={1024} />
             </pattern>
             <linearGradient id="of-sheen" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0" stopColor="#fff" stopOpacity="0.22" />
@@ -554,13 +545,6 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
       <g transform={transform.toString()}>
         {board !== undefined && (
           <>
-            <rect
-              className="of-table"
-              x={board.table.x}
-              y={board.table.y}
-              width={board.table.w}
-              height={board.table.h}
-            />
             <polygon
               className="of-board-shadow"
               points={board.shadow}
