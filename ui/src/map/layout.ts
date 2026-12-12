@@ -279,7 +279,9 @@ function extent(rects: readonly Rect[]): { w: number; h: number } {
 }
 
 // Several height limits are tried, and the one whose bounding box wastes least, near the wanted
-// shape, is kept. Items go tallest first, parents before what extends them.
+// shape, is kept. Items go tallest first, parents before what extends them. With links between
+// the items, pairs of items then swap places in the order while that brings linked items closer
+// without wasting much more space.
 function pack(
   sizes: readonly Size[],
   holds: readonly (readonly string[])[],
@@ -287,6 +289,7 @@ function pack(
   ancestry: Ancestry,
   obstacles: readonly Rect[],
   gap: number,
+  links: readonly (readonly [number, number])[] = [],
 ): Packed {
   const fixed = extent(obstacles);
   if (!sizes.length) return { at: [], w: fixed.w, h: fixed.h };
@@ -311,19 +314,54 @@ function pack(
     ancestry,
   );
   const must = new Map(ordered.map((i, k) => [i, (rule[k] ?? []).map((j) => ordered[j] ?? 0)]));
-  let best: (Packed & { score: number }) | undefined;
-  for (let i = 0; i <= 40; i++) {
-    const limit = tallest + ((total - tallest) * i) / 40;
-    const at = materialize(packAt(ordered, sizes, limit, must, gap), sizes, obstacles, gap);
-    const rects = [
-      ...obstacles,
-      ...at.map((p, k) => ({ ...p, width: sizes[k]?.w ?? 0, height: sizes[k]?.h ?? 0 })),
-    ];
-    const { w, h } = extent(rects);
-    const score = w * h * (1 + 0.6 * Math.abs(Math.log(w / Math.max(h, 1) / aspect)));
-    if (!best || score < best.score) best = { at, w, h, score };
+  type Scored = Packed & { score: number };
+  const lengthOf = (at: readonly Pt[]): number =>
+    links.reduce((s, [i, j]) => {
+      const a = at[i] ?? { x: 0, y: 0 };
+      const b = at[j] ?? { x: 0, y: 0 };
+      const p = sizes[i] ?? { w: 0, h: 0 };
+      const q = sizes[j] ?? { w: 0, h: 0 };
+      return s + Math.hypot(a.x + p.w / 2 - b.x - q.w / 2, a.y + p.h / 2 - b.y - q.h / 2);
+    }, 0);
+  const evaluate = (order: readonly number[], steps: number): Scored => {
+    let best: Scored = { at: [], w: 0, h: 0, score: Infinity };
+    for (let i = 0; i <= steps; i++) {
+      const limit = tallest + ((total - tallest) * i) / steps;
+      const at = materialize(packAt(order, sizes, limit, must, gap), sizes, obstacles, gap);
+      const rects = [
+        ...obstacles,
+        ...at.map((p, k) => ({ ...p, width: sizes[k]?.w ?? 0, height: sizes[k]?.h ?? 0 })),
+      ];
+      const { w, h } = extent(rects);
+      const area = w * h * (1 + 0.6 * Math.abs(Math.log(w / Math.max(h, 1) / aspect)));
+      const score = links.length > 0 ? area * Math.pow(1 + lengthOf(at), 0.8) : area;
+      if (score < best.score) best = { at, w, h, score };
+    }
+    return best;
+  };
+  let order = ordered;
+  let best = evaluate(order, 40);
+  if (links.length > 0 && sizes.length > 2) {
+    // An order is allowed only if every item still comes after the items it must follow.
+    const allowed = (o: readonly number[]): boolean =>
+      o.every((i, at) => (must.get(i) ?? []).every((j) => o.indexOf(j) < at));
+    for (let round = 0, improved = true; improved && round < 4; round++) {
+      improved = false;
+      for (let a = 0; a < order.length; a++)
+        for (let b = a + 1; b < order.length; b++) {
+          const o = [...order];
+          [o[a], o[b]] = [o[b] ?? 0, o[a] ?? 0];
+          if (!allowed(o)) continue;
+          const r = evaluate(o, 10);
+          if (r.score < best.score) {
+            best = r;
+            order = o;
+            improved = true;
+          }
+        }
+    }
   }
-  return best ?? { at: [], w: 0, h: 0 };
+  return Number.isFinite(best.score) ? best : { at: [], w: 0, h: 0 };
 }
 
 // ---- a band: anchored boxes first, the rest packed around them
@@ -356,6 +394,7 @@ function layoutBand(
   boxes: readonly Box[],
   ancestry: Ancestry,
   room: (name: string) => number,
+  arrows: MapData["arrows"],
 ): BandContent {
   const size = new Map(
     boxes.map((b) => {
@@ -453,6 +492,13 @@ function layoutBand(
     const e = extent(inner.map(([, r]) => r));
     return { members: inner, size: { w: e.w, h: e.h } };
   });
+  // The links between the units: arrows between their boxes.
+  const unitOf = new Map(units.flatMap((u, i) => u.members.map(([n]) => [n, i] as const)));
+  const unitLinks = arrows.flatMap((a) => {
+    const i = unitOf.get(a.from);
+    const j = unitOf.get(a.to);
+    return i !== undefined && j !== undefined && i !== j ? [[i, j] as const] : [];
+  });
   const packed = pack(
     units.map((u) => u.size),
     units.map((u) => u.members.map(([n]) => n)),
@@ -460,6 +506,7 @@ function layoutBand(
     ancestry,
     [...at.values()],
     BOX.gap,
+    unitLinks,
   );
   units.forEach((u, i) => {
     const p = packed.at[i] ?? { x: 0, y: 0 };
@@ -733,6 +780,114 @@ function clear(r: Rect, others: readonly Rect[], axis: "x" | "y", gap: number): 
 
 type Sized = { readonly name: string; readonly w: number; readonly h: number };
 
+// The packages around the hub, clockwise from the top left, by where the hub's boxes that each
+// links to lie, seen from the hub's middle: so each package goes to the side of the hub nearest
+// the boxes it links to. A package with no link to the hub keeps its place after the others.
+function byDirection<P extends PackageLayout>(
+  hub: PackageLayout,
+  others: readonly P[],
+  arrows: MapData["arrows"],
+  boxes: MapData["boxes"],
+): P[] {
+  const bandAt = new Map(hub.bands.map((b) => [b.id, b]));
+  const middleOf = new Map(
+    hub.boxes.map((b) => {
+      const band = bandAt.get(b.band);
+      const x = (band?.x ?? 0) + BAND.pad + b.x + b.w / 2;
+      const y = (band?.y ?? 0) + BAND.header + b.y + b.h / 2;
+      return [b.name, { x, y }] as const;
+    }),
+  );
+  const mid = { x: hub.w / 2, y: hub.h / 2 };
+  const angleOf = (p: P): number | undefined => {
+    // Its boxes, open or closed.
+    const mine = new Set(boxes.filter((b) => b.package === p.name).map((b) => b.name));
+    let x = 0;
+    let y = 0;
+    let n = 0;
+    for (const a of arrows) {
+      const there = mine.has(a.from) ? a.to : mine.has(a.to) ? a.from : undefined;
+      const at = there === undefined ? undefined : middleOf.get(there);
+      if (!at) continue;
+      x += at.x;
+      y += at.y;
+      n++;
+    }
+    if (n === 0) return undefined;
+    // Clockwise from the top left, on the screen, where y grows downward.
+    const turn = Math.atan2(y / n - mid.y, x / n - mid.x) + (3 * Math.PI) / 4;
+    return (turn + 2 * Math.PI) % (2 * Math.PI);
+  };
+  const keyed = others.map((p, i) => ({ p, i, a: angleOf(p) }));
+  let order = keyed
+    .sort((u, v) => (u.a ?? Infinity) - (v.a ?? Infinity) || u.i - v.i)
+    .map((k) => k.p);
+
+  // Then pairs of packages swap places while that makes the links shorter in all: from each
+  // package to the boxes of the hub it links to, or to the hub's middle while the hub is closed,
+  // and between the packages around it, one for each pair that links, as their arrow is drawn
+  // while they are closed.
+  const packageOf = new Map(boxes.map((b) => [b.name, b.package]));
+  const toHub = new Map<string, Pt[]>();
+  const pairs = new Map<string, readonly [string, string]>();
+  for (const a of arrows) {
+    const pf = packageOf.get(a.from);
+    const pt = packageOf.get(a.to);
+    if (pf === undefined || pt === undefined || pf === pt) continue;
+    if (pf === hub.name || pt === hub.name) {
+      const other = pf === hub.name ? pt : pf;
+      const at = middleOf.get(pf === hub.name ? a.from : a.to) ?? mid;
+      toHub.set(other, [...(toHub.get(other) ?? []), at]);
+    } else {
+      const [first, second] = pf < pt ? [pf, pt] : [pt, pf];
+      pairs.set(`${first}\u0000${second}`, [first, second]);
+    }
+  }
+  const links = [...pairs.values()];
+  const lengthOf = (o: readonly P[]): number => {
+    const at = placeAround(hub, o);
+    const middle = (p: Sized): Pt => {
+      const a = at.get(p.name) ?? { x: 0, y: 0 };
+      return { x: a.x + p.w / 2, y: a.y + p.h / 2 };
+    };
+    const byName = new Map(o.map((p) => [p.name, p]));
+    let sum = 0;
+    for (const p of o) {
+      const m = middle(p);
+      for (const h of toHub.get(p.name) ?? []) sum += Math.hypot(m.x - h.x, m.y - h.y);
+    }
+    for (const [a, b] of links) {
+      const pa = byName.get(a);
+      const pb = byName.get(b);
+      if (!pa || !pb) continue;
+      const ma = middle(pa);
+      const mb = middle(pb);
+      sum += Math.hypot(ma.x - mb.x, ma.y - mb.y) * 4;
+    }
+    return sum;
+  };
+  let best = lengthOf(order);
+  for (let improved = true; improved;) {
+    improved = false;
+    for (let i = 0; i < order.length; i++)
+      for (let j = i + 1; j < order.length; j++) {
+        const o = [...order];
+        const a = o[i];
+        const b = o[j];
+        if (a === undefined || b === undefined) continue;
+        o[i] = b;
+        o[j] = a;
+        const l = lengthOf(o);
+        if (l < best - 1e-6) {
+          best = l;
+          order = o;
+          improved = true;
+        }
+      }
+  }
+  return order;
+}
+
 // The other packages around the hub, clockwise from the top left: a row above, a column on each
 // side and a row below. The columns sit beside the hub, and the rows above and below everything.
 function placeAround(hub: Sized, others: readonly Sized[]): Map<string, Pt> {
@@ -815,7 +970,7 @@ export function layoutMap(
           name,
           map.bands
             .filter((b) => b.package === name)
-            .map((b) => bandBox(b, layoutBand(inBand.get(b.id) ?? [], ancestry, room))),
+            .map((b) => bandBox(b, layoutBand(inBand.get(b.id) ?? [], ancestry, room, map.arrows))),
           map.arrows,
           ancestry,
           focus,
@@ -844,7 +999,12 @@ export function layoutMap(
   if (center !== undefined) {
     const around = placeAround(
       center,
-      ownPackages.filter((p) => p !== center),
+      byDirection(
+        center,
+        ownPackages.filter((p) => p !== center),
+        map.arrows,
+        map.boxes,
+      ),
     );
     const left = Math.min(...[...around.values()].map((a) => a.x));
     const top = Math.min(...[...around.values()].map((a) => a.y));

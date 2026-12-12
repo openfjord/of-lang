@@ -236,4 +236,34 @@ describe("layoutMap", () => {
       if (r) expect(overlap(grown, r)).toBe(false);
     }
   });
+
+  it("puts the packages that link to each other side by side around the hub", () => {
+    const names = ["@a/hub", ...Array.from({ length: 6 }, (_, i) => `@a/p${i}`)];
+    const map = {
+      ...mapOf(
+        names.map((n) => box(n.slice(3), n.slice(3), { pkg: n })),
+        [
+          ...names.slice(1).map((n) => [`to${n}`, n.slice(3), "hub"] as [string, string, string]),
+          ["p0p3", "p0", "p3"],
+          ["p1p4", "p1", "p4"],
+        ],
+        names.map((n) => [n.slice(3), n] as [string, string]),
+      ),
+      packages: names.map((name) => ({ name, own: true, readme: "" })),
+    };
+    const l = layoutMap(map, new Set(), new Set(names), "@a/hub");
+    const middle = (n: string) => {
+      const r = l.packages.get(n);
+      return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : { x: 0, y: 0 };
+    };
+    const dist = (a: string, b: string) =>
+      Math.hypot(middle(a).x - middle(b).x, middle(a).y - middle(b).y);
+    for (const [a, b] of [
+      ["@a/p0", "@a/p3"],
+      ["@a/p1", "@a/p4"],
+    ] as const) {
+      const others = names.slice(1).filter((n) => n !== a && n !== b);
+      expect(Math.min(...others.map((n) => dist(a, n)))).toBeGreaterThanOrEqual(dist(a, b) - 1);
+    }
+  });
 });
