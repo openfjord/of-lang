@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { box, mapOf } from "./fixture.test-helpers";
-import { hexDistance, layoutHex, neighboursOf, type Cell } from "./hex";
+import { GAP, hexDistance, layoutHex, neighboursOf, type Cell } from "./hex";
 
 const key = (c: Cell) => `${c.q},${c.r}`;
 
@@ -50,13 +50,11 @@ describe("layoutHex", () => {
     expect(new Set([...l.cells.values()].map(key)).size).toBe(sample.boxes.length);
   });
 
-  it("keeps an empty cell between packages", () => {
-    const pkgAt = new Map([...l.cells].map(([n, c]) => [key(c), l.owner.get(n)?.pkg]));
+  it("keeps GAP empty cells between packages", () => {
     for (const [n, c] of l.cells)
-      for (const m of neighboursOf(c)) {
-        const other = pkgAt.get(key(m));
-        if (other !== undefined) expect(other).toBe(l.owner.get(n)?.pkg);
-      }
+      for (const [m, d] of l.cells)
+        if (l.owner.get(n)?.pkg !== l.owner.get(m)?.pkg)
+          expect(hexDistance(c, d)).toBeGreaterThan(GAP);
   });
 
   it("keeps each file one connected area", () => {

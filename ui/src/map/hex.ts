@@ -1,5 +1,5 @@
 // A prototype of the map on hexagons: every definition takes one hexagonal cell. A package is a
-// connected area of cells, with an empty cell between it and any other package; the files of a
+// connected area of cells, with GAP empty cells between it and any other package; the files of a
 // package are areas inside it. Each definition goes in the free cell nearest the definitions it
 // links to, so linked definitions sit close; nothing placed moves to make room. Pure functions:
 // the same map gives the same cells.
@@ -28,7 +28,19 @@ const STEPS: readonly Cell[] = [
   { q: 0, r: 1 },
 ];
 
+/** The number of empty cells between two packages, at least */
+export const GAP = 2;
+
 const keyOf = (c: Cell): string => `${c.q},${c.r}`;
+
+// The cells within `reach` steps of a cell, not counting the cell itself.
+function withinOf(c: Cell, reach: number): Cell[] {
+  const out: Cell[] = [];
+  for (let dq = -reach; dq <= reach; dq++)
+    for (let dr = Math.max(-reach, -dq - reach); dr <= Math.min(reach, -dq + reach); dr++)
+      if (dq !== 0 || dr !== 0) out.push({ q: c.q + dq, r: c.r + dr });
+  return out;
+}
 
 /** The six cells around a cell, starting east and going counterclockwise. */
 export function neighboursOf(c: Cell): Cell[] {
@@ -162,10 +174,11 @@ export function layoutHex(map: MapData, hub?: string): HexLayout {
     if (own === undefined) return;
     const fileCells = [...cells].filter(([n]) => owner.get(n)?.file === own.file).map(([, c]) => c);
     const pkgCells = [...cells].filter(([n]) => owner.get(n)?.pkg === own.pkg).map(([, c]) => c);
-    // A free cell that touches no other package: packages keep an empty cell between them.
+    // A free cell with no cell of another package within GAP steps: packages keep GAP empty
+    // cells between them.
     const allowed = (c: Cell): boolean =>
       !taken.has(keyOf(c)) &&
-      neighboursOf(c).every((n) => {
+      withinOf(c, GAP).every((n) => {
         const p = pkgOfCell(n);
         return p === undefined || p === own.pkg;
       });
@@ -188,7 +201,7 @@ export function layoutHex(map: MapData, hub?: string): HexLayout {
     let candidates = fileCells.length > 0 ? around(fileCells, 1) : [];
     if (candidates.length === 0 && pkgCells.length > 0) candidates = around(pkgCells, 1);
     if (candidates.length === 0)
-      candidates = taken.size === 0 ? [{ q: 0, r: 0 }] : around([...cells.values()], 3);
+      candidates = taken.size === 0 ? [{ q: 0, r: 0 }] : around([...cells.values()], GAP + 2);
     const fileMid = mid(fileCells);
     const pkgMid = mid(pkgCells);
     const linked = (links.get(name) ?? []).flatMap((n) => {
