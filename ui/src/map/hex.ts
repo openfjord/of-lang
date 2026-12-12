@@ -59,13 +59,39 @@ export function centreOf(c: Cell, radius: number = HEX.radius): { x: number; y: 
   return { x: radius * Math.sqrt(3) * (c.q + c.r / 2), y: radius * 1.5 * c.r };
 }
 
-/** The six corners of a cell, in map units, from the top going clockwise. */
-export function cornersOf(c: Cell, radius: number = HEX.radius): { x: number; y: number }[] {
+/**
+ * The six corners of a cell, in map units, from the top going clockwise. `size` is the radius
+ * the cell is drawn at, which is smaller than its place's `radius` when the cells are drawn apart.
+ */
+export function cornersOf(
+  c: Cell,
+  radius: number = HEX.radius,
+  size: number = radius,
+): { x: number; y: number }[] {
   const m = centreOf(c, radius);
   return Array.from({ length: 6 }, (_, i) => {
     const a = (Math.PI / 180) * (60 * i - 90);
-    return { x: m.x + radius * Math.cos(a), y: m.y + radius * Math.sin(a) };
+    return { x: m.x + size * Math.cos(a), y: m.y + size * Math.sin(a) };
   });
+}
+
+/** How the room between cells grows with zoom: none up to `from`, all of `most` from `full` on */
+export const CELL_GAP = { from: 0.4, full: 1.5, most: 0.4 } as const;
+
+/**
+ * The room between two neighbouring cells, in map units, at zoom k: none when zoomed out, so the
+ * areas read as solid; growing as one zooms in, up to CELL_GAP.most of a cell's radius, so the
+ * arrows have room to run between cells. The cells keep their places; only their drawn size
+ * changes.
+ */
+export function cellGapOf(k: number, radius: number = HEX.radius): number {
+  const s = Math.min(1, Math.max(0, (k - CELL_GAP.from) / (CELL_GAP.full - CELL_GAP.from)));
+  return radius * CELL_GAP.most * s * s * (3 - 2 * s);
+}
+
+/** The radius a cell is drawn at, at zoom k, so that neighbours stand cellGapOf(k) apart */
+export function drawnRadiusOf(k: number, radius: number = HEX.radius): number {
+  return radius - cellGapOf(k, radius) / Math.sqrt(3);
 }
 
 // The corners of the edge that a cell shares with its neighbour in direction d (an index of

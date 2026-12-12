@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import { box, mapOf } from "./fixture.test-helpers";
 import {
+  cellGapOf,
+  centreOf,
+  cornersOf,
+  drawnRadiusOf,
   GAP,
+  HEX,
   hexDistance,
   layoutHex,
   neighboursOf,
@@ -146,5 +151,26 @@ describe("placeNames", () => {
       expect(f.right <= g.left || g.right <= f.left || f.bottom <= g.top || g.bottom <= f.top).toBe(
         true,
       );
+  });
+});
+
+describe("cellGapOf", () => {
+  it("leaves no room between cells when zoomed out", () => {
+    expect(cellGapOf(0.3)).toBe(0);
+  });
+
+  it("opens more room the further one zooms in", () => {
+    const gaps = [0.5, 0.8, 1.1, 1.5].map((k) => cellGapOf(k));
+    for (let i = 1; i < gaps.length; i++) expect(gaps[i]).toBeGreaterThan(gaps[i - 1] ?? 0);
+  });
+
+  it("draws neighbours exactly that far apart, edge to edge", () => {
+    const k = 1.2;
+    const a = cornersOf({ q: 0, r: 0 }, HEX.radius, drawnRadiusOf(k));
+    const b = centreOf({ q: 1, r: 0 });
+    // The right edge of the first cell runs between its corners 1 and 2.
+    const edge = ((a[1]?.x ?? 0) + (a[2]?.x ?? 0)) / 2;
+    const theirs = b.x - (drawnRadiusOf(k) * Math.sqrt(3)) / 2;
+    expect(theirs - edge).toBeCloseTo(cellGapOf(k), 6);
   });
 });

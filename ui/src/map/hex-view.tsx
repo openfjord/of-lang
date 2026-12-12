@@ -7,7 +7,16 @@ import { select } from "d3-selection";
 import { zoom, zoomIdentity, zoomTransform, type ZoomTransform } from "d3-zoom";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { bordersOf, centreOf, cornersOf, HEX, layoutHex, placeNames, type Cell } from "./hex";
+import {
+  bordersOf,
+  centreOf,
+  cornersOf,
+  drawnRadiusOf,
+  HEX,
+  layoutHex,
+  placeNames,
+  type Cell,
+} from "./hex";
 import { fitPlace, isReadable, PLACE } from "./layers";
 import { sortLabel, type Box, type MapData } from "./layout";
 import { findHub } from "./summary";
@@ -181,10 +190,18 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect }: 
   const k = transform.k;
   // The layers: a cell shows its name where it fits; a file names itself in its middle once none
   // of its cells shows a name; a package once none of its files does.
-  const cellRoom = { width: HEX.radius * 1.5, height: HEX.radius };
+  // Cells are drawn apart as one zooms in, leaving room between them for arrows.
+  const drawn = drawnRadiusOf(k);
+  const cellRoom = { width: drawn * 1.5, height: drawn };
   // A name is at least its size on the screen; up close it grows with the map.
   const namePx = Math.max(PLACE.box, NAME_FONT * k);
-  const cellName = new Map(boxes.map((b) => [b.name, fitPlace(b.name, cellRoom, namePx, k)]));
+  // A name too long for its cell at that size tries the least readable size before it goes.
+  const cellName = new Map(
+    boxes.map((b) => [
+      b.name,
+      fitPlace(b.name, cellRoom, namePx, k) ?? fitPlace(b.name, cellRoom, PLACE.box, k),
+    ]),
+  );
   const namedFiles = new Set(
     boxes.filter((b) => cellName.get(b.name) !== undefined).map((b) => b.band),
   );
@@ -238,7 +255,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect }: 
         pkg: layout.owner.get(n)?.pkg ?? "",
         x: transform.applyX(m.x),
         y: transform.applyY(m.y),
-        r: HEX.radius * k,
+        r: drawn * k,
       };
     }),
     view,
@@ -291,7 +308,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect }: 
             >
               <title>{`${b.name} — ${sortLabel(b)} in ${b.file}, ${b.package}`}</title>
               <polygon
-                points={cornersOf(c)
+                points={cornersOf(c, HEX.radius, drawn)
                   .map((p) => `${p.x},${p.y}`)
                   .join(" ")}
                 style={{
@@ -340,7 +357,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect }: 
           const P = centreOf(p);
           const Q = centreOf(q);
           const d = Math.hypot(Q.x - P.x, Q.y - P.y);
-          const cut = (HEX.radius * EDGE) / d;
+          const cut = (drawn * EDGE) / d;
           const x1 = P.x + (Q.x - P.x) * cut;
           const y1 = P.y + (Q.y - P.y) * cut;
           const x2 = Q.x - (Q.x - P.x) * cut;
