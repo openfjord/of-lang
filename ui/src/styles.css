@@ -757,7 +757,7 @@ textarea {
 }
 
 .of-hex-file rect {
-  fill: light-dark(rgb(255 255 255 / 0.85), rgb(10 12 15 / 0.78));
+  fill: light-dark(rgb(255 255 255 / 0.6), rgb(10 12 15 / 0.55));
 }
 
 .of-hex-file text {
