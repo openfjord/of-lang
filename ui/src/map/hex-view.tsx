@@ -133,7 +133,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
         { id: b.id, path: b.file ?? b.title },
       ]);
     const context = document.createElement("canvas").getContext("2d");
-    if (context !== null) context.font = `600 ${FILE_FONT}px ${MAP_FONT}`;
+    if (context !== null) context.font = `400 ${FILE_FONT}px ${MAP_FONT}`;
     const labelOf = (text: string) => ({
       text,
       width: context?.measureText(text).width ?? text.length * FILE_FONT * 0.62,

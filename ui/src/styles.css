@@ -762,7 +762,8 @@ textarea {
 
 .of-hex-file text {
   fill: var(--ink);
-  font-weight: 600;
+  font-weight: 400;
+  letter-spacing: 0.2px;
 }
 
 /* Names on cells keep a halo of the background, so a border under them does not hide them. */
