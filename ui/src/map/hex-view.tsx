@@ -406,11 +406,15 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
     const top = labels.topOf.get(id);
     if (top !== undefined) membersOf.set(top, [...(membersOf.get(top) ?? []), id]);
   }
+  // Borders between files show only once the map is close enough to name files inside folders,
+  // or cells; zoomed out, a package is one area with its top-level names on it.
+  let fileBordersShown = namedFiles.size > 0;
   const toPlace: { key: string; text: string; width: number; at: { x: number; y: number } }[] = [];
   for (const [top, a] of [...areas.tops].sort(([, x], [, y]) => y.cells - x.cells)) {
     const members = membersOf.get(top) ?? [];
     const m = see(a);
     const split = members.length > 1 && a.width * m.s * k >= FOLDER_OPENS_FROM * members.length;
+    if (split) fileBordersShown = true;
     if (split)
       for (const id of members) {
         const f = areas.files.get(id);
@@ -647,7 +651,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
         )}
         {flatBoxes.map(cellView)}
         <g className="of-hex-borders file">
-          {areas.fileBorders.map((e, i) => {
+          {(fileBordersShown ? areas.fileBorders : []).map((e, i) => {
             const a = see({ x: e.x1, y: e.y1 });
             const b = see({ x: e.x2, y: e.y2 });
             return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
