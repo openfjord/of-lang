@@ -2,7 +2,17 @@
 import { describe, expect, it } from "vitest";
 
 import { box, mapOf } from "./fixture.test-helpers";
-import { GAP, hexDistance, layoutHex, neighboursOf, type Cell } from "./hex";
+import {
+  GAP,
+  hexDistance,
+  layoutHex,
+  neighboursOf,
+  placeNames,
+  type Cell,
+  type CellOnScreen,
+  type Frame,
+  type NameToPlace,
+} from "./hex";
 
 const key = (c: Cell) => `${c.q},${c.r}`;
 
@@ -88,5 +98,53 @@ describe("layoutHex", () => {
 
   it("gives the same cells for the same map", () => {
     expect([...layoutHex(structuredClone(sample), "@v/core").cells]).toEqual([...l.cells]);
+  });
+});
+
+describe("placeNames", () => {
+  // Two packages side by side, a gap of 40 pixels between them; the left one's name is wider
+  // than its area, so centred above it, it would reach over the other.
+  const cells: CellOnScreen[] = [
+    ...[0, 1, 2].map((i) => ({ pkg: "@a/left", x: 100, y: 100 + i * 40, r: 20 })),
+    ...[0, 1, 2].map((i) => ({ pkg: "@a/right", x: 160, y: 80 + i * 40, r: 20 })),
+  ];
+  const area = (pkg: string): Frame => {
+    const mine = cells.filter((c) => c.pkg === pkg);
+    return {
+      left: Math.min(...mine.map((c) => c.x - c.r)),
+      right: Math.max(...mine.map((c) => c.x + c.r)),
+      top: Math.min(...mine.map((c) => c.y - c.r)),
+      bottom: Math.max(...mine.map((c) => c.y + c.r)),
+    };
+  };
+  const names: NameToPlace[] = ["@a/left", "@a/right"].map((pkg) => ({
+    pkg,
+    width: 120,
+    height: 16,
+    area: area(pkg),
+  }));
+  const placed = placeNames(names, cells, { width: 400, height: 300 }, 8);
+
+  it("gives every package on the screen a place", () => {
+    expect([...placed.keys()].sort()).toEqual(["@a/left", "@a/right"]);
+  });
+
+  it("keeps every name off the cells of other packages and off other names", () => {
+    const frames = names.map((n) => {
+      const at = placed.get(n.pkg) ?? { x: 0, y: 0 };
+      return { n, left: at.x - 60, right: at.x + 60, top: at.y - 8, bottom: at.y + 8 };
+    });
+    for (const f of frames) {
+      for (const c of cells.filter((other) => other.pkg !== f.n.pkg)) {
+        const dx = Math.max(f.left - c.x, 0, c.x - f.right);
+        const dy = Math.max(f.top - c.y, 0, c.y - f.bottom);
+        expect(Math.hypot(dx, dy)).toBeGreaterThanOrEqual(c.r);
+      }
+    }
+    const [f, g] = frames;
+    if (f && g)
+      expect(f.right <= g.left || g.right <= f.left || f.bottom <= g.top || g.bottom <= f.top).toBe(
+        true,
+      );
   });
 });

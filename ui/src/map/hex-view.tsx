@@ -7,7 +7,7 @@ import { select } from "d3-selection";
 import { zoom, zoomIdentity, zoomTransform, type ZoomTransform } from "d3-zoom";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { bordersOf, centreOf, cornersOf, HEX, layoutHex, type Cell } from "./hex";
+import { bordersOf, centreOf, cornersOf, HEX, layoutHex, placeNames, type Cell } from "./hex";
 import { fitPlace, isReadable, PLACE } from "./layers";
 import { sortLabel, type Box, type MapData } from "./layout";
 import { findHub } from "./summary";
@@ -26,6 +26,8 @@ const NAME_FONT = 14;
 const SORT_FONT = 9;
 // The width of an arrow on the screen, in pixels, at any zoom: its head scales with it.
 const ARROW_WIDTH = 2;
+// The map's font, as .map sets it in styles.css, for measuring names.
+const MAP_FONT = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 // How far above its area, in pixels on the screen, a package's name sits.
 const PACKAGE_LIFT = 8;
 // How wide, in pixels on the screen, a file's area must be before it shows its name.
@@ -116,6 +118,25 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect }: 
     };
   }, [layout]);
 
+  // The width of each package's name on the screen, in the map's font (.map in styles.css).
+  const nameWidths = useMemo(() => {
+    const context = document.createElement("canvas").getContext("2d");
+    if (context === null) return new Map<string, number>();
+    context.font = `700 ${PLACE.package}px ${MAP_FONT}`;
+    return new Map(packages.map((p) => [p, context.measureText(p).width]));
+  }, [packages]);
+  // The size of the view, for placing the names: kept by an observer of the svg.
+  const [view, setView] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (svg === null) return undefined;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setView({ width: entry.contentRect.width, height: entry.contentRect.height });
+    });
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, []);
+
   // Pan and zoom, as on the map.
   useEffect(() => {
     const svg = svgRef.current;
@@ -196,6 +217,32 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect }: 
       : map.arrows.flatMap((a) =>
           a.from === selected ? [a.to] : a.to === selected ? [a.from] : [],
         ),
+  );
+
+  // The names of the packages, placed on the screen for this zoom.
+  const names = placeNames(
+    [...areas.packages].map(([pkg, a]) => ({
+      pkg,
+      width: nameWidths.get(pkg) ?? pkg.length * PLACE.package * 0.62,
+      height: PLACE.package,
+      area: {
+        left: transform.applyX(a.left),
+        right: transform.applyX(a.right),
+        top: transform.applyY(a.top),
+        bottom: transform.applyY(a.bottom),
+      },
+    })),
+    [...layout.cells].map(([n, c]) => {
+      const m = centreOf(c);
+      return {
+        pkg: layout.owner.get(n)?.pkg ?? "",
+        x: transform.applyX(m.x),
+        y: transform.applyY(m.y),
+        r: HEX.radius * k,
+      };
+    }),
+    view,
+    PACKAGE_LIFT,
   );
 
   return (
@@ -329,40 +376,21 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect }: 
           );
         })}
       </g>
-      {/* Every package shows its whole name, at the same size on the screen at every zoom: above
-          its area, or, once that is off the screen, at the top of the screen while any of the
-          area is on it, so it stays a landmark. */}
-      {[...areas.packages].map(([pkg, a]) => {
-        const view = svgRef.current?.getBoundingClientRect();
-        const width = view?.width ?? Infinity;
-        const height = view?.height ?? Infinity;
-        const left = transform.applyX(a.left);
-        const right = transform.applyX(a.right);
-        const top = transform.applyY(a.top);
-        const bottom = transform.applyY(a.bottom);
-        if (right < 0 || left > width || bottom < 0 || top > height) return null;
-        const half = (pkg.length * PLACE.package * 0.62) / 2 + 6;
-        const lo = Math.max(left, 0) + half;
-        const hi = Math.min(right, width) - half;
-        const middle = (left + right) / 2;
-        const x =
-          lo <= hi
-            ? Math.min(Math.max(middle, lo), hi)
-            : (Math.max(left, 0) + Math.min(right, width)) / 2;
-        const y = Math.min(Math.max(top - PACKAGE_LIFT, PLACE.package + 6), bottom);
-        return (
-          <text
-            key={pkg}
-            className="of-place of-hex-package"
-            x={x}
-            y={y}
-            fontSize={PLACE.package}
-            textAnchor="middle"
-          >
-            {pkg}
-          </text>
-        );
-      })}
+      {/* Every package shows its whole name, at the same size on the screen at every zoom,
+          above its area where that is clear and on the screen; never over another package or
+          another name. See placeNames. */}
+      {[...names].map(([pkg, at]) => (
+        <text
+          key={pkg}
+          className="of-place of-hex-package"
+          x={at.x}
+          y={at.y + PLACE.package * 0.35}
+          fontSize={PLACE.package}
+          textAnchor="middle"
+        >
+          {pkg}
+        </text>
+      ))}
     </svg>
   );
 }

@@ -255,3 +255,118 @@ export function layoutHex(map: MapData, hub?: string): HexLayout {
   }
   return { cells, owner };
 }
+
+/** A rectangle on the screen, in pixels */
+export type Frame = {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+};
+
+/** A name to place for a package: its size on the screen and its area's frame on the screen */
+export type NameToPlace = {
+  readonly pkg: string;
+  readonly width: number;
+  readonly height: number;
+  readonly area: Frame;
+};
+
+/** A cell on the screen, as the circle around it, and its package */
+export type CellOnScreen = {
+  readonly pkg: string;
+  readonly x: number;
+  readonly y: number;
+  readonly r: number;
+};
+
+// The room kept clear around a name, in pixels.
+const NAME_MARGIN = 3;
+
+/**
+ * Places the names of the packages on the screen so that no name covers a cell of another
+ * package, or another name. Larger areas go first. A name tries, in order: just above its area,
+ * just below it, then rows inside its own area from the top down, each from the middle outward;
+ * it takes the first place that is clear and on the screen. A package whose area is off the
+ * screen gets no name. If no place is clear, the name goes inside its own area where it covers
+ * the fewest cells of others.
+ */
+export function placeNames(
+  names: readonly NameToPlace[],
+  cells: readonly CellOnScreen[],
+  view: { readonly width: number; readonly height: number },
+  lift: number,
+): Map<string, { x: number; y: number }> {
+  const placed = new Map<string, { x: number; y: number }>();
+  const frames: Frame[] = [];
+  const frameOf = (n: NameToPlace, x: number, y: number): Frame => ({
+    left: x - n.width / 2 - NAME_MARGIN,
+    right: x + n.width / 2 + NAME_MARGIN,
+    top: y - n.height / 2 - NAME_MARGIN,
+    bottom: y + n.height / 2 + NAME_MARGIN,
+  });
+  const hitsCell = (f: Frame, c: CellOnScreen): boolean => {
+    const dx = Math.max(f.left - c.x, 0, c.x - f.right);
+    const dy = Math.max(f.top - c.y, 0, c.y - f.bottom);
+    return dx * dx + dy * dy < c.r * c.r;
+  };
+  const overlaps = (f: Frame, g: Frame): boolean =>
+    f.left < g.right && g.left < f.right && f.top < g.bottom && g.top < f.bottom;
+  const conflicts = (n: NameToPlace, f: Frame): number =>
+    cells.filter((c) => c.pkg !== n.pkg && hitsCell(f, c)).length +
+    frames.filter((g) => overlaps(f, g)).length * 100;
+  const onScreen = (f: Frame): boolean =>
+    f.left >= 0 && f.top >= 0 && f.right <= view.width && f.bottom <= view.height;
+
+  const order = [...names].sort(
+    (a, b) =>
+      (b.area.right - b.area.left) * (b.area.bottom - b.area.top) -
+        (a.area.right - a.area.left) * (a.area.bottom - a.area.top) || (a.pkg < b.pkg ? -1 : 1),
+  );
+  for (const n of order) {
+    const a = n.area;
+    if (a.right < 0 || a.left > view.width || a.bottom < 0 || a.top > view.height) continue;
+    const seen = {
+      left: Math.max(a.left, 0),
+      right: Math.min(a.right, view.width),
+      top: Math.max(a.top, 0),
+      bottom: Math.min(a.bottom, view.height),
+    };
+    const ys = [a.top - lift - n.height / 2, a.bottom + lift + n.height / 2];
+    for (let y = seen.top + n.height / 2 + NAME_MARGIN; y <= seen.bottom; y += n.height) ys.push(y);
+    // Every place keeps the whole name on the screen.
+    const onX = (x: number): number =>
+      Math.min(Math.max(x, n.width / 2 + NAME_MARGIN), view.width - n.width / 2 - NAME_MARGIN);
+    const middle = onX((seen.left + seen.right) / 2);
+    const xs = [middle];
+    for (let d = n.height; middle - d >= seen.left - n.width / 2; d += n.height)
+      xs.push(onX(middle - d), onX(middle + d));
+    let found: { x: number; y: number } | undefined;
+    for (const y of ys) {
+      for (const x of xs) {
+        const f = frameOf(n, x, y);
+        if (onScreen(f) && conflicts(n, f) === 0) {
+          found = { x, y };
+          break;
+        }
+      }
+      if (found) break;
+    }
+    if (found === undefined) {
+      let best = Infinity;
+      for (const y of ys.slice(2))
+        for (const x of xs) {
+          const f = frameOf(n, x, y);
+          const v = conflicts(n, f) + (onScreen(f) ? 0 : 1000);
+          if (v < best) {
+            best = v;
+            found = { x, y };
+          }
+        }
+    }
+    if (found === undefined) continue;
+    placed.set(n.pkg, found);
+    frames.push(frameOf(n, found.x, found.y));
+  }
+  return placed;
+}
