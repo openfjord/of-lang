@@ -121,6 +121,46 @@ const EDGE: readonly (readonly [number, number])[] = [
 ];
 
 /**
+ * The corners of a cell with each edge moved in toward its middle by inset(d), d the direction of
+ * the neighbour across that edge (an index of STEPS). A cell can so pull back from some of its
+ * neighbours and still touch the others.
+ */
+export function insetCornersOf(
+  c: Cell,
+  inset: (d: number) => number,
+  radius: number = HEX.radius,
+): { x: number; y: number }[] {
+  const corners = cornersOf(c, radius);
+  const m = centreOf(c, radius);
+  // The inward unit normal of each edge, by the corner it starts from.
+  const normalFrom = new Map<number, { x: number; y: number; d: number }>();
+  EDGE.forEach(([a, b], d) => {
+    const p = corners[a];
+    const q = corners[b];
+    if (!p || !q) return;
+    const x = m.x - (p.x + q.x) / 2;
+    const y = m.y - (p.y + q.y) / 2;
+    const l = Math.hypot(x, y);
+    normalFrom.set(Math.min(a, b) === 0 && Math.max(a, b) === 5 ? 5 : Math.min(a, b), {
+      x: x / l,
+      y: y / l,
+      d: inset(d),
+    });
+  });
+  return corners.map((p, i) => {
+    // Corner i is where the edge from corner i - 1 meets the edge from corner i; it moves to where
+    // the two moved edges meet.
+    const n1 = normalFrom.get((i + 5) % 6);
+    const n2 = normalFrom.get(i);
+    if (!n1 || !n2) return p;
+    const det = n1.x * n2.y - n1.y * n2.x;
+    const vx = (n1.d * n2.y - n2.d * n1.y) / det;
+    const vy = (n1.x * n2.d - n2.x * n1.d) / det;
+    return { x: p.x + vx, y: p.y + vy };
+  });
+}
+
+/**
  * The edges where a cell meets a cell of another area, or no cell: for drawing the borders of
  * files and packages. `areaOf` names the area of a cell, or undefined for an empty one.
  */

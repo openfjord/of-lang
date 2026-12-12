@@ -25,6 +25,7 @@ import {
   type Frame,
   type NameToPlace,
   zoomLevelOf,
+  insetCornersOf,
 } from "./hex";
 
 const key = (c: Cell) => `${c.q},${c.r}`;
@@ -338,5 +339,30 @@ describe("zoomLevelOf", () => {
     expect(zoomLevelOf(0.99, 64)).toBe(1);
     expect(zoomLevelOf(1, 64)).toBe(2);
     expect(zoomLevelOf(3, 64)).toBe(2);
+  });
+});
+
+describe("insetCornersOf", () => {
+  const c = { q: 0, r: 0 };
+  const near = (p: { x: number; y: number }, q: { x: number; y: number } | undefined) =>
+    q !== undefined && Math.hypot(p.x - q.x, p.y - q.y) < 1e-9;
+
+  it("keeps the corners where nothing is inset", () => {
+    const flat = cornersOf(c, 64);
+    insetCornersOf(c, () => 0, 64).forEach((p, i) => expect(near(p, flat[i])).toBe(true));
+  });
+
+  it("is the smaller hexagon when every edge is inset alike", () => {
+    const inset = 6;
+    const smaller = cornersOf(c, 64, 64 - (inset * 2) / Math.sqrt(3));
+    insetCornersOf(c, () => inset, 64).forEach((p, i) => expect(near(p, smaller[i])).toBe(true));
+  });
+
+  it("moves one edge in and leaves the corners away from it", () => {
+    const flat = cornersOf(c, 64);
+    const moved = insetCornersOf(c, (d) => (d === 0 ? 6 : 0), 64);
+    // Direction 0 is the edge between corners 1 and 2; the others stay.
+    for (const i of [0, 3, 4, 5]) expect(near(moved[i] ?? { x: NaN, y: NaN }, flat[i])).toBe(true);
+    for (const i of [1, 2]) expect(near(moved[i] ?? { x: NaN, y: NaN }, flat[i])).toBe(false);
   });
 });

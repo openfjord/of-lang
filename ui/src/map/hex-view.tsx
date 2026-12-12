@@ -28,6 +28,8 @@ import {
   placeNames,
   type Cell,
   zoomLevelOf,
+  insetCornersOf,
+  neighboursOf,
 } from "./hex";
 import { fitPlace, isReadable, PLACE } from "./layers";
 import { sortLabel, type Box, type MapData } from "./layout";
@@ -56,6 +58,8 @@ const MAP_FONT = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 const PACKAGE_LIFT = 8;
 // The size of a file's name on the screen, in pixels: small, but still readable.
 const FILE_FONT = 9;
+// The room between folders at zoom level 1, in pixels on the screen.
+const FOLDER_GAP = 10;
 // The share of a cell's radius that an arrow stops short of its middle: its edge.
 const EDGE = Math.sqrt(3) / 2;
 // In 2.5D, a raised cell is a piece standing on its printed cell, this share of its size.
@@ -96,6 +100,12 @@ function seeingOf(
     halfDepth: Math.max(HEX.radius, (y1 - y0) / 2 + HEX.radius),
   });
 }
+
+// An edge the same whichever way it is drawn, rounded so the two cells on it agree.
+const edgeKeyOf = (e: { x1: number; y1: number; x2: number; y2: number }) =>
+  [`${e.x1.toFixed(1)},${e.y1.toFixed(1)}`, `${e.x2.toFixed(1)},${e.y2.toFixed(1)}`]
+    .sort()
+    .join(" ");
 
 export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, depth }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
@@ -200,13 +210,30 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
         ]),
       );
     };
+    const topOf = (c: Cell) => {
+      const file = fileOf(c);
+      return file === undefined ? undefined : labels.topOf.get(file);
+    };
+    const topBorders = bordersOf(cells, topOf);
+    const onTopBorder = new Set(topBorders.map(edgeKeyOf));
+    const fileBorders = bordersOf(cells, fileOf);
     return {
-      fileBorders: bordersOf(cells, fileOf),
+      fileBorders,
+      // The borders between files of one top-level entry: inside a folder.
+      folderFileBorders: fileBorders.filter((e) => !onTopBorder.has(edgeKeyOf(e))),
+      // For each cell, the directions of its neighbours in another top-level entry of its package.
+      apartFrom: new Map(
+        cells.map((c) => [
+          keyOf(c),
+          new Set(
+            neighboursOf(c).flatMap((n, d) =>
+              topOf(n) !== undefined && topOf(n) !== topOf(c) && pkgOf(n) === pkgOf(c) ? [d] : [],
+            ),
+          ),
+        ]),
+      ),
       // Around each package's top-level entries: its files and folders under defs.
-      topBorders: bordersOf(cells, (c) => {
-        const file = fileOf(c);
-        return file === undefined ? undefined : labels.topOf.get(file);
-      }),
+      topBorders,
       packageBorders: bordersOf(cells, pkgOf),
       files: middles((n) => layout.owner.get(n)?.file),
       tops: middles((n) => {
@@ -308,7 +335,16 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
   // The layers: a cell shows its name where it fits; a file names itself in its middle once none
   // of its cells shows a name; a package once none of its files does.
   // Cells are drawn apart as one zooms in, leaving room between them for arrows.
-  const drawn = drawnRadiusOf(k);
+  // At levels 0 and 1 cells touch; from level 2 they are drawn apart.
+  const drawn = level < 2 ? HEX.radius : drawnRadiusOf(k);
+  // At level 1 a cell pulls back from its neighbours in another top-level entry, so folders
+  // and top-level files stand apart with room for arrows, while their own cells touch.
+  const cornersAt = (c: Cell) =>
+    level === 1
+      ? insetCornersOf(c, (d) =>
+          areas.apartFrom.get(keyOf(c))?.has(d) === true ? FOLDER_GAP / k / 2 : 0,
+        )
+      : cornersOf(c, HEX.radius, drawn);
   const cellRoom = { width: drawn * 1.5, height: drawn };
   // A name is at least its size on the screen; up close it grows with the map.
   const namePx = Math.max(PLACE.box, NAME_FONT * k);
@@ -495,7 +531,7 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
     const c = layout.cells.get(b.name);
     if (c === undefined) return null;
     const hue = hueOf.get(b.package) ?? 0;
-    const corners = cornersOf(c, HEX.radius, drawn).map((p) => see(p));
+    const corners = cornersAt(c).map((p) => see(p));
     const onIt = raised.has(b.name);
     return (
       <g
@@ -664,7 +700,12 @@ export function HexView({ map, selected, hiddenTags, showAllArrows, onSelect, de
         )}
         {flatBoxes.map(cellView)}
         <g className="of-hex-borders file">
-          {(level === 0 ? areas.topBorders : areas.fileBorders).map((e, i) => {
+          {(level === 0
+            ? areas.topBorders
+            : level === 1
+              ? areas.folderFileBorders
+              : areas.fileBorders
+          ).map((e, i) => {
             const a = see({ x: e.x1, y: e.y1 });
             const b = see({ x: e.x2, y: e.y2 });
             return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
