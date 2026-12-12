@@ -29,7 +29,7 @@ const STEPS: readonly Cell[] = [
 ];
 
 /** The number of empty cells between two packages, at least */
-export const GAP = 2;
+export const GAP = 4;
 
 const keyOf = (c: Cell): string => `${c.q},${c.r}`;
 
