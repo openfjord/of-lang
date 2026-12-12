@@ -1,9 +1,11 @@
-// The routes of a map's arrows: a port of the router of the ontology's map page (layering.html).
-// Each arrow tries pairs of sides of its two boxes and keeps the pair that scores best; ends that
-// share a side spread along it; each curve ends with a straight run into the arrowhead; each label
-// sits clear of boxes and of other labels. Pure functions: the same input gives the same output.
+// The routes of a map's arrows. Each arrow runs along the x and y axes, from the middle of a side
+// of one box to the middle of a side of the other; when another arrow holds the middle, it takes
+// the nearest free place along the same side. It takes the shortest route that passes no box and
+// crosses no arrow placed before it, on a grid of lines around the boxes. Arrows that share a line
+// then move apart, so none hides another; each label sits clear of boxes, arrows and other labels.
+// Pure functions: the same input gives the same output.
 import type { components } from "../api/schema.gen";
-import { BOX, textWidth, type Layout, type Rect } from "./layout";
+import { textWidth, type Layout, type Rect } from "./layout";
 
 export type Arrow = components["schemas"]["Arrow"];
 
@@ -19,77 +21,442 @@ export type RoutedArrow = {
   readonly label: { readonly x: number; readonly y: number };
 };
 
+/** What routeArrows needs besides the arrows and the boxes. */
+export type RouteOptions = {
+  /** More rectangles that no arrow may pass, such as the cards of closed packages */
+  readonly obstacles?: readonly Rect[];
+  /** How far an arrow runs straight out of a side, and into one */
+  readonly lead?: number;
+  /** The text of each arrow's label, when it is not the arrow's name */
+  readonly labels?: ReadonlyMap<string, string>;
+  /** The size of a label, when it is not the default */
+  readonly label?: { readonly font: number; readonly pad: number; readonly height: number };
+};
+
 // A label: its font, its padding across, and its height around its middle.
 export const LABEL = { font: 11, pad: 10, height: 15 } as const;
 
 type Pt = readonly [number, number];
 type Side = "top" | "bottom" | "left" | "right";
-// A run of straight segments, each along the x or the y axis, from the border of one box to the
-// tail on the border of the other. The drawing rounds its corners.
-type Curve = { readonly pts: readonly Pt[]; readonly tail: Pt };
-type Pick = { sides: readonly [Side, Side]; k: number; fixed: readonly [number, number] | null };
+// Directions on the grid: 0 right, 1 down, 2 left, 3 up.
+type Dir = 0 | 1 | 2 | 3;
+const DIRS: readonly Dir[] = [0, 1, 2, 3];
 
-type Spec = {
-  readonly arrow: Arrow;
-  readonly p: Rect;
-  readonly q: Rect;
-  readonly self: boolean;
-  readonly labelW: number;
-  sides?: readonly [Side, Side];
-  k: number;
-  f: [number, number] | null;
-  fixed: readonly [number, number] | null;
-  curve?: Curve;
-  pts?: Pt[];
-  thin?: Pt[];
-  box?: Rect;
-};
+const SIDES: readonly Side[] = ["top", "right", "bottom", "left"];
+const OUT: Readonly<Record<Side, Dir>> = { right: 0, bottom: 1, left: 2, top: 3 };
+const STEP: readonly Pt[] = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+];
+/** How far an arrow runs straight out of a side, by default: the middle of the gap between boxes */
+const LEAD = 11;
+/** How close an arrow may pass a box it does not join */
+const CLEAR = 5;
+/** The distance between two arrows that run side by side, and between two ends on a side */
+const TRACK = 8;
+/** The radius of a rounded corner, at most */
+const CORNER = 10;
+// The cost of a bend, in units of length: among routes of the same length, the one with fewer
+// bends wins.
+const BEND = 4;
+// The cost of running on a line that another arrow uses: it then moves apart, so it is cheap.
+const SHARE = 3;
+// The cost of a crossing in the first sketch of the routes, which only learns the sides and the
+// order of the ends: among routes of about the same length, one that crosses none.
+const SKETCH_CROSS = 50;
+// The cost of crossing another arrow: a detour shorter than this is taken instead.
+const CROSS = 4000;
+// The weight on the estimate of the distance left: just over 1, so that among routes of the
+// same length the search follows one, instead of trying them all. Routes stay within 0.1% of
+// the shortest.
+const TIE = 1.001;
 
-const SIDES: readonly Side[] = ["top", "bottom", "left", "right"];
-const DIR: Readonly<Record<Side, Pt>> = {
-  top: [0, -1],
-  bottom: [0, 1],
-  left: [-1, 0],
-  right: [1, 0],
-};
-// Where the middle bend sits, as a share of the way from one end to the other.
-const BENDS = [0.5, 0.25, 0.75];
-const PLAIN = 0.5;
-// How far an arrow runs straight out of a side, and into one, so the head sits on a straight
-// stretch.
-const STRAIGHT = 24;
-// The radius of a rounded corner, at most.
-const CORNER = 12;
-const N = 24;
-// Past this many arrows, a short arrow tries only the middles of its sides.
-const MANY = 40;
-
-const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 const centre = (b: Rect): Pt => [b.x + b.width / 2, b.y + b.height / 2];
 const dist = (a: Pt, b: Pt): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
+const round = (v: number): number => Math.round(v * 100) / 100;
+const fmt = (p: Pt): string => `${round(p[0])},${round(p[1])}`;
 
-// Where on a side ends may sit: on the left and right, within the header line, so the rows
-// stay clear.
-function span(b: Rect, side: Side): Pt {
-  if (side === "left" || side === "right")
-    return [b.y + 6, b.y + (b.height > BOX.header + 4 ? BOX.header : b.height) - 6];
-  return [b.x + 14, b.x + b.width - 14];
+// The places along a side where ends may sit: its middle first, then outward by TRACK each way.
+function slotsOf(b: Rect, side: Side): number[] {
+  const horizontal = side === "top" || side === "bottom";
+  const mid = horizontal ? b.x + b.width / 2 : b.y + b.height / 2;
+  const half = (horizontal ? b.width : b.height) / 2 - TRACK;
+  const out = [mid];
+  for (let k = 1; k * TRACK <= half; k++) out.push(mid - k * TRACK, mid + k * TRACK);
+  return out;
 }
 
-function portAt(b: Rect, side: Side, f: number): Pt {
-  const [lo, hi] = span(b, side);
-  const v = lo + (hi - lo) * f;
+// The point on the border at a place along a side, one unit outside the box.
+function portAt(b: Rect, side: Side, v: number): Pt {
   if (side === "left") return [b.x - 1, v];
   if (side === "right") return [b.x + b.width + 1, v];
   return [v, side === "top" ? b.y - 1 : b.y + b.height + 1];
 }
 
-// The side of a box that faces another: along whichever axis the gap between them is larger.
-function facing(b: Rect, o: Rect): Side {
-  const gx = Math.max(o.x - (b.x + b.width), b.x - (o.x + o.width));
-  const gy = Math.max(o.y - (b.y + b.height), b.y - (o.y + o.height));
-  if (gx >= gy) return centre(o)[0] > centre(b)[0] ? "right" : "left";
-  return centre(o)[1] > centre(b)[1] ? "bottom" : "top";
+function stubOf(p: Pt, side: Side, lead: number): Pt {
+  const s = STEP[OUT[side]] ?? [0, 0];
+  return [p[0] + s[0] * (lead - 1), p[1] + s[1] * (lead - 1)];
+}
+
+const sorted = (values: Iterable<number>): number[] =>
+  [...new Set([...values].map(round))].sort((a, b) => a - b);
+
+// The index of a value in a sorted list, or -1.
+// The line nearest to v, if one lies within half a TRACK of it.
+function indexOf(list: readonly number[], v: number): number {
+  const i = lowerBound(list, v);
+  let best = -1;
+  for (const k of [i - 1, i]) {
+    const m = list[k];
+    if (m === undefined || Math.abs(m - v) > TRACK / 2) continue;
+    if (best < 0 || Math.abs(m - v) < Math.abs((list[best] ?? 0) - v)) best = k;
+  }
+  return best;
+}
+
+// The lines of a grid: every exact line, and the loose lines merged where they lie within half a
+// TRACK of each other or of an exact line, so routes make no tiny jogs between them.
+function linesOf(exact: readonly number[], loose: readonly number[]): number[] {
+  const fixed = sorted(exact);
+  const out = [...fixed];
+  const near = (v: number): boolean => {
+    const i = indexOf(fixed, v);
+    return i >= 0;
+  };
+  let cluster: number[] = [];
+  const flush = (): void => {
+    if (cluster.length === 0) return;
+    const v = round(cluster.reduce((s, c) => s + c, 0) / cluster.length);
+    if (!near(v)) out.push(v);
+    cluster = [];
+  };
+  for (const v of sorted(loose)) {
+    if (near(v)) continue;
+    if (cluster.length > 0 && v - (cluster[0] ?? v) > TRACK / 2) flush();
+    cluster.push(v);
+  }
+  flush();
+  return sorted(out);
+}
+
+// The first index whose value is at least v.
+function lowerBound(list: readonly number[], v: number): number {
+  let lo = 0;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if ((list[mid] ?? 0) < v) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+// A grid of lines: the lines just outside each box, and through each place an end may sit. A
+// node, or a stretch between two nodes, is free when no box, grown by CLEAR, covers it.
+type Grid = {
+  readonly xs: readonly number[];
+  readonly ys: readonly number[];
+  /** Whether the node (i, j) is free, at j * xs.length + i */
+  readonly node: Uint8Array;
+  /** Whether the stretch from node (i, j) to (i + 1, j) is free */
+  readonly right: Uint8Array;
+  /** Whether the stretch from node (i, j) to (i, j + 1) is free */
+  readonly down: Uint8Array;
+};
+
+function gridOf(boxes: readonly Rect[], xs: readonly number[], ys: readonly number[]): Grid {
+  const nx = xs.length;
+  const ny = ys.length;
+  const node = new Uint8Array(nx * ny).fill(1);
+  const right = new Uint8Array(nx * ny).fill(1);
+  const down = new Uint8Array(nx * ny).fill(1);
+  for (const b of boxes) {
+    const x0 = b.x - CLEAR;
+    const x1 = b.x + b.width + CLEAR;
+    const y0 = b.y - CLEAR;
+    const y1 = b.y + b.height + CLEAR;
+    const i0 = lowerBound(xs, x0);
+    const j0 = lowerBound(ys, y0);
+    for (let j = j0; j < ny && (ys[j] ?? 0) < y1; j++) {
+      if ((ys[j] ?? 0) <= y0) continue;
+      // Nodes strictly inside, and stretches along x that enter the box.
+      for (let i = i0; i < nx && (xs[i] ?? 0) < x1; i++)
+        if ((xs[i] ?? 0) > x0) node[j * nx + i] = 0;
+      for (let i = Math.max(0, i0 - 1); i < nx - 1 && (xs[i] ?? 0) < x1; i++)
+        if ((xs[i + 1] ?? 0) > x0) right[j * nx + i] = 0;
+    }
+    for (let i = i0; i < nx && (xs[i] ?? 0) < x1; i++) {
+      if ((xs[i] ?? 0) <= x0) continue;
+      for (let j = Math.max(0, j0 - 1); j < ny - 1 && (ys[j] ?? 0) < y1; j++)
+        if ((ys[j + 1] ?? 0) > y0) down[j * nx + i] = 0;
+    }
+  }
+  return { xs, ys, node, right, down };
+}
+
+// A binary heap of states by cost.
+class Heap {
+  private readonly keys: number[] = [];
+  private readonly items: number[] = [];
+  get size(): number {
+    return this.items.length;
+  }
+  push(key: number, item: number): void {
+    const k = this.keys;
+    const it = this.items;
+    let i = it.length;
+    k.push(key);
+    it.push(item);
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if ((k[p] ?? 0) <= key) break;
+      k[i] = k[p] ?? 0;
+      it[i] = it[p] ?? 0;
+      i = p;
+    }
+    k[i] = key;
+    it[i] = item;
+  }
+  pop(): number {
+    const k = this.keys;
+    const it = this.items;
+    const top = it[0] ?? 0;
+    const lastK = k.pop() ?? 0;
+    const lastI = it.pop() ?? 0;
+    const n = it.length;
+    if (n === 0) return top;
+    let i = 0;
+    for (;;) {
+      const l = 2 * i + 1;
+      if (l >= n) break;
+      const r = l + 1;
+      const c = r < n && (k[r] ?? 0) < (k[l] ?? 0) ? r : l;
+      if ((k[c] ?? 0) >= lastK) break;
+      k[i] = k[c] ?? 0;
+      it[i] = it[c] ?? 0;
+      i = c;
+    }
+    k[i] = lastK;
+    it[i] = lastI;
+    return top;
+  }
+}
+
+// An end that a route may start or finish at: the port on the border, the stub where the route
+// joins the grid, and the place along the side.
+// A route on the grid: its ends, the nodes it passes and its points.
+type Found = {
+  readonly start: End;
+  readonly finish: End;
+  readonly nodes: readonly number[];
+  readonly stubs: boolean;
+  readonly pts: Pt[];
+};
+
+type End = {
+  readonly side: Side;
+  readonly slot: number;
+  readonly port: Pt;
+  readonly stub: Pt;
+  /** What it costs to use this end, on top of the route: a full side costs a crossing */
+  readonly extra?: number;
+};
+
+// The search's memory for one grid, kept between searches: a state's cost counts only when its
+// stamp is the current search's.
+type Memo = {
+  readonly cost: Float64Array;
+  readonly back: Int32Array;
+  readonly stamp: Uint32Array;
+  readonly done: Uint32Array;
+  readonly origin: Int32Array;
+  now: number;
+};
+
+function memoOf(size: number): Memo {
+  return {
+    cost: new Float64Array(size * 4),
+    back: new Int32Array(size * 4),
+    stamp: new Uint32Array(size * 4),
+    done: new Uint32Array(size * 4),
+    origin: new Int32Array(size * 4),
+    now: 0,
+  };
+}
+
+type Use = {
+  /** Routes that pass each node along x, and along y */
+  readonly h: Uint16Array;
+  readonly v: Uint16Array;
+  /** Routes on each stretch to the right, and down */
+  readonly right: Uint16Array;
+  readonly down: Uint16Array;
+};
+
+// The shortest route on the grid from one of the starts to one of the finishes. A start leaves
+// its side outward; a finish is reached moving into its side. Crossing a route already placed
+// costs CROSS, running on its line costs SHARE, and each bend costs BEND.
+function search(
+  g: Grid,
+  memo: Memo,
+  use: Use,
+  room: ((edge: number, along: boolean) => number) | undefined,
+  starts: readonly End[],
+  finishes: readonly End[],
+  avoid?: Uint8Array,
+): { start: End; finish: End; nodes: number[] } | undefined {
+  const nx = g.xs.length;
+  const node = (p: Pt): number => {
+    const i = indexOf(g.xs, p[0]);
+    const j = indexOf(g.ys, p[1]);
+    return i < 0 || j < 0 ? -1 : j * nx + i;
+  };
+  const goal = new Map<number, End>();
+  for (const f of finishes) {
+    const n = node(f.stub);
+    if (n >= 0 && g.node[n] && !goal.has(n)) goal.set(n, f);
+  }
+  if (goal.size === 0) return undefined;
+  const goals = [...goal.keys()].map((n): Pt => [g.xs[n % nx] ?? 0, g.ys[Math.floor(n / nx)] ?? 0]);
+  const h = (n: number): number => {
+    const x = g.xs[n % nx] ?? 0;
+    const y = g.ys[Math.floor(n / nx)] ?? 0;
+    let best = Infinity;
+    for (const [gx, gy] of goals) best = Math.min(best, Math.abs(x - gx) + Math.abs(y - gy));
+    return best;
+  };
+  memo.now++;
+  const now = memo.now;
+  const costOf = (s: number): number =>
+    memo.stamp[s] === now ? (memo.cost[s] ?? Infinity) : Infinity;
+  const heap = new Heap();
+  starts.forEach((s, k) => {
+    const n = node(s.stub);
+    if (n < 0 || !g.node[n]) return;
+    const state = n * 4 + OUT[s.side];
+    const c = dist(s.port, s.stub) + (s.extra ?? 0);
+    if (c < costOf(state)) {
+      memo.cost[state] = c;
+      memo.stamp[state] = now;
+      memo.back[state] = -1;
+      memo.origin[state] = k;
+      heap.push(c + h(n) * TIE, state);
+    }
+  });
+  while (heap.size > 0) {
+    const state = heap.pop();
+    if (memo.done[state] === now) continue;
+    memo.done[state] = now;
+    const n = state >> 2;
+    const d: Dir = DIRS[state & 3] ?? 0;
+    const here = costOf(state);
+    const f = goal.get(n);
+    // A finish is reached from any way but out of its box; the turn into the stub is a bend, which
+    // the cost to the node counts.
+    if (f !== undefined && d !== OUT[f.side]) {
+      const nodes: number[] = [];
+      let s = state;
+      let first = state;
+      while (s >= 0) {
+        nodes.push(s >> 2);
+        first = s;
+        s = memo.back[s] ?? -1;
+      }
+      const start = starts[memo.origin[first] ?? -1];
+      return start ? { start, finish: f, nodes: nodes.reverse() } : undefined;
+    }
+    const i = n % nx;
+    const j = Math.floor(n / nx);
+    for (const nd of [0, 1, 2, 3] as const) {
+      if (nd === (d + 2) % 4) continue;
+      let m: number;
+      let edge: number;
+      let length: number;
+      if (nd === 0) {
+        if (i + 1 >= nx) continue;
+        m = n + 1;
+        edge = n;
+        length = (g.xs[i + 1] ?? 0) - (g.xs[i] ?? 0);
+      } else if (nd === 2) {
+        if (i === 0) continue;
+        m = n - 1;
+        edge = m;
+        length = (g.xs[i] ?? 0) - (g.xs[i - 1] ?? 0);
+      } else if (nd === 1) {
+        if (j + 1 >= g.ys.length) continue;
+        m = n + nx;
+        edge = n;
+        length = (g.ys[j + 1] ?? 0) - (g.ys[j] ?? 0);
+      } else {
+        if (j === 0) continue;
+        m = n - nx;
+        edge = m;
+        length = (g.ys[j] ?? 0) - (g.ys[j - 1] ?? 0);
+      }
+      const along = nd === 0 || nd === 2;
+      const free = along ? g.right[edge] : g.down[edge];
+      if (!free || !g.node[m]) continue;
+      const shared = (along ? use.right[edge] : use.down[edge]) ?? 0;
+      // A stretch of a route this one crossed or hid before: running along it does again.
+      const again = avoid !== undefined && ((avoid[edge] ?? 0) & (along ? 1 : 2)) !== 0;
+      // Running into a node that a placed route passes the other way crosses it; so does going
+      // straight on from a stub through a route that passes its end.
+      const fromStub = memo.back[state] === -1 && nd === d;
+      const across =
+        ((along ? use.v[m] : use.h[m]) ?? 0) +
+        (fromStub ? ((along ? use.v[n] : use.h[n]) ?? 0) : 0);
+      // A line full of routes has no room for one more: it would hide one, as bad as a crossing.
+      const full = room !== undefined && shared > 0 && shared >= room(edge, along);
+      const c =
+        here +
+        length +
+        (nd === d ? 0 : BEND) +
+        (room !== undefined ? SHARE * shared : 0) +
+        (full || again ? CROSS : across > 0 ? (room !== undefined ? CROSS : SKETCH_CROSS) : 0) +
+        (goal.get(m)?.extra ?? 0) +
+        (goal.has(m) && nd !== (OUT[goal.get(m)?.side ?? "left"] + 2) % 4 ? BEND : 0);
+      const next = m * 4 + nd;
+      if (c < costOf(next)) {
+        memo.cost[next] = c;
+        memo.stamp[next] = now;
+        memo.back[next] = state;
+        heap.push(c + h(m) * TIE, next);
+      }
+    }
+  }
+  return undefined;
+}
+
+// The pairs of routes that cross, or that run along one line so close that one hides the other.
+function clashesOf(routes: readonly Pt[][]): [number, number][] {
+  type Seg = { r: number; k: 0 | 1; at: number; lo: number; hi: number };
+  const segs: Seg[] = [];
+  routes.forEach((pts, r) => {
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      if (!a || !b) continue;
+      // k is the axis that stays the same along the segment.
+      const k = a[0] === b[0] ? 0 : 1;
+      const o = k === 0 ? 1 : 0;
+      segs.push({ r, k, at: a[k], lo: Math.min(a[o], b[o]), hi: Math.max(a[o], b[o]) });
+    }
+  });
+  const out = new Map<string, [number, number]>();
+  segs.forEach((a, x) =>
+    segs.slice(x + 1).forEach((b) => {
+      if (a.r === b.r) return;
+      const clash =
+        a.k === b.k
+          ? Math.abs(a.at - b.at) < TRACK - 2 && Math.min(a.hi, b.hi) - Math.max(a.lo, b.lo) > TRACK
+          : a.lo + 1 < b.at && b.at < a.hi - 1 && b.lo + 1 < a.at && a.at < b.hi - 1;
+      const pair: [number, number] = [Math.min(a.r, b.r), Math.max(a.r, b.r)];
+      if (clash) out.set(pair.join(" "), pair);
+    }),
+  );
+  return [...out.values()];
 }
 
 // Drops the points that add nothing: repeats, and points in the middle of a straight run.
@@ -111,45 +478,6 @@ function simplify(pts: readonly Pt[]): Pt[] {
   return out;
 }
 
-// An orthogonal route from P, leaving along dP, to Q, arriving against dQ. k says where the
-// middle bend sits between the two ends.
-function curveOf(P: Pt, dP: Pt, Q: Pt, dQ: Pt, self: boolean, k = PLAIN): Curve {
-  const lead = self ? STRAIGHT + 8 : STRAIGHT;
-  const S: Pt = [P[0] + dP[0] * lead, P[1] + dP[1] * lead];
-  const E: Pt = [Q[0] + dQ[0] * lead, Q[1] + dQ[1] * lead];
-  const across = (d: Pt): 0 | 1 => (d[0] !== 0 ? 0 : 1);
-  const a = across(dP);
-  const b = across(dQ);
-  const o = a === 0 ? 1 : 0;
-  const pt = (along: number, other: number, axis: 0 | 1): Pt =>
-    axis === 0 ? [along, other] : [other, along];
-  let pts: Pt[];
-  if (a === b) {
-    const sign = dP[a];
-    if (dQ[a] === -sign && (E[a] - S[a]) * sign >= 0) {
-      // The two sides face each other: one bend across, in the gap between them.
-      const m = S[a] + (E[a] - S[a]) * k;
-      pts = [P, pt(m, P[o], a), pt(m, Q[o], a), Q];
-    } else if (dQ[a] === sign) {
-      // Both ends face the same way: swing out past the farther one.
-      const m = sign > 0 ? Math.max(S[a], E[a]) : Math.min(S[a], E[a]);
-      pts = [P, pt(m, P[o], a), pt(m, Q[o], a), Q];
-    } else {
-      // The sides face away from each other: go round, through the middle.
-      const m = S[o] + (E[o] - S[o]) * k;
-      pts = [P, S, pt(S[a], m, a), pt(E[a], m, a), E, Q];
-    }
-  } else {
-    // One end leaves along x and the other along y: one corner, when both runs go forward.
-    const C = pt(Q[a], P[o], a);
-    const out = (C[a] - P[a]) * dP[a];
-    const into = (Q[b] - C[b]) * -dQ[b];
-    pts = out >= lead && into >= lead ? [P, C, Q] : [P, S, pt(S[a], E[o], a), E, Q];
-  }
-  const route = simplify(pts);
-  return { pts: route, tail: route[route.length - 1] ?? Q };
-}
-
 const lengthOf = (pts: readonly Pt[]): number =>
   pts.reduce((s, p, i) => {
     const prev = pts[i - 1];
@@ -169,12 +497,6 @@ function at(pts: readonly Pt[], t: number): Pt {
     left -= d;
   }
   return pts[pts.length - 1] ?? [0, 0];
-}
-
-// Points along a route, about every 8 units, so no box it passes is missed.
-function pointsOf(curve: Curve): Pt[] {
-  const n = clamp(Math.ceil(lengthOf(curve.pts) / 8), N, 220);
-  return Array.from({ length: n + 1 }, (_, i) => at(curve.pts, i / n));
 }
 
 // The SVG path of a route, with each corner rounded.
@@ -199,368 +521,682 @@ function pathOf(pts: readonly Pt[]): string {
   return d;
 }
 
-const inBox = (pt: Pt, b: Rect, m = 2): boolean =>
-  pt[0] > b.x + m && pt[0] < b.x + b.width - m && pt[1] > b.y + m && pt[1] < b.y + b.height - m;
-const nearBox = (pt: Pt, b: Rect, m: number): boolean =>
-  pt[0] > b.x - m && pt[0] < b.x + b.width + m && pt[1] > b.y - m && pt[1] < b.y + b.height + m;
+// A run of a route between two bends: the segment from point i to point i + 1. pos is where it
+// lies across its axis; lo and hi are where it starts and ends along it; min and max bound where
+// it may move.
+type Run = {
+  readonly route: number;
+  readonly i: number;
+  readonly pos: number;
+  readonly lo: number;
+  readonly hi: number;
+  readonly min: number;
+  readonly max: number;
+};
 
-function crossAt(a: Pt, b: Pt, c: Pt, d: Pt): Pt | null {
-  const den = (b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0]);
-  if (!den) return null;
-  const t = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / den;
-  const u = ((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / den;
-  return t > 0 && t < 1 && u > 0 && u < 1
-    ? [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]
-    : null;
+// A walk along a route: its points, the point it is at, and the way through the points.
+type Walk = { readonly pts: readonly Pt[]; c: number; readonly step: number };
+
+const cross = (u: Pt, w: Pt): number => u[0] * w[1] - u[1] * w[0];
+const unit = (p: Pt, q: Pt): Pt => [Math.sign(q[0] - p[0]), Math.sign(q[1] - p[1])];
+
+// Walks two routes that share their path, both heading the way v, until they part: 1 when a then
+// lies on the side of b that a positive cross with v points to, -1 on the other, 0 when they
+// part nowhere. Where the two part, the one that turns toward a side lies on that side; turning
+// together keeps the sides.
+function parting(wa: Walk, wb: Walk, way: Pt): number {
+  let v = way;
+  for (let guard = 0; guard < 64; guard++) {
+    const pa = wa.pts[wa.c];
+    const pb = wb.pts[wb.c];
+    if (!pa || !pb) return 0;
+    const da = pa[0] * v[0] + pa[1] * v[1];
+    const db = pb[0] * v[0] + pb[1] * v[1];
+    const na = wa.pts[wa.c + wa.step];
+    const nb = wb.pts[wb.c + wb.step];
+    if (da < db - 0.5) {
+      // a turns first, and b goes on.
+      return na ? Math.sign(cross(v, unit(pa, na))) : 0;
+    }
+    if (db < da - 0.5) return nb ? -Math.sign(cross(v, unit(pb, nb))) : 0;
+    if (!na || !nb) return 0;
+    const ua = unit(pa, na);
+    const ub = unit(pb, nb);
+    if (ua[0] !== ub[0] || ua[1] !== ub[1]) return Math.sign(cross(v, ua) - cross(v, ub));
+    v = ua;
+    wa.c += wa.step;
+    wb.c += wb.step;
+  }
+  return 0;
 }
 
-const thin = (pts: Pt[]): Pt[] =>
-  pts.length <= 40
-    ? pts
-    : pts.filter((_, i) => i % Math.ceil(pts.length / 40) === 0 || i === pts.length - 1);
-
-function boundsOf(pts: readonly Pt[]): Rect {
-  const xs = pts.map((p) => p[0]);
-  const ys = pts.map((p) => p[1]);
-  const x = Math.min(...xs);
-  const y = Math.min(...ys);
-  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
-}
-
-const overlaps = (a: Rect, b: Rect): boolean =>
-  a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.height && b.y <= a.y + a.height;
-
-const round = (v: number): number => Math.round(v * 100) / 100;
-const fmt = (p: Pt): string => `${round(p[0])},${round(p[1])}`;
-
-export function routeArrows(arrows: readonly Arrow[], layout: Layout): RoutedArrow[] {
-  const solid = [...layout.boxes.values()];
-  const specs: Spec[] = arrows.flatMap((arrow) => {
-    const p = layout.boxes.get(arrow.from);
-    const q = layout.boxes.get(arrow.to);
-    if (!p || !q) return [];
-    return [
-      {
-        arrow,
-        p,
-        q,
-        self: arrow.from === arrow.to,
-        labelW: textWidth(arrow.name, LABEL.font) + LABEL.pad,
-        k: PLAIN,
-        f: null,
-        fixed: null,
-      },
-    ];
-  });
-
-  // Ends placed on each side of each box, to keep sides from crowding.
-  const load = new Map<string, number>();
-  const loadKey = (box: string, side: Side): string => `${box}\u0000${side}`;
-  // How many ends a side holds before it is crowded: one per 9 units of where ends may sit.
-  const capacity = (b: Rect, side: Side): number => {
-    const [lo, hi] = span(b, side);
-    return Math.max(1, Math.floor((hi - lo) / 9));
+// Where a run lies against another on their line, by walking along both routes from the run, one
+// way along the line: 1 when a lies on the larger side across the line (k), -1 on the smaller, 0
+// when they part nowhere.
+function sideOf(a: Run, b: Run, routes: readonly Pt[][], k: 0 | 1, up: boolean): number {
+  const o = k === 0 ? 1 : 0;
+  const start = (g: Run): Walk => {
+    const pts = routes[g.route] ?? [];
+    const first = pts[g.i]?.[o] ?? 0;
+    const second = pts[g.i + 1]?.[o] ?? 0;
+    // The end of the run that lies the way of the walk, and the way through the points from it.
+    const towardSecond = up ? second > first : second < first;
+    return towardSecond ? { pts, c: g.i + 1, step: 1 } : { pts, c: g.i, step: -1 };
   };
+  const way: Pt = o === 0 ? [up ? 1 : -1, 0] : [0, up ? 1 : -1];
+  const across: Pt = k === 0 ? [1, 0] : [0, 1];
+  return parting(start(a), start(b), way) * Math.sign(cross(way, across));
+}
 
-  // Crossings with arrows already placed, except near the boxes at either end, where arrows meet
-  // anyway.
-  const crossings = (pts: Pt[], box: Rect, ends: readonly Rect[], self: Spec): number => {
-    let n = 0;
-    const mine = thin(pts);
-    for (const o of specs) {
-      if (o === self || !o.thin || !o.box || !overlaps(box, o.box)) continue;
-      const theirs = o.thin;
-      for (let i = 0; i < mine.length - 1; i++)
-        for (let j = 0; j < theirs.length - 1; j++) {
-          const a = mine[i];
-          const b = mine[i + 1];
-          const c = theirs[j];
-          const d = theirs[j + 1];
-          if (!a || !b || !c || !d) continue;
-          const x = crossAt(a, b, c, d);
-          if (x && ![...ends, o.p, o.q].some((e) => nearBox(x, e, 14))) n++;
+// Orders the runs on one line from the smaller to the larger side across it.
+// Routes that never part run side by side from box to box: travelling between their boxes one
+// fixed way, from the box whose name sorts first, the earlier route keeps to the side that a
+// positive cross with that way points to, so the two never swap places.
+function ordered(
+  group: readonly Run[],
+  routes: readonly Pt[][],
+  k: 0 | 1,
+  forward: readonly boolean[],
+): Run[] {
+  const across: Pt = k === 0 ? [1, 0] : [0, 1];
+  const tie = (a: Run, b: Run): number => {
+    const pts = routes[a.route] ?? [];
+    const p = pts[a.i];
+    const q = pts[a.i + 1];
+    if (!p || !q) return a.route - b.route;
+    const way = unit(p, q);
+    const dir: Pt = forward[a.route] ? way : [-way[0], -way[1]];
+    const larger = cross(dir, across) > 0;
+    return (a.route < b.route ? 1 : -1) * (larger ? 1 : -1);
+  };
+  const compare = (a: Run, b: Run): number =>
+    sideOf(a, b, routes, k, false) || sideOf(a, b, routes, k, true) || tie(a, b);
+  const out: Run[] = [];
+  for (const g of group) {
+    let n = out.length;
+    for (let prev = out[n - 1]; prev !== undefined && compare(g, prev) < 0; prev = out[n - 1]) n--;
+    out.splice(n, 0, g);
+  }
+  return out;
+}
+
+// Moves apart the runs that lie on one line, so no arrow hides another. The runs into and out of
+// the boxes keep their places on the sides, which are apart already. A run between two bends
+// moves across, within the room that its neighbours and the boxes leave it, in the order that
+// lets each route leave the line toward its own side. The orders come from the routes as the
+// search left them, so the moves on one line agree with those on the others.
+function separate(
+  routes: Pt[][],
+  boxes: readonly Rect[],
+  lead: number,
+  forward: readonly boolean[],
+): void {
+  const snapshot = routes.map((pts) => pts.slice());
+  const moves: { route: number; i: number; k: 0 | 1; v: number }[] = [];
+  for (const k of [0, 1] as const) {
+    // k is the axis across the run: 0 for runs along y, 1 for runs along x.
+    const o = k === 0 ? 1 : 0;
+    const runs: Run[] = [];
+    snapshot.forEach((pts, r) => {
+      for (let i = 1; i < pts.length - 2; i++) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        const before = pts[i - 1];
+        const after = pts[i + 2];
+        if (!a || !b || !before || !after || a[k] !== b[k] || a[o] === b[o]) continue;
+        const lo = Math.min(a[o], b[o]);
+        const hi = Math.max(a[o], b[o]);
+        let min = -Infinity;
+        let max = Infinity;
+        // The run may not pass the far end of a neighbour; next to a box, it keeps a stub.
+        for (const [e, port] of [
+          [before[k], i - 1 === 0],
+          [after[k], i + 2 === pts.length - 1],
+        ] as const) {
+          const keep = port ? lead * 0.6 : TRACK / 2;
+          if (e < a[k]) min = Math.max(min, e + keep);
+          else max = Math.min(max, e - keep);
         }
-    }
-    return n;
-  };
-
-  // A candidate's cost. Passing over other boxes costs most, then running back over its own
-  // boxes, crossing a placed arrow, its length, leaving a box away from the other box, and a busy
-  // side. `bound` is the best so far: a candidate whose cheap parts exceed it is dropped early.
-  const scoreOf = (
-    s: Spec,
-    curve: Curve,
-    sides: readonly [Side, Side],
-    bound = Infinity,
-    extra = 0,
-  ): number => {
-    const ends = s.self ? [s.p] : [s.p, s.q];
-    const P = curve.pts[0] ?? curve.tail;
-    const Q = curve.tail;
-    let away = 0;
-    let busy = 0;
-    let crowd = 0;
-    if (!s.self) {
-      // Each end should use the side facing the other box, except for two boxes sharing a
-      // column (or a row) whose arrow swings out of the same side of both.
-      const { p: fa, q: fb } = s;
-      const sharedX = fa.x < fb.x + fb.width && fb.x < fa.x + fa.width;
-      const sharedY = fa.y < fb.y + fb.height && fb.y < fa.y + fa.height;
-      const swing =
-        sides[0] === sides[1] &&
-        ((sharedX && (sides[0] === "left" || sides[0] === "right")) ||
-          (sharedY && (sides[0] === "top" || sides[0] === "bottom")));
-      if (!swing) {
-        if (sides[0] !== facing(s.p, s.q)) away++;
-        if (sides[1] !== facing(s.q, s.p)) away++;
+        for (const box of boxes) {
+          const b0 = k === 0 ? box.y : box.x;
+          const b1 = k === 0 ? box.y + box.height : box.x + box.width;
+          if (b1 + CLEAR <= lo || b0 - CLEAR >= hi) continue;
+          const c0 = (k === 0 ? box.x : box.y) - CLEAR;
+          const c1 = (k === 0 ? box.x + box.width : box.y + box.height) + CLEAR;
+          if (c1 <= a[k]) min = Math.max(min, c1);
+          else if (c0 >= a[k]) max = Math.min(max, c0);
+        }
+        runs.push({ route: r, i, pos: a[k], lo, hi, min, max });
       }
-    }
-    for (const [b, name, side, end] of [
-      [s.p, s.arrow.from, sides[0], 0],
-      [s.q, s.arrow.to, sides[1], 1],
-    ] as const) {
-      const n = (load.get(loadKey(name, side)) ?? 0) - (s.sides && s.sides[end] === side ? 1 : 0);
-      busy += n;
-      crowd += Math.max(0, n + 1 - capacity(b, side));
-    }
-    const chord = dist(P, Q) * 1.5;
-    const cheap = chord + away * 1500 + busy * 45 + crowd * 700 + extra;
-    if (cheap >= bound) return Infinity;
-    const pts = pointsOf(curve);
-    const box = boundsOf(curve.pts);
-    const near = solid.filter(
-      (b) =>
-        b.x < box.x + box.width &&
-        b.x + b.width > box.x &&
-        b.y < box.y + box.height &&
-        b.y + b.height > box.y,
+    });
+    // Groups of runs of different routes that lie on one line and overlap.
+    const parent = runs.map((_, i) => i);
+    const find = (i: number): number => {
+      let r = i;
+      while (parent[r] !== r) r = parent[r] ?? r;
+      return r;
+    };
+    runs.forEach((a, i) =>
+      runs.slice(i + 1).forEach((b, j) => {
+        if (a.route === b.route) return;
+        if (Math.abs(a.pos - b.pos) >= TRACK - 0.5) return;
+        if (a.hi <= b.lo - TRACK || b.hi <= a.lo - TRACK) return;
+        parent[find(i + 1 + j)] = find(i);
+      }),
     );
-    let back = 0;
-    const hit = new Map<Rect, number>();
-    const skip = Math.max(3, Math.round(pts.length * 0.04));
-    for (let i = 1; i < pts.length - 1; i++) {
-      const pt = pts[i];
-      if (!pt) continue;
-      for (const b of near) {
-        if (!inBox(pt, b)) continue;
-        if (ends.includes(b)) {
-          if (i > skip && i < pts.length - 1 - skip) back++;
-        } else hit.set(b, (hit.get(b) ?? 0) + 1);
-      }
-    }
-    const over = [...hit.values()].filter((n) => n >= 2).length;
-    back = back > 1 ? back : 0;
-    const partial = cheap - chord + lengthOf(pts) * 1.5 + over * 500 + back * 1200;
-    if (partial >= bound) return Infinity;
-    return partial + crossings(pts, boundsOf(pts), ends, s) * 800;
-  };
-
-  const geometry = (s: Spec, sides: readonly [Side, Side], fa = 0.5, fb = 0.5, k = PLAIN): Curve =>
-    curveOf(
-      portAt(s.p, sides[0], fa),
-      DIR[sides[0]],
-      portAt(s.q, sides[1], fb),
-      DIR[sides[1]],
-      s.self,
-      k,
-    );
-
-  const setCurve = (s: Spec, curve: Curve): void => {
-    s.curve = curve;
-    s.pts = pointsOf(curve);
-    s.thin = thin(s.pts);
-    s.box = boundsOf(s.pts);
-  };
-
-  const place = (s: Spec, { sides, k, fixed }: Pick): void => {
-    if (s.sides) {
-      const a = loadKey(s.arrow.from, s.sides[0]);
-      load.set(a, (load.get(a) ?? 1) - 1);
-      const b = loadKey(s.arrow.to, s.sides[1]);
-      load.set(b, (load.get(b) ?? 1) - 1);
-    }
-    if (!s.sides || s.sides[0] !== sides[0] || s.sides[1] !== sides[1]) s.f = null;
-    // Ends placed off the middle on purpose are not spread.
-    s.fixed = fixed;
-    if (fixed) s.f = [fixed[0], fixed[1]];
-    const f = s.f ?? [0.5, 0.5];
-    s.sides = sides;
-    s.k = k;
-    setCurve(s, geometry(s, sides, f[0], f[1], k));
-    const a = loadKey(s.arrow.from, sides[0]);
-    load.set(a, (load.get(a) ?? 0) + 1);
-    const b = loadKey(s.arrow.to, sides[1]);
-    load.set(b, (load.get(b) ?? 0) + 1);
-  };
-
-  const choose = (s: Spec): Pick => {
-    if (s.self) return { sides: ["right", "right"], k: PLAIN, fixed: null };
-    // A long arrow takes the facing sides and the plain bend: the most direct line across.
-    const short = dist(centre(s.p), centre(s.q)) < 700;
-    if (!short) return { sides: [facing(s.p, s.q), facing(s.q, s.p)], k: PLAIN, fixed: null };
-    // A short arrow may also leave and arrive off the middle of its sides, to slip through a gap.
-    // With many arrows, only the middles are tried, so routing the whole map stays quick.
-    const offsets: readonly (readonly [number, number])[] =
-      specs.length > MANY
-        ? [[0.5, 0.5]]
-        : [
-            [0.5, 0.5],
-            [0.2, 0.2],
-            [0.8, 0.8],
-            [0.2, 0.8],
-            [0.8, 0.2],
-          ];
-    let best: { score: number; pick: Pick } | undefined;
-    for (const sa of SIDES)
-      for (const sb of SIDES)
-        for (const k of BENDS)
-          for (const off of offsets) {
-            const sides = [sa, sb] as const;
-            const plain = off[0] === 0.5 && off[1] === 0.5;
-            const same = s.sides && s.sides[0] === sa && s.sides[1] === sb;
-            const f = plain && same && s.f ? s.f : off;
-            // Plain unless another clears something.
-            const extra = (k === PLAIN ? 0 : 25) + (plain ? 0 : 30);
-            const score = scoreOf(
-              s,
-              geometry(s, sides, f[0], f[1], k),
-              sides,
-              best ? best.score : Infinity,
-              extra,
-            );
-            if (!best || score < best.score)
-              best = { score, pick: { sides, k, fixed: plain ? null : off } };
-          }
-    return best?.pick ?? { sides: [facing(s.p, s.q), facing(s.q, s.p)], k: PLAIN, fixed: null };
-  };
-
-  // Shortest first, so the short arrows get the best sides.
-  const order = specs
-    .map((s, i) => [s, i] as const)
-    .sort(
-      ([m, i], [n, j]) => dist(centre(m.p), centre(m.q)) - dist(centre(n.p), centre(n.q)) || i - j,
-    )
-    .map(([s]) => s);
-
-  // Spread the ends that share a side, in the order of their other ends, so arrows leave side by
-  // side without crossing.
-  const spread = (): void => {
-    const groups = new Map<string, { s: Spec; end: 0 | 1; side: Side; other: Pt }[]>();
-    for (const s of specs) {
-      if (s.self || s.fixed || !s.sides) continue;
-      for (const [b, side, end, other] of [
-        [s.arrow.from, s.sides[0], 0, centre(s.q)],
-        [s.arrow.to, s.sides[1], 1, centre(s.p)],
-      ] as const) {
-        const key = loadKey(b, side);
-        groups.set(key, [...(groups.get(key) ?? []), { s, end, side, other }]);
-      }
-    }
-    for (const list of groups.values()) {
-      const axis = list[0]?.side === "left" || list[0]?.side === "right" ? 1 : 0;
-      const sorted = list
-        .map((g, i) => [g, i] as const)
-        .sort(([m, i], [n, j]) => m.other[axis] - n.other[axis] || i - j)
-        .map(([g]) => g);
-      sorted.forEach((g, i) => {
-        const f = g.s.f ?? [0.5, 0.5];
-        f[g.end] = (i + 1) / (sorted.length + 1);
-        g.s.f = f;
+    const groups = new Map<number, Run[]>();
+    runs.forEach((run, i) => groups.set(find(i), [...(groups.get(find(i)) ?? []), run]));
+    for (const group of groups.values()) {
+      if (group.length < 2) continue;
+      // The runs side by side, TRACK apart, around their middle, within the room they share.
+      const middle = group.reduce((s, g) => s + g.pos, 0) / group.length;
+      const lo = Math.max(...group.map((g) => g.min));
+      const hi = Math.min(...group.map((g) => g.max));
+      const span = (group.length - 1) * TRACK;
+      const gap = hi - lo >= span ? TRACK : Math.max(1, (hi - lo) / (group.length - 1));
+      const first =
+        hi - lo >= span
+          ? Math.max(lo, Math.min(hi - span, middle - span / 2))
+          : Number.isFinite(lo)
+            ? lo
+            : middle - span / 2;
+      ordered(group, snapshot, k, forward).forEach((g, n) => {
+        const want = first + n * gap;
+        moves.push({ route: g.route, i: g.i, k, v: Math.max(g.min, Math.min(g.max, want)) });
       });
     }
-    for (const s of specs) {
-      const f = s.f ?? [0.5, 0.5];
-      if (s.self)
-        setCurve(
-          s,
-          curveOf(
-            portAt(s.p, "right", 0.3),
-            DIR.right,
-            portAt(s.p, "right", 0.75),
-            DIR.right,
-            true,
-          ),
-        );
-      else if (s.sides) setCurve(s, geometry(s, s.sides, f[0], f[1], s.k));
+  }
+  for (const { route, i, k, v } of moves) {
+    const pts = routes[route];
+    if (!pts) continue;
+    for (const idx of [i, i + 1]) {
+      const p = pts[idx];
+      if (p) pts[idx] = k === 0 ? [v, p[1]] : [p[0], v];
     }
+  }
+}
+
+/** Routes the arrows between the boxes of a layout. */
+export function routeArrows(
+  arrows: readonly Arrow[],
+  layout: Layout,
+  options: RouteOptions = {},
+): RoutedArrow[] {
+  const lead = options.lead ?? LEAD;
+  const label = options.label ?? LABEL;
+  const blocks = [...layout.boxes.values(), ...(options.obstacles ?? [])];
+  const specs = arrows.flatMap((arrow) => {
+    const p = layout.boxes.get(arrow.from);
+    const q = layout.boxes.get(arrow.to);
+    return p && q ? [{ arrow, p, q }] : [];
+  });
+  if (specs.length === 0) return [];
+
+  // Shortest first, so the short arrows get the most direct routes.
+  const order = specs
+    .map((s, i) => [dist(centre(s.p), centre(s.q)), i] as const)
+    .sort(([m, i], [n, j]) => m - n || i - j)
+    .map(([, i]) => i);
+  const margin = 4 * lead + 40;
+  const frameXs = [
+    Math.min(...blocks.map((b) => b.x)) - margin,
+    Math.max(...blocks.map((b) => b.x + b.width)) + margin,
+  ];
+  const frameYs = [
+    Math.min(...blocks.map((b) => b.y)) - margin,
+    Math.max(...blocks.map((b) => b.y + b.height)) + margin,
+  ];
+  const endOf = (b: Rect, side: Side, slot: number, extra = 0): End => {
+    const port = portAt(b, side, slot);
+    return { side, slot, port, stub: stubOf(port, side, lead), extra };
   };
 
-  // Two passes, so earlier arrows can move once later ones are known; then spread, and again.
-  for (let pass = 0; pass < 2; pass++) for (const s of order) place(s, choose(s));
-  spread();
-  for (let pass = 0; pass < 2; pass++) {
-    for (const s of order) place(s, choose(s));
-    spread();
+  // A router on a grid of lines around every box and through the given places on the sides.
+  const routerOf = (slotXs: readonly number[], slotYs: readonly number[], careful: boolean) => {
+    const xs: number[] = [...frameXs];
+    const ys: number[] = [...frameYs];
+    for (const b of blocks) {
+      xs.push(b.x - lead, b.x + b.width + lead);
+      ys.push(b.y - lead, b.y + b.height + lead);
+    }
+    const grid = gridOf(blocks, linesOf(slotXs, xs), linesOf(slotYs, ys));
+    const nx = grid.xs.length;
+    const size = nx * grid.ys.length;
+    const memo = memoOf(size);
+    const use: Use = {
+      h: new Uint16Array(size),
+      v: new Uint16Array(size),
+      right: new Uint16Array(size),
+      down: new Uint16Array(size),
+    };
+    // How many routes can run side by side on a stretch of the grid: the room between the boxes
+    // on either side of it, one TRACK for each.
+    const rooms = new Map<number, number>();
+    const room = (edge: number, along: boolean): number => {
+      const id = edge * 2 + (along ? 0 : 1);
+      const known = rooms.get(id);
+      if (known !== undefined) return known;
+      const i = edge % nx;
+      const j = Math.floor(edge / nx);
+      // Along x: the stretch from (x0, line) to (x1, line); along y: from (line, x0) to (line, x1).
+      const line = along ? (grid.ys[j] ?? 0) : (grid.xs[i] ?? 0);
+      const x0 = along ? (grid.xs[i] ?? 0) : (grid.ys[j] ?? 0);
+      const x1 = along ? (grid.xs[i + 1] ?? 0) : (grid.ys[j + 1] ?? 0);
+      let lo = -Infinity;
+      let hi = Infinity;
+      for (const b of blocks) {
+        const s0 = (along ? b.x : b.y) - CLEAR;
+        const s1 = (along ? b.x + b.width : b.y + b.height) + CLEAR;
+        if (s1 <= x0 || s0 >= x1) continue;
+        const c0 = (along ? b.y : b.x) - CLEAR;
+        const c1 = (along ? b.y + b.height : b.x + b.width) + CLEAR;
+        if (c1 <= line) lo = Math.max(lo, c1);
+        else if (c0 >= line) hi = Math.min(hi, c0);
+      }
+      const n = Number.isFinite(hi - lo) ? Math.max(1, Math.floor((hi - lo) / TRACK) + 1) : 1000;
+      rooms.set(id, n);
+      return n;
+    };
+    const flat = (a: number, b: number): boolean => Math.abs(a - b) === 1;
+    const sideways = (side: Side): boolean => side === "left" || side === "right";
+    // Marks a route as placed, or with -1 takes it away. Each stretch of the grid it runs along
+    // is shared. Each node it passes straight through is crossed by a route that passes it the
+    // other way; a node where it turns is not, since a route through it can always be nudged
+    // around the corner. With stubs, a route runs into its first and last node from the side of
+    // its box.
+    const mark = (found: Found, by: 1 | -1): void => {
+      const nodes = found.nodes;
+      for (let n = 0; n + 1 < nodes.length; n++) {
+        const a = nodes[n] ?? 0;
+        const b = nodes[n + 1] ?? 0;
+        const lo = Math.min(a, b);
+        if (flat(a, b)) use.right[lo] = (use.right[lo] ?? 0) + by;
+        else use.down[lo] = (use.down[lo] ?? 0) + by;
+      }
+      for (let n = 0; n < nodes.length; n++) {
+        const m = nodes[n] ?? 0;
+        const before =
+          n > 0 ? flat(nodes[n - 1] ?? 0, m) : found.stubs ? sideways(found.start.side) : undefined;
+        const after =
+          n + 1 < nodes.length
+            ? flat(m, nodes[n + 1] ?? 0)
+            : found.stubs
+              ? sideways(found.finish.side)
+              : undefined;
+        if (before === undefined || after === undefined || before !== after) continue;
+        if (before) use.h[m] = (use.h[m] ?? 0) + by;
+        else use.v[m] = (use.v[m] ?? 0) + by;
+      }
+    };
+    return {
+      // Routes from one of the starts to one of the finishes, and marks the route as placed.
+      route: (
+        starts: readonly End[],
+        finishes: readonly End[],
+        stubs: boolean,
+        avoid?: Uint8Array,
+      ): Found | undefined => {
+        const found = search(grid, memo, use, careful ? room : undefined, starts, finishes, avoid);
+        if (!found) return undefined;
+        const nodes = found.nodes;
+        const placed: Found = {
+          start: found.start,
+          finish: found.finish,
+          nodes,
+          stubs,
+          pts: simplify([
+            found.start.port,
+            ...nodes.map((n): Pt => [grid.xs[n % nx] ?? 0, grid.ys[Math.floor(n / nx)] ?? 0]),
+            found.finish.port,
+          ]),
+        };
+        mark(placed, 1);
+        return placed;
+      },
+      mark,
+      // The stretches of the grid that the given routes run along.
+      avoid: (founds: readonly Found[]): Uint8Array => {
+        const out = new Uint8Array(size);
+        for (const f of founds)
+          for (let n = 0; n + 1 < f.nodes.length; n++) {
+            const a = f.nodes[n] ?? 0;
+            const b = f.nodes[n + 1] ?? 0;
+            const lo = Math.min(a, b);
+            out[lo] = (out[lo] ?? 0) | (flat(a, b) ? 1 : 2);
+          }
+        return out;
+      },
+    };
+  };
+
+  // A box linked to itself: a loop off its right side, between two places.
+  const loopOf = (b: Rect, y0: number, y1: number): Pt[] => {
+    const x = b.x + b.width + 1;
+    const [a, c] = y0 < y1 ? [y0, y1] : [y1, y0];
+    return [
+      [x, a],
+      [x + 2 * lead, a],
+      [x + 2 * lead, c],
+      [x, c],
+    ];
+  };
+  const self = (i: number): boolean => specs[i]?.arrow.from === specs[i]?.arrow.to;
+
+  // First, every end at the middle of its side, to learn which side each arrow uses and where it
+  // goes from there. A side that holds as many ends as it has places is full.
+  const middles = specs.flatMap((s) => [s.p, s.q]);
+  const first = routerOf(
+    middles.map((b) => b.x + b.width / 2),
+    middles.map((b) => b.y + b.height / 2),
+    false,
+  );
+  const load = new Map<string, number>();
+  const sideKey = (box: string, side: Side): string => `${box}\u0000${side}`;
+  const middleEnds = (box: string, b: Rect): End[] =>
+    SIDES.map((side) => {
+      const full = (load.get(sideKey(box, side)) ?? 0) >= slotsOf(b, side).length;
+      return endOf(b, side, slotsOf(b, side)[0] ?? 0, full ? CROSS : 0);
+    });
+  const sketch: Pt[][] = specs.map(() => []);
+  const sidesOf: [Side, Side][] = specs.map(() => ["right", "left"]);
+  for (const idx of order) {
+    const s = specs[idx];
+    if (!s) continue;
+    if (self(idx)) {
+      const mid = s.p.y + s.p.height / 2;
+      sketch[idx] = loopOf(s.p, mid, mid + TRACK);
+      sidesOf[idx] = ["right", "right"];
+    } else {
+      const found = first.route(middleEnds(s.arrow.from, s.p), middleEnds(s.arrow.to, s.q), false);
+      if (!found) continue;
+      sketch[idx] = found.pts;
+      sidesOf[idx] = [found.start.side, found.finish.side];
+    }
+    for (const [box, side] of [
+      [s.arrow.from, sidesOf[idx]?.[0] ?? "right"],
+      [s.arrow.to, sidesOf[idx]?.[1] ?? "left"],
+    ] as const)
+      load.set(sideKey(box, side), (load.get(sideKey(box, side)) ?? 0) + 1);
   }
 
-  // Each label sits on its own line, at the first point along it, middle first, that is clear of
-  // every box and of the labels already placed.
+  // Then the places on each side: the ends spread around the middle, in the order in which their
+  // routes part from each other, so that none crosses another as it leaves the side.
+  type Tip = { readonly idx: number; readonly end: 0 | 1 };
+  const groups = new Map<string, Tip[]>();
+  specs.forEach((s, idx) => {
+    for (const end of [0, 1] as const) {
+      const box = end === 0 ? s.arrow.from : s.arrow.to;
+      const k = sideKey(box, sidesOf[idx]?.[end] ?? "right");
+      groups.set(k, [...(groups.get(k) ?? []), { idx, end }]);
+    }
+  });
+  const places = specs.map((): [number, number] => [0, 0]);
+  const slotXs: number[] = [];
+  const slotYs: number[] = [];
+  for (const list of groups.values()) {
+    const g0 = list[0];
+    if (!g0) continue;
+    const s0 = specs[g0.idx];
+    const side = sidesOf[g0.idx]?.[g0.end] ?? "right";
+    const b = g0.end === 0 ? s0?.p : s0?.q;
+    if (!b) continue;
+    const out = STEP[OUT[side]] ?? [1, 0];
+    const vertical = side === "left" || side === "right";
+    const along: Pt = vertical ? [0, 1] : [1, 0];
+    const flip = Math.sign(cross(out, along));
+    const walk = (g: Tip): Walk => {
+      const pts = sketch[g.idx] ?? [];
+      return g.end === 0 ? { pts, c: 0, step: 1 } : { pts, c: pts.length - 1, step: -1 };
+    };
+    // Ends whose routes never part: see ordered.
+    const here = (g: Tip): string =>
+      (g.end === 0 ? specs[g.idx]?.arrow.from : specs[g.idx]?.arrow.to) ?? "";
+    const far = (g: Tip): string =>
+      (g.end === 0 ? specs[g.idx]?.arrow.to : specs[g.idx]?.arrow.from) ?? "";
+    const tie = (a: Tip, c: Tip): number =>
+      (a.idx < c.idx ? 1 : -1) * (here(a) <= far(a) ? 1 : -1) * flip;
+    const compare = (a: Tip, c: Tip): number =>
+      parting(walk(a), walk(c), out) * flip || (a.idx === c.idx ? a.end - c.end : tie(a, c));
+    const tips: Tip[] = [];
+    for (const g of list) {
+      let n = tips.length;
+      for (let prev = tips[n - 1]; prev !== undefined && compare(g, prev) < 0; prev = tips[n - 1])
+        n--;
+      tips.splice(n, 0, g);
+    }
+    const slots = slotsOf(b, side);
+    const mid = slots[0] ?? 0;
+    const n = tips.length;
+    const length = vertical ? b.height : b.width;
+    const gap = n <= slots.length ? TRACK : Math.max(1, (length - 2) / (n + 1));
+    const low = Math.floor(n / 2);
+    tips.forEach((g, m) => {
+      const v = round(mid + (m - low) * gap);
+      const pl = places[g.idx];
+      if (pl) pl[g.end] = v;
+      (vertical ? slotYs : slotXs).push(v);
+    });
+  }
+
+  // Last, each arrow from its place to its place, on a grid through those places.
+  const final = routerOf(slotXs, slotYs, true);
+  const raw: Pt[][] = specs.map(() => []);
+  const placed: (Found | undefined)[] = specs.map(() => undefined);
+  for (const idx of order) {
+    const s = specs[idx];
+    const pl = places[idx];
+    const sides = sidesOf[idx];
+    if (!s || !pl || !sides) continue;
+    if (self(idx)) {
+      // A loop off the right side, between its two places, kept clear of the boxes around.
+      const loop = final.route([endOf(s.p, "right", pl[0])], [endOf(s.p, "right", pl[1])], true);
+      placed[idx] = loop;
+      raw[idx] = loop ? loop.pts : loopOf(s.p, pl[0], pl[1]);
+      continue;
+    }
+    const found =
+      final.route([endOf(s.p, sides[0], pl[0])], [endOf(s.q, sides[1], pl[1])], true) ??
+      final.route(
+        SIDES.map((side) => endOf(s.p, side, slotsOf(s.p, side)[0] ?? 0)),
+        SIDES.map((side) => endOf(s.q, side, slotsOf(s.q, side)[0] ?? 0)),
+        true,
+      );
+    if (found) {
+      placed[idx] = found;
+      raw[idx] = found.pts;
+      continue;
+    }
+    // No route on the grid: an elbow between the facing sides.
+    const P = portAt(s.p, "right", s.p.y + s.p.height / 2);
+    const Q = portAt(s.q, "left", s.q.y + s.q.height / 2);
+    const m = (P[0] + Q[0]) / 2;
+    raw[idx] = simplify([P, [m, P[1]], [m, Q[1]], Q]);
+  }
+
+  // The routes spread apart, with their clashes: where two cross, or run so close that one hides
+  // the other.
+  const forward = specs.map((s) => s.arrow.from <= s.arrow.to);
+  const settle = (): { routes: Pt[][]; clashes: [number, number][] } => {
+    const routes = raw.map((pts) => pts.slice());
+    separate(routes, blocks, lead, forward);
+    for (let r = 0; r < routes.length; r++) routes[r] = simplify(routes[r] ?? []);
+    return { routes, clashes: clashesOf(routes) };
+  };
+  // Clashes are mended one pair at a time, while there are few enough to mend: by swapping the
+  // places of the two ends that share a side, or by routing one again off the stretches of the
+  // grid that the other runs along. A change stays only if it leaves fewer clashes.
+  const rank = new Map(order.map((idx, n) => [idx, n]));
+  const boxOf = (idx: number, end: 0 | 1): string =>
+    (end === 0 ? specs[idx]?.arrow.from : specs[idx]?.arrow.to) ?? "";
+  const endsOf = (f: Found): [End, End] => [f.start, f.finish];
+  const withSlot = (idx: number, end: 0 | 1, e: End, slot: number): End => {
+    const s = specs[idx];
+    const b = end === 0 ? s?.p : s?.q;
+    return b ? endOf(b, e.side, slot) : e;
+  };
+  // Takes the routes of the given arrows away and routes them again with the given ends, in
+  // turn; returns how to undo it, or undefined if one finds no route.
+  const reroute = (
+    jobs: readonly { idx: number; ends: [End, End]; avoid?: number[] }[],
+  ): (() => void) | undefined => {
+    const old = jobs.map((j) => placed[j.idx]);
+    for (const f of old) if (f) final.mark(f, -1);
+    const made: Found[] = [];
+    const undo = (): void => {
+      for (const f of made) final.mark(f, -1);
+      jobs.forEach((j, n) => {
+        const f = old[n];
+        if (f) final.mark(f, 1);
+        placed[j.idx] = f;
+        raw[j.idx] = f ? f.pts : (raw[j.idx] ?? []);
+      });
+    };
+    for (const j of jobs) {
+      const avoid = j.avoid
+        ? final.avoid(j.avoid.flatMap((i) => (placed[i] ? [placed[i]] : [])))
+        : undefined;
+      const f = final.route([j.ends[0]], [j.ends[1]], true, avoid);
+      if (!f) {
+        undo();
+        return undefined;
+      }
+      made.push(f);
+      placed[j.idx] = f;
+      raw[j.idx] = f.pts;
+    }
+    return undo;
+  };
+  const tries = (a: number, b: number): (() => (() => void) | undefined)[] => {
+    const fa = placed[a];
+    const fb = placed[b];
+    if (!fa || !fb) return [];
+    const out: (() => (() => void) | undefined)[] = [];
+    for (const ea of [0, 1] as const)
+      for (const eb of [0, 1] as const) {
+        const A = endsOf(fa)[ea];
+        const B = endsOf(fb)[eb];
+        if (boxOf(a, ea) !== boxOf(b, eb) || A.side !== B.side || self(a) || self(b)) continue;
+        out.push(() => {
+          const na = endsOf(fa);
+          const nb = endsOf(fb);
+          na[ea] = withSlot(a, ea, A, B.slot);
+          nb[eb] = withSlot(b, eb, B, A.slot);
+          const jobs = [
+            { idx: a, ends: na },
+            { idx: b, ends: nb },
+          ];
+          return reroute((rank.get(a) ?? 0) < (rank.get(b) ?? 0) ? jobs : jobs.reverse());
+        });
+      }
+    out.push(() => reroute([{ idx: b, ends: endsOf(fb), avoid: [a] }]));
+    out.push(() => reroute([{ idx: a, ends: endsOf(fa), avoid: [b] }]));
+    return out;
+  };
+  let settled = settle();
+  for (
+    let pass = 0;
+    pass < 3 && settled.clashes.length > 0 && settled.clashes.length <= 20;
+    pass++
+  ) {
+    let mended = false;
+    for (const [a, b] of settled.clashes) {
+      for (const attempt of tries(a, b)) {
+        const undo = attempt();
+        if (!undo) continue;
+        const next = settle();
+        if (next.clashes.length < settled.clashes.length) {
+          settled = next;
+          mended = true;
+          break;
+        }
+        undo();
+      }
+    }
+    if (!mended) break;
+  }
+  const routes = settled.routes;
+
+  // Each label sits on its own route, at the first point along it, middle first, that is clear
+  // of every box, of every other route and of the labels already placed.
   const taken: Rect[] = [];
-  const clashes = (r: Rect, pad = 2): number =>
-    solid.filter(
-      (b) =>
-        r.x < b.x + b.width - 1 &&
-        r.x + r.width > b.x + 1 &&
-        r.y < b.y + b.height - 1 &&
-        r.y + r.height > b.y + 1,
-    ).length *
-      3 +
-    taken.filter(
-      (o) =>
-        r.x < o.x + o.width + pad &&
-        r.x + r.width + pad > o.x &&
-        r.y < o.y + o.height + pad &&
-        r.y + r.height + pad > o.y,
-    ).length *
-      2;
-  const labels = new Map<Spec, Pt>();
-  const byLength = specs
-    .map((s, i) => [s, i] as const)
-    .sort(([m, i], [n, j]) => lengthOf(m.pts ?? []) - lengthOf(n.pts ?? []) || i - j)
-    .map(([s]) => s);
-  for (const s of byLength) {
-    if (!s.curve) continue;
-    let best: { c: number; pt: Pt; r: Rect } | undefined;
+  const touches = (r: Rect, a: Pt, b: Pt): boolean =>
+    Math.max(a[0], b[0]) > r.x &&
+    Math.min(a[0], b[0]) < r.x + r.width &&
+    Math.max(a[1], b[1]) > r.y &&
+    Math.min(a[1], b[1]) < r.y + r.height;
+  const meets = (r: Rect, o: Rect, pad: number): boolean =>
+    r.x < o.x + o.width + pad &&
+    r.x + r.width + pad > o.x &&
+    r.y < o.y + o.height + pad &&
+    r.y + r.height + pad > o.y;
+  const clashes = (r: Rect, own: number): number => {
+    let n = 0;
+    for (const b of blocks) if (meets(r, b, 0)) n += 3;
+    for (const o of taken) if (meets(r, o, 2)) n += 2;
+    routes.forEach((pts, q) => {
+      if (q === own) return;
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1];
+        const b = pts[i];
+        if (a && b && touches(r, a, b)) {
+          n += 2;
+          return;
+        }
+      }
+    });
+    return n;
+  };
+  const labels = new Map<number, Pt>();
+  const byLength = routes
+    .map((pts, i) => [lengthOf(pts), i] as const)
+    .sort(([m, i], [n, j]) => m - n || i - j)
+    .map(([, i]) => i);
+  for (const r of byLength) {
+    const pts = routes[r] ?? [];
+    const s = specs[r];
+    if (!s || pts.length < 2) continue;
+    const text = options.labels?.get(s.arrow.name) ?? s.arrow.name;
+    const w = textWidth(text, label.font) + label.pad;
+    let best: { c: number; pt: Pt; rect: Rect } | undefined;
     for (const t of [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82]) {
-      const pt = at(s.curve.pts, t);
-      const r = {
-        x: pt[0] - s.labelW / 2,
-        y: pt[1] - 8,
-        width: s.labelW,
-        height: LABEL.height,
+      const pt = at(pts, t);
+      const rect = {
+        x: pt[0] - w / 2,
+        y: pt[1] - label.height / 2,
+        width: w,
+        height: label.height,
       };
-      const c = clashes(r);
-      if (!best || c < best.c) best = { c, pt, r };
+      const c = clashes(rect, r);
+      if (!best || c < best.c) best = { c, pt, rect };
       if (!c) break;
     }
     if (best) {
-      taken.push(best.r);
-      labels.set(s, best.pt);
+      taken.push(best.rect);
+      labels.set(r, best.pt);
     }
   }
 
-  return specs.flatMap((s) => {
-    const curve = s.curve;
-    if (!curve) return [];
-    const tail = curve.tail;
-    const before = curve.pts[curve.pts.length - 2] ?? tail;
-    const run: Pt = [tail[0] - before[0], tail[1] - before[1]];
-    // The head points along the last run; a run of no length points into the box.
-    const into = s.sides ? DIR[s.sides[1]] : DIR.right;
-    const way: Pt = Math.hypot(...run) > 1e-6 ? run : [-into[0], -into[1]];
-    const label = labels.get(s) ?? at(curve.pts, 0.5);
+  return specs.flatMap((s, r) => {
+    const pts = routes[r] ?? [];
+    const tail = pts[pts.length - 1];
+    const before = pts[pts.length - 2];
+    if (!tail || !before) return [];
+    const way: Pt = [tail[0] - before[0], tail[1] - before[1]];
+    const into = STEP[(OUT[sidesOf[r]?.[1] ?? "left"] + 2) % 4] ?? [1, 0];
+    const dir = Math.hypot(...way) > 1e-6 ? way : into;
+    const mid = labels.get(r) ?? at(pts, 0.5);
     return [
       {
         name: s.arrow.name,
         from: s.arrow.from,
         to: s.arrow.to,
-        d: pathOf(curve.pts),
+        d: pathOf(pts),
         head: {
           x: round(tail[0]),
           y: round(tail[1]),
-          angle: round((Math.atan2(way[1], way[0]) * 180) / Math.PI),
+          angle: round((Math.atan2(dir[1], dir[0]) * 180) / Math.PI),
         },
-        label: { x: round(label[0]), y: round(label[1]) },
+        label: { x: round(mid[0]), y: round(mid[1]) },
       },
     ];
   });

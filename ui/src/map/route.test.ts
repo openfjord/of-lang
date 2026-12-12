@@ -2,8 +2,9 @@
 import { describe, expect, it } from "vitest";
 
 import { box, mapOf } from "./fixture.test-helpers";
-import { layoutMap, type Rect } from "./layout";
-import { routeArrows } from "./route";
+import { layoutMap, type Layout, type Rect } from "./layout";
+import { clashesOf, cornersOf, underOf } from "./paths.test-helpers";
+import { routeArrows, type Arrow } from "./route";
 
 const map = mapOf(
   [
@@ -100,5 +101,103 @@ describe("routeArrows", () => {
     expect(routeArrows(structuredClone(map.arrows), layoutMap(structuredClone(map)))).toEqual(
       routed,
     );
+  });
+});
+
+// A layout of the given boxes alone, each as its x, y, width and height.
+function layoutOf(boxes: Record<string, readonly [number, number, number, number]>): Layout {
+  const rects = new Map(
+    Object.entries(boxes).map(([name, [x, y, width, height]]) => [name, { x, y, width, height }]),
+  );
+  return { width: 0, height: 0, packages: new Map(), bands: new Map(), boxes: rects };
+}
+
+function arrowsOf(links: readonly (readonly [string, string])[]): Arrow[] {
+  return links.map(([from, to], i) => ({
+    name: `${from} → ${to} ${i}`,
+    from,
+    to,
+    derived: false,
+    style: { emphasis: "normal", collapsed: false },
+  }));
+}
+
+// The arrows must stay readable: none crosses another, none runs on top of another, and none runs
+// under a box.
+function expectClear(routed: ReturnType<typeof routeArrows>, layout: Layout) {
+  const { crossings, hidden } = clashesOf(routed);
+  expect(crossings).toEqual([]);
+  expect(hidden).toEqual([]);
+  expect(underOf(routed, layout.boxes)).toEqual([]);
+}
+
+describe("routeArrows on a busy map", () => {
+  it("joins two boxes from the middle of one side to the middle of the other", () => {
+    const layout = layoutOf({ A: [0, 0, 240, 57], B: [400, 100, 240, 57] });
+    const [r] = routeArrows(arrowsOf([["A", "B"]]), layout);
+    const pts = cornersOf(r?.d ?? "");
+    expect(pts[0]).toEqual([241, 28.5]);
+    expect([r?.head.x, r?.head.y]).toEqual([399, 128.5]);
+  });
+
+  it("draws a star around one box with no crossing and nothing hidden", () => {
+    const layout = layoutOf({
+      C: [400, 400, 240, 57],
+      N: [400, 200, 240, 57],
+      S: [400, 600, 240, 57],
+      E: [800, 400, 240, 57],
+      W: [0, 400, 240, 57],
+      NE: [800, 200, 240, 57],
+      NW: [0, 200, 240, 57],
+      SE: [800, 600, 240, 57],
+      SW: [0, 600, 240, 57],
+    });
+    const around = ["N", "S", "E", "W", "NE", "NW", "SE", "SW"];
+    const arrows = arrowsOf([
+      ...around.flatMap((b) => [[b, "C"] as const, ["C", b] as const]),
+      ["E", "C"],
+    ]);
+    const routed = routeArrows(arrows, layout);
+    expect(routed).toHaveLength(arrows.length);
+    expectClear(routed, layout);
+  });
+
+  it("draws the arrows between closed packages with no crossing and nothing hidden", () => {
+    const layout = layoutOf({
+      core: [680, 945, 560, 510],
+      ai: [0, 895, 560, 510],
+      bots: [680, 0, 560, 510],
+      business: [1360, 0, 560, 510],
+      dating: [2203, 750, 560, 510],
+      out: [2226, 1354, 560, 510],
+      pay: [1020, 1890, 560, 510],
+      phone: [340, 1890, 560, 510],
+      plus: [1780, 1904, 560, 510],
+      stickers: [0, 45, 560, 510],
+    });
+    const links = [
+      ["ai", "core", 3],
+      ["core", "ai", 1],
+      ["bots", "core", 3],
+      ["core", "bots", 1],
+      ["business", "core", 4],
+      ["core", "business", 2],
+      ["dating", "core", 2],
+      ["out", "core", 2],
+      ["pay", "core", 5],
+      ["phone", "core", 1],
+      ["plus", "core", 3],
+      ["stickers", "core", 2],
+      ["stickers", "bots", 1],
+      ["core", "stickers", 1],
+    ] as const;
+    const arrows = arrowsOf(links.map(([from, to]) => [from, to]));
+    const routed = routeArrows(arrows, layout, {
+      lead: 24,
+      labels: new Map(arrows.map((a, i) => [a.name, String(links[i]?.[2])])),
+      label: { font: 22, pad: 12, height: 34 },
+    });
+    expect(routed).toHaveLength(arrows.length);
+    expectClear(routed, layout);
   });
 });

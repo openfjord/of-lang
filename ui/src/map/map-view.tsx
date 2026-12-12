@@ -1,7 +1,7 @@
 // The map: packages, bands and boxes drawn in SVG, laid out by layout.ts, with the arrows of the
 // selected box routed by route.ts. Scrolling and dragging the background pan, a pinch (or a wheel
-// with Ctrl held) zooms; dragging a box, a band or a package by its title pins it where it is
-// dropped.
+// with Ctrl held) zooms; a double click on a box zooms in on it; dragging a box, a band or a
+// package by its title pins it where it is dropped.
 import { select } from "d3-selection";
 import { zoom, zoomIdentity, zoomTransform, type ZoomBehavior, type ZoomTransform } from "d3-zoom";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -38,6 +38,13 @@ type Props = {
   /** A click on an arrow between packages: open both */
   readonly onOpenPackages: (names: readonly string[]) => void;
 };
+
+// A box focused on with a double click: the share of the view it fills, the most it is zoomed in,
+// and how long the zoom takes, in milliseconds.
+const FOCUS = { share: 0.6, most: 3, duration: 450 } as const;
+
+// Two presses make a double click when they come this close: in milliseconds, and in pixels.
+const DOUBLE = { time: 400, distance: 6 } as const;
 
 // The count on an arrow between packages, large enough to read when the map is zoomed out.
 const COUNT = { font: 22, pad: 12, height: 34 } as const;
@@ -102,8 +109,10 @@ export function MapView({
     const arrows = showAllArrows
       ? visible.arrows
       : visible.arrows.filter((a) => a.from === selected || a.to === selected);
-    return routeArrows(arrows, layout);
-  }, [visible.arrows, layout, selected, showAllArrows]);
+    // The cards of closed packages stand in the way like boxes.
+    const obstacles = [...layout.packages].filter(([name]) => closed.has(name)).map(([, r]) => r);
+    return routeArrows(arrows, layout, { obstacles });
+  }, [visible.arrows, layout, selected, showAllArrows, closed]);
   // One arrow for each pair of packages of which one is closed, routed between the packages.
   const between = useMemo(() => {
     const pairs = summarizeArrows(map, closed);
@@ -114,7 +123,17 @@ export function MapView({
       derived: false,
       style: { emphasis: "normal" as const, collapsed: false },
     }));
-    const routes = routeArrows(arrows, { ...layout, boxes: layout.packages });
+    const routes = routeArrows(
+      arrows,
+      { ...layout, boxes: layout.packages },
+      {
+        lead: 24,
+        labels: new Map(
+          pairs.map((pair) => [`${pair.from} → ${pair.to}`, String(pair.links.length)]),
+        ),
+        label: COUNT,
+      },
+    );
     return routes.flatMap((r, i) => {
       const pair = pairs.find((x) => `${x.from} → ${x.to}` === r.name) ?? pairs[i];
       return pair === undefined ? [] : [{ route: r, pair }];
@@ -165,6 +184,48 @@ export function MapView({
     const k = Math.min(1, (width - 40) / layout.width, (height - 40) / layout.height);
     behavior.transform(select(svg), zoomIdentity.translate(20, 20).scale(k));
   }, [layout]);
+
+  // A double click on a box selects it and zooms in on it, until what it holds is large enough to
+  // read. The first click changes the selection, and with it the layout, so the box may no longer
+  // be under the second: a double click is two presses close in time and place, the first on a
+  // box. The zoom waits for the layout that the selection brings.
+  const press = useRef<{ name: string; time: number; x: number; y: number } | null>(null);
+  const swallow = useRef(false);
+  const focusTarget = useRef<string | undefined>(undefined);
+  function pressed(event: React.PointerEvent) {
+    const last = press.current;
+    const now = event.timeStamp;
+    if (
+      last !== null &&
+      now - last.time < DOUBLE.time &&
+      Math.hypot(event.clientX - last.x, event.clientY - last.y) < DOUBLE.distance
+    ) {
+      press.current = null;
+      swallow.current = true;
+      event.stopPropagation();
+      if (last.name === selected) focusOn(last.name);
+      else {
+        focusTarget.current = last.name;
+        onSelect(last.name);
+      }
+      return;
+    }
+    const target = event.target instanceof Element ? event.target.closest(".of-box") : null;
+    const name = target instanceof SVGElement ? target.dataset.name : undefined;
+    press.current =
+      name === undefined ? null : { name, time: now, x: event.clientX, y: event.clientY };
+  }
+  useEffect(() => {
+    const name = focusTarget.current;
+    const r = name === undefined ? undefined : layout.boxes.get(name);
+    focusTarget.current = undefined;
+    if (r !== undefined) zoomOnto(svgRef.current, zoomRef.current, r, focusing);
+  }, [layout]);
+  const focusing = useRef(0);
+  function focusOn(name: string) {
+    const r = layout.boxes.get(name);
+    if (r !== undefined) zoomOnto(svgRef.current, zoomRef.current, r, focusing);
+  }
 
   function startDrag(event: React.PointerEvent, name: string, what: Drag["what"] = "box") {
     if (event.button !== 0) return;
@@ -240,6 +301,13 @@ export function MapView({
     <svg
       ref={svgRef}
       className="map"
+      onPointerDownCapture={pressed}
+      onClickCapture={(e) => {
+        // The click of the second press of a double click does nothing more.
+        if (!swallow.current) return;
+        swallow.current = false;
+        e.stopPropagation();
+      }}
       onClick={(e) => {
         if (e.target === svgRef.current) onSelect(undefined);
       }}
@@ -425,6 +493,48 @@ export function MapView({
       </g>
     </svg>
   );
+}
+
+// Zooms the map onto a rectangle, easing there unless the reader asks for less motion. A newer
+// zoom stops one under way: each takes the next number of `running`.
+function zoomOnto(
+  svg: SVGSVGElement | null,
+  behavior: ZoomBehavior<SVGSVGElement, unknown> | null,
+  r: Rect,
+  running: { current: number },
+) {
+  if (svg === null || behavior === null) return;
+  const { width, height } = svg.getBoundingClientRect();
+  const from = zoomTransform(svg);
+  const to = Math.min(
+    FOCUS.most,
+    (width * FOCUS.share) / r.width,
+    (height * FOCUS.share) / r.height,
+  );
+  const [x0, y0] = from.invert([width / 2, height / 2]);
+  const x1 = r.x + r.width / 2;
+  const y1 = r.y + r.height / 2;
+  const at = (t: number): ZoomTransform => {
+    const k = from.k * (to / from.k) ** t;
+    const x = x0 + (x1 - x0) * t;
+    const y = y0 + (y1 - y0) * t;
+    return zoomIdentity.translate(width / 2 - x * k, height / 2 - y * k).scale(k);
+  };
+  const id = ++running.current;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    behavior.transform(select(svg), at(1));
+    return;
+  }
+  const start = performance.now();
+  const step = (now: number) => {
+    if (id !== running.current) return;
+    const t = Math.min(1, (now - start) / FOCUS.duration);
+    // Eased in and out.
+    const e = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+    behavior.transform(select(svg), at(e));
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 
 function textWidth(text: string): number {
