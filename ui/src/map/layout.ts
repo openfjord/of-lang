@@ -93,6 +93,14 @@ export const PACKAGE = {
 /** Room kept around a focused box, for its arrows */
 export const FOCUS_MARGIN = 70;
 
+/** Room around a box with many arrows: one lane of `width` for every `per` arrows past the first `per`, up to `max` */
+export const LANE = { width: 24, per: 4, max: 240 } as const;
+
+/** The room that a box with n arrows keeps on each side, so its arrows pass side by side. */
+export function roomFor(n: number): number {
+  return Math.min(LANE.max, Math.max(0, Math.ceil(n / LANE.per) - 1) * LANE.width);
+}
+
 const SORT_LABEL: Readonly<Record<Box["sort"], string>> = {
   kind: "kind",
   valueType: "value type",
@@ -343,8 +351,19 @@ type BandContent = {
 };
 
 // Where each box of one band goes, from the band's content origin, with nothing focused.
-function layoutBand(boxes: readonly Box[], ancestry: Ancestry): BandContent {
-  const size = new Map(boxes.map((b) => [b.name, sizeBox(b)]));
+// Each box is laid out with its room around it, and drawn inside that room.
+function layoutBand(
+  boxes: readonly Box[],
+  ancestry: Ancestry,
+  room: (name: string) => number,
+): BandContent {
+  const size = new Map(
+    boxes.map((b) => {
+      const s = sizeBox(b);
+      const m = room(b.name);
+      return [b.name, { width: s.width + 2 * m, height: s.height + 2 * m }];
+    }),
+  );
   const byName = new Map(boxes.map((b) => [b.name, b]));
   // A next-to anchor counts only when its box is in the same band.
   const link = new Map<string, NextTo>();
@@ -383,7 +402,10 @@ function layoutBand(boxes: readonly Box[], ancestry: Ancestry): BandContent {
     const n = link.get(name);
     let at: Pt;
     if (!n) {
-      at = positionOf(byName.get(name)?.anchor) ?? { x: 0, y: 0 };
+      // A pinned box is drawn where it is pinned: its room is around it.
+      const pin = positionOf(byName.get(name)?.anchor);
+      const m = room(name);
+      at = pin ? { x: pin.x - m, y: pin.y - m } : { x: 0, y: 0 };
     } else {
       place(n.target);
       const key = `${n.target}\u0000${n.side}`;
@@ -444,7 +466,12 @@ function layoutBand(boxes: readonly Box[], ancestry: Ancestry): BandContent {
     for (const [n, r] of u.members) at.set(n, { ...r, x: r.x + p.x, y: r.y + p.y });
   });
   const e = extent([...at.values()]);
-  return { at, w: e.w, h: e.h };
+  const drawn = new Map<string, Rect>();
+  for (const [n, r] of at) {
+    const m = room(n);
+    drawn.set(n, { x: r.x + m, y: r.y + m, width: r.width - 2 * m, height: r.height - 2 * m });
+  }
+  return { at: drawn, w: e.w, h: e.h };
 }
 
 // ---- room around focused items
@@ -758,6 +785,12 @@ export function layoutMap(
   hub?: string,
 ): Layout {
   const ancestry = ancestryOf(map.boxes);
+  const ends = new Map<string, number>();
+  for (const a of map.arrows) {
+    ends.set(a.from, (ends.get(a.from) ?? 0) + 1);
+    ends.set(a.to, (ends.get(a.to) ?? 0) + 1);
+  }
+  const room = (name: string): number => roomFor(ends.get(name) ?? 0);
   const bandIds = new Set(map.bands.map((b) => b.id));
   const inBand = new Map<string, Box[]>();
   for (const b of map.boxes) {
@@ -782,7 +815,7 @@ export function layoutMap(
           name,
           map.bands
             .filter((b) => b.package === name)
-            .map((b) => bandBox(b, layoutBand(inBand.get(b.id) ?? [], ancestry))),
+            .map((b) => bandBox(b, layoutBand(inBand.get(b.id) ?? [], ancestry, room))),
           map.arrows,
           ancestry,
           focus,
@@ -794,10 +827,19 @@ export function layoutMap(
   const pins = new Map(
     map.packages.flatMap((p) => (p.anchor ? [[p.name, { x: p.anchor.x, y: p.anchor.y }]] : [])),
   );
-  const placed = new Map<string, Pt>(pins);
-  const taken: Rect[] = packages
+  // Pinned packages are settled from the top: one that would land on another, as an open
+  // package can on the pin it got while closed, moves down until it is clear.
+  const placed = new Map<string, Pt>();
+  const taken: Rect[] = [];
+  const pinned = packages
     .filter((p) => pins.has(p.name))
-    .map((p) => ({ ...(pins.get(p.name) ?? { x: 0, y: 0 }), width: p.w, height: p.h }));
+    .map((p) => ({ p, at: pins.get(p.name) ?? { x: 0, y: 0 } }))
+    .sort((a, b) => a.at.y - b.at.y || a.at.x - b.at.x || (a.p.name < b.p.name ? -1 : 1));
+  for (const { p, at } of pinned) {
+    const r = clear({ ...at, width: p.w, height: p.h }, taken, "y", PACKAGE.stack);
+    placed.set(p.name, { x: r.x, y: r.y });
+    taken.push(r);
+  }
   const center = ownPackages.find((p) => p.name === hub);
   if (center !== undefined) {
     const around = placeAround(

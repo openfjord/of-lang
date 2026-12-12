@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { box, inside, mapOf, overlap } from "./fixture.test-helpers";
-import { BAND, BOX, bandOrigin, layoutMap, type Rect, sizeBox } from "./layout";
+import { BAND, BOX, bandOrigin, LANE, layoutMap, type Rect, roomFor, sizeBox } from "./layout";
 
 const sample = mapOf(
   [
@@ -183,5 +183,57 @@ describe("layoutMap", () => {
     const above = others.filter((r) => middle(r).y < middle(hub).y).length;
     expect(Math.abs(left - (others.length - left))).toBeLessThanOrEqual(2);
     expect(Math.abs(above - (others.length - above))).toBeLessThanOrEqual(3);
+  });
+
+  it("moves an open package off another that is pinned where it reaches", () => {
+    const map = {
+      ...mapOf(
+        [box("A", "a", { rows: 12 }), box("B", "b", { pkg: "@acme/org", rows: 12 })],
+        [],
+        [
+          ["a", "@acme/platform"],
+          ["b", "@acme/org"],
+        ],
+      ),
+    };
+    const pinned = {
+      ...map,
+      packages: map.packages.map((p) => ({
+        ...p,
+        anchor: p.name === "@acme/platform" ? { x: 0, y: 0 } : { x: 0, y: 40 },
+      })),
+    };
+    const l = layoutMap(pinned, new Set(), new Set(["@acme/platform", "@acme/org"]));
+    const [a, b] = [l.packages.get("@acme/platform"), l.packages.get("@acme/org")];
+    expect(a && b).toBeTruthy();
+    if (a && b) expect(overlap(a, b)).toBe(false);
+    const [x, y] = [l.boxes.get("A"), l.boxes.get("B")];
+    if (x && y) expect(overlap(x, y)).toBe(false);
+  });
+
+  it("keeps room around a box with many arrows, growing with them", () => {
+    expect(roomFor(LANE.per)).toBe(0);
+    expect(roomFor(LANE.per * 3)).toBe(2 * LANE.width);
+    expect(roomFor(1000)).toBe(LANE.max);
+    const others = Array.from({ length: 6 }, (_, i) => box(`K${i}`, "b"));
+    const arrows = Array.from(
+      { length: 24 },
+      (_, i) => [`l${i}`, "Hub", `K${i % 6}`] as [string, string, string],
+    );
+    const l = layoutMap(mapOf([box("Hub", "b"), ...others], arrows));
+    const hub = l.boxes.get("Hub");
+    expect(hub).toBeDefined();
+    if (hub === undefined) return;
+    const room = roomFor(24 + 0) - BOX.gap;
+    const grown = {
+      x: hub.x - room,
+      y: hub.y - room,
+      width: hub.width + 2 * room,
+      height: hub.height + 2 * room,
+    };
+    for (const o of others) {
+      const r = l.boxes.get(o.name);
+      if (r) expect(overlap(grown, r)).toBe(false);
+    }
   });
 });
