@@ -97,7 +97,7 @@ func reportUnknownKeys(m source.Map, allowed []string, rule string, ds *[]defini
 }
 
 func decodeKind(q definitions.QName, path string, m source.Map, scope map[string]lang.Ref, ds *[]definitions.Diagnostic) definitions.Kind {
-	reportUnknownKeys(m, []string{"is", "definition", "extends", "oneOf", "examples", "notExamples", "fields", "links", "id", "tags", "docs"}, "FL2", ds)
+	reportUnknownKeys(m, []string{"is", "definition", "extends", "oneOf", "noFactsOfItsOwn", "examples", "notExamples", "fields", "links", "id", "tags", "docs"}, "FL2", ds)
 	k := definitions.Kind{Q: q, Pos: m.Pos}
 	k.Definition = readRequiredText(path, m, "definition", q.Name, "KD1", ds)
 	if n, ok := source.Get(m, "extends"); ok {
@@ -113,6 +113,17 @@ func decodeKind(q definitions.QName, path string, m source.Map, scope map[string
 			if ref, ok := Resolve(scope, name, definitions.SortKind, source.Locate(path, n), "KD7", ds); ok {
 				k.OneOf = append(k.OneOf, ref.Q)
 			}
+		}
+	}
+	if n, ok := source.Get(m, "noFactsOfItsOwn"); ok {
+		pos := source.Locate(path, n)
+		switch {
+		case n.Kind != yaml.ScalarNode || n.ShortTag() != "!!bool":
+			*ds = append(*ds, diag.Make(pos, "KD24", "noFactsOfItsOwn of %s must be true or false", q.Name))
+		case len(k.OneOf) > 0:
+			*ds = append(*ds, diag.Make(pos, "KD26", "%s is a union, so it has no noFactsOfItsOwn; a union has no facts of its own", q.Name))
+		default:
+			k.NoFactsOfItsOwn = n.Value == "true"
 		}
 	}
 	k.Examples = readOptionalStrings(path, m, "examples", ds)

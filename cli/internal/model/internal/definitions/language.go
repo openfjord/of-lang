@@ -170,15 +170,18 @@ type Field struct {
 
 // Kind is a kind of thing. A kind with OneOf is a union of the listed kinds.
 type Kind struct {
-	Q           QName
-	Pos         Pos
-	Definition  string
-	Extends     *QName
-	OneOf       []QName
-	Examples    []string
-	NotExamples []string
-	Fields      []Field
-	Tags        []Tag
+	Q          QName
+	Pos        Pos
+	Definition string
+	Extends    *QName
+	OneOf      []QName
+	// NoFactsOfItsOwn is true when each thing of the kind is a thing of a
+	// kind that extends it: no fact names the kind itself.
+	NoFactsOfItsOwn bool
+	Examples        []string
+	NotExamples     []string
+	Fields          []Field
+	Tags            []Tag
 	// Docs are the package's docs that describe the kind further.
 	Docs []QName
 	// Links are the link counts the kind states: how many of each link every

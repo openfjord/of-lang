@@ -82,6 +82,11 @@ func IsUnion(w definitions.World, k definitions.QName) bool {
 	return len(w.Kinds[k].OneOf) > 0
 }
 
+// HasNoFactsOfItsOwn reports whether no fact may name the kind itself (KD25).
+func HasNoFactsOfItsOwn(w definitions.World, k definitions.QName) bool {
+	return w.Kinds[k].NoFactsOfItsOwn
+}
+
 // ListFields returns a kind's fields, including those it inherits, starting
 // with the furthest ancestor's.
 func ListFields(w definitions.World, k definitions.QName) []definitions.Field {

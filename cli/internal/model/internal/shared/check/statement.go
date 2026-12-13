@@ -317,6 +317,10 @@ func (c *stmt) checkDerivation(d definitions.Derivation, env map[string]definiti
 			c.add(d.Pos, "KD10", "%s is a union; becomes names one of its listed kinds", d.Kind.Name)
 			return
 		}
+		if world.HasNoFactsOfItsOwn(c.w, d.Kind) {
+			c.add(d.Pos, "KD25", "%s has no facts of its own; becomes names a kind that extends it", d.Kind.Name)
+			return
+		}
 		if ok && (d.Kind == kind || !slices.Contains(world.ListAncestors(c.w, d.Kind), kind)) {
 			c.add(d.Pos, "DV13", "%s does not extend %s, the kind of %s", d.Kind.Name, kind.Name, d.Node)
 		}

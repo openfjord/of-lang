@@ -54,6 +54,7 @@ PublicService:
 | `definition` | yes | one sentence that tells what the kind is |
 | `extends` | no | the broader kind; this kind is a narrower sort of it |
 | `oneOf` | no | the kinds that together make up this kind, with no overlap ([unions](#unions)) |
+| `noFactsOfItsOwn` | no | `true` when each thing of the kind is a thing of a kind that extends it ([kinds with no facts of their own](#kinds-with-no-facts-of-their-own)) |
 | `examples` | no | a list of things of this kind, in words |
 | `notExamples` | no | a list of things that look like things of this kind, but are not |
 | `fields` | no | the [fields](#fields) of the kind, by name |
@@ -81,6 +82,50 @@ PublicService:
   example "each public service must have a timeout".
 - **KD14.** Each name in `docs` MUST be a `Doc` of the same package, which
   the file defines or imports.
+
+## Kinds with no facts of their own
+
+Sometimes each thing of a kind is a thing of one of its narrower kinds, and
+the kind gives them their shared fields and links. For example, each account
+belongs to a person or to a program. An account that is neither is a
+mistake. `noFactsOfItsOwn` states this:
+
+<!-- snippet: skip, the platform example has no kind with no facts of its own; the specs of KD25 check a package with one -->
+```yaml
+# defs/accounts.of.yaml
+Account:
+  is: Kind
+  noFactsOfItsOwn: true
+  definition: A name and a key that can sign in to the platform.
+  fields:
+    name:
+      type: Name
+
+PersonAccount:
+  is: Kind
+  extends: Account
+  definition: An account that one person signs in with.
+
+RobotAccount:
+  is: Kind
+  extends: Account
+  definition: An account that a program signs in with.
+```
+
+A fact names `PersonAccount` or `RobotAccount`, never `Account`. A link, a
+match or a condition can still use `Account`, where an account of either
+kind can occur.
+
+A [union](#unions) gives one name to kinds that share nothing. A kind with
+no facts of its own gives its fields and links to the kinds that extend it.
+
+- **KD24.** `noFactsOfItsOwn` MUST be `true` or `false`. It applies to the
+  kind that states it, and not to the kinds that extend it.
+- **KD25.** A fact MUST NOT name a kind with `noFactsOfItsOwn: true` as its
+  `kind`, and a derivative MUST NOT name it in `becomes`. They name a kind
+  that extends it.
+- **KD26.** A kind with `oneOf` MUST NOT have `noFactsOfItsOwn`, because a
+  union already has no facts of its own ([KD10](#unions)).
 
 ## Links of a thing
 
