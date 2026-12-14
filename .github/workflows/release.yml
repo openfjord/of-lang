@@ -23,10 +23,11 @@ jobs:
           cache-dependency-path: cli/go.sum
 
       # The binary embeds the web app of of-lang ui, from the release of
-      # openfjord/of-lang-ui that ui-version.txt names.
+      # openfjord/of-lang-ui that ui-version.txt names. That repository is
+      # private, so the secret OF_LANG_UI_TOKEN is a token that can read it.
       - name: Download the web app
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.OF_LANG_UI_TOKEN }}
         run: |
           webapp=cli/internal/controller/internal/webapp
           version="$(cat "$webapp/ui-version.txt")"
