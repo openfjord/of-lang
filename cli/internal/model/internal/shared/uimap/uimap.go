@@ -3,8 +3,8 @@
 // Package uimap builds the map that of-lang ui draws: the bands, boxes and
 // arrows of a package's definitions, with a stylesheet applied. It decides
 // what the map holds and how each part looks; the web app lays it out.
-// Stylesheets are not part of the language: cli/ui/stylesheets.md tells
-// their format.
+// Stylesheets are not part of the language: docs/stylesheets.md in the
+// repository openfjord/of-lang-ui tells their format.
 package uimap
 
 import (

@@ -22,24 +22,19 @@ jobs:
           go-version-file: cli/go.mod
           cache-dependency-path: cli/go.sum
 
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: ui/package.json
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 26
-          cache: pnpm
-          cache-dependency-path: ui/pnpm-lock.yaml
-
-      # The binary embeds the web app of of-lang ui, so the app is built
-      # before the binary.
-      - name: Build the web app
-        working-directory: ui
+      # The binary embeds the web app of of-lang ui, from the release of
+      # openfjord/of-lang-ui that ui-version.txt names.
+      - name: Download the web app
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          pnpm install --frozen-lockfile
-          pnpm lint
-          pnpm build
+          webapp=cli/internal/controller/internal/webapp
+          version="$(cat "$webapp/ui-version.txt")"
+          gh release download "v$version" -R openfjord/of-lang-ui -D ui-release
+          (cd ui-release && sha256sum -c checksums.txt)
+          mkdir "$webapp/dist/app"
+          tar -xzf "ui-release/of-lang-ui_${version}.tar.gz" -C "$webapp/dist/app"
+          test -f "$webapp/dist/app/index.html"
 
       - name: Release notes from the changelog
         run: |

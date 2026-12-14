@@ -70,8 +70,8 @@ func makeAppHandler(app fs.FS) http.Handler {
 func writeNoAppPage(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = fmt.Fprint(w, `<!doctype html><meta charset="utf-8"><title>of-lang ui</title>
-<p>This of-lang was built without its web app. Run <code>pnpm install</code> and
-<code>pnpm build</code> in <code>ui/</code>, then build of-lang again.</p>
+<p>This of-lang was built without its web app. Clone openfjord/of-lang-ui next
+to of-lang, and build of-lang with <code>scripts/embed_ui.sh</code>.</p>
 <p>The API is served under <code>/api/</code>.</p>`)
 }
 

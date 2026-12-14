@@ -187,7 +187,11 @@ One version covers the whole repository. To release version `X.Y.Z`:
 
 1. Make sure `changelog/vN.md` has a `## [X.Y.Z] - <date>` entry, with the
    release date, on `main`.
-2. Tag that commit and push the tag:
+2. Make sure `cli/internal/controller/internal/webapp/ui-version.txt` names
+   the release of [openfjord/of-lang-ui](https://github.com/openfjord/of-lang-ui)
+   that the binary embeds, and that the release exists. To ship changes to the
+   web app, release of-lang-ui first, then set its version here.
+3. Tag that commit and push the tag:
 
    ```bash
    git tag vX.Y.Z
@@ -197,6 +201,8 @@ One version covers the whole repository. To release version `X.Y.Z`:
 The release workflow (`.github/workflows/release.yml`) then:
 
 - fails if the changelog has no entry for the version;
+- downloads the release of the web app that `ui-version.txt` names, and
+  checks its checksum;
 - checks the code (`gofmt`, `go vet`, `go test`);
 - builds `of-lang` for macOS and Linux, on amd64 and arm64;
 - adds the tag `cli/vX.Y.Z`, which Go needs because the module is in

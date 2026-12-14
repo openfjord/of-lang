@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package webapp holds the built web app of of-lang ui, embedded in the
-// binary. pnpm build in ui/ writes it into dist/app.
+// binary. scripts/embed_ui.sh, or a release, puts it in dist/app: the web
+// app is in the repository openfjord/of-lang-ui.
 package webapp
 
 import (
@@ -17,7 +18,7 @@ import (
 var dist embed.FS
 
 // ReadApp returns the files of the built app, and whether there is one: a
-// binary built before pnpm build has none.
+// binary built without it has none.
 func ReadApp() (fs.FS, bool, error) {
 	app, err := fs.Sub(dist, "dist/app")
 	if err != nil {

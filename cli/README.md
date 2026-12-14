@@ -43,11 +43,13 @@ With Go installed, from the repository root:
 cd cli && go build -o of-lang ./cmd/of-lang
 ```
 
-The binary embeds the web app of `of-lang ui`. To build it in, build the app
-first, with [pnpm](https://pnpm.io):
+The binary embeds the web app of `of-lang ui`, which is in its own
+repository, [openfjord/of-lang-ui](https://github.com/openfjord/of-lang-ui).
+To build it in, clone that repository next to this one, and build the binary
+with the script, which needs [pnpm](https://pnpm.io):
 
 ```bash
-cd ui && pnpm install && pnpm build
+scripts/embed_ui.sh
 ```
 
 Without it, `of-lang ui` serves only its API, and a page that says how to
@@ -745,11 +747,12 @@ checked again after it.
 - **Problems.** The badge on top counts what `of-lang check` finds; the
   Problems tab lists it.
 
-- [Stylesheets](ui/stylesheets.md) tell how the map draws a package. They are
+- [Stylesheets](https://github.com/openfjord/of-lang-ui/blob/main/docs/stylesheets.md) tell how the map draws a package. They are
   plain YAML files in the package's `styles/` folder, which the language
   ignores.
 - [The API](api/ui.openapi.yaml) between the server and the app is an
   OpenAPI contract. The Go server code and the app's TypeScript types are
   generated from it.
-- The app is in [`ui/`](../ui) at the root of the repository: React and
+- The app is in its own repository,
+  [openfjord/of-lang-ui](https://github.com/openfjord/of-lang-ui): React and
   TypeScript, built with Vite.

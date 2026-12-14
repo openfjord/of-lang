@@ -10,7 +10,7 @@ info:
   description: >-
     Draft. The API of `of-lang ui`: it reads the package of the folder where
     the command runs, draws its definitions as a map (see
-    cli/ui/stylesheets.md), and edits its definitions and its
+    docs/stylesheets.md in openfjord/of-lang-ui), and edits its definitions and its
     stylesheets. The server listens only on 127.0.0.1.
 
 
