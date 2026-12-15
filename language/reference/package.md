@@ -329,12 +329,11 @@ lists the docs that tell more about it in `docs`. Thus, the generated page of
 the kind can show its docs, and a reader of the kind can find them:
 
 ```yaml
-# defs/privacy.of.yaml
+# defs/table.of.yaml
 PersonalDataCare:
   is: Doc
   path: file:../docs/personal-data.md
 
-# defs/table.of.yaml
 DataClass:
   is: Kind
   tags: [privacy]

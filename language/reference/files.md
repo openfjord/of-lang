@@ -35,8 +35,6 @@ statements. The key of each statement is its name.
 import:
   - from: file:names.of.yaml
     use: [Name]
-  - from: file:privacy.of.yaml
-    use: [PersonalDataCare]
 
 Table:
   is: Kind
@@ -50,6 +48,10 @@ Table:
   fields:
     name:
       type: Name
+
+PersonalDataCare:
+  is: Doc
+  path: file:../docs/personal-data.md
 
 DataClass:
   is: Kind
@@ -205,7 +207,17 @@ scheme for a different source. The other import rules apply to all schemes.
   other name. For example, `ownsService` is the inverse of `ownedBy`, and a
   file can import `ownsService` without `ownedBy`.
 - **FL14.** Field names are not imported: a field belongs to its kind.
-- **FL19.** Files of one package MAY import each other, also in a circle.
+- **FL22.** A file MUST NOT import from itself, directly or through other
+  files of its package. Thus, the files of a package never import each other
+  in a circle. When two files need the same names, put those names in one of
+  them, or in a third file that both import.
+
+The tool names the files of a circle in order, from the file where the
+circle starts back to that file. For example:
+
+```text
+FL22: files import each other in a circle: defs/books.of.yaml → defs/shelves.of.yaml → defs/books.of.yaml
+```
 
 ## Free-form text
 

@@ -69,20 +69,9 @@ var _ = Describe("files", func() {
 		`
 
 		const fileWithAnImportBlockAndStatementsShelf = `
-			import:
-			  - from: file:library.of.yaml
-			    use: [Book]
-
 			Shelf:
 			  is: Kind
 			  definition: A shelf in the reading room.
-
-			holdsBook:
-			  is: Link
-			  from: Shelf
-			  to: Book
-			  reads: "{from} holds {to}"
-			  definition: The book stands on the shelf.
 		`
 
 		It("accepts a file with an import block and statements", func(ctx SpecContext) {

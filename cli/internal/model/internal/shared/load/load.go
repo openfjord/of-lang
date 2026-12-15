@@ -76,6 +76,7 @@ func Read(root definitions.Package, opts Options) (Loaded, []definitions.Diagnos
 				w.Inverses[definitions.QName{Pkg: name, Name: defName}] = definitions.QName{Pkg: name, Name: d.InverseOf}
 			}
 		}
+		st.diags = append(st.diags, findFileCircles(st.files, pkg)...)
 		for _, file := range pkg.Files {
 			f := st.files[file]
 			scope, ds := ResolveScope(st.view, st.packages, pkg, f)

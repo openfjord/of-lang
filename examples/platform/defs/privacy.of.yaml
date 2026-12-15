@@ -4,10 +4,6 @@ import:
   - from: file:table.of.yaml
     use: [Table, DataClass, holdsData]
 
-PersonalDataCare:
-  is: Doc
-  path: file:../docs/personal-data.md
-
 handlesData:
   is: Link
   tags: [privacy]
