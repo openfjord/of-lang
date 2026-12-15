@@ -40,7 +40,10 @@ a system, or a field of knowledge.
    `docs`. Links in it must be full URLs, since it becomes the release notes.
 2. **Docs that show output.** When the tool's output changes, update the
    tutorial, `cli/README.md` and the by-example pages that show it.
-3. **Checks.** All of these must pass before you commit:
+3. **The tool's copy of the docs.** `of-lang docs` embeds the cheat sheet,
+   the reference and the by-example pages. After a change to any of them,
+   run `scripts/copy_docs.sh`; a test fails while the copy differs.
+4. **Checks.** All of these must pass before you commit:
 
    ```bash
    cd cli && gofmt -l . && go vet ./... && go test -p 2 ./...

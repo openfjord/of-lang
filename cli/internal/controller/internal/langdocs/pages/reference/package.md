@@ -1,0 +1,369 @@
+---
+title: Packages — The OpenFjord modeling language
+---
+
+# Packages
+
+> Part of [the reference](../README.md#reference).
+
+A package is the definitive, authoritative and single source of truth about
+what it describes: a domain, a part of a system, or a field of knowledge.
+What a reader needs to know about that subject is in the package, and
+nowhere else.
+
+A package is also the unit that people version, own, review and depend on.
+It holds definitions: kinds, links, value types, constraints and
+derivatives. Its `README.md`, which every package has, introduces it. Its docs tell what the
+definitions cannot say: the reasons, the processes and the context. Its
+examples are facts that describe particular cases. Its tests prove the
+definitions, and its acceptance tests state how to check what no rule can
+check.
+
+## Layout
+
+```
+platform/
+  package.yaml                     # the manifest
+  package.lock.yaml                # the exact versions of the dependencies; the tool writes it
+  README.md                        # what the package is for, and what it holds
+  defs/                            # definitions
+    names.of.yaml                     # value types
+    service.of.yaml                   # Service and its kinds, their links, the derivative about services
+    team.of.yaml                      # the link between teams, and the derivative about teams
+    table.of.yaml                     # Table, DataClass, and the link between them
+    privacy.of.yaml                   # the privacy topic: its links, derivatives and constraint
+  docs/                            # Markdown that explains the definitions
+    personal-data.md
+  examples/                        # files of facts that describe particular cases
+    personal-data-through-a-call.of.yaml
+  views/                           # views and stylesheets, which present the package
+    privacy.yaml
+    printed.yaml
+  packages/                        # packages that this package embeds, one folder each
+  tests/                           # tests, which check the definitions
+    examples/                         # tests that hold their own facts
+    matches/                          # tests of what a pattern finds in their facts
+    terms/                            # tests with no facts: derived terms
+```
+
+`of-lang pkg init` makes a new package: it asks for the name, the version,
+the authors and the RDF namespace, writes the manifest and a `README.md` that
+names the package, and makes the folders `defs/`, `examples/` and `tests/`.
+`of-lang pkg init -y` accepts the default answers ([`pkg init`](../../cli/README.md#pkg-init)).
+
+- **PK1.** The top level of a package MUST hold the manifest and
+  `README.md` ([PK19](#the-readme)). It MAY hold
+  the lock file, `defs/`, `docs/`, `examples/`, `packages/`
+  ([embedded packages](#embedded-packages)), `tests/` and `views/`
+  ([views and stylesheets](view.md)), and MUST NOT hold anything else. A folder with no files is the same as no folder. The manifest
+  is a YAML file named `package.yaml` or `package.yml`, in every form of the
+  language. A package MUST NOT hold both.
+- **PK2.** In `defs/`, `docs/`, `examples/` and `tests/`, the author chooses the layout.
+  Files in `defs/`, `examples/` and `tests/` have names that end in `.of.`, then the
+  name of the form of the package, such as `.of.yaml`
+  ([FL15](files.md#files-and-statements)). A file in `defs/` MAY hold
+  definitions of any sort, in any combination. A file in `examples/` holds
+  [facts](fact.md), and a file in `tests/` holds [tests](test.md).
+- **PK3.** In `defs/`, a definition SHOULD be in the file of its topic:
+  - a link, constraint or derivative that concerns one kind, with that kind
+  - definitions that serve one topic across several kinds, such as
+    privacy, together in one file for that topic.
+
+## The manifest
+
+```yaml
+# package.yaml
+package: "@acme/platform"         # namespace, then name; quoted, since YAML reserves a leading @
+version: 0.1.0
+authors:                          # who wrote the package
+  - Platform team <platform@acme.example>
+rdfNamespace: platform            # used only in exported RDF, never in the files
+purpose: lib                      # knowledge for other packages; app is built as code
+dependsOn:
+  "@acme/org": ^1.2               # semantic-version range; package.lock.yaml pins the exact version
+exports:                          # what other packages may use; the rest is internal
+  kinds: [Service, PublicService, SharedService, Table, DataClass]
+  links: [ownedBy, dependsOn, readsTable, writesTable, holdsData, handlesData, declaresData, dependsOnTeam]
+  valueTypes: [Name, Seconds, Percent, URL]
+openFor:                          # extension points: what other packages may add to
+  - extend: Service               #   another package may declare a kind of service
+  - under: readsTable              #   another package may declare a narrower link under readsTable
+tags:                             # the labels that definitions of this package can carry
+  - name: privacy
+    description: What a privacy review needs to tell customers which services handle which sorts of data.
+  - name: backups
+    description: What the platform team needs to keep each backup in a region that allows it. Only the platform team uses it, so the package does not export it.
+```
+
+| Key | Required | Value |
+|---|---|---|
+| `package` | yes | the full name of the package |
+| `version` | yes | a semantic version, `MAJOR.MINOR.PATCH` |
+| `authors` | yes | a list of the people who wrote the package ([authors](#authors)) |
+| `rdfNamespace` | yes | the prefix that the tool puts in front of each name in the exported RDF |
+| `purpose` | no | `app` or `lib` ([purpose](#purpose)); the default is `lib` |
+| `dependsOn` | no | a mapping from package names to version ranges |
+| `exports` | no | the `kinds`, `links`, `valueTypes` and `actors` that other packages can import |
+| `openFor` | no | a list of extension points, each `extend: <kind>` or `under: <link>` |
+| `tags` | no | a list of [tags](tag.md), each with a `name` and a `description` |
+
+- **PK4.** The manifest MUST have `package`, `version`, `authors` and
+  `rdfNamespace`, and MUST NOT have a key that is not in the table.
+- **PK5.** `version` MUST be `MAJOR.MINOR.PATCH`, three whole numbers.
+- **PK18.** `purpose` MUST be `app` or `lib`.
+- **PK15.** Each item in `tags` MUST have a `name` and a `description`, and
+  no other key. Two items MUST NOT have the same `name`.
+- **PK16.** The lock file is a YAML file named `package.lock.yaml` or
+  `package.lock.yml`. It gives the exact version of each package that the
+  package depends on, directly or through other packages. The tool writes
+  it, and a person MUST NOT edit it. The tool uses the lock file only when it
+  checks, tests or exports this package itself. When a different package
+  depends on this package, the lock file of that different package decides
+  the versions.
+
+## Purpose
+
+`purpose` tells what a package is for:
+
+- **`app`**: the package describes a system, or a part of one,
+  that people or an agent build as code. The package is the source of truth
+  that the code follows. Its definitions tell what the code must keep true,
+  its docs tell how the system works, and its acceptance tests are what the
+  built system must pass.
+- **`lib`**: the package is knowledge for other packages to use: a
+  domain or a field of knowledge, which other packages import and extend.
+  Nothing builds it as code by itself.
+
+An app package can depend on lib packages, and on other app packages
+whose terms it uses. `of-lang pkg info` shows the
+purpose.
+
+## Names and namespaces
+
+A package name can start with a namespace, as in npm: `@acme/platform`
+is the package `platform` in the namespace `@acme`.
+
+- **PK6.** A package name MUST be lowercase letters, digits and hyphens,
+  with a letter first. An optional namespace can come before the name: `@`,
+  then the same characters, then `/`.
+- **PK7.** `dependsOn` and `pkg:` imports MUST use the full name, with the
+  namespace.
+
+## Authors
+
+`authors` tells who wrote the package. Each author is a name, then an
+optional email in angle brackets, then an optional web address in
+parentheses:
+
+<!-- snippet: skip, the forms of an author, not the manifest of the example -->
+```yaml
+authors:
+  - Ana Lima <ana@acme.example>
+  - Ben Okafor (https://acme.example/ben)
+```
+
+An author can also be written out in full, with `name`, `email` and `url`:
+
+<!-- snippet: skip, the forms of an author, not the manifest of the example -->
+```yaml
+authors:
+  - name: Ana Lima
+    email: ana@acme.example
+    url: https://acme.example/ana
+```
+
+The package is the unit of ownership. Its authors own everything in the
+package together: definitions, docs, examples and tests. They approve each
+change to the package (reasons 7 and 8 in
+[the design notes](../../docs/design.md#why-ontologies-are-hard-for-software-people)).
+The users choose which packages hold which terms.
+
+- **PK17.** `authors` MUST list one author or more. An author written as
+  text MUST start with a name, then MAY have `<` an email `>`, then MAY
+  have `(` a web address `)`. An author written as a mapping MUST have
+  `name`, MAY have `email` and `url`, and MUST NOT have other keys. An
+  email MUST have one `@`. A web address MUST be an absolute URI, with a
+  scheme such as `https:`.
+- **PK8.** No item in a package has its own authors. Thus, terms that
+  different people own MUST be in different packages.
+
+## Dependencies
+
+A version range is one of:
+
+| Range | Means |
+|---|---|
+| `1.2.3` | exactly 1.2.3 |
+| `^1.2`, `^1.2.3` | at least that version, below the next major version (below the next minor version when the major version is 0) |
+| `~1.2`, `~1.2.3` | at least that version, below the next minor version |
+
+- **PK9.** The tool MUST find every package in `dependsOn`, and the version
+  of each package MUST be in the range.
+- **PK10.** Packages MUST NOT depend on each other in a circle.
+
+### Where the tool finds a dependency
+
+The tool looks for each package in `dependsOn` in these places, in this
+order, and takes the first that it finds:
+
+1. the `packages/` folder of the package that depends on it;
+2. the `packages/` folder of the package that embeds that package, if a
+   package embeds it;
+3. `.of-lang/packages/` at the root: the folder of the package that the tool
+   checks, or of the outermost package that embeds it;
+4. `.of-lang/packages/` in the home folder of the user;
+5. each folder that `--packages` names
+   ([`--packages`](../../cli/README.md#commands)).
+
+In `packages/`, the folder of a package has the last part of its name:
+`@viber/core` is in `packages/core/`. In the two `.of-lang/packages/`
+folders, which hold packages that no package embeds, the folder of a package
+has its full name: `@acme/org` is in `.of-lang/packages/@acme/org/`. With
+`--packages`, the tool reads the manifest of each folder in the named folder.
+
+### Embedded packages
+
+A package can embed other packages: it holds each one in a folder of
+`packages/`. For example, a meta package gathers the packages of one system,
+and its definitions are only the links between them:
+
+```
+viber/                             # @viber/all
+  package.yaml
+  README.md
+  packages/
+    core/                          # @viber/core
+    pay/                           # @viber/pay, which depends on @viber/core
+```
+
+An embedded package is a package like any other, with its own manifest,
+README and version. It finds its own dependencies in its own `packages/`,
+then among the packages beside it. The package that embeds it uses it only
+as a dependency.
+
+- **PK20.** Each folder in `packages/` MUST hold a package whose name ends
+  with the name of the folder, and `dependsOn` of the package that embeds it
+  MUST name that package.
+
+## Exports
+
+The definitions of a package are internal if the package does not export
+them.
+
+- **PK11.** Every name in `exports` MUST be a definition of the package, and
+  of the sort that its list shows. The inverse name of a link MUST NOT be in
+  `exports`. The package exports it with its link.
+- **PK12.** A package MAY use the definitions of its dependencies: as the
+  ends of its own links, in its own unions, and in the `match` and
+  conditions of its own constraints and derivatives. It MAY extend a kind,
+  or declare a link `under` a link, only where the dependency opens it in
+  `openFor`. A derivative MUST NOT add a link, a kind or a field value of a
+  different package.
+- **PK13.** Every name in `openFor` MUST be a definition of the package:
+  `extend` identifies a kind, and `under` identifies a link. `extend` MUST
+  NOT identify a kind with `oneOf` ([KD9](kind.md#unions)).
+- **PK14.** A new version MUST be at least the step that the change needs.
+  The step is the smallest that covers what the change, from the previous
+  version, can do to the facts of a package that depends on this one:
+
+  | Step | The change can | Examples |
+  |---|---|---|
+  | major | reject facts that passed, change what follows, or remove a name that other packages use | remove, rename or stop exporting a definition; add a constraint; change the `match`, `filter` or `unless` of a constraint; add or change a derivative; add a required field; add `noFactsOfItsOwn: true` to a kind; add a link count to a kind, or make one stricter; narrow a field, a value type, or the `from` or `to` of a link; add `under` or `chains` to a link |
+  | minor | add names, and nothing more | add a kind, a link, a value type or an optional field; add a tag; remove a constraint; remove `noFactsOfItsOwn` from a kind; remove a link count, or make one less strict; export a definition |
+  | patch | change only text | `definition`, `reads`, `says`, `message`, `examples`, `notExamples`, `annotations`, docs, files of facts in `examples/`, tests, `authors` |
+
+  A derivative is major because the facts that it adds can make the
+  constraints of a different package reject. Removing a constraint is minor,
+  because then the package only rejects less.
+
+## Docs
+
+Markdown files in `docs/` give the reasons, the methods and the context
+(reason 5). A doc has a Markdown link to a definition or embeds it. Thus, a
+reader sees the text and the definitions together:
+
+````markdown
+# Personal data
+
+Personal data is data about a person, such as a name or an address. A service
+handles each data class of its tables, and each data class that the services
+that it depends on handle:
+
+![](../defs/privacy.of.yaml#dataFromTable)
+
+![](../defs/privacy.of.yaml#dataFromService)
+
+In the past, a customer asked which services had her address. The checkout
+service got the address from a different service, and the privacy notice did
+not tell the customer. Thus, the privacy notice must name each data class
+that a public service handles. Refer to
+[publicServiceDeclaresItsData](../defs/privacy.of.yaml#publicServiceDeclaresItsData).
+````
+
+| Written | Means |
+|---|---|
+| `[text](path/file.of.yaml#Name)` | a Markdown link to the statement `Name` |
+| `![](path/file.of.yaml#Name)` | the statement `Name`, embedded at that position |
+| `![](path/file.of.yaml)` | the full file, embedded |
+
+Both forms are standard Markdown. Thus, a viewer that does not know this
+convention still shows a Markdown link that works. The part after `#` is the
+name of a statement, not a line number. Thus, an embed always shows its
+definition, also when the definition moves in the file. The generated page of
+each definition lists the docs that have a Markdown link to it or embed it.
+
+### The README
+
+`README.md`, at the top of a package, introduces the package: what it is
+for, what it holds, and where a reader starts. A viewer of a repository shows
+it when the reader opens the folder of the package. It is a doc: it can have
+Markdown links to definitions and to docs, and embed definitions. It needs no
+`Doc`, because no kind lists it in `docs`.
+
+- **PK19.** Every package MUST have `README.md` at its top.
+
+### Doc definitions
+
+A `Doc` gives a doc a name among the definitions of the package. A kind
+lists the docs that tell more about it in `docs`. Thus, the generated page of
+the kind can show its docs, and a reader of the kind can find them:
+
+```yaml
+# defs/table.of.yaml
+PersonalDataCare:
+  is: Doc
+  path: file:../docs/personal-data.md
+
+DataClass:
+  is: Kind
+  tags: [privacy]
+  definition: A sort of data that needs care, because the law or a contract protects it.
+  examples:
+    - personal data
+    - payment data
+  fields:
+    name:
+      type: Name
+  docs: [PersonalDataCare]
+```
+
+| Key | Required | Value |
+|---|---|---|
+| `is` | yes | `Doc` |
+| `path` | yes | `file:` and the path of a Markdown file in `docs/`, relative to this file |
+
+A doc that only other docs refer to is internal: it needs no `Doc`. For
+example, a long doc can move one of its parts to a file of its own, and link
+to it.
+
+- **DC1.** Paths MUST be relative to the doc.
+- **DC2.** A Markdown link or an embed MUST point to a file that exists. If
+  there is a part after `#`, it MUST be the name of a statement in that file.
+- **DC3.** A `Doc` MUST have `path`, with `file:` and the path of a
+  Markdown file (`.md`) in the `docs/` folder of its package. The path is
+  relative to the file of the `Doc`, and the file MUST exist.
+- **DC4.** Two `Doc` definitions MUST NOT have the same file.
+- **DC5.** Each Markdown file in `docs/` MUST be the file of a `Doc`, or the
+  target of a Markdown link or an embed in a different doc in `docs/` or in
+  `README.md`.
+- **DC6.** A `Doc` is internal to its package. `exports` does not list it.

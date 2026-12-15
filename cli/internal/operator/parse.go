@@ -48,6 +48,7 @@ func parse(args []string, out io.Writer, version string, asJSON bool) (req reque
 			{Key: "package", Title: "The package"},
 			{Key: "terms", Title: "Its terms"},
 			{Key: "facts", Title: "Its facts"},
+			{Key: "language", Title: "The language"},
 		}),
 		kong.ConfigureHelp(kong.HelpOptions{Compact: true}),
 	)

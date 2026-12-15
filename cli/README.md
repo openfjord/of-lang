@@ -57,7 +57,8 @@ build the app.
 
 ## Commands
 
-Eight commands, in three groups: the package, its terms, and its facts. The
+Nine commands, in four groups: the package, its terms, its facts, and the
+language. The
 commands work on the package of the current folder: the nearest folder, this
 one or one above it, that has a `package.yaml`. `run` works on the package
 that holds its file of facts. `-C <dir>` runs a command as if in another
@@ -78,6 +79,9 @@ of-lang explain <Kind> <Kind>
 
 of-lang run <facts-file> [--against <before-file>]
 of-lang why <thing> [<link-or-kind> [<object>]] [--facts <facts-file>]
+
+of-lang docs [<page>|<rule>]
+of-lang docs --find <text>
 ```
 
 `pkg` can also be written `package`, as in `of-lang package info`.
@@ -92,6 +96,7 @@ of-lang why <thing> [<link-or-kind> [<object>]] [--facts <facts-file>]
 | `explain` | with no name: each kind with its definition; `--tree` shows which kinds extend which, and the kinds of each union. `--rules`: each constraint rule with its `says`, and each link count. With one name: the kind, value type or action, with its definition, examples, fields, link counts and id, or the values that it allows, or what the action works on, takes and who can do it; `--value` tells whether a value is a value of the value type, and why not. With two kinds: whether the first is the second, and the shortest chains of links that connect them |
 | `run` | derives what follows from a file of facts, checks the constraint rules and the link counts, and lists every derived fact and every rejection. `--against` names a second file of facts, and shows what changes from that file to this one: stated, derived and rejected |
 | `why` | with only a thing: the thing, as sentences, with the facts that the rules add to it. With a link and an object (`thing link object`), or a kind (`thing Kind`): why that fact holds |
+| `docs` | the language's own documentation, as this version of the tool knows it; it needs no package. With nothing: the list of pages, which are the cheat sheet, each page of the reference and each page of the language by example. With a page, such as `constraint` or `none`: that page. With the id of a rule, such as `FL22`: the rule, with the page and the section that hold it. `--find` lists each line of each page that holds the text, in any case |
 
 | Flag | Means |
 |---|---|
@@ -456,6 +461,48 @@ service/checkout handles data/personal
 that the rules reject: such a file describes a case that breaks a rule on
 purpose. `--facts` names one file to look at. A fact that does not hold
 gives `does not hold:` and the fact, and exits with 1.
+
+### `docs`
+
+The language's documentation, as this version of the tool knows it: the
+cheat sheet, the pages of the [reference](../language/README.md#reference)
+and the pages of the [language by example](../docs/by-example/README.md).
+It needs no package. With nothing, the list of pages:
+
+```
+$ of-lang docs
+Cheat sheet:
+  cheatsheet            Cheat sheet
+
+Reference:
+  action                Actions
+  actor                 Actors
+...
+```
+
+With a page, the page, in Markdown. With the id of a rule, the rule, with
+the page and the section that hold it:
+
+```
+$ of-lang docs FL22
+FL22, in files: Imports
+
+- **FL22.** A file MUST NOT import from itself, directly or through other
+  files of its package. Thus, the files of a package never import each other
+  in a circle. When two files need the same names, put those names in one of
+  them, or in a third file that both import.
+```
+
+`--find` lists each line of each page that holds the text, in any case,
+after the page and the number of the line:
+
+```
+$ of-lang docs --find "is not set"
+cheatsheet:203: | `is set` `is not set` | `true` (only a field) |
+constraint:255: | `is set`, `is not set` | the field has a value, or has no value (`is set: true`, `is not set: true`) |
+constraint:258: thing. A field with no value fails all comparisons except `is not set`.
+...
+```
 
 ### JSON
 
