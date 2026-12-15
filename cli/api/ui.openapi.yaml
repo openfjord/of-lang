@@ -480,7 +480,7 @@ components:
 
     Box:
       type: object
-      required: [name, sort, band, package, file, tags, future, pending, rows, style]
+      required: [name, sort, band, package, file, tags, future, rows, style]
       properties:
         name: { type: string }
         sort:
@@ -493,7 +493,6 @@ components:
           type: array
           items: { type: string }
         future: { type: boolean }
-        pending: { type: boolean }
         extends:
           type: string
           description: The kind that a kind extends, which the layout puts above it
@@ -803,7 +802,6 @@ components:
         file: { type: string }
         package: { type: string }
         future: { type: boolean }
-        pending: { type: boolean }
 
     ViewFile:
       type: object

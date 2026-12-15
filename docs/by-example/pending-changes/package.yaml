@@ -1,5 +1,0 @@
-package: "@by-example/pending-changes"
-version: 0.1.0
-authors:
-  - Platform team <platform@acme.example>
-rdfNamespace: pending-changes

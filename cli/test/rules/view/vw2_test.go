@@ -60,7 +60,7 @@ var _ = Describe("view", func() {
 		It("warns of a condition that selectors do not list", func(ctx SpecContext) {
 			result := rules.Check(ctx, library(rules.File("views/lending.yaml", anotherCondition)))
 			Expect(result).To(rules.Warn(
-				"warning VW2: shelf is not a condition of a selector; the conditions are kind, link, valueType, action, actor, extends, tag, file, package, future, pending",
+				"warning VW2: shelf is not a condition of a selector; the conditions are kind, link, valueType, action, actor, extends, tag, file, package, future",
 			))
 		})
 

@@ -263,9 +263,8 @@ them.
   `extend` identifies a kind, and `under` identifies a link. `extend` MUST
   NOT identify a kind with `oneOf` ([KD9](kind.md#unions)).
 - **PK14.** A new version MUST be at least the step that the change needs.
-  The tool reads the [pending change](pending.md) and tells the smallest
-  step, by what the change can do to the facts of a package that depends on
-  this one:
+  The step is the smallest that covers what the change, from the previous
+  version, can do to the facts of a package that depends on this one:
 
   | Step | The change can | Examples |
   |---|---|---|

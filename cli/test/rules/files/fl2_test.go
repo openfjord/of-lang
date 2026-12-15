@@ -70,14 +70,16 @@ var _ = Describe("files", func() {
 		const statementWithPending = `
 			Shelf:
 			  is: Kind
-			  pending: { added: true }
+			  pending: { added: true }  # breaks FL2
 			  definition: A shelf in the reading room.
 		`
 
-		It("accepts a statement with pending", func(ctx SpecContext) {
+		It("rejects pending, which the language does not have", func(ctx SpecContext) {
 			library := rules.Defs(statementWithPending)
 			result := rules.Check(ctx, library)
-			Expect(result).To(rules.Pass())
+			Expect(result).To(rules.BreakRule("FL2",
+				"FL2: pending is not allowed here; allowed: [is definition extends oneOf noFactsOfItsOwn examples notExamples fields links id tags docs]",
+			))
 		})
 	})
 })

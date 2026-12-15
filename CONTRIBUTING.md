@@ -99,8 +99,7 @@ statements.
 Each YAML snippet starts with a comment that names its file, such as
 `# defs/library.of.yaml`, and shows whole statements. Each statement, import
 block and manifest key that a snippet shows must be the same as in the
-package of its step. A statement with a pending change follows the rule for
-the reference: the version without the change must be the same. Tool output
+package of its step. Tool output
 goes in a `console` block, with one `of-lang` command and what it prints, and
 the command must print that output when it runs in the package of the step.
 

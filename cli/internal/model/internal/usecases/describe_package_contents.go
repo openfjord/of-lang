@@ -15,7 +15,6 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/diag"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/load"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/source"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/uimap"
 )
 
@@ -61,7 +60,6 @@ func DescribePackageContents(deps definitions.Dependencies, ctx context.Context,
 		ReadDependency: func(from definitions.Package, name string) (definitions.Package, error) {
 			return deps.ReadDependency(ctx, from, name)
 		},
-		Version: source.WithChange,
 	})
 	if err != nil {
 		return DescribePackageContentsResult{}, err

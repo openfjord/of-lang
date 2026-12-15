@@ -10,7 +10,6 @@ import (
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/setup"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/source"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -56,7 +55,7 @@ func InitPackage(deps definitions.Dependencies, ctx context.Context, args InitPa
 			return InitPackageResult{}, fmt.Errorf("make %s/: %w", sub, err)
 		}
 	}
-	_, ds, err := setup.CheckVersion(deps, ctx, args.Package, source.WithChange)
+	_, ds, err := setup.Check(deps, ctx, args.Package)
 	return InitPackageResult{Diagnostics: ds}, err
 }
 

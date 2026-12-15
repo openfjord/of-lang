@@ -248,7 +248,6 @@ type Box struct {
 	Future  bool     `json:"future"`
 	Name    string   `json:"name"`
 	Package string   `json:"package"`
-	Pending bool     `json:"pending"`
 	Rows    []Row    `json:"rows"`
 	Sort    BoxSort  `json:"sort"`
 	Style   Style    `json:"style"`
@@ -541,7 +540,6 @@ type Selector struct {
 	Kind      *string `json:"kind,omitempty"`
 	Link      *string `json:"link,omitempty"`
 	Package   *string `json:"package,omitempty"`
-	Pending   *bool   `json:"pending,omitempty"`
 	Tag       *string `json:"tag,omitempty"`
 	ValueType *string `json:"valueType,omitempty"`
 }

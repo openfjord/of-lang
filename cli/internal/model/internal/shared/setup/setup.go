@@ -17,7 +17,6 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/engine"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/facts"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/load"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/source"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/suite"
 )
 
@@ -29,23 +28,21 @@ type Prepared struct {
 	Strata [][]definitions.QName
 }
 
-// loadPackage reads the use case's package and every package it depends on,
-// in one version: with or without the pending change.
-func loadPackage(deps definitions.Dependencies, ctx context.Context, pkg definitions.Package, v source.Version) (load.Loaded, []definitions.Diagnostic, error) {
+// loadPackage reads the use case's package and every package it depends on.
+func loadPackage(deps definitions.Dependencies, ctx context.Context, pkg definitions.Package) (load.Loaded, []definitions.Diagnostic, error) {
 	return load.Read(pkg, load.Options{
 		ReadDependency: func(from definitions.Package, name string) (definitions.Package, error) {
 			return deps.ReadDependency(ctx, from, name)
 		},
-		Version: v,
 	})
 }
 
-// Prepare loads and checks the package, with its pending change applied.
+// Prepare loads and checks the package.
 // Diagnostics mean the package cannot be run. They are errors only: a
 // warning, which involves a future statement, does not stop the package
 // from running (FU4), and the check reports it.
 func Prepare(deps definitions.Dependencies, ctx context.Context, pkg definitions.Package) (Prepared, []definitions.Diagnostic, error) {
-	l, ds, err := loadPackage(deps, ctx, pkg, source.WithChange)
+	l, ds, err := loadPackage(deps, ctx, pkg)
 	if err != nil || diag.HasErrors(ds) {
 		return Prepared{Loaded: l}, diag.Errors(ds), err
 	}
@@ -56,11 +53,11 @@ func Prepare(deps definitions.Dependencies, ctx context.Context, pkg definitions
 	return Prepared{Loaded: l, Strata: strata}, diag.Sort(diag.Errors(l.Futures.Mark(ds))), nil
 }
 
-// CheckVersion loads and checks one version of the package: its definitions
-// and each file of facts in its examples/ folder. It does not run the rules
-// over the facts; RunRules does that.
-func CheckVersion(deps definitions.Dependencies, ctx context.Context, pkg definitions.Package, v source.Version) (load.Loaded, []definitions.Diagnostic, error) {
-	l, ds, err := loadPackage(deps, ctx, pkg, v)
+// Check loads and checks the package: its definitions and each file of facts
+// in its examples/ folder. It does not run the rules over the facts; RunRules
+// does that.
+func Check(deps definitions.Dependencies, ctx context.Context, pkg definitions.Package) (load.Loaded, []definitions.Diagnostic, error) {
+	l, ds, err := loadPackage(deps, ctx, pkg)
 	if err != nil || diag.HasErrors(ds) {
 		return l, ds, err
 	}

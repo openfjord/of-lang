@@ -70,7 +70,7 @@ anchors:
 A selector is an object of conditions, such as `{ kind: Table }` or
 `{ tag: privacy, file: defs/service.of.yaml }`. Each condition must hold.
 The conditions are `kind`, `link`, `valueType`, `action`, `actor`,
-`extends`, `tag`, `file`, `package`, `future` and `pending`.
+`extends`, `tag`, `file`, `package` and `future`.
 
 An anchor of a view places a box next to another box, on one of four sides:
 `rightOf`, `leftOf`, `above` or `below`. It says where a box goes in relation

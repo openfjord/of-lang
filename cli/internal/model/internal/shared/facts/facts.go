@@ -74,9 +74,7 @@ func IsInExamples(pkg definitions.LoadedPackage, path string) bool {
 	return source.IsWithin(pkg.Dir+"/examples", path)
 }
 
-// Read reads a file against a loaded world's root package, in the same
-// version (with or without the pending change) that the world was loaded
-// as. A file in tests/ holds tests; any other file holds facts. Read returns
+// Read reads a file against a loaded world's root package. A file in tests/ holds tests; any other file holds facts. Read returns
 // an error only when the file cannot be read at all.
 func Read(l load.Loaded, path string) (File, []definitions.Diagnostic, error) {
 	data, err := l.Source.ReadFile(path)
@@ -92,7 +90,7 @@ func Read(l load.Loaded, path string) (File, []definitions.Diagnostic, error) {
 func Parse(l load.Loaded, c definitions.Content) (File, []definitions.Diagnostic) {
 	path := c.Path
 	raw, ds := source.Parse(path, c.Data)
-	sf, sds := source.Select(raw, l.Version)
+	sf, sds := source.ReadStatements(raw)
 	ds = append(ds, sds...)
 	pkg := l.World.Packages[l.World.Root]
 	scope, sds := load.ResolveScope(l.Source, l.World.Packages, pkg, sf)

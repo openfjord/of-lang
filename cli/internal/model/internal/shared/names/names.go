@@ -36,8 +36,8 @@ func ListDefined(l load.Loaded) []lang.Ref {
 	return out
 }
 
-// isInWorld reports whether a definition is in the world. A pending change can
-// remove a definition that a file still names.
+// isInWorld reports whether a definition is in the world. A file can name a
+// definition that does not load, such as one with a problem.
 func isInWorld(w definitions.World, s definitions.Sort, q definitions.QName) bool {
 	var ok bool
 	switch s {

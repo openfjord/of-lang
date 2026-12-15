@@ -89,6 +89,3 @@ $ of-lang test docs/by-example/defaults
 - [Tags](tags.md)
 - [Docs](docs.md)
 
-## Pending changes
-
-- [Pending changes](pending-changes.md)

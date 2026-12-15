@@ -24,8 +24,8 @@ billedTo:                    # no reads and no definition yet
 ```
 
 `future` is a key that the language adds to any statement, next to the keys
-of the statement itself, in the same way as [`pending`](pending.md). Its
-only value is `true`.
+of the statement itself, in the same way as
+[`annotations`](annotations.md). Its only value is `true`.
 
 ## Warnings, not errors
 

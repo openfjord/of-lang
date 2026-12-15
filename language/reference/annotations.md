@@ -23,8 +23,7 @@ Runbook:
 ```
 
 `annotations` is a key that the language adds to any statement, next to the
-keys of the statement itself, in the same way as [`pending`](pending.md) and
-[`future`](future.md).
+keys of the statement itself, in the same way as [`future`](future.md).
 
 No annotation is well-known: the language reads none of them. Something
 that the language must read is a key of the statement. To mark a group of

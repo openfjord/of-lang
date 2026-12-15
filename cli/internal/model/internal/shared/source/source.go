@@ -342,31 +342,14 @@ func IsWithin(dir string, file string) bool {
 	return isWithin(dir, file)
 }
 
-// Version picks one version of a package that has a pending change.
-type Version string
-
-// The two versions of a package.
-const (
-	WithChange    Version = "with the change"
-	WithoutChange Version = "without the change"
-)
-
-// HasChange reports whether any statement in a file carries a pending mark.
-func HasChange(f File) bool {
-	return hasChange(f)
-}
-
-// Select returns a file as it reads in one version of its package. With the
-// change, it leaves out removed statements; without the change, it leaves
-// out added statements and reads each updated statement as it was before the
-// change. Either way, the statements it returns carry no pending key.
-func Select(f File, v Version) (File, []definitions.Diagnostic) {
-	return selectVersion(f, v)
+// ReadStatements checks the keys that the language adds to any statement,
+// future (FU1) and annotations (AN1, AN2), and returns the file with them
+// taken out of each statement.
+func ReadStatements(f File) (File, []definitions.Diagnostic) {
+	return readStatements(f)
 }
 
 // FindUnusedImports reports each name a file imports but does not use (FL20).
-// It reads the file as written, before either version of a pending change is
-// selected, so a name that only one of the two versions uses counts as used.
 // A name counts as used if a statement in the file holds it as a key or a
 // value; that is where every use of a kind, a link, a value type, a
 // constraint, a derivative or a doc is written.

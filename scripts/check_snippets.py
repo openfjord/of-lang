@@ -11,8 +11,7 @@ example, such as ``# defs/service.of.yaml``, ``# views/privacy.yaml`` or
 hold several files, each starting with such a comment.
 
 A statement that the platform package already has must be exactly the real one, and
-so must each manifest key that a snippet shows. For a statement with a pending
-change, the version without the change must be the real one. A new statement is merged into
+so must each manifest key that a snippet shows. A new statement is merged into
 a fresh copy of ``examples/``, with the snippet's imports, and then
 ``of-lang check`` and ``of-lang test`` must pass on the platform package.
 
@@ -35,10 +34,7 @@ and ``of-lang test`` must pass on each one, with ``examples/`` as the place of
 its dependencies, and the last one must have exactly the files of
 ``examples/library``. Each snippet of a step starts with a comment that
 names its file, and each statement, import block and manifest key that it shows
-must be exactly the one of the step's package. A statement with a pending
-change is the exception: the version without the change must be the real one,
-and an added statement must be absent. Such a step's snippets are merged
-into a fresh copy of its package, which must then pass the two commands.
+must be exactly the one of the step's package.
 Each console block of a step holds one ``of-lang`` command and its output,
 and the command must give that output when it runs in the step's package.
 
@@ -254,41 +250,6 @@ def apply(package: Path, file: SnippetFile) -> None:
     target.write_text(yaml.safe_dump(result, sort_keys=False, allow_unicode=True))
 
 
-def as_before_change(value: Yaml) -> Yaml:
-    """Return a statement as it is without its pending change.
-
-    A removed statement is the statement without its ``pending`` object, and an
-    updated statement is the version under ``updated``. Any other value stays
-    as it is.
-    """
-    if not isinstance(value, dict):
-        return value
-    statement = cast("Mapping[str, Yaml]", value)
-    match statement.get("pending"):
-        case {"removed": True}:
-            return {k: v for k, v in statement.items() if k != "pending"}
-        case {"updated": dict() as before}:
-            return {
-                "is": statement.get("is"),
-                **cast("Mapping[str, Yaml]", before),
-            }
-        case _:
-            return value
-
-
-def has_pending(value: Yaml) -> bool:
-    """Tell if a value is a statement that carries a pending change."""
-    return isinstance(value, dict) and "pending" in value
-
-
-def is_added(value: Yaml) -> bool:
-    """Tell if a value is a statement that a pending change adds."""
-    return (
-        isinstance(value, dict)
-        and cast("Mapping[str, Yaml]", value).get("pending") == {"added": True}
-    )
-
-
 def differences(
     file: SnippetFile, package: Path = EXAMPLES / PACKAGE, *, whole: bool = False
 ) -> tuple[str, ...]:
@@ -296,9 +257,7 @@ def differences(
 
     By default, the import block and anything that the package does not have
     are not compared. With ``whole``, the import block must also be the same,
-    and the package must have everything that the file shows. Only a statement
-    that a pending change adds, and the import block of a file that the
-    change adds, can be absent.
+    and the package must have everything that the file shows.
     """
     target = package / file.path
     where = package.relative_to(REPO).as_posix()
@@ -311,15 +270,12 @@ def differences(
         for key, value in new.items()
         if (whole or key != "import")
         and key in old
-        and old[key] != as_before_change(value)
+        and old[key] != value
     )
     absent = tuple(
         f"{file.path}: {key} is not in {where}"
-        for key, value in new.items()
-        if whole
-        and key not in old
-        and not is_added(value)
-        and not (key == "import" and not target.exists())
+        for key in new
+        if whole and key not in old
     )
     return changed + absent
 
@@ -546,10 +502,7 @@ def check_step(tool: Path, step: Path) -> tuple[str, ...]:
 def check_chapter(tool: Path, page: Path) -> tuple[int, tuple[str, ...]]:
     """Compare the snippets of a chapter of the introduction with its package.
 
-    Return the number of snippets and the problems. When a snippet shows a
-    pending change, the snippets of the chapter together are that change: they
-    are merged into a fresh copy of the package, which is then checked and
-    tested.
+    Return the number of snippets and the problems.
     """
     where = page.relative_to(REPO).as_posix()
     step = STEPS / f"{STEP_PREFIX}{page.name[:2]}"
@@ -567,17 +520,6 @@ def check_chapter(tool: Path, page: Path) -> tuple[int, tuple[str, ...]]:
     ]
     problems.extend(check_parts(page, step))
     problems.extend(check_consoles(tool, page, step))
-    files = tuple(file for snippet in snippets for file in snippet.files)
-    changes = any(
-        has_pending(value)
-        for file in files
-        for value in load_mapping(file.text).values()
-    )
-    if changes and not problems:
-        failure = check_merged(tool, step, files)
-        problems.extend(
-            (f"{where}: with its pending change: {failure}",) if failure else ()
-        )
     return len(snippets), tuple(problems)
 
 

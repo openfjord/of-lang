@@ -136,7 +136,6 @@ Thus, an error from the tool can identify the rule that it enforces.
 | **derived fact** | a fact that nobody stated: a derivative adds it, or the `under` or `chains` key of a link implies it; tests can expect one, but no file declares one |
 | **test** | its own facts with what they must derive, what they must reject and what a pattern must find in them, or what the definitions must derive about kinds and links |
 | **derived term** | what the definitions derive about kinds and links, with no facts: a public service is a service, and a write link implies a use link; tests can expect one |
-| **pending change** | the statements that a change adds, removes or updates, marked in the files until somebody accepts or rejects the change; one for each package at most |
 
 Fields and links are different: a field is a value of the thing, and a link
 points to another thing.
@@ -159,7 +158,9 @@ takes, and the requirements that the tool checks.
 | [Derivative rules](reference/derivative.md) | `is: Rule` with `type: derivative`: `match`, `filter`, `derive`, how they run, explanations | DV |
 | [Facts](reference/fact.md) | files of facts, facts in tests, derived facts | FC |
 | [Tests](reference/test.md) | tests that hold their own facts, derived terms, and `matches`: what a pattern must find in the facts | TS |
-| [Pending changes](reference/pending.md) | `pending`: a change that nobody has accepted yet | PD |
 | [Future statements](reference/future.md) | `future`: a placeholder, whose problems are warnings | FU |
 | [Annotations](reference/annotations.md) | `annotations`: keys and strings for tools, which the language ignores | AN |
 | [Views and stylesheets](reference/view.md) | `views/`: views, which present a package and have no authority, and stylesheets, which say how a view looks | VW |
+
+A code that the language no longer uses is not used again. The codes PD1 to
+PD4 were the rules of pending changes, which the language no longer has.

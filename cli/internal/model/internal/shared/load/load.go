@@ -26,12 +26,9 @@ import (
 // is no such package.
 type ReadDependencyFunc func(from definitions.Package, name string) (definitions.Package, error)
 
-// Options says how to read a package's dependencies, and which version of
-// the root package to read if it has a pending change. Other packages are
-// always read without their pending change.
+// Options says how to read a package's dependencies.
 type Options struct {
 	ReadDependency ReadDependencyFunc
-	Version        source.Version
 }
 
 // Loaded is a world together with the parsed files it was built from; test
@@ -39,11 +36,8 @@ type Options struct {
 type Loaded struct {
 	World definitions.World
 	// Source reads the files of every package the load read.
-	Source  source.Files
-	Files   map[string]source.File
-	Version source.Version
-	// HasChange reports whether the root package has a pending change.
-	HasChange bool
+	Source source.Files
+	Files  map[string]source.File
 	// Futures holds the future statements of every package the load read.
 	Futures future.Set
 }
@@ -52,9 +46,6 @@ type Loaded struct {
 // their definitions. It returns an error only when a package cannot be read
 // at all; every other problem is a diagnostic.
 func Read(root definitions.Package, opts Options) (Loaded, []definitions.Diagnostic, error) {
-	if opts.Version == "" {
-		opts.Version = source.WithChange
-	}
 	st := state{
 		opts:     opts,
 		packages: map[string]definitions.LoadedPackage{},
@@ -62,7 +53,7 @@ func Read(root definitions.Package, opts Options) (Loaded, []definitions.Diagnos
 		loading:  map[string]bool{},
 		unused:   map[string][]definitions.Diagnostic{},
 	}
-	rootName, err := loadPackage(&st, root, "", definitions.Pos{}, opts.Version)
+	rootName, err := loadPackage(&st, root, "", definitions.Pos{})
 	if err != nil {
 		return Loaded{}, nil, err
 	}
@@ -96,7 +87,7 @@ func Read(root definitions.Package, opts Options) (Loaded, []definitions.Diagnos
 		}
 	}
 	futures := future.Collect(st.files)
-	l := Loaded{World: w, Source: st.view, Files: st.files, Version: opts.Version, HasChange: st.rootChange, Futures: futures}
+	l := Loaded{World: w, Source: st.view, Files: st.files, Futures: futures}
 	return l, diag.Sort(futures.Mark(st.diags)), nil
 }
 
@@ -110,8 +101,7 @@ type state struct {
 	diags    []definitions.Diagnostic
 	// unused holds the imports that each file does not use, until the
 	// imports that fail are known.
-	unused     map[string][]definitions.Diagnostic
-	rootChange bool
+	unused map[string][]definitions.Diagnostic
 }
 
 // ListManifestNames are the names a manifest may have.
@@ -187,7 +177,7 @@ func ReadPackageName(file string, data []byte) string {
 	return m.Package
 }
 
-func loadPackage(st *state, src definitions.Package, wantName string, from definitions.Pos, version source.Version) (string, error) {
+func loadPackage(st *state, src definitions.Package, wantName string, from definitions.Pos) (string, error) {
 	dir := src.Origin
 	st.sources = append(st.sources, src)
 	st.view = source.View(st.sources...)
@@ -212,12 +202,8 @@ func loadPackage(st *state, src definitions.Package, wantName string, from defin
 	}
 	st.loading[m.Package] = true
 	pkg := definitions.LoadedPackage{Name: m.Package, Dir: dir, Manifest: m, Defs: map[string]definitions.Definition{}}
-	change, err := collectFiles(st, &pkg, version)
-	if err != nil {
+	if err := collectFiles(st, &pkg); err != nil {
 		return "", err
-	}
-	if wantName == "" {
-		st.rootChange = change
 	}
 	st.packages[m.Package] = pkg
 	for _, dep := range sortKeys(m.DependsOn) {
@@ -237,7 +223,7 @@ func loadPackage(st *state, src definitions.Package, wantName string, from defin
 		if err != nil {
 			return "", fmt.Errorf("read dependency %s: %w", dep, err)
 		}
-		if _, err := loadPackage(st, depSrc, dep, m.Pos, source.WithoutChange); err != nil {
+		if _, err := loadPackage(st, depSrc, dep, m.Pos); err != nil {
 			return "", err
 		}
 		depVersion := st.packages[dep].Manifest.Version
@@ -251,12 +237,10 @@ func loadPackage(st *state, src definitions.Package, wantName string, from defin
 
 // collectFiles checks a package's layout, reads every file in its defs/
 // folder, and lists its examples, tests and docs. Each folder is optional.
-// It reports whether the package has a pending change in its definitions,
-// examples or tests.
-func collectFiles(st *state, pkg *definitions.LoadedPackage, version source.Version) (bool, error) {
+func collectFiles(st *state, pkg *definitions.LoadedPackage) error {
 	entries, err := st.view.ReadDir(pkg.Dir)
 	if err != nil {
-		return false, fmt.Errorf("read package %s: %w", pkg.Name, err)
+		return fmt.Errorf("read package %s: %w", pkg.Name, err)
 	}
 	var manifests, locks []string
 	for _, e := range entries {
@@ -309,7 +293,6 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage, version source.Vers
 		}
 		return true
 	}
-	change := false
 	err = walkFiles(st.view, path.Join(pkg.Dir, "defs"), func(file string) error {
 		if !languageFile(file) {
 			return nil
@@ -320,8 +303,7 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage, version source.Vers
 		}
 		st.diags = append(st.diags, ds...)
 		st.unused[file] = source.FindUnusedImports(raw)
-		change = change || source.HasChange(raw)
-		f, ds := source.Select(raw, version)
+		f, ds := source.ReadStatements(raw)
 		st.diags = append(st.diags, ds...)
 		st.files[file] = f
 		pkg.Files = append(pkg.Files, file)
@@ -331,7 +313,7 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage, version source.Vers
 		return nil
 	})
 	if err != nil {
-		return false, fmt.Errorf("read package %s: %w", pkg.Name, err)
+		return fmt.Errorf("read package %s: %w", pkg.Name, err)
 	}
 	for _, folder := range []struct {
 		name  string
@@ -342,15 +324,10 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage, version source.Vers
 				return nil
 			}
 			*folder.paths = append(*folder.paths, file)
-			raw, _, err := source.ReadFile(st.view, file)
-			if err != nil {
-				return err
-			}
-			change = change || source.HasChange(raw)
 			return nil
 		})
 		if err != nil {
-			return false, fmt.Errorf("read %s of %s: %w", folder.name, pkg.Name, err)
+			return fmt.Errorf("read %s of %s: %w", folder.name, pkg.Name, err)
 		}
 	}
 	err = walkFiles(st.view, path.Join(pkg.Dir, "docs"), func(file string) error {
@@ -360,9 +337,9 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage, version source.Vers
 		return nil
 	})
 	if err != nil {
-		return false, fmt.Errorf("read docs of %s: %w", pkg.Name, err)
+		return fmt.Errorf("read docs of %s: %w", pkg.Name, err)
 	}
-	return change, nil
+	return nil
 }
 
 // walkFiles calls fn for every file under dir, in name order, descending into

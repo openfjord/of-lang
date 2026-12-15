@@ -166,11 +166,7 @@ $ of-lang check platform
 platform/defs/service.of.yaml:53:3: the reads of ownedBy must use both {from} and {to} (LK2)
 ```
 
-Each problem names the rule it breaks, such as `(LK2)`. A package with a
-[pending change](../language/reference/pending.md) is checked twice, with the
-change and without it; a problem that only the version without the change has
-starts with `without the pending change:`. The other commands use the version
-with the change.
+Each problem names the rule it breaks, such as `(LK2)`.
 
 A problem that involves a [future statement](../language/reference/future.md)
 starts with `warning:`. A warning does not make `check` exit with 1; only
@@ -549,10 +545,11 @@ by what it produces.
 
 ### The change report
 
-The [pending change](../language/reference/pending.md) of a package returns
-one report, for the facts in its tests and examples. The report compares the
-package without the change and with the change, so git is not necessary. It joins `run --against` and `why`: what was stated,
-what newly follows and why, what no longer follows, and what is rejected.
+A change to a package returns one report, for the facts in its tests and
+examples. The report compares the package as it is with an earlier version
+of it, such as the one in a git commit. It joins `run --against` and `why`:
+what was stated, what newly follows and why, what no longer follows, and
+what is rejected.
 
 ```
 Stated (2)

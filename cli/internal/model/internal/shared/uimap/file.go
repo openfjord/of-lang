@@ -56,7 +56,6 @@ type Selector struct {
 	File      string
 	Package   string
 	Future    *bool
-	Pending   *bool
 }
 
 // Ordered is one file in order.
@@ -148,7 +147,7 @@ func FilePath(name string) string {
 var (
 	viewKeys       = []string{"is", "title", "description", "stylesheet", "show", "hide", "order", "groups", "anchors"}
 	stylesheetKeys = []string{"is", "title", "description", "extends", "style", "css", "anchors"}
-	selectorKeys   = []string{"kind", "link", "valueType", "action", "actor", "extends", "tag", "file", "package", "future", "pending"}
+	selectorKeys   = []string{"kind", "link", "valueType", "action", "actor", "extends", "tag", "file", "package", "future"}
 	anchorSides    = []string{"rightOf", "leftOf", "above", "below"}
 )
 
@@ -345,17 +344,13 @@ func (st *File) readSelector(n *yaml.Node) (Selector, bool) {
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		k, v := n.Content[i], n.Content[i+1]
 		switch k.Value {
-		case "future", "pending":
+		case "future":
 			b, err := strconv.ParseBool(v.Value)
 			if err != nil {
 				st.parsed = append(st.parsed, st.problem("VW2", v.Line, "%s is true or false", k.Value))
 				continue
 			}
-			if k.Value == "future" {
-				s.Future = &b
-			} else {
-				s.Pending = &b
-			}
+			s.Future = &b
 		case "kind":
 			s.Kind = v.Value
 		case "link":
@@ -698,9 +693,6 @@ func matches(s Selector, it item) bool {
 		}
 	}
 	if s.Future != nil && *s.Future != it.future {
-		return false
-	}
-	if s.Pending != nil && *s.Pending != it.pending {
 		return false
 	}
 	return true

@@ -22,9 +22,7 @@ import (
 // The use cases.
 
 // CheckPackage checks a package: its definitions, its docs, and the files of
-// facts in its examples/ folder. If the package has a pending change, it is
-// checked twice, once with the change and once without, and a problem that
-// appears only without the change is marked as such.
+// facts in its examples/ folder.
 func CheckPackage(deps Dependencies, ctx context.Context, args CheckPackageArgs) (CheckPackageResult, error) {
 	return usecases.CheckPackage(deps, ctx, args)
 }

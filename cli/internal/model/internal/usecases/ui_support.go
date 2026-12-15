@@ -11,7 +11,6 @@ import (
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/load"
-	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/source"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/uimap"
 )
 
@@ -47,7 +46,6 @@ func loadLeniently(deps definitions.Dependencies, ctx context.Context, pkg defin
 		ReadDependency: func(from definitions.Package, name string) (definitions.Package, error) {
 			return deps.ReadDependency(ctx, from, name)
 		},
-		Version: source.WithChange,
 	})
 }
 

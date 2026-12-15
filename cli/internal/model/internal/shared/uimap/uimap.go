@@ -13,8 +13,6 @@ import (
 	"slices"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
-
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/lang"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/load"
@@ -69,7 +67,6 @@ type Box struct {
 	File    string   `json:"file"`
 	Tags    []string `json:"tags"`
 	Future  bool     `json:"future"`
-	Pending bool     `json:"pending"`
 	Extends string   `json:"extends,omitempty"`
 	Rows    []Row    `json:"rows"`
 	Style   Style    `json:"style"`
@@ -131,13 +128,12 @@ const (
 // item is one definition on the map, a box or an arrow, with what a
 // selector can ask about it.
 type item struct {
-	name    string
-	sort    string
-	pkg     string
-	file    string
-	tags    []string
-	future  bool
-	pending bool
+	name   string
+	sort   string
+	pkg    string
+	file   string
+	tags   []string
+	future bool
 	// ancestors are the kinds that a kind extends, directly or not.
 	ancestors []string
 }
@@ -285,14 +281,10 @@ func collect(l load.Loaded) content {
 		}
 	}
 	future := map[string]bool{}
-	pending := map[string]bool{}
 	for _, f := range l.Files {
 		for _, e := range f.Entries {
 			if e.Future {
 				future[e.Name] = true
-			}
-			if hasKey(e.Node, "pending") {
-				pending[e.Name] = true
 			}
 		}
 	}
@@ -300,10 +292,10 @@ func collect(l load.Loaded) content {
 	add := func(pkgName string, q definitions.QName, sort string, pos definitions.Pos, tags []definitions.Tag) (Box, item) {
 		pkg := w.Packages[pkgName]
 		file := strings.TrimPrefix(pos.File, pkg.Dir+"/")
-		it := item{name: q.Name, sort: sort, pkg: pkgName, file: file, tags: tagNames(tags), future: future[q.Name], pending: pending[q.Name]}
+		it := item{name: q.Name, sort: sort, pkg: pkgName, file: file, tags: tagNames(tags), future: future[q.Name]}
 		return Box{
 			Name: q.Name, Sort: sort, Band: bandID(pkgName, file), Package: pkgName, File: file,
-			Tags: it.tags, Future: it.future, Pending: it.pending, Rows: []Row{},
+			Tags: it.tags, Future: it.future, Rows: []Row{},
 		}, it
 	}
 	addBand := func(pkgName, file string) {
@@ -442,7 +434,7 @@ func collect(l load.Loaded) content {
 	for _, ln := range links {
 		pkg := w.Packages[ln.Q.Pkg]
 		file := strings.TrimPrefix(ln.Pos.File, pkg.Dir+"/")
-		it := item{name: ln.Q.Name, sort: sortLink, pkg: ln.Q.Pkg, file: file, tags: tagNames(ln.Tags), future: future[ln.Q.Name], pending: pending[ln.Q.Name]}
+		it := item{name: ln.Q.Name, sort: sortLink, pkg: ln.Q.Pkg, file: file, tags: tagNames(ln.Tags), future: future[ln.Q.Name]}
 		c.items = append(c.items, it)
 		c.arrows = append(c.arrows, Arrow{
 			Name: ln.Q.Name, From: ln.From.Name, To: ln.To.Name, Reads: ln.Reads,
@@ -475,19 +467,6 @@ func listPlaces(st File) map[string]*Anchor {
 		}
 	}
 	return out
-}
-
-// hasKey says whether a statement's mapping has a key.
-func hasKey(n *yaml.Node, key string) bool {
-	if n == nil || n.Kind != yaml.MappingNode {
-		return false
-	}
-	for i := 0; i+1 < len(n.Content); i += 2 {
-		if n.Content[i].Value == key {
-			return true
-		}
-	}
-	return false
 }
 
 // tagNames returns the names of tags.
