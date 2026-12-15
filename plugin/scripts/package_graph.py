@@ -4,7 +4,8 @@
 # ///
 """Measure how the packages of an of-lang model connect.
 
-Usage: uv run package_graph.py <model-folder> [--architecture <package>]... [--json]
+Usage: uv run package_graph.py <model-folder> [--architecture <package>]...
+       [--keys <package>]... [--json]
 
 <model-folder> is the folder of a package: a meta package with its embedded
 packages in packages/, or a single package. The script reads the files of
@@ -19,10 +20,12 @@ defs/ in each package and reports three measures:
   from each other (file: imports).
 
 It also gives the depth of the tree: the longest chain of packages, each
-importing from the next. It lists every circle: each group of packages,
+importing from the next. A package named with --keys holds the shared keys
+and sits under the tree: it does not count in the depth, and it must
+depend on no package; the script lists each package it depends on. It lists every circle: each group of packages,
 or of files of one package, that depend on each other, directly or through
-others. A circle is never allowed. And, for the packages named with --architecture, each product package that
-depends on one of them: imports a name from it, or defines a link with an
+others. A circle is never allowed. And, for the packages named with
+--architecture, each product package that depends on one of them: imports a name from it, or defines a link with an
 end in it. Architecture packages depend on product packages, never the
 other way around. It only counts; it does not judge the shape.
 """
@@ -76,7 +79,7 @@ def used_names(items) -> list[tuple[str, str]]:
     return out
 
 
-def measure(root: Path, architecture: set[str]) -> dict:
+def measure(root: Path, architecture: set[str], keys: set[str] = frozenset()) -> dict:
     packages = find_packages(root)
     if not packages:
         raise SystemExit(f"no package.yaml under {root}")
@@ -126,7 +129,7 @@ def measure(root: Path, architecture: set[str]) -> dict:
     depends = {(a, b) for (a, b), n in across.items()}
     package_circles = circles(depends)
 
-    unknown = architecture - set(packages.values())
+    unknown = (architecture | keys) - set(packages.values())
     if unknown:
         raise SystemExit(f"not a package of the model: {', '.join(sorted(unknown))}")
     wrong_way = sorted(
@@ -139,12 +142,15 @@ def measure(root: Path, architecture: set[str]) -> dict:
         }
     )
 
-    chain = longest_chain(depends)
+    chain = longest_chain({(a, b) for (a, b) in depends if a not in keys and b not in keys})
+    keys_depend = sorted((a, b) for (a, b) in depends if a in keys and a != b)
 
     return {
         "packages": sorted(packages.values()),
         "depth": max(len(chain) - 1, 0),
         "longestChain": chain,
+        "keys": sorted(keys),
+        "keysDependOn": [{"keys": a, "dependsOn": b} for a, b in keys_depend],
         "architecture": sorted(architecture),
         "productDependsOnArchitecture": [
             {"product": a, "architecture": b, "by": how} for a, b, how in wrong_way
@@ -258,6 +264,10 @@ def print_text(r: dict) -> None:
         print(f"  {e['names']:4}  {e['package']}  ({e['fileImports']} file imports)")
         for c in e["fileCircles"]:
             print(f"          circle of {len(c)} files: {', '.join(c)}")
+    if r["keys"]:
+        print(f"Keys packages that depend on a package: {len(r['keysDependOn'])}")
+        for e in r["keysDependOn"]:
+            print(f"  {e['keys']} -> {e['dependsOn']}")
     if r["architecture"]:
         wrong = r["productDependsOnArchitecture"]
         print(f"Product packages that depend on architecture packages: {len(wrong)}")
@@ -273,22 +283,23 @@ def main() -> None:
     args = sys.argv[1:]
     as_json = "--json" in args
     args = [a for a in args if a != "--json"]
-    architecture: set[str] = set()
+    named: dict[str, set[str]] = {"--architecture": set(), "--keys": set()}
     rest: list[str] = []
     i = 0
     while i < len(args):
-        if args[i] == "--architecture" and i + 1 < len(args):
-            architecture.add(args[i + 1])
-            i += 2
-        elif args[i].startswith("--architecture="):
-            architecture.add(args[i].split("=", 1)[1])
+        option, _, value = args[i].partition("=")
+        if option in named and value:
+            named[option].add(value)
             i += 1
+        elif args[i] in named and i + 1 < len(args):
+            named[args[i]].add(args[i + 1])
+            i += 2
         else:
             rest.append(args[i])
             i += 1
     if len(rest) != 1:
         raise SystemExit(__doc__.split("\n\n")[1])
-    result = measure(Path(rest[0]), architecture)
+    result = measure(Path(rest[0]), named["--architecture"], named["--keys"])
     if as_json:
         print(json.dumps(result, indent=2))
     else:

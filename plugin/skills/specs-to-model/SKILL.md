@@ -240,7 +240,7 @@ To measure both, run the script `scripts/package_graph.py` at the root of
 this plugin (two folders above this skill's folder) on the model's folder:
 
 ```bash
-uv run <plugin>/scripts/package_graph.py <model-folder> --architecture <package>
+uv run <plugin>/scripts/package_graph.py <model-folder> --architecture <package> --keys <package>
 ```
 
 It reports the links between each pair of packages, the names each package
@@ -248,7 +248,9 @@ imports from each other package, the names imported between the files of
 each package, every circle of packages or of files (each one a fault),
 the depth of the tree, and, for
 each package named with `--architecture` (repeat it for each), every
-product package that depends on it. `--json`
+product package that depends on it. A package named with `--keys` is left
+out of the depth, since it sits under the tree, and the script lists each
+package it depends on (it must depend on none). `--json`
 gives the same as JSON. It only counts; judging the shape is your work.
 `of-lang ui` draws the same graph: one arrow between two packages counts
 the links between them.
