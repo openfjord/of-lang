@@ -741,6 +741,14 @@ checked again after it.
   save, with the rules, kinds, links and docs that name it. It renames a
   definition in every file of the package, comments and all. The Add tab adds
   kinds, links, fields and link counts, with the imports they need.
+- **Undo and redo.** The buttons on top, or Cmd+Z and Shift+Cmd+Z (Ctrl
+  on Linux and Windows), take back the app's last edit and do it again. The
+  tool keeps each edit of the app in a journal, as the files were before
+  and after it, in `.of-lang/journal/` of the outermost package. The
+  journal is local: a `.gitignore` in that folder keeps it out of version
+  control, and it stays when `of-lang ui` stops. It does not hold the
+  changes that an editor or anything else makes to the files, so undo stops
+  at such a change, and forgets the edits before it.
 - **Live.** A change to the files, from the app or from an editor, redraws
   the map. An edit made against files that changed meanwhile is refused, and
   the app reads them again.

@@ -86,7 +86,7 @@ func writeAPIError(w http.ResponseWriter, pkg model.Package, err error) {
 		writeJSONError(w, http.StatusNotFound, err)
 	case errors.Is(err, model.ErrReadOnly):
 		writeJSONError(w, http.StatusForbidden, err)
-	case errors.Is(err, model.ErrVersionConflict):
+	case errors.Is(err, model.ErrVersionConflict), errors.Is(err, model.ErrNotInJournal):
 		version, _ := model.ReadFilesVersion(pkg)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusConflict)

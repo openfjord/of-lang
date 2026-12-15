@@ -26,6 +26,14 @@ info:
     the order of their keys, and checks the package again. The answer to an
     edit carries the problems that the check found. An edit is not refused
     because the package has problems after it.
+
+
+    The server keeps each edit of the app in a journal, so that the app can
+    undo it and redo it. The journal is local: it is in the folder
+    `.of-lang/journal/` of the outermost package, which version control
+    ignores, and it stays when the server stops. It does not hold the
+    changes that anything else makes to the files, such as a text editor:
+    undo stops at such a change.
 servers:
   - url: /api
 
@@ -34,6 +42,7 @@ tags:
   - name: map
   - name: definitions
   - name: views
+  - name: journal
   - name: events
 
 paths:
@@ -215,6 +224,47 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
+  /journal:
+    get:
+      tags: [journal]
+      operationId: getJournal
+      summary: The edits that undo and redo can take back or do again
+      responses:
+        "200":
+          description: The journal
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Journal" }
+
+  /journal/undo:
+    post:
+      tags: [journal]
+      operationId: undoEdit
+      summary: Take back the last edit of the app
+      description: >-
+        Puts back each file that the last edit wrote, as it was before the
+        edit, and checks the package again. The edit can then be done again
+        with redo. The server refuses with 409 when there is nothing to undo,
+        or when a file changed since the edit; then the journal forgets the
+        edits that can no longer be taken back.
+      responses:
+        "200": { $ref: "#/components/responses/Edited" }
+        "409": { $ref: "#/components/responses/NotInJournal" }
+
+  /journal/redo:
+    post:
+      tags: [journal]
+      operationId: redoEdit
+      summary: Do again the last edit that undo took back
+      description: >-
+        Writes each file as the edit wrote it, and checks the package again.
+        A new edit of the app empties what redo can do. The server refuses
+        with 409 when there is nothing to redo, or when a file changed since
+        the undo; then the journal forgets what redo could do.
+      responses:
+        "200": { $ref: "#/components/responses/Edited" }
+        "409": { $ref: "#/components/responses/NotInJournal" }
+
   /events:
     get:
       tags: [events]
@@ -277,6 +327,11 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
     Conflict:
       description: The files changed since `baseVersion`
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Conflict" }
+    NotInJournal:
+      description: There is nothing to undo or redo, or a file changed since the edit
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Conflict" }
@@ -774,6 +829,19 @@ components:
         version:
           description: The version of the files now
           $ref: "#/components/schemas/Version"
+
+    Journal:
+      type: object
+      required: [undo, redo]
+      properties:
+        undo:
+          type: array
+          description: The edits that undo can take back, the last one first, each as a short label such as `rename Book`
+          items: { type: string }
+        redo:
+          type: array
+          description: The edits that redo can do again, the next one first
+          items: { type: string }
 
     Error:
       type: object

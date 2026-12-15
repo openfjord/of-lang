@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -295,7 +294,7 @@ func ReplaceDefinitionText(deps definitions.Dependencies, ctx context.Context, a
 	if err != nil {
 		return EditResult{}, err
 	}
-	return writeAndCheck(deps, ctx, args.Package, map[string][]byte{file: next})
+	return writeAndCheck(deps, ctx, args.Package, "edit "+args.Name, map[string][]byte{file: next})
 }
 
 // CreateDefinitionArgs is the text of new statements, and where they go.
@@ -333,7 +332,7 @@ func CreateDefinition(deps definitions.Dependencies, ctx context.Context, args C
 	if err := deps.MakePackageFolder(ctx, args.Package, path.Dir(args.File)); err != nil {
 		return EditResult{}, err
 	}
-	return writeAndCheck(deps, ctx, args.Package, map[string][]byte{args.File: next})
+	return writeAndCheck(deps, ctx, args.Package, "add to "+args.File, map[string][]byte{args.File: next})
 }
 
 // DeleteDefinitionArgs names a definition to remove.
@@ -357,7 +356,7 @@ func DeleteDefinition(deps definitions.Dependencies, ctx context.Context, args D
 	if err != nil {
 		return EditResult{}, err
 	}
-	return writeAndCheck(deps, ctx, args.Package, map[string][]byte{file: next})
+	return writeAndCheck(deps, ctx, args.Package, "remove "+args.Name, map[string][]byte{file: next})
 }
 
 // findOwnStatement returns the file of the root package that holds a
@@ -398,12 +397,11 @@ func checkStatementText(text string) error {
 	return nil
 }
 
-// writeAndCheck writes changed files and checks the package.
-func writeAndCheck(deps definitions.Dependencies, ctx context.Context, pkg definitions.Package, files map[string][]byte) (EditResult, error) {
-	for _, file := range slices.Sorted(maps.Keys(files)) {
-		if err := deps.WritePackageFile(ctx, pkg, file, files[file]); err != nil {
-			return EditResult{}, fmt.Errorf("write %s: %w", file, err)
-		}
+// writeAndCheck writes changed files as one edit, keeps the edit in the
+// journal under a label, and checks the package.
+func writeAndCheck(deps definitions.Dependencies, ctx context.Context, pkg definitions.Package, label string, files map[string][]byte) (EditResult, error) {
+	if err := writeFiles(deps, ctx, pkg, label, files, nil); err != nil {
+		return EditResult{}, err
 	}
 	return checkAfterEdit(deps, ctx, pkg)
 }

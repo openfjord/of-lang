@@ -105,6 +105,12 @@ type editResult struct {
 	} `json:"problems"`
 }
 
+// journalAnswer is what undo and redo can do.
+type journalAnswer struct {
+	Undo []string `json:"undo"`
+	Redo []string `json:"redo"`
+}
+
 // mapAnswer is the part of a map that the specs look at.
 type mapAnswer struct {
 	Title      string `json:"title"`
@@ -394,6 +400,115 @@ style:
 		data, err := os.ReadFile(filepath.Join(dir, "defs", "library.of.yaml"))
 		Expect(err).NotTo(HaveOccurred())
 		Expect(string(data)).To(ContainSubstring("  pattern: \"^[0-9-]+$\"\n"))
+	})
+
+	Describe("the journal", func() {
+		libraryFile := func() string {
+			GinkgoHelper()
+			data, err := os.ReadFile(filepath.Join(dir, "defs", "library.of.yaml"))
+			Expect(err).NotTo(HaveOccurred())
+			return string(data)
+		}
+		readJournal := func() journalAnswer {
+			GinkgoHelper()
+			var j journalAnswer
+			Expect(getJSON(base+"/api/journal", &j)).To(Equal(http.StatusOK))
+			return j
+		}
+		addPattern := func() {
+			GinkgoHelper()
+			var r editResult
+			Expect(sendJSON(http.MethodPut, base+"/api/definitions/ISBN", map[string]any{
+				"baseVersion": readVersion(base),
+				"text":        "ISBN:\n  is: ValueType\n  tags: [lending]\n  type: string\n  definition: The number of a book.\n  pattern: \"^[0-9-]+$\"\n",
+			}, &r)).To(Equal(http.StatusOK))
+		}
+
+		It("is empty before the first edit", func() {
+			Expect(readJournal()).To(Equal(journalAnswer{Undo: []string{}, Redo: []string{}}))
+		})
+
+		It("undoes an edit, and redoes it", func() {
+			before := libraryFile()
+			addPattern()
+			after := libraryFile()
+			Expect(readJournal()).To(Equal(journalAnswer{Undo: []string{"edit ISBN"}, Redo: []string{}}))
+
+			var r editResult
+			Expect(sendJSON(http.MethodPost, base+"/api/journal/undo", nil, &r)).To(Equal(http.StatusOK))
+			Expect(r.Problems).To(BeEmpty())
+			Expect(libraryFile()).To(Equal(before))
+			Expect(readJournal()).To(Equal(journalAnswer{Undo: []string{}, Redo: []string{"edit ISBN"}}))
+
+			Expect(sendJSON(http.MethodPost, base+"/api/journal/redo", nil, &r)).To(Equal(http.StatusOK))
+			Expect(libraryFile()).To(Equal(after))
+			Expect(readJournal()).To(Equal(journalAnswer{Undo: []string{"edit ISBN"}, Redo: []string{}}))
+		})
+
+		It("undoes the last edit first, and labels each edit", func() {
+			addPattern()
+			var r editResult
+			Expect(sendJSON(http.MethodPost, base+"/api/edits", map[string]any{
+				"baseVersion": readVersion(base),
+				"operations":  []any{map[string]any{"op": "rename", "name": "Book", "newName": "Title"}},
+			}, &r)).To(Equal(http.StatusOK))
+			Expect(readJournal().Undo).To(Equal([]string{"rename Book", "edit ISBN"}))
+			Expect(sendJSON(http.MethodPost, base+"/api/journal/undo", nil, &r)).To(Equal(http.StatusOK))
+			Expect(libraryFile()).To(ContainSubstring("Book:\n"))
+			Expect(libraryFile()).To(ContainSubstring("pattern:"))
+		})
+
+		It("takes back a new file", func() {
+			var r editResult
+			Expect(sendJSON(http.MethodPost, base+"/api/edits", map[string]any{
+				"baseVersion": readVersion(base),
+				"operations": []any{map[string]any{
+					"op": "addKind", "name": "Novel", "file": "defs/fiction.of.yaml",
+					"definition": "A book that tells a story.", "extends": "Book",
+				}},
+			}, &r)).To(Equal(http.StatusOK))
+			Expect(sendJSON(http.MethodPost, base+"/api/journal/undo", nil, &r)).To(Equal(http.StatusOK))
+			Expect(filepath.Join(dir, "defs", "fiction.of.yaml")).NotTo(BeAnExistingFile())
+			Expect(sendJSON(http.MethodPost, base+"/api/journal/redo", nil, &r)).To(Equal(http.StatusOK))
+			Expect(filepath.Join(dir, "defs", "fiction.of.yaml")).To(BeAnExistingFile())
+		})
+
+		It("empties redo at a new edit", func() {
+			addPattern()
+			var r editResult
+			Expect(sendJSON(http.MethodPost, base+"/api/journal/undo", nil, &r)).To(Equal(http.StatusOK))
+			Expect(sendJSON(http.MethodDelete, base+"/api/views/printed?baseVersion="+readVersion(base), nil, &r)).To(Equal(http.StatusOK))
+			Expect(readJournal()).To(Equal(journalAnswer{Undo: []string{"remove views/printed.yaml"}, Redo: []string{}}))
+		})
+
+		It("refuses to undo with nothing to undo", func() {
+			var r editResult
+			Expect(sendJSON(http.MethodPost, base+"/api/journal/undo", nil, &r)).To(Equal(http.StatusConflict))
+			Expect(r.Message).To(ContainSubstring("there is no edit to undo"))
+			Expect(r.Version).To(Equal(readVersion(base)))
+		})
+
+		It("does not undo past a change that the app did not make", func() {
+			addPattern()
+			Expect(os.WriteFile(filepath.Join(dir, "defs", "library.of.yaml"), []byte(libraryFile()+"\n# A note from an editor.\n"), 0o644)).To(Succeed())
+			var r editResult
+			Expect(sendJSON(http.MethodPost, base+"/api/journal/undo", nil, &r)).To(Equal(http.StatusConflict))
+			Expect(r.Message).To(ContainSubstring(`defs/library.of.yaml changed since the edit "edit ISBN"`))
+			Expect(libraryFile()).To(ContainSubstring("# A note from an editor."))
+			Expect(readJournal().Undo).To(BeEmpty())
+		})
+
+		It("is kept in .of-lang/journal/, which version control ignores, and stays when the server stops", func() {
+			addPattern()
+			Expect(filepath.Join(dir, ".of-lang", "journal", "package.json")).To(BeAnExistingFile())
+			ignore, err := os.ReadFile(filepath.Join(dir, ".of-lang", "journal", ".gitignore"))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(ignore)).To(Equal("*\n"))
+			again := startUI(dir)
+			var j journalAnswer
+			Expect(getJSON(again+"/api/journal", &j)).To(Equal(http.StatusOK))
+			Expect(j.Undo).To(Equal([]string{"edit ISBN"}))
+		})
 	})
 })
 

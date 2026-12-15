@@ -109,8 +109,8 @@ func WriteViewFile(deps definitions.Dependencies, ctx context.Context, args Writ
 	if err := deps.MakePackageFolder(ctx, args.Package, uimap.ViewsDir); err != nil {
 		return EditResult{}, err
 	}
-	if err := deps.WritePackageFile(ctx, args.Package, file, data); err != nil {
-		return EditResult{}, fmt.Errorf("write %s: %w", file, err)
+	if err := writeFiles(deps, ctx, args.Package, "edit "+file, map[string][]byte{file: data}, nil); err != nil {
+		return EditResult{}, err
 	}
 	return checkAfterEdit(deps, ctx, args.Package)
 }
@@ -134,7 +134,7 @@ func DeleteViewFile(deps definitions.Dependencies, ctx context.Context, args Del
 	if _, err := fs.Stat(args.Package.Files, file); err != nil {
 		return EditResult{}, fmt.Errorf("%s: %w", args.Name, ErrNotFound)
 	}
-	if err := deps.RemovePackageFile(ctx, args.Package, file); err != nil {
+	if err := writeFiles(deps, ctx, args.Package, "remove "+file, nil, []string{file}); err != nil {
 		return EditResult{}, err
 	}
 	return checkAfterEdit(deps, ctx, args.Package)

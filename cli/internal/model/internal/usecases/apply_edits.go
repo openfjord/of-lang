@@ -91,7 +91,7 @@ func ApplyEdits(deps definitions.Dependencies, ctx context.Context, args ApplyEd
 			return EditResult{}, err
 		}
 	}
-	return writeAndCheck(deps, ctx, args.Package, changed)
+	return writeAndCheck(deps, ctx, args.Package, labelOperations(args.Operations), changed)
 }
 
 // editing is the files of a batch while it applies: what each file holds

@@ -94,3 +94,17 @@ func WriteFile(path string, data []byte) error {
 func RemoveFile(path string) error {
 	return removeFile(path)
 }
+
+// ReadJournal reads the journal of the edits of the package in a folder. It
+// is in the folder .of-lang/journal/ of the outermost package. It returns
+// nothing, and no error, when there is no journal.
+func ReadJournal(dir string) ([]byte, error) {
+	return readJournal(dir)
+}
+
+// WriteJournal writes the journal of the edits of the package in a folder.
+// The folder .of-lang/journal/ holds a .gitignore that ignores all of it, so
+// that version control never takes the journal.
+func WriteJournal(dir string, data []byte) error {
+	return writeJournal(dir, data)
+}

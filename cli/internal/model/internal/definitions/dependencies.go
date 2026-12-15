@@ -24,13 +24,25 @@ type MakePackageFolderFunc func(ctx context.Context, pkg Package, folder string)
 // within the package. A file that is not there is not an error.
 type RemovePackageFileFunc func(ctx context.Context, pkg Package, file string) error
 
+// ReadJournalFunc reads the journal of a package's edits: what of-lang ui
+// keeps to undo and redo them. It returns nothing, and no error, when the
+// package has no journal yet.
+type ReadJournalFunc func(ctx context.Context, pkg Package) ([]byte, error)
+
+// WriteJournalFunc writes the journal of a package's edits, replacing what
+// it held. The journal is local state: it is never part of the package.
+type WriteJournalFunc func(ctx context.Context, pkg Package, data []byte) error
+
 // Dependencies are every way the model reaches outside itself. The caller
-// fills them in.
+// fills them in. Without ReadJournal and WriteJournal, edits keep no
+// journal, and there is nothing to undo.
 type Dependencies struct {
 	ReadDependency    ReadDependencyFunc
 	WritePackageFile  WritePackageFileFunc
 	MakePackageFolder MakePackageFolderFunc
 	RemovePackageFile RemovePackageFileFunc
+	ReadJournal       ReadJournalFunc
+	WriteJournal      WriteJournalFunc
 }
 
 // ErrPackageNotFound is the error a package reader returns when it does not

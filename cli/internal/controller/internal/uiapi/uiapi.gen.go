@@ -343,6 +343,15 @@ type Error struct {
 	Problems *[]Problem `json:"problems,omitempty"`
 }
 
+// Journal defines model for Journal.
+type Journal struct {
+	// Redo The edits that redo can do again, the next one first
+	Redo []string `json:"redo"`
+
+	// Undo The edits that undo can take back, the last one first, each as a short label such as `rename Book`
+	Undo []string `json:"undo"`
+}
+
 // Map defines model for Map.
 type Map struct {
 	Arrows []Arrow `json:"arrows"`
@@ -696,6 +705,9 @@ type Edited = EditResult
 
 // NotFound defines model for NotFound.
 type NotFound = Error
+
+// NotInJournal defines model for NotInJournal.
+type NotInJournal = Conflict
 
 // ReadOnly defines model for ReadOnly.
 type ReadOnly = Error
@@ -1530,6 +1542,15 @@ type ServerInterface interface {
 	// StreamEvents Server-sent events, one each time the files of the package change
 	// (GET /events)
 	StreamEvents(w http.ResponseWriter, r *http.Request)
+	// GetJournal The edits that undo and redo can take back or do again
+	// (GET /journal)
+	GetJournal(w http.ResponseWriter, r *http.Request)
+	// RedoEdit Do again the last edit that undo took back
+	// (POST /journal/redo)
+	RedoEdit(w http.ResponseWriter, r *http.Request)
+	// UndoEdit Take back the last edit of the app
+	// (POST /journal/undo)
+	UndoEdit(w http.ResponseWriter, r *http.Request)
 	// GetMap The map of a view, drawn with a stylesheet, ready to lay out
 	// (GET /maps/{view})
 	GetMap(w http.ResponseWriter, r *http.Request, view ViewFileName, params GetMapParams)
@@ -1686,6 +1707,48 @@ func (siw *ServerInterfaceWrapper) StreamEvents(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StreamEvents(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetJournal operation middleware
+func (siw *ServerInterfaceWrapper) GetJournal(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetJournal(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RedoEdit operation middleware
+func (siw *ServerInterfaceWrapper) RedoEdit(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RedoEdit(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoEdit operation middleware
+func (siw *ServerInterfaceWrapper) UndoEdit(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoEdit(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1990,6 +2053,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/views/{name}", wrapper.DeleteViewFile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/views/{name}", wrapper.GetViewFile)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/views/{name}", wrapper.PutViewFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/journal", wrapper.GetJournal)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/journal/undo", wrapper.UndoEdit)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/journal/redo", wrapper.RedoEdit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/events", wrapper.StreamEvents)
 
 	return m
@@ -2002,6 +2068,8 @@ type ConflictJSONResponse Conflict
 type EditedJSONResponse EditResult
 
 type NotFoundJSONResponse Error
+
+type NotInJournalJSONResponse Conflict
 
 type ReadOnlyJSONResponse Error
 
@@ -2349,6 +2417,97 @@ func (response StreamEvents200TexteventStreamResponse) VisitStreamEventsResponse
 	}
 }
 
+type GetJournalRequestObject struct {
+}
+
+type GetJournalResponseObject interface {
+	VisitGetJournalResponse(w http.ResponseWriter) error
+}
+
+type GetJournal200JSONResponse Journal
+
+func (response GetJournal200JSONResponse) VisitGetJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RedoEditRequestObject struct {
+}
+
+type RedoEditResponseObject interface {
+	VisitRedoEditResponse(w http.ResponseWriter) error
+}
+
+type RedoEdit200JSONResponse struct{ EditedJSONResponse }
+
+func (response RedoEdit200JSONResponse) VisitRedoEditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.EditedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RedoEdit409JSONResponse struct{ NotInJournalJSONResponse }
+
+func (response RedoEdit409JSONResponse) VisitRedoEditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotInJournalJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoEditRequestObject struct {
+}
+
+type UndoEditResponseObject interface {
+	VisitUndoEditResponse(w http.ResponseWriter) error
+}
+
+type UndoEdit200JSONResponse struct{ EditedJSONResponse }
+
+func (response UndoEdit200JSONResponse) VisitUndoEditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.EditedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoEdit409JSONResponse struct{ NotInJournalJSONResponse }
+
+func (response UndoEdit409JSONResponse) VisitUndoEditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotInJournalJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMapRequestObject struct {
 	View   ViewFileName `json:"view"`
 	Params GetMapParams
@@ -2586,6 +2745,15 @@ type StrictServerInterface interface {
 	// StreamEvents Server-sent events, one each time the files of the package change
 	// (GET /events)
 	StreamEvents(ctx context.Context, request StreamEventsRequestObject) (StreamEventsResponseObject, error)
+	// GetJournal The edits that undo and redo can take back or do again
+	// (GET /journal)
+	GetJournal(ctx context.Context, request GetJournalRequestObject) (GetJournalResponseObject, error)
+	// RedoEdit Do again the last edit that undo took back
+	// (POST /journal/redo)
+	RedoEdit(ctx context.Context, request RedoEditRequestObject) (RedoEditResponseObject, error)
+	// UndoEdit Take back the last edit of the app
+	// (POST /journal/undo)
+	UndoEdit(ctx context.Context, request UndoEditRequestObject) (UndoEditResponseObject, error)
 	// GetMap The map of a view, drawn with a stylesheet, ready to lay out
 	// (GET /maps/{view})
 	GetMap(ctx context.Context, request GetMapRequestObject) (GetMapResponseObject, error)
@@ -2813,6 +2981,78 @@ func (sh *strictHandler) StreamEvents(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StreamEventsResponseObject); ok {
 		if err := validResponse.VisitStreamEventsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetJournal operation middleware
+func (sh *strictHandler) GetJournal(w http.ResponseWriter, r *http.Request) {
+	var request GetJournalRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetJournal(ctx, request.(GetJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetJournalResponseObject); ok {
+		if err := validResponse.VisitGetJournalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RedoEdit operation middleware
+func (sh *strictHandler) RedoEdit(w http.ResponseWriter, r *http.Request) {
+	var request RedoEditRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RedoEdit(ctx, request.(RedoEditRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RedoEdit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RedoEditResponseObject); ok {
+		if err := validResponse.VisitRedoEditResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UndoEdit operation middleware
+func (sh *strictHandler) UndoEdit(w http.ResponseWriter, r *http.Request) {
+	var request UndoEditRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UndoEdit(ctx, request.(UndoEditRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UndoEdit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UndoEditResponseObject); ok {
+		if err := validResponse.VisitUndoEditResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

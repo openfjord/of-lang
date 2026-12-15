@@ -141,6 +141,21 @@ func ApplyEdits(deps Dependencies, ctx context.Context, args ApplyEditsArgs) (Ed
 	return usecases.ApplyEdits(deps, ctx, args)
 }
 
+// UndoEdit takes back the last edit in the journal of a package.
+func UndoEdit(deps Dependencies, ctx context.Context, args UndoEditArgs) (EditResult, error) {
+	return usecases.UndoEdit(deps, ctx, args)
+}
+
+// RedoEdit does again the last edit that undo took back.
+func RedoEdit(deps Dependencies, ctx context.Context, args RedoEditArgs) (EditResult, error) {
+	return usecases.RedoEdit(deps, ctx, args)
+}
+
+// DescribeJournal tells what undo and redo can do.
+func DescribeJournal(deps Dependencies, ctx context.Context, args DescribeJournalArgs) (DescribeJournalResult, error) {
+	return usecases.DescribeJournal(deps, ctx, args)
+}
+
 // ReadFilesVersion returns the version of a package's files, which changes
 // with each change to them.
 func ReadFilesVersion(pkg Package) (string, error) {
@@ -197,6 +212,8 @@ type (
 	WritePackageFileFunc  = definitions.WritePackageFileFunc
 	MakePackageFolderFunc = definitions.MakePackageFolderFunc
 	RemovePackageFileFunc = definitions.RemovePackageFileFunc
+	ReadJournalFunc       = definitions.ReadJournalFunc
+	WriteJournalFunc      = definitions.WriteJournalFunc
 )
 
 // What the use cases take.
@@ -213,6 +230,9 @@ type (
 	DeleteViewFileArgs          = usecases.DeleteViewFileArgs
 	ReadDefinitionArgs          = usecases.ReadDefinitionArgs
 	ReplaceDefinitionTextArgs   = usecases.ReplaceDefinitionTextArgs
+	UndoEditArgs                = usecases.UndoEditArgs
+	RedoEditArgs                = usecases.RedoEditArgs
+	DescribeJournalArgs         = usecases.DescribeJournalArgs
 	CreateDefinitionArgs        = usecases.CreateDefinitionArgs
 	DeleteDefinitionArgs        = usecases.DeleteDefinitionArgs
 	ApplyEditsArgs              = usecases.ApplyEditsArgs
@@ -242,6 +262,7 @@ type (
 	ReadViewFileResult            = usecases.ReadViewFileResult
 	ReadDefinitionResult          = usecases.ReadDefinitionResult
 	EditResult                    = usecases.EditResult
+	DescribeJournalResult         = usecases.DescribeJournalResult
 	Reference                     = usecases.Reference
 	Operation                     = usecases.Operation
 	OperationType                 = usecases.OperationType
@@ -366,4 +387,5 @@ var (
 	ErrVersionConflict = usecases.ErrVersionConflict
 	ErrNotFound        = usecases.ErrNotFound
 	ErrReadOnly        = usecases.ErrReadOnly
+	ErrNotInJournal    = usecases.ErrNotInJournal
 )

@@ -192,6 +192,41 @@ func (a uiAPI) ApplyEdits(ctx context.Context, r uiapi.ApplyEditsRequestObject) 
 	return uiapi.ApplyEdits200JSONResponse{EditedJSONResponse: out}, nil
 }
 
+// GetJournal answers GET /journal.
+func (a uiAPI) GetJournal(ctx context.Context, _ uiapi.GetJournalRequestObject) (uiapi.GetJournalResponseObject, error) {
+	j, err := model.DescribeJournal(a.deps, ctx, model.DescribeJournalArgs{Package: a.pkg})
+	if err != nil {
+		return nil, err
+	}
+	return uiapi.GetJournal200JSONResponse{Undo: j.Undo, Redo: j.Redo}, nil
+}
+
+// UndoEdit answers POST /journal/undo.
+func (a uiAPI) UndoEdit(ctx context.Context, _ uiapi.UndoEditRequestObject) (uiapi.UndoEditResponseObject, error) {
+	res, err := model.UndoEdit(a.deps, ctx, model.UndoEditArgs{Package: a.pkg})
+	if err != nil {
+		return nil, err
+	}
+	out, err := makeEditResult(res)
+	if err != nil {
+		return nil, err
+	}
+	return uiapi.UndoEdit200JSONResponse{EditedJSONResponse: out}, nil
+}
+
+// RedoEdit answers POST /journal/redo.
+func (a uiAPI) RedoEdit(ctx context.Context, _ uiapi.RedoEditRequestObject) (uiapi.RedoEditResponseObject, error) {
+	res, err := model.RedoEdit(a.deps, ctx, model.RedoEditArgs{Package: a.pkg})
+	if err != nil {
+		return nil, err
+	}
+	out, err := makeEditResult(res)
+	if err != nil {
+		return nil, err
+	}
+	return uiapi.RedoEdit200JSONResponse{EditedJSONResponse: out}, nil
+}
+
 // GetViewFile answers GET /views/{name}.
 func (a uiAPI) GetViewFile(ctx context.Context, r uiapi.GetViewFileRequestObject) (uiapi.GetViewFileResponseObject, error) {
 	vf, err := model.ReadViewFile(a.deps, ctx, model.ReadViewFileArgs{Package: a.pkg, Name: r.Name})

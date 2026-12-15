@@ -42,6 +42,12 @@ func bindLocalPackage(dir string, e Env) (model.Package, model.Dependencies) {
 		RemovePackageFile: func(_ context.Context, pkg model.Package, file string) error {
 			return dal.RemoveFile(resolvePackageFile(pkg, file))
 		},
+		ReadJournal: func(_ context.Context, pkg model.Package) ([]byte, error) {
+			return dal.ReadJournal(filepath.FromSlash(pkg.Origin))
+		},
+		WriteJournal: func(_ context.Context, pkg model.Package, data []byte) error {
+			return dal.WriteJournal(filepath.FromSlash(pkg.Origin), data)
+		},
 	}
 }
 
