@@ -103,7 +103,16 @@ from this one; restructuring it is a proposal of its own.
 ### A tree of packages
 
 In short: **a tree is good. Keep horizontal lines, the dependencies
-between siblings, to a minimum. Keep the tree at a reasonable depth.**
+between siblings, to a minimum. Keep the tree at a reasonable depth.
+Never a circular dependency.**
+
+**No circular dependencies, ever**, at any length: not between packages,
+and not between the files of one package. Between packages, `of-lang
+check` refuses one (PK10). Between files, the tool allows it, so you
+must not write one: two files that need each other, directly or through
+other files, are one file, or share something that belongs in a third.
+A circle that is there already is reported as a fault to fix. Every
+choice below, the exceptions too, must keep the graph free of circles.
 
 Ideally, the packages form a **tree**. The domain package is the root.
 Each subdomain package depends on its parent only: the domain package, or
@@ -151,8 +160,8 @@ Signs of a bad split:
 
 - a subdomain package depends on a sibling, or on a package in another
   branch
-- two subdomain packages use many names from each other, or need each
-  other both ways
+- two subdomain packages use many names from each other
+- a circle, of packages or of files: never allowed
 - a package depends on two parents
 - the tree is deeper than the domain is: a branch with only one child, or
   a chain of such branches
@@ -175,6 +184,8 @@ When two leaves must relate, keep them apart, in this order of choice:
    subdomain.
 4. When none of these works, let one leaf depend on the other. This is
    expected in some domains: keep it to the fewest names, and report it.
+   It goes one way only: if the other leaf would then need this one too,
+   the two are one subdomain; merge them.
 
 Do not join the two leaves in the meta package, unless it is their facade,
 as the default layout says.
@@ -202,8 +213,9 @@ are measured before and after each change:
      its parent, and only what it needs.
    - **Within a package** (`file:` imports): the files of a package are
      split the same way. Definitions that are used together belong in one
-     file. Many imports between files, or two files that import from each
-     other both ways, mean that the files are split badly.
+     file. Many imports between files mean that the files are split
+     badly. Files that import from each other in a circle are not
+     allowed.
 
 To measure both, run the script `scripts/package_graph.py` at the root of
 this plugin (two folders above this skill's folder) on the model's folder:
@@ -214,9 +226,8 @@ uv run <plugin>/scripts/package_graph.py <model-folder> --architecture <package>
 
 It reports the links between each pair of packages, the names each package
 imports from each other package, the names imported between the files of
-each package, the pairs of files that import from each other both ways,
-the pairs of packages that depend on each other both ways, the depth of
-the tree, and, for
+each package, every circle of packages or of files (each one a fault),
+the depth of the tree, and, for
 each package named with `--architecture` (repeat it for each), every
 product package that depends on it. `--json`
 gives the same as JSON. It only counts; judging the shape is your work.

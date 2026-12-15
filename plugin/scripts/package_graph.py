@@ -16,13 +16,12 @@ defs/ in each package and reports three measures:
 - imports across packages: the names that each package imports from each
   other package (pkg: imports);
 - imports within packages: the names that the files of a package import
-  from each other (file: imports), and each pair of files that import from
-  each other both ways.
+  from each other (file: imports).
 
 It also gives the depth of the tree: the longest chain of packages, each
-importing from the next. It lists each pair of packages that depend on
-each other both ways,
-and, for the packages named with --architecture, each product package that
+importing from the next. It lists every circle: each group of packages,
+or of files of one package, that depend on each other, directly or through
+others. A circle is never allowed. And, for the packages named with --architecture, each product package that
 depends on one of them: imports a name from it, or defines a link with an
 end in it. Architecture packages depend on product packages, never the
 other way around. It only counts; it does not judge the shape.
@@ -123,12 +122,9 @@ def measure(root: Path, architecture: set[str]) -> dict:
                 if len({ends[0], ends[1], pkg}) > 1:
                     links[(ends[0], ends[1], pkg)] += 1
 
-    both_ways_files = {
-        pkg: sorted({tuple(sorted(p)) for p in pairs if (p[1], p[0]) in pairs and p[0] != p[1]})
-        for pkg, pairs in within_files.items()
-    }
+    file_circles = {pkg: circles(pairs) for pkg, pairs in within_files.items()}
     depends = {(a, b) for (a, b), n in across.items()}
-    both_ways_packages = sorted({tuple(sorted(p)) for p in depends if (p[1], p[0]) in depends})
+    package_circles = circles(depends)
 
     unknown = architecture - set(packages.values())
     if unknown:
@@ -166,17 +162,60 @@ def measure(root: Path, architecture: set[str]) -> dict:
                 "package": pkg,
                 "names": within_names[pkg],
                 "fileImports": len(within_files[pkg]),
-                "filesBothWays": [list(p) for p in both_ways_files.get(pkg, [])],
+                "fileCircles": file_circles.get(pkg, []),
             }
             for pkg in sorted(set(within_names) | set(within_files))
         ],
-        "packagesBothWays": [list(p) for p in both_ways_packages],
+        "packageCircles": package_circles,
         "totals": {
             "linksBetweenPackages": sum(links.values()),
             "namesImportedAcrossPackages": sum(across.values()),
             "namesImportedWithinPackages": sum(within_names.values()),
         },
     }
+
+
+def circles(edges) -> list[list[str]]:
+    """Each group of nodes that reach each other (a strongly connected
+    component of more than one node, or a node that reaches itself), sorted."""
+    graph: dict[str, set[str]] = defaultdict(set)
+    for a, b in edges:
+        graph[a].add(b)
+        graph.setdefault(b, set())
+    index: dict[str, int] = {}
+    low: dict[str, int] = {}
+    stack: list[str] = []
+    on_stack: set[str] = set()
+    found: list[list[str]] = []
+    counter = [0]
+
+    def visit(v: str) -> None:
+        index[v] = low[v] = counter[0]
+        counter[0] += 1
+        stack.append(v)
+        on_stack.add(v)
+        for w in sorted(graph[v]):
+            if w not in index:
+                visit(w)
+                low[v] = min(low[v], low[w])
+            elif w in on_stack:
+                low[v] = min(low[v], index[w])
+        if low[v] == index[v]:
+            group = []
+            while True:
+                w = stack.pop()
+                on_stack.discard(w)
+                group.append(w)
+                if w == v:
+                    break
+            if len(group) > 1 or v in graph[v]:
+                found.append(sorted(group))
+
+    sys.setrecursionlimit(max(1000, 4 * len(graph)))
+    for v in sorted(graph):
+        if v not in index:
+            visit(v)
+    return sorted(found)
 
 
 def longest_chain(depends: set[tuple[str, str]]) -> list[str]:
@@ -217,17 +256,17 @@ def print_text(r: dict) -> None:
     print(f"Names imported within packages: {t['namesImportedWithinPackages']}")
     for e in r["importsWithinPackages"]:
         print(f"  {e['names']:4}  {e['package']}  ({e['fileImports']} file imports)")
-        for a, b in e["filesBothWays"]:
-            print(f"          both ways: {a} <-> {b}")
+        for c in e["fileCircles"]:
+            print(f"          circle of {len(c)} files: {', '.join(c)}")
     if r["architecture"]:
         wrong = r["productDependsOnArchitecture"]
         print(f"Product packages that depend on architecture packages: {len(wrong)}")
         for e in wrong:
             print(f"  {e['product']} -> {e['architecture']}  (by {e['by']})")
-    if r["packagesBothWays"]:
-        print("Packages that depend on each other both ways:")
-        for a, b in r["packagesBothWays"]:
-            print(f"  {a} <-> {b}")
+    circles_of_files = sum(len(e["fileCircles"]) for e in r["importsWithinPackages"])
+    print(f"Circles: {len(r['packageCircles'])} of packages, {circles_of_files} of files")
+    for c in r["packageCircles"]:
+        print(f"  circle of {len(c)} packages: {', '.join(c)}")
 
 
 def main() -> None:
