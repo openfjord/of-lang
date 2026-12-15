@@ -65,7 +65,8 @@ This is the first rule, and it decides where every statement goes.
 
 Unless the project already has a layout, or the user asks for another,
 the model is one **meta package** that embeds a package for the domain, a
-package for each subdomain, and a package for the architecture:
+package for each subdomain, a package for the shared keys, and a package
+for the architecture:
 
 ```
 <system>/                  # @<scope>/<system>: the meta package
@@ -74,6 +75,7 @@ package for each subdomain, and a package for the architecture:
   packages/
     <domain>/              # @<scope>/<domain>: the domain (product)
     <subdomain>/           # @<scope>/<subdomain>: one for each subdomain (product)
+    keys/                  # @<scope>/keys: the shared keys (product)
     architecture/          # @<scope>/architecture: the how
 ```
 
@@ -84,16 +86,21 @@ package for each subdomain, and a package for the architecture:
   packages use only the meta package. Only then may it hold what joins
   them.
 - The **domain package** is the master domain, and the stitcher of the
-  subdomains. It holds what they share: above all the **shared keys**, the
-  identifiers that several subdomains carry, such as the id of a user. It
-  does not define the subdomains' things for them ("Shared keys, own
-  terms" below).
-- Each **subdomain package** holds one subdomain. It depends on its parent
-  only, as "A tree of packages" says.
+  subdomains. It depends on them, and adds what joins them: the links and
+  rules between their kinds, and what the domain as a whole says. It may
+  use the keys package too. It does not define the subdomains' things for
+  them.
+- Each **subdomain package** holds one subdomain, and adds its own things.
+  It depends on nothing above it: not on its parent, and not on a
+  sibling. It may use the keys package.
+- The **keys package** is at the bottom. It holds the **shared keys**
+  only, the identifiers that several subdomains carry, such as the id of
+  a user ("Shared keys, own terms" below). It depends on no package.
 - The **architecture package** holds the how. It depends on the product
   packages; no product package depends on it.
 - A domain with no subdomains has only the domain package and the
-  architecture package.
+  architecture package. A domain with no key that two subdomains share
+  has no keys package.
 - Every package sits side by side in `packages/`, whatever its place in
   the tree. The tree is in `dependsOn`, not in the folders.
 
@@ -114,23 +121,26 @@ something that belongs in a third. A circle that is there already is a
 fault to fix before anything else. Every
 choice below, the exceptions too, must keep the graph free of circles.
 
-Ideally, the packages form a **tree**. The domain package is the root.
-Each subdomain package depends on its parent only: the domain package, or
-the subdomain it is part of. A subdomain with subdomains of its own is a
-branch, and its subdomains depend on it. **The leaves are not aware of
-each other**: no subdomain package depends on a sibling. The architecture
+Ideally, the packages form a **tree**, and **dependencies point down**
+it. The domain package is the root. A parent depends on its subdomains;
+a subdomain never depends on its parent. Subdomains add things, and the
+parent stitches them together: if a subdomain also depended on its
+parent, the two would be a circle. A subdomain with subdomains of its own
+is a branch: it depends on them, and stitches them. **The leaves are not
+aware of each other**, nor of their parent. The keys package is under the
+tree: any product package may use it, and it uses none. The architecture
 package is outside the tree; it depends on the product packages it needs.
 
 In reality, a tree is not always possible. The aim is then to keep the
 dependencies between subdomains as few as possible, by making the master
-domain, the domain package, the stitcher: what the subdomains have in
-common is in it, so that they need nothing from each other. That works in
-many domains, but not in all. Where it does not, a dependency between
+domain, the domain package, the stitcher: what joins the subdomains is in
+it, so that they need nothing from each other. That works in many
+domains, but not in all. Where it does not, a dependency between
 subdomains is accepted, kept small, and reported.
 
 Keep the tree at a reasonable depth. Add a level only where a subdomain
 truly holds subdomains of its own. Each level is one more package that
-the ones beneath it depend on, and one more place to look for a term. A
+stitches the ones beneath it, and one more place to look for a term. A
 chain of packages that each have one child is too deep: merge it.
 
 #### Shared keys, own terms
@@ -139,18 +149,27 @@ Subdomains share **keys**, not definitions. The same user id, for
 example, is carried by the orders, the billing and the support
 subdomains. So:
 
-- The domain package defines the shared key: a value type, such as
-  `UserId`, with its form.
+- The keys package defines the shared key: a value type, such as
+  `UserId`, with its form. It holds nothing else: no kinds, no links, no
+  rules about the things that carry the key.
+- **Each key has an owner**: the one subdomain that issues it, such as
+  the accounts subdomain for `UserId`. The key's definition names its
+  owner. The owner's own kind is identified by the key; every other
+  subdomain only carries it, and never issues one. A key with no owner,
+  or with two, is a gap: ask.
 - **Each subdomain defines what a user is in its own terms**, as a kind of
   its own (a customer, a payer, a requester), with the fields, links and
   rules that it needs, and a field of the shared key. It assumes nothing
   about how another subdomain defines a user. Its id form is its own too,
   such as `customer/{user}` and `payer/{user}`.
 - Two subdomains' things are the same user when they carry the same key.
-  Neither needs a link to the other's kind to say so.
-- Do not move one definition of a user up into the domain package for all
-  the subdomains to use or extend. That makes every subdomain take on
-  every other's idea of a user.
+  Neither needs a link to the other's kind to say so. Where the domain
+  needs to say more about them together, the parent says it: it depends
+  on both. That includes that a carried key is one the owner issued: a
+  rule in the parent of the owner and the carrier.
+- Do not make one definition of a user for all the subdomains to use or
+  extend, in the keys package or anywhere else. That makes every
+  subdomain take on every other's idea of a user.
 
 The shape of the graph shows how well the packages follow the real
 domain. When it is a tree, they follow it. When it looks like a mess, the
@@ -162,24 +181,23 @@ Signs of a bad split:
   branch
 - two subdomain packages use many names from each other
 - a circle, of packages or of files: never allowed
-- a package depends on two parents
+- a subdomain depends on its parent, or on any package above it: that
+  is a circle waiting to happen
+- the keys package holds more than keys, or depends on a package
 - the tree is deeper than the domain is: a branch with only one child, or
   a chain of such branches
-- the domain package, or a branch, depends on a package beneath it
 - a product package depends on an architecture package: this is never
   allowed, whatever the shape
-- one leaf is used by most of the others: what it holds may belong in
-  their parent
+- one leaf is used by most of the others: what they use may be a key,
+  for the keys package, or a join, for their parent
 - many links, or many imported names, between the same two packages
 
 When two leaves must relate, keep them apart, in this order of choice:
 
-1. **Share a key, not a kind**: move the shared key up to the parent, and
-   let each leaf keep its own kind that carries it.
-2. **Let the parent define the general form**, where there truly is one
-   that every leaf means the same way: a kind or a link that the parent
-   opens with `openFor` (`extend` for a kind, `under` for a link), and
-   that each leaf extends with its own.
+1. **Share a key, not a kind**: put the shared key in the keys package,
+   and let each leaf keep its own kind that carries it.
+2. **Let the parent join them**: the parent depends on both leaves, so a
+   link or a rule between their kinds belongs in the parent.
 3. **Merge the two leaves**, if they cannot be kept apart: they are one
    subdomain.
 4. When none of these works, let one leaf depend on the other. This is
@@ -209,8 +227,9 @@ are measured before and after each change:
    in the wrong place.
 2. **The imports, across packages and within packages.**
    - **Across packages** (`pkg:` imports): each name that a package
-     imports from another is a dependency on it. A leaf imports only from
-     its parent, and only what it needs.
+     imports from another is a dependency on it. A parent imports from
+     its subdomains, and any product package from the keys package; each
+     only what it needs. A subdomain imports nothing from above it.
    - **Within a package** (`file:` imports): the files of a package are
      split the same way. Definitions that are used together belong in one
      file. Many imports between files mean that the files are split
@@ -320,7 +339,7 @@ statement with this table:
 | A property of a thing | a field |
 | The allowed values of a property: a format, a range, a list | a `ValueType`, or `enum` on the field |
 | A relation between two things of one subdomain | a `Link`, with `reads`, and a count on the kind (`exactly 1`, `at least 1`, …) |
-| A relation to a thing of another subdomain, such as "the user who placed the order" | a field of a shared key, a `ValueType` of the domain package; not a link |
+| A relation to a thing of another subdomain, such as "the user who placed the order" | a field of a shared key, a `ValueType` of the keys package; not a link |
 | "if X relates to Y and Y to Z, X relates to Z" | `chains: true` |
 | "every X-to-Y is also an X-to-Y of a wider sort" | `under` |
 | "must", "must not", "only", "never" about a combination of things | a constraint `Rule` |
