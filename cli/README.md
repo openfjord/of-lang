@@ -763,7 +763,9 @@ checked again after it.
   tells how the app draws them.
 - [The API](api/ui.openapi.yaml) between the server and the app is an
   OpenAPI contract. The Go server code and the app's TypeScript types are
-  generated from it.
+  generated from it. The app keeps a copy of it, in `api/ui.openapi.yaml`
+  of its repository: when the contract changes, copy it there unchanged,
+  then run `pnpm gen:api` in the app.
 - The app is in its own repository,
   [openfjord/of-lang-ui](https://github.com/openfjord/of-lang-ui): React and
   TypeScript, built with Vite.

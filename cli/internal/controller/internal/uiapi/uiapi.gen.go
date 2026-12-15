@@ -617,7 +617,7 @@ type TextEdit struct {
 // Version The version of the files of the package, which changes with each change to them. It is not the `version` of the manifest.
 type Version = string
 
-// ViewFile A view or a stylesheet, as language/reference/view.md tells. A view has `stylesheet`, `show`, `hide`, `order` and `groups`; a stylesheet has `extends`, `style` and `css`. Both have `is`, `title`, `description` and `anchors`; an anchor of a view is next to a box.
+// ViewFile A view or a stylesheet, as the reference of the language tells. A view has `stylesheet`, `show`, `hide`, `order` and `groups`; a stylesheet has `extends`, `style` and `css`. Both have `is`, `title`, `description` and `anchors`; an anchor of a view is next to a box.
 type ViewFile struct {
 	// Anchors The name of a box, a package or the id of a band, and where it goes. A package and a band take a position only. The order of the keys counts: of two boxes on the same side of one box, the later one goes past the earlier one. The server keeps the order of the file.
 	Anchors     *map[string]Anchor `json:"anchors,omitempty"`
@@ -648,7 +648,7 @@ type ViewFile struct {
 
 // ViewFileDetail defines model for ViewFileDetail.
 type ViewFileDetail struct {
-	// File A view or a stylesheet, as language/reference/view.md tells. A view has `stylesheet`, `show`, `hide`, `order` and `groups`; a stylesheet has `extends`, `style` and `css`. Both have `is`, `title`, `description` and `anchors`; an anchor of a view is next to a box.
+	// File A view or a stylesheet, as the reference of the language tells. A view has `stylesheet`, `show`, `hide`, `order` and `groups`; a stylesheet has `extends`, `style` and `css`. Both have `is`, `title`, `description` and `anchors`; an anchor of a view is next to a box.
 	File     ViewFile     `json:"file"`
 	Name     ViewFileName `json:"name"`
 	Problems *[]Problem   `json:"problems,omitempty"`
@@ -679,7 +679,7 @@ type ViewFileWrite struct {
 	// BaseVersion The version of the files of the package, which changes with each change to them. It is not the `version` of the manifest.
 	BaseVersion Version `json:"baseVersion"`
 
-	// File A view or a stylesheet, as language/reference/view.md tells. A view has `stylesheet`, `show`, `hide`, `order` and `groups`; a stylesheet has `extends`, `style` and `css`. Both have `is`, `title`, `description` and `anchors`; an anchor of a view is next to a box.
+	// File A view or a stylesheet, as the reference of the language tells. A view has `stylesheet`, `show`, `hide`, `order` and `groups`; a stylesheet has `extends`, `style` and `css`. Both have `is`, `title`, `description` and `anchors`; an anchor of a view is next to a box.
 	File  *ViewFile `json:"file,omitempty"`
 	Text  *string   `json:"text,omitempty"`
 	union json.RawMessage

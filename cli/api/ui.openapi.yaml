@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# The contract between `of-lang ui` and the web app that it serves. The Go
-# server code and the TypeScript types are generated from this file; change it
-# first, then the code.
+# The contract between `of-lang ui` and the web app that it serves. The code
+# of the server and of the app is generated from this file; change it first,
+# then the code. The web app keeps a copy of it, the same file.
 openapi: 3.1.0
 info:
   title: of-lang ui
@@ -10,8 +10,8 @@ info:
   description: >-
     Draft. The API of `of-lang ui`: it reads the package of the folder where
     the command runs, draws a view of its definitions as a map, with a
-    stylesheet (see language/reference/view.md, and docs/stylesheets.md in
-    openfjord/of-lang-ui), and edits its definitions and the files of its
+    stylesheet (see Views and stylesheets in the reference of the
+    language), and edits its definitions and the files of its
     views/ folder: its views and its stylesheets. The server listens only
     on 127.0.0.1.
 
@@ -874,7 +874,7 @@ components:
     ViewFile:
       type: object
       description: >-
-        A view or a stylesheet, as language/reference/view.md tells. A view
+        A view or a stylesheet, as the reference of the language tells. A view
         has `stylesheet`, `show`, `hide`, `order` and `groups`; a stylesheet
         has `extends`, `style` and `css`. Both have `is`, `title`,
         `description` and `anchors`; an anchor of a view is next to a box.
