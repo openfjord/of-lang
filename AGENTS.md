@@ -60,6 +60,17 @@ a system, or a field of knowledge.
 - Do not invent a term. If something needs a name and the reference has none,
   say the plain thing instead.
 
+## Stay generic
+
+of-lang is for any domain and any project. Nothing in this repository (the
+language, the tool, the docs, the examples, the plugin) may assume or refer
+to a project that uses it: not the OpenFjord platform, not of-factory, not
+the way any one project lays out its specs, its model or its code. Examples
+use made-up domains, such as the library of the tutorial. The name of the
+language, and the places it is published from (the `openfjord` GitHub
+organization, its Homebrew tap and its plugin marketplace), are of-lang's
+own and are fine.
+
 ## What publishes
 
 - A push to `main` builds the site and runs the snippets check. It publishes

@@ -37,7 +37,7 @@ This is the first rule, and it decides where every statement goes.
 - A **product package** captures the **domain and its subdomains**. It is
   all about the **what**: the things of the domain, how they relate, what
   is allowed and refused, who does what, and what users see happen. Its
-  words are the domain's words, as the specs' glossary gives them. The
+  words are the domain's words, as the specs use them. The
   product packages follow the subdomains: a subdomain is in one package,
   and a package boundary is never drawn along a technical line, such as a
   layer, a component or a store. Anything users experience is product, however
@@ -333,8 +333,8 @@ list; write only that part.
   user does and sees, not which part of the system does the work.
 - **Name it** as the cheat sheet says: kinds, value types, actors and docs
   in UpperCamelCase; links, rules and actions in lowerCamelCase of two words
-  or more. Use the words of the specs' glossary. Do not invent a term the
-  specs do not use.
+  or more. Use the words of the specs, and of their glossary if they have
+  one. Do not invent a term the specs do not use.
 - **Define it.** Every definition, `says`, `message` and doc is plain, short
   sentences in ASD-STE100 Simplified Technical English, as the language
   asks. A kind's `notExamples` name what it is easily mistaken for.
