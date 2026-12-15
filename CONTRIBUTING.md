@@ -203,8 +203,7 @@ The release workflow (`.github/workflows/release.yml`) then:
 
 - fails if the changelog has no entry for the version;
 - downloads the release of the web app that `ui-version.txt` names, and
-  checks its checksum. openfjord/of-lang-ui is private, so the repository
-  secret `OF_LANG_UI_TOKEN` must hold a token that can read its releases;
+  checks its checksum;
 - checks the code (`gofmt`, `go vet`, `go test`);
 - builds `of-lang` for macOS and Linux, on amd64 and arm64;
 - adds the tag `cli/vX.Y.Z`, which Go needs because the module is in
