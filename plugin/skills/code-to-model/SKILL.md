@@ -91,8 +91,11 @@ package for each subdomain, and a package for the architecture:
   of its packages: they are internal, never used on their own, and other
   packages use only the meta package. Only then may it hold what joins
   them.
-- The **domain package** holds what the whole domain shares: the things,
-  links and rules that more than one subdomain uses.
+- The **domain package** is the master domain, and the stitcher of the
+  subdomains. It holds what they share: above all the **shared keys**, the
+  identifiers that several subdomains carry, such as the id of a user. It
+  does not define the subdomains' things for them ("Shared keys, own
+  terms" below).
 - Each **subdomain package** holds one subdomain. It depends on its parent
   only, as "A tree of packages" says.
 - The **architecture package** holds the how. It depends on the product
@@ -107,13 +110,46 @@ from this one; restructuring it is a proposal of its own.
 
 ### A tree of packages
 
-We always aim for a **tree**. The domain package is the root. Each
-subdomain package depends on its parent only: the domain package, or the
-subdomain it is part of. A subdomain with subdomains of its own is a
+In short: **a tree is good. Keep horizontal lines, the dependencies
+between siblings, to a minimum. Keep the tree at a reasonable depth.**
+
+Ideally, the packages form a **tree**. The domain package is the root.
+Each subdomain package depends on its parent only: the domain package, or
+the subdomain it is part of. A subdomain with subdomains of its own is a
 branch, and its subdomains depend on it. **The leaves are not aware of
-each other**, if that is possible: no subdomain package depends on a
-sibling. The architecture package is outside the tree; it depends on the
-product packages it needs.
+each other**: no subdomain package depends on a sibling. The architecture
+package is outside the tree; it depends on the product packages it needs.
+
+In reality, a tree is not always possible. The aim is then to keep the
+dependencies between subdomains as few as possible, by making the master
+domain, the domain package, the stitcher: what the subdomains have in
+common is in it, so that they need nothing from each other. That works in
+many domains, but not in all. Where it does not, a dependency between
+subdomains is accepted, kept small, and reported.
+
+Keep the tree at a reasonable depth. Add a level only where a subdomain
+truly holds subdomains of its own. Each level is one more package that
+the ones beneath it depend on, and one more place to look for a term. A
+chain of packages that each have one child is too deep: merge it.
+
+#### Shared keys, own terms
+
+Subdomains share **keys**, not definitions. The same user id, for
+example, is carried by the orders, the billing and the support
+subdomains. So:
+
+- The domain package defines the shared key: a value type, such as
+  `UserId`, with its form.
+- **Each subdomain defines what a user is in its own terms**, as a kind of
+  its own (a customer, a payer, a requester), with the fields, links and
+  rules that it needs, and a field of the shared key. It assumes nothing
+  about how another subdomain defines a user. Its id form is its own too,
+  such as `customer/{user}` and `payer/{user}`.
+- Two subdomains' things are the same user when they carry the same key.
+  Neither needs a link to the other's kind to say so.
+- Do not move one definition of a user up into the domain package for all
+  the subdomains to use or extend. That makes every subdomain take on
+  every other's idea of a user.
 
 The shape of the graph shows how well the packages follow the real
 domain. When it is a tree, they follow it. When it looks like a mess, the
@@ -126,6 +162,8 @@ Signs of a bad split:
 - two subdomain packages use many names from each other, or need each
   other both ways
 - a package depends on two parents
+- the tree is deeper than the domain is: a branch with only one child, or
+  a chain of such branches
 - the domain package, or a branch, depends on a package beneath it
 - a product package depends on an architecture package: this is never
   allowed, whatever the shape
@@ -135,14 +173,16 @@ Signs of a bad split:
 
 When two leaves must relate, keep them apart, in this order of choice:
 
-1. **Move what they share up** to their parent, where both can use it.
-2. **Let the parent define the general form**: a kind or a link that the
-   parent opens with `openFor` (`extend` for a kind, `under` for a link),
-   and that each leaf extends with its own.
+1. **Share a key, not a kind**: move the shared key up to the parent, and
+   let each leaf keep its own kind that carries it.
+2. **Let the parent define the general form**, where there truly is one
+   that every leaf means the same way: a kind or a link that the parent
+   opens with `openFor` (`extend` for a kind, `under` for a link), and
+   that each leaf extends with its own.
 3. **Merge the two leaves**, if they cannot be kept apart: they are one
    subdomain.
-4. Only when none of these works, let one leaf depend on the other, and
-   report it as an exception to the tree.
+4. When none of these works, let one leaf depend on the other. This is
+   expected in some domains: keep it to the fewest names, and report it.
 
 Do not join the two leaves in the meta package, unless it is their facade,
 as the default layout says.
@@ -183,7 +223,8 @@ uv run <plugin>/scripts/package_graph.py <model-folder> --architecture <package>
 It reports the links between each pair of packages, the names each package
 imports from each other package, the names imported between the files of
 each package, the pairs of files that import from each other both ways,
-the pairs of packages that depend on each other both ways, and, for
+the pairs of packages that depend on each other both ways, the depth of
+the tree, and, for
 each package named with `--architecture` (repeat it for each), every
 product package that depends on it. `--json`
 gives the same as JSON. It only counts; judging the shape is your work.
@@ -278,7 +319,8 @@ proposal of step 6. Then sort each statement with this table:
 | How a thing is named, its key, its path or URL form | `id` on the kind |
 | A field, a column, a property | a field |
 | A format check, a regular expression, a range check, an enum | a `ValueType`, or `enum` on the field |
-| A reference: a foreign key, a pointer, an id held in a field | a `Link`, with `reads` |
+| A reference within one subdomain: a foreign key, a pointer, an id held in a field | a `Link`, with `reads` |
+| A reference to a thing of another subdomain, such as a user id | a field of a shared key, a `ValueType` of the domain package; not a link |
 | Not-null, unique, cardinality of a reference | the link's count on the kind |
 | A check that refuses a combination, with an error users get | a constraint `Rule`; the error text is its `message` |
 | A maximum count, size or amount | a constraint `Rule`, named in the `covers` of an acceptance test |

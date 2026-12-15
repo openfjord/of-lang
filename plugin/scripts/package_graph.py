@@ -19,7 +19,9 @@ defs/ in each package and reports three measures:
   from each other (file: imports), and each pair of files that import from
   each other both ways.
 
-It also lists each pair of packages that depend on each other both ways,
+It also gives the depth of the tree: the longest chain of packages, each
+importing from the next. It lists each pair of packages that depend on
+each other both ways,
 and, for the packages named with --architecture, each product package that
 depends on one of them: imports a name from it, or defines a link with an
 end in it. Architecture packages depend on product packages, never the
@@ -141,8 +143,12 @@ def measure(root: Path, architecture: set[str]) -> dict:
         }
     )
 
+    chain = longest_chain(depends)
+
     return {
         "packages": sorted(packages.values()),
+        "depth": max(len(chain) - 1, 0),
+        "longestChain": chain,
         "architecture": sorted(architecture),
         "productDependsOnArchitecture": [
             {"product": a, "architecture": b, "by": how} for a, b, how in wrong_way
@@ -173,9 +179,35 @@ def measure(root: Path, architecture: set[str]) -> dict:
     }
 
 
+def longest_chain(depends: set[tuple[str, str]]) -> list[str]:
+    """The longest chain of packages, each importing from the next."""
+    uses: dict[str, set[str]] = defaultdict(set)
+    for a, b in depends:
+        if a != b:
+            uses[a].add(b)
+    best: dict[str, list[str]] = {}
+
+    def walk(p: str, seen: frozenset[str]) -> list[str]:
+        if p in best:
+            return best[p]
+        longest = [p]
+        for q in sorted(uses[p]):
+            if q in seen:  # a cycle: stop there
+                continue
+            tail = walk(q, seen | {q})
+            if len(tail) + 1 > len(longest):
+                longest = [p] + tail
+        best[p] = longest
+        return longest
+
+    chains = [walk(p, frozenset({p})) for p in sorted(uses)]
+    return max(chains, key=len, default=[])
+
+
 def print_text(r: dict) -> None:
     t = r["totals"]
     print(f"Packages: {len(r['packages'])}")
+    print(f"Depth of the tree: {r['depth']}" + (f"  ({' -> '.join(r['longestChain'])})" if r["depth"] else ""))
     print(f"Links between packages: {t['linksBetweenPackages']}")
     for e in r["linksBetweenPackages"]:
         print(f"  {e['links']:4}  {e['from']} -> {e['to']}  (defined in {e['definedIn']})")
