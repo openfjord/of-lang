@@ -107,11 +107,11 @@ between siblings, to a minimum. Keep the tree at a reasonable depth.
 Never a circular dependency.**
 
 **No circular dependencies, ever**, at any length: not between packages,
-and not between the files of one package. Between packages, `of-lang
-check` refuses one (PK10). Between files, the tool allows it, so you
-must not write one: two files that need each other, directly or through
-other files, are one file, or share something that belongs in a third.
-A circle that is there already is reported as a fault to fix. Every
+and not between the files of one package. `of-lang check` refuses both:
+a circle of packages (PK10) and a circle of files (FL22). Two files that
+need each other, directly or through other files, are one file, or share
+something that belongs in a third. A circle that is there already is a
+fault to fix before anything else. Every
 choice below, the exceptions too, must keep the graph free of circles.
 
 Ideally, the packages form a **tree**. The domain package is the root.
@@ -214,8 +214,8 @@ are measured before and after each change:
    - **Within a package** (`file:` imports): the files of a package are
      split the same way. Definitions that are used together belong in one
      file. Many imports between files mean that the files are split
-     badly. Files that import from each other in a circle are not
-     allowed.
+     badly. Files that import from each other in a circle are refused
+     (FL22).
 
 To measure both, run the script `scripts/package_graph.py` at the root of
 this plugin (two folders above this skill's folder) on the model's folder:
