@@ -9,9 +9,11 @@ info:
   version: 0.1.0
   description: >-
     Draft. The API of `of-lang ui`: it reads the package of the folder where
-    the command runs, draws its definitions as a map (see
-    docs/stylesheets.md in openfjord/of-lang-ui), and edits its definitions and its
-    stylesheets. The server listens only on 127.0.0.1.
+    the command runs, draws a view of its definitions as a map, with a
+    stylesheet (see language/reference/view.md, and docs/stylesheets.md in
+    openfjord/of-lang-ui), and edits its definitions and the files of its
+    views/ folder: its views and its stylesheets. The server listens only
+    on 127.0.0.1.
 
 
     The server edits only the package itself. Its dependencies are read only.
@@ -31,7 +33,7 @@ tags:
   - name: package
   - name: map
   - name: definitions
-  - name: stylesheets
+  - name: views
   - name: events
 
 paths:
@@ -39,7 +41,7 @@ paths:
     get:
       tags: [package]
       operationId: getPackage
-      summary: The package, its files, tags, dependencies and stylesheets
+      summary: The package, its files, tags, dependencies, views and stylesheets
       responses:
         "200":
           description: The package
@@ -59,18 +61,30 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/CheckResult" }
 
-  /maps/{stylesheet}:
+  /maps/{view}:
     get:
       tags: [map]
       operationId: getMap
-      summary: The map that a stylesheet gives, ready to lay out
+      summary: The map of a view, drawn with a stylesheet, ready to lay out
       description: >-
-        The server applies the stylesheet: it chooses what the map shows,
-        puts each box in its band, and gives each box and arrow its style.
-        The app lays out the boxes and routes the arrows. `default` gives the
-        default map when the package has no `styles/default.yaml`.
+        The server applies the view and the stylesheet: it chooses what the
+        map shows, puts each box in its band, gives each box and arrow its
+        style, and places what the anchors place. The app lays out the rest
+        and routes the arrows, as the map's `renderer` says. The view
+        `default` shows everything when the package has no
+        `views/default.yaml`. Without `stylesheet`, the view draws with the
+        stylesheet that it names, or with `flat`.
       parameters:
-        - $ref: "#/components/parameters/StylesheetName"
+        - name: view
+          in: path
+          required: true
+          description: The name of a view of `views/`, or `default`
+          schema: { $ref: "#/components/schemas/ViewFileName" }
+        - name: stylesheet
+          in: query
+          required: false
+          description: A stylesheet of `views/` or of the tool, to draw the view with in place of its own
+          schema: { type: string }
       responses:
         "200":
           description: The map
@@ -159,41 +173,41 @@ paths:
         "403": { $ref: "#/components/responses/ReadOnly" }
         "409": { $ref: "#/components/responses/Conflict" }
 
-  /stylesheets/{stylesheet}:
+  /views/{name}:
     parameters:
-      - $ref: "#/components/parameters/StylesheetName"
+      - $ref: "#/components/parameters/ViewFileName"
     get:
-      tags: [stylesheets]
-      operationId: getStylesheet
-      summary: One stylesheet, as an object and as YAML text
+      tags: [views]
+      operationId: getViewFile
+      summary: One file of views/, a view or a stylesheet, as an object and as YAML text
       responses:
         "200":
-          description: The stylesheet
+          description: The file
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/StylesheetDetail" }
+              schema: { $ref: "#/components/schemas/ViewFileDetail" }
         "404": { $ref: "#/components/responses/NotFound" }
     put:
-      tags: [stylesheets]
-      operationId: putStylesheet
-      summary: Write a stylesheet, making it when it does not exist
+      tags: [views]
+      operationId: putViewFile
+      summary: Write a file of views/, making it when it does not exist
       description: >-
-        Give either `stylesheet`, the whole stylesheet as an object, or
-        `text`, its YAML text. With `stylesheet`, the server keeps the
-        comments of each key whose value did not change.
+        Give either `file`, the whole file as an object, or `text`, its
+        YAML text. With `file`, the server keeps the comments of each key
+        whose value did not change.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/StylesheetWrite" }
+            schema: { $ref: "#/components/schemas/ViewFileWrite" }
       responses:
         "200": { $ref: "#/components/responses/Edited" }
         "400": { $ref: "#/components/responses/BadEdit" }
         "409": { $ref: "#/components/responses/Conflict" }
     delete:
-      tags: [stylesheets]
-      operationId: deleteStylesheet
-      summary: Remove the file of a stylesheet
+      tags: [views]
+      operationId: deleteViewFile
+      summary: Remove a file of views/
       parameters:
         - $ref: "#/components/parameters/BaseVersion"
       responses:
@@ -227,12 +241,12 @@ components:
       required: true
       description: The name of a statement of the package or of a dependency
       schema: { type: string }
-    StylesheetName:
-      name: stylesheet
+    ViewFileName:
+      name: name
       in: path
       required: true
-      description: The name of a stylesheet, its file name without `.yaml`
-      schema: { $ref: "#/components/schemas/StylesheetName" }
+      description: The name of a file of `views/`, without `.yaml`
+      schema: { $ref: "#/components/schemas/ViewFileName" }
     BaseVersion:
       name: baseVersion
       in: query
@@ -257,7 +271,7 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
     NotFound:
-      description: No such definition or stylesheet
+      description: No such definition, view or stylesheet
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -274,9 +288,14 @@ components:
         The version of the files of the package, which changes with each
         change to them. It is not the `version` of the manifest.
 
-    StylesheetName:
+    ViewFileName:
       type: string
       pattern: "^[a-z][a-z0-9-]*$"
+
+    Renderer:
+      type: string
+      description: How the app draws a map, from the stylesheet of the tool that the stylesheet extends
+      enum: [flat, hex, 2.5d]
 
     Sort:
       type: string
@@ -293,7 +312,7 @@ components:
 
     Package:
       type: object
-      required: [name, version, packageVersion, files, tags, dependencies, stylesheets]
+      required: [name, version, packageVersion, files, tags, dependencies, views, builtinStylesheets]
       properties:
         name: { type: string, examples: ["@acme/platform"] }
         packageVersion:
@@ -310,9 +329,14 @@ components:
         dependencies:
           type: array
           items: { $ref: "#/components/schemas/Dependency" }
-        stylesheets:
+        views:
           type: array
-          items: { $ref: "#/components/schemas/StylesheetEntry" }
+          description: The files of `views/`, by name
+          items: { $ref: "#/components/schemas/ViewFileEntry" }
+        builtinStylesheets:
+          type: array
+          description: The stylesheets that come with the tool, which have no file
+          items: { $ref: "#/components/schemas/Renderer" }
 
     Dependency:
       type: object
@@ -324,13 +348,20 @@ components:
           description: The range of versions that the manifest asks for
           examples: ["^1.2"]
 
-    StylesheetEntry:
+    ViewFileEntry:
       type: object
       required: [name, title]
       properties:
-        name: { $ref: "#/components/schemas/StylesheetName" }
+        name: { $ref: "#/components/schemas/ViewFileName" }
+        is:
+          description: What the file is; left out when it does not say
+          $ref: "#/components/schemas/ViewFileSort"
         title: { type: string }
         description: { type: string }
+
+    ViewFileSort:
+      type: string
+      enum: [View, Stylesheet]
 
     Tag:
       type: object
@@ -348,7 +379,7 @@ components:
           enum: [error, warning]
         rule:
           type: string
-          description: The rule of the reference that the problem breaks; none for a problem of a stylesheet
+          description: The rule of the reference that the problem breaks; a VW rule for a problem of views/
           examples: [LK3]
         message: { type: string }
         file: { type: string }
@@ -370,11 +401,15 @@ components:
 
     Map:
       type: object
-      required: [stylesheet, title, version, bands, boxes, arrows, packages, tags]
+      required: [view, stylesheet, renderer, title, version, bands, boxes, arrows, packages, tags]
       properties:
+        view:
+          description: The view that the map shows
+          $ref: "#/components/schemas/ViewFileName"
         stylesheet:
-          description: The stylesheet that gave the map; `default` for the default map
-          $ref: "#/components/schemas/StylesheetName"
+          type: string
+          description: The stylesheet that draws the map, of `views/` or of the tool
+        renderer: { $ref: "#/components/schemas/Renderer" }
         title: { type: string }
         version: { $ref: "#/components/schemas/Version" }
         packages:
@@ -395,7 +430,7 @@ components:
                   an empty string when the package has none
               anchor:
                 description: >-
-                  Where the stylesheet pins the package: its top left
+                  Where the stylesheet places the package: its top left
                   corner on the map. Left out when it is not pinned.
                 allOf: [{ $ref: "#/components/schemas/PositionAnchor" }]
         bands:
@@ -417,7 +452,7 @@ components:
           description: The `css` of the stylesheet, as written
         problems:
           type: array
-          description: What `of-lang ui` finds in the stylesheet itself
+          description: What is wrong with the view and the stylesheet; each is a warning
           items: { $ref: "#/components/schemas/Problem" }
 
     Band:
@@ -435,10 +470,10 @@ components:
           description: The folder of that file, so the app can nest bands as the files are on disk
         group:
           type: string
-          description: The title of the group, for a band that a stylesheet adds
+          description: The title of the group, for a band that a view adds
         anchor:
           description: >-
-            Where the stylesheet pins the band: its top left corner, from
+            Where the stylesheet places the band: its top left corner, from
             the top left corner of the inside of its package. Left out when
             it is not pinned.
           allOf: [{ $ref: "#/components/schemas/PositionAnchor" }]
@@ -468,7 +503,7 @@ components:
         style: { $ref: "#/components/schemas/Style" }
         anchor:
           description: >-
-            Where the stylesheet pins the box. `band` is already the band
+            Where the view or the stylesheet places the box. `band` is already the band
             that the anchor moves it into. The server leaves out an anchor
             that has no effect: of a hidden box, or next to a hidden box.
           $ref: "#/components/schemas/Anchor"
@@ -629,7 +664,7 @@ components:
       type: object
       description: >-
         Renames a statement and every reference to it in the package: in
-        definitions, facts, tests, docs, exports and stylesheets.
+        definitions, facts, tests, docs, exports and views/.
       required: [op, name, newName]
       properties:
         op: { const: rename }
@@ -748,10 +783,10 @@ components:
         message: { type: string }
         problems:
           type: array
-          description: For text that the server cannot read as a statement or a stylesheet
+          description: For text that the server cannot read as a statement or a file of views/
           items: { $ref: "#/components/schemas/Problem" }
 
-    # ---- stylesheets
+    # ---- views and stylesheets
 
     Selector:
       type: object
@@ -770,12 +805,20 @@ components:
         future: { type: boolean }
         pending: { type: boolean }
 
-    Stylesheet:
+    ViewFile:
       type: object
+      description: >-
+        A view or a stylesheet, as language/reference/view.md tells. A view
+        has `stylesheet`, `show`, `hide`, `order` and `groups`; a stylesheet
+        has `extends`, `style` and `css`. Both have `is`, `title`,
+        `description` and `anchors`; an anchor of a view is next to a box.
       additionalProperties: false
       properties:
+        is: { $ref: "#/components/schemas/ViewFileSort" }
         title: { type: string }
         description: { type: string }
+        stylesheet: { type: string }
+        extends: { $ref: "#/components/schemas/Renderer" }
         show:
           type: array
           items: { $ref: "#/components/schemas/Selector" }
@@ -853,27 +896,27 @@ components:
         - required: [above]
         - required: [below]
 
-    StylesheetDetail:
+    ViewFileDetail:
       type: object
-      required: [name, stylesheet, text, version]
+      required: [name, file, text, version]
       properties:
-        name: { $ref: "#/components/schemas/StylesheetName" }
-        stylesheet: { $ref: "#/components/schemas/Stylesheet" }
+        name: { $ref: "#/components/schemas/ViewFileName" }
+        file: { $ref: "#/components/schemas/ViewFile" }
         text: { type: string }
         version: { $ref: "#/components/schemas/Version" }
         problems:
           type: array
           items: { $ref: "#/components/schemas/Problem" }
 
-    StylesheetWrite:
+    ViewFileWrite:
       type: object
       required: [baseVersion]
       properties:
         baseVersion: { $ref: "#/components/schemas/Version" }
-        stylesheet: { $ref: "#/components/schemas/Stylesheet" }
+        file: { $ref: "#/components/schemas/ViewFile" }
         text: { type: string }
       oneOf:
-        - required: [stylesheet]
+        - required: [file]
         - required: [text]
 
     ChangedEvent:

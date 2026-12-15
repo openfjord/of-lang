@@ -1,0 +1,18 @@
+is: View
+title: Privacy
+description: What a privacy review reads.
+stylesheet: printed
+show:
+  - { tag: privacy }
+hide:
+  - { file: defs/names.of.yaml }
+order:
+  - defs/table.of.yaml
+groups:
+  - title: Data
+    select:
+      - { kind: Table }
+      - { kind: DataClass }
+anchors:
+  PublicService: { below: Service }
+  DataClass:     { below: Table }

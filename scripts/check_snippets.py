@@ -6,7 +6,8 @@
 """Check that every YAML snippet in the reference, the by-example pages and the introduction is valid.
 
 Each snippet starts with a comment that names its file in the platform
-example, such as ``# defs/service.of.yaml`` or ``# package.yaml``. A snippet can
+example, such as ``# defs/service.of.yaml``, ``# views/privacy.yaml`` or
+``# package.yaml``. A snippet can
 hold several files, each starting with such a comment.
 
 A statement that the platform package already has must be exactly the real one, and
@@ -86,7 +87,7 @@ PACKAGE_FILES = (
     "tests/**/*.of.*",
 )
 MANIFESTS = frozenset({"package.yaml", "package.yml"})
-HEADER = re.compile(r"^# ((?:defs|examples|tests)/\S+\.of\.ya?ml|package\.ya?ml)\s*$")
+HEADER = re.compile(r"^# ((?:defs|examples|tests)/\S+\.of\.ya?ml|views/\S+\.yaml|package\.ya?ml)\s*$")
 FENCE_OPEN = "```yaml"
 MARK = re.compile(r"^<!-- snippet: (skip|part), \S.* -->$")
 FENCE_CLOSE = "```"

@@ -733,10 +733,13 @@ checked again after it.
   and each box, file and package shows its name, at a size you can read, where the name fits;
   a file or a package names itself in its middle once nothing inside it shows a name. The switches on top hide
   the boxes of a tag. A button at the end of the bar hides the side panel.
-- **Stylesheets.** The picker on top opens another stylesheet of `styles/`.
-  The Stylesheet tab edits it as YAML and lists its problems. Dragging a box
-  pins it: its place goes into the stylesheet's `anchors`. So does dragging
-  a package or a band by its title.
+- **Views and stylesheets.** The pickers on top open another view of
+  `views/`, and draw it with another stylesheet: one of `views/`, or `flat`,
+  `hex` or `2.5d`, which come with the tool. The View and Stylesheet tabs
+  edit them as YAML and list their problems. Dragging a box pins it: its
+  place goes into the stylesheet's `anchors`. So does dragging a package or
+  a band by its title. A view drawn with `flat`, `hex` or `2.5d` gets a
+  stylesheet of its own the first time you pin something.
 - **Editing.** The Selected tab shows the definition as YAML, to edit and
   save, with the rules, kinds, links and docs that name it. It renames a
   definition in every file of the package, comments and all. The Add tab adds
@@ -747,9 +750,12 @@ checked again after it.
 - **Problems.** The badge on top counts what `of-lang check` finds; the
   Problems tab lists it.
 
-- [Stylesheets](https://github.com/openfjord/of-lang-ui/blob/main/docs/stylesheets.md) tell how the map draws a package. They are
-  plain YAML files in the package's `styles/` folder, which the language
-  ignores.
+- [Views and stylesheets](../language/reference/view.md) present a
+  package: a view chooses what to show, and a stylesheet how it looks. They
+  are YAML files in the package's `views/` folder, which define nothing:
+  `of-lang check` reports their problems as warnings.
+  [Stylesheets](https://github.com/openfjord/of-lang-ui/blob/main/docs/stylesheets.md)
+  tells how the app draws them.
 - [The API](api/ui.openapi.yaml) between the server and the app is an
   OpenAPI contract. The Go server code and the app's TypeScript types are
   generated from it.

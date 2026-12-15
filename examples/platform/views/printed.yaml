@@ -1,0 +1,12 @@
+is: Stylesheet
+title: Printed
+extends: flat
+style:
+  - select: { kind: DataClass }
+    color: crimson
+    emphasis: strong
+css: |
+  .of-box[data-sort="valueType"] { font-style: italic; }
+anchors:
+  Service:   { x: 0, y: 0 }
+  DataClass: { below: Table, gap: 60 }

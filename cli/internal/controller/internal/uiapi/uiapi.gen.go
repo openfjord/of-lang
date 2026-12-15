@@ -81,6 +81,27 @@ func (e ProblemSeverity) Valid() bool {
 	}
 }
 
+// Defines values for Renderer.
+const (
+	Flat Renderer = "flat"
+	Hex  Renderer = "hex"
+	N25d Renderer = "2.5d"
+)
+
+// Valid indicates whether the value is a known member of the Renderer enum.
+func (e Renderer) Valid() bool {
+	switch e {
+	case Flat:
+		return true
+	case Hex:
+		return true
+	case N25d:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RowSort.
 const (
 	RowSortField RowSort = "field"
@@ -135,6 +156,24 @@ func (e Sort) Valid() bool {
 	}
 }
 
+// Defines values for ViewFileSort.
+const (
+	Stylesheet ViewFileSort = "Stylesheet"
+	View       ViewFileSort = "View"
+)
+
+// Valid indicates whether the value is a known member of the ViewFileSort enum.
+func (e ViewFileSort) Valid() bool {
+	switch e {
+	case Stylesheet:
+		return true
+	case View:
+		return true
+	default:
+		return false
+	}
+}
+
 // AddKindOperation defines model for AddKindOperation.
 type AddKindOperation struct {
 	Definition string  `json:"definition"`
@@ -179,7 +218,7 @@ type Arrow struct {
 
 // Band defines model for Band.
 type Band struct {
-	// Anchor Where the stylesheet pins the band: its top left corner, from the top left corner of the inside of its package. Left out when it is not pinned.
+	// Anchor Where the stylesheet places the band: its top left corner, from the top left corner of the inside of its package. Left out when it is not pinned.
 	Anchor *PositionAnchor `json:"anchor,omitempty"`
 
 	// File The file of defs/ for a file's band
@@ -188,7 +227,7 @@ type Band struct {
 	// Folder The folder of that file, so the app can nest bands as the files are on disk
 	Folder *string `json:"folder,omitempty"`
 
-	// Group The title of the group, for a band that a stylesheet adds
+	// Group The title of the group, for a band that a view adds
 	Group   *string `json:"group,omitempty"`
 	Id      string  `json:"id"`
 	Package string  `json:"package"`
@@ -197,7 +236,7 @@ type Band struct {
 
 // Box defines model for Box.
 type Box struct {
-	// Anchor Where the stylesheet pins the box. `band` is already the band that the anchor moves it into. The server leaves out an anchor that has no effect: of a hidden box, or next to a hidden box.
+	// Anchor Where the view or the stylesheet places the box. `band` is already the band that the anchor moves it into. The server leaves out an anchor that has no effect: of a hidden box, or next to a hidden box.
 	Anchor *Anchor `json:"anchor,omitempty"`
 
 	// Band The id of its band
@@ -301,7 +340,7 @@ type Emphasis string
 type Error struct {
 	Message string `json:"message"`
 
-	// Problems For text that the server cannot read as a statement or a stylesheet
+	// Problems For text that the server cannot read as a statement or a file of views/
 	Problems *[]Problem `json:"problems,omitempty"`
 }
 
@@ -318,7 +357,7 @@ type Map struct {
 
 	// Packages The package first, then each dependency that holds a box
 	Packages []struct {
-		// Anchor Where the stylesheet pins the package: its top left corner on the map. Left out when it is not pinned.
+		// Anchor Where the stylesheet places the package: its top left corner on the map. Left out when it is not pinned.
 		Anchor *PositionAnchor `json:"anchor,omitempty"`
 		Name   string          `json:"name"`
 
@@ -329,11 +368,14 @@ type Map struct {
 		Readme string `json:"readme"`
 	} `json:"packages"`
 
-	// Problems What `of-lang ui` finds in the stylesheet itself
+	// Problems What is wrong with the view and the stylesheet; each is a warning
 	Problems *[]Problem `json:"problems,omitempty"`
 
-	// Stylesheet The stylesheet that gave the map; `default` for the default map
-	Stylesheet StylesheetName `json:"stylesheet"`
+	// Renderer How the app draws a map, from the stylesheet of the tool that the stylesheet extends
+	Renderer Renderer `json:"renderer"`
+
+	// Stylesheet The stylesheet that draws the map, of `views/` or of the tool
+	Stylesheet string `json:"stylesheet"`
 
 	// Tags The tags of the package, for the switches
 	Tags  []Tag  `json:"tags"`
@@ -341,6 +383,9 @@ type Map struct {
 
 	// Version The version of the files of the package, which changes with each change to them. It is not the `version` of the manifest.
 	Version Version `json:"version"`
+
+	// View The view that the map shows
+	View ViewFileName `json:"view"`
 }
 
 // MoveOperation Moves a statement to a different file of defs/, and fixes the imports
@@ -396,7 +441,9 @@ type Operation struct {
 
 // Package defines model for Package.
 type Package struct {
-	Dependencies []Dependency `json:"dependencies"`
+	// BuiltinStylesheets The stylesheets that come with the tool, which have no file
+	BuiltinStylesheets []Renderer   `json:"builtinStylesheets"`
+	Dependencies       []Dependency `json:"dependencies"`
 
 	// Files The files of defs/, as paths from the package's folder
 	Files []string `json:"files"`
@@ -405,12 +452,14 @@ type Package struct {
 	Name string `json:"name"`
 
 	// PackageVersion The `version` of the manifest
-	PackageVersion string            `json:"packageVersion"`
-	Stylesheets    []StylesheetEntry `json:"stylesheets"`
-	Tags           []Tag             `json:"tags"`
+	PackageVersion string `json:"packageVersion"`
+	Tags           []Tag  `json:"tags"`
 
 	// Version The version of the files of the package, which changes with each change to them. It is not the `version` of the manifest.
 	Version Version `json:"version"`
+
+	// Views The files of `views/`, by name
+	Views []ViewFileEntry `json:"views"`
 }
 
 // PositionAnchor The top left corner of the box, from the top left corner of its band, in the units of the map at a zoom of 100%
@@ -427,7 +476,7 @@ type Problem struct {
 	Line       *int    `json:"line,omitempty"`
 	Message    string  `json:"message"`
 
-	// Rule The rule of the reference that the problem breaks; none for a problem of a stylesheet
+	// Rule The rule of the reference that the problem breaks; a VW rule for a problem of views/
 	//
 	// Examples: LK3
 	Rule     *string         `json:"rule,omitempty"`
@@ -453,12 +502,15 @@ type RemoveFieldOperation struct {
 	Op    any    `json:"op"`
 }
 
-// RenameOperation Renames a statement and every reference to it in the package: in definitions, facts, tests, docs, exports and stylesheets.
+// RenameOperation Renames a statement and every reference to it in the package: in definitions, facts, tests, docs, exports and views/.
 type RenameOperation struct {
 	Name    string `json:"name"`
 	NewName string `json:"newName"`
 	Op      any    `json:"op"`
 }
+
+// Renderer How the app draws a map, from the stylesheet of the tool that the stylesheet extends
+type Renderer string
 
 // Row A field of a kind, a link it counts, or one value of a value type that lists its values (`enum`)
 type Row struct {
@@ -542,66 +594,6 @@ type Style struct {
 	Emphasis Emphasis `json:"emphasis"`
 }
 
-// Stylesheet defines model for Stylesheet.
-type Stylesheet struct {
-	// Anchors The name of a box, a package or the id of a band, and where it goes. A package and a band take a position only. The order of the keys counts: of two boxes on the same side of one box, the later one goes past the earlier one. The server keeps the order of the file.
-	Anchors     *map[string]Anchor `json:"anchors,omitempty"`
-	Css         *string            `json:"css,omitempty"`
-	Description *string            `json:"description,omitempty"`
-	Groups      *[]struct {
-		Select []Selector `json:"select"`
-		Title  string     `json:"title"`
-	} `json:"groups,omitempty"`
-	Hide  *[]Selector `json:"hide,omitempty"`
-	Order *[]string   `json:"order,omitempty"`
-	Show  *[]Selector `json:"show,omitempty"`
-	Style *[]struct {
-		Collapsed *bool `json:"collapsed,omitempty"`
-
-		// Color Any color of CSS, as the stylesheet writes it, such as `crimson`, `#2f6fb0` or `light-dark(#2f6fb0,
-		Color    *Color    `json:"color,omitempty"`
-		Emphasis *Emphasis `json:"emphasis,omitempty"`
-		Select   Selector  `json:"select"`
-	} `json:"style,omitempty"`
-	Title *string `json:"title,omitempty"`
-}
-
-// StylesheetDetail defines model for StylesheetDetail.
-type StylesheetDetail struct {
-	Name       StylesheetName `json:"name"`
-	Problems   *[]Problem     `json:"problems,omitempty"`
-	Stylesheet Stylesheet     `json:"stylesheet"`
-	Text       string         `json:"text"`
-
-	// Version The version of the files of the package, which changes with each change to them. It is not the `version` of the manifest.
-	Version Version `json:"version"`
-}
-
-// StylesheetEntry defines model for StylesheetEntry.
-type StylesheetEntry struct {
-	Description *string        `json:"description,omitempty"`
-	Name        StylesheetName `json:"name"`
-	Title       string         `json:"title"`
-}
-
-// StylesheetName defines model for StylesheetName.
-type StylesheetName = string
-
-// StylesheetWrite defines model for StylesheetWrite.
-type StylesheetWrite struct {
-	// BaseVersion The version of the files of the package, which changes with each change to them. It is not the `version` of the manifest.
-	BaseVersion Version     `json:"baseVersion"`
-	Stylesheet  *Stylesheet `json:"stylesheet,omitempty"`
-	Text        *string     `json:"text,omitempty"`
-	union       json.RawMessage
-}
-
-// StylesheetWrite0 defines model for StylesheetWrite.0.
-type StylesheetWrite0 = any
-
-// StylesheetWrite1 defines model for StylesheetWrite.1.
-type StylesheetWrite1 = any
-
 // Tag defines model for Tag.
 type Tag struct {
 	Description string `json:"description"`
@@ -617,6 +609,80 @@ type TextEdit struct {
 
 // Version The version of the files of the package, which changes with each change to them. It is not the `version` of the manifest.
 type Version = string
+
+// ViewFile A view or a stylesheet, as language/reference/view.md tells. A view has `stylesheet`, `show`, `hide`, `order` and `groups`; a stylesheet has `extends`, `style` and `css`. Both have `is`, `title`, `description` and `anchors`; an anchor of a view is next to a box.
+type ViewFile struct {
+	// Anchors The name of a box, a package or the id of a band, and where it goes. A package and a band take a position only. The order of the keys counts: of two boxes on the same side of one box, the later one goes past the earlier one. The server keeps the order of the file.
+	Anchors     *map[string]Anchor `json:"anchors,omitempty"`
+	Css         *string            `json:"css,omitempty"`
+	Description *string            `json:"description,omitempty"`
+
+	// Extends How the app draws a map, from the stylesheet of the tool that the stylesheet extends
+	Extends *Renderer `json:"extends,omitempty"`
+	Groups  *[]struct {
+		Select []Selector `json:"select"`
+		Title  string     `json:"title"`
+	} `json:"groups,omitempty"`
+	Hide  *[]Selector   `json:"hide,omitempty"`
+	Is    *ViewFileSort `json:"is,omitempty"`
+	Order *[]string     `json:"order,omitempty"`
+	Show  *[]Selector   `json:"show,omitempty"`
+	Style *[]struct {
+		Collapsed *bool `json:"collapsed,omitempty"`
+
+		// Color Any color of CSS, as the stylesheet writes it, such as `crimson`, `#2f6fb0` or `light-dark(#2f6fb0,
+		Color    *Color    `json:"color,omitempty"`
+		Emphasis *Emphasis `json:"emphasis,omitempty"`
+		Select   Selector  `json:"select"`
+	} `json:"style,omitempty"`
+	Stylesheet *string `json:"stylesheet,omitempty"`
+	Title      *string `json:"title,omitempty"`
+}
+
+// ViewFileDetail defines model for ViewFileDetail.
+type ViewFileDetail struct {
+	// File A view or a stylesheet, as language/reference/view.md tells. A view has `stylesheet`, `show`, `hide`, `order` and `groups`; a stylesheet has `extends`, `style` and `css`. Both have `is`, `title`, `description` and `anchors`; an anchor of a view is next to a box.
+	File     ViewFile     `json:"file"`
+	Name     ViewFileName `json:"name"`
+	Problems *[]Problem   `json:"problems,omitempty"`
+	Text     string       `json:"text"`
+
+	// Version The version of the files of the package, which changes with each change to them. It is not the `version` of the manifest.
+	Version Version `json:"version"`
+}
+
+// ViewFileEntry defines model for ViewFileEntry.
+type ViewFileEntry struct {
+	Description *string `json:"description,omitempty"`
+
+	// Is What the file is; left out when it does not say
+	Is    *ViewFileSort `json:"is,omitempty"`
+	Name  ViewFileName  `json:"name"`
+	Title string        `json:"title"`
+}
+
+// ViewFileName defines model for ViewFileName.
+type ViewFileName = string
+
+// ViewFileSort defines model for ViewFileSort.
+type ViewFileSort string
+
+// ViewFileWrite defines model for ViewFileWrite.
+type ViewFileWrite struct {
+	// BaseVersion The version of the files of the package, which changes with each change to them. It is not the `version` of the manifest.
+	BaseVersion Version `json:"baseVersion"`
+
+	// File A view or a stylesheet, as language/reference/view.md tells. A view has `stylesheet`, `show`, `hide`, `order` and `groups`; a stylesheet has `extends`, `style` and `css`. Both have `is`, `title`, `description` and `anchors`; an anchor of a view is next to a box.
+	File  *ViewFile `json:"file,omitempty"`
+	Text  *string   `json:"text,omitempty"`
+	union json.RawMessage
+}
+
+// ViewFileWrite0 defines model for ViewFileWrite.0.
+type ViewFileWrite0 = any
+
+// ViewFileWrite1 defines model for ViewFileWrite.1.
+type ViewFileWrite1 = any
 
 // BaseVersion The version of the files of the package, which changes with each change to them. It is not the `version` of the manifest.
 type BaseVersion = Version
@@ -642,8 +708,14 @@ type DeleteDefinitionParams struct {
 	BaseVersion BaseVersion `form:"baseVersion" json:"baseVersion"`
 }
 
-// DeleteStylesheetParams defines parameters for DeleteStylesheet.
-type DeleteStylesheetParams struct {
+// GetMapParams defines parameters for GetMap.
+type GetMapParams struct {
+	// Stylesheet A stylesheet of `views/` or of the tool, to draw the view with in place of its own
+	Stylesheet *string `form:"stylesheet,omitempty" json:"stylesheet,omitempty"`
+}
+
+// DeleteViewFileParams defines parameters for DeleteViewFile.
+type DeleteViewFileParams struct {
 	// BaseVersion The version of the package that the edit was made against
 	BaseVersion BaseVersion `form:"baseVersion" json:"baseVersion"`
 }
@@ -657,8 +729,8 @@ type ReplaceDefinitionTextJSONRequestBody = TextEdit
 // ApplyEditsJSONRequestBody defines body for ApplyEdits for application/json ContentType.
 type ApplyEditsJSONRequestBody = EditBatch
 
-// PutStylesheetJSONRequestBody defines body for PutStylesheet for application/json ContentType.
-type PutStylesheetJSONRequestBody = StylesheetWrite
+// PutViewFileJSONRequestBody defines body for PutViewFile for application/json ContentType.
+type PutViewFileJSONRequestBody = ViewFileWrite
 
 // AsPositionAnchor returns the union data inside the Anchor as a PositionAnchor
 func (t Anchor) AsPositionAnchor() (PositionAnchor, error) {
@@ -1279,13 +1351,13 @@ func (t *Operation) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// adoptUnion reconciles StylesheetWrite's own fields with the union data b that From*
+// adoptUnion reconciles ViewFileWrite's own fields with the union data b that From*
 // or Merge* just put in place of previous.
 // A property that MarshalJSON always writes, and that is unset or still holds the
 // value previous had for it, takes b's value; one the caller has set to something else
 // keeps it. Otherwise a zero value, or an earlier variant's value, would overwrite b's
 // when marshaling.
-func (t *StylesheetWrite) adoptUnion(previous, b json.RawMessage) {
+func (t *ViewFileWrite) adoptUnion(previous, b json.RawMessage) {
 	object := make(map[string]json.RawMessage)
 	if runtime.JSONUnmarshal(b, &object) != nil {
 		return
@@ -1302,15 +1374,15 @@ func (t *StylesheetWrite) adoptUnion(previous, b json.RawMessage) {
 	}
 }
 
-// AsStylesheetWrite0 returns the union data inside the StylesheetWrite as a StylesheetWrite0
-func (t StylesheetWrite) AsStylesheetWrite0() (StylesheetWrite0, error) {
-	var body StylesheetWrite0
+// AsViewFileWrite0 returns the union data inside the ViewFileWrite as a ViewFileWrite0
+func (t ViewFileWrite) AsViewFileWrite0() (ViewFileWrite0, error) {
+	var body ViewFileWrite0
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromStylesheetWrite0 overwrites any union data inside the StylesheetWrite as the provided StylesheetWrite0
-func (t *StylesheetWrite) FromStylesheetWrite0(v StylesheetWrite0) error {
+// FromViewFileWrite0 overwrites any union data inside the ViewFileWrite as the provided ViewFileWrite0
+func (t *ViewFileWrite) FromViewFileWrite0(v ViewFileWrite0) error {
 	b, err := runtime.JSONMarshal(v)
 	previous := t.union
 	t.union = b
@@ -1320,8 +1392,8 @@ func (t *StylesheetWrite) FromStylesheetWrite0(v StylesheetWrite0) error {
 	return err
 }
 
-// MergeStylesheetWrite0 performs a merge with any union data inside the StylesheetWrite, using the provided StylesheetWrite0
-func (t *StylesheetWrite) MergeStylesheetWrite0(v StylesheetWrite0) error {
+// MergeViewFileWrite0 performs a merge with any union data inside the ViewFileWrite, using the provided ViewFileWrite0
+func (t *ViewFileWrite) MergeViewFileWrite0(v ViewFileWrite0) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
@@ -1336,15 +1408,15 @@ func (t *StylesheetWrite) MergeStylesheetWrite0(v StylesheetWrite0) error {
 	return err
 }
 
-// AsStylesheetWrite1 returns the union data inside the StylesheetWrite as a StylesheetWrite1
-func (t StylesheetWrite) AsStylesheetWrite1() (StylesheetWrite1, error) {
-	var body StylesheetWrite1
+// AsViewFileWrite1 returns the union data inside the ViewFileWrite as a ViewFileWrite1
+func (t ViewFileWrite) AsViewFileWrite1() (ViewFileWrite1, error) {
+	var body ViewFileWrite1
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromStylesheetWrite1 overwrites any union data inside the StylesheetWrite as the provided StylesheetWrite1
-func (t *StylesheetWrite) FromStylesheetWrite1(v StylesheetWrite1) error {
+// FromViewFileWrite1 overwrites any union data inside the ViewFileWrite as the provided ViewFileWrite1
+func (t *ViewFileWrite) FromViewFileWrite1(v ViewFileWrite1) error {
 	b, err := runtime.JSONMarshal(v)
 	previous := t.union
 	t.union = b
@@ -1354,8 +1426,8 @@ func (t *StylesheetWrite) FromStylesheetWrite1(v StylesheetWrite1) error {
 	return err
 }
 
-// MergeStylesheetWrite1 performs a merge with any union data inside the StylesheetWrite, using the provided StylesheetWrite1
-func (t *StylesheetWrite) MergeStylesheetWrite1(v StylesheetWrite1) error {
+// MergeViewFileWrite1 performs a merge with any union data inside the ViewFileWrite, using the provided ViewFileWrite1
+func (t *ViewFileWrite) MergeViewFileWrite1(v ViewFileWrite1) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
@@ -1370,7 +1442,7 @@ func (t *StylesheetWrite) MergeStylesheetWrite1(v StylesheetWrite1) error {
 	return err
 }
 
-func (t StylesheetWrite) MarshalJSON() ([]byte, error) {
+func (t ViewFileWrite) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	if err != nil {
 		return nil, err
@@ -1388,10 +1460,10 @@ func (t StylesheetWrite) MarshalJSON() ([]byte, error) {
 		return nil, fmt.Errorf("error marshaling 'baseVersion': %w", err)
 	}
 
-	if t.Stylesheet != nil {
-		object["stylesheet"], err = runtime.JSONMarshal(t.Stylesheet)
+	if t.File != nil {
+		object["file"], err = runtime.JSONMarshal(t.File)
 		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'stylesheet': %w", err)
+			return nil, fmt.Errorf("error marshaling 'file': %w", err)
 		}
 	}
 
@@ -1405,7 +1477,7 @@ func (t StylesheetWrite) MarshalJSON() ([]byte, error) {
 	return b, err
 }
 
-func (t *StylesheetWrite) UnmarshalJSON(b []byte) error {
+func (t *ViewFileWrite) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	if err != nil {
 		return err
@@ -1423,10 +1495,10 @@ func (t *StylesheetWrite) UnmarshalJSON(b []byte) error {
 		}
 	}
 
-	if raw, found := object["stylesheet"]; found {
-		err = runtime.JSONUnmarshal(raw, &t.Stylesheet)
+	if raw, found := object["file"]; found {
+		err = runtime.JSONUnmarshal(raw, &t.File)
 		if err != nil {
-			return fmt.Errorf("error reading 'stylesheet': %w", err)
+			return fmt.Errorf("error reading 'file': %w", err)
 		}
 	}
 
@@ -1460,24 +1532,24 @@ type ServerInterface interface {
 	// StreamEvents Server-sent events, one each time the files of the package change
 	// (GET /events)
 	StreamEvents(w http.ResponseWriter, r *http.Request)
-	// GetMap The map that a stylesheet gives, ready to lay out
-	// (GET /maps/{stylesheet})
-	GetMap(w http.ResponseWriter, r *http.Request, stylesheet StylesheetName)
-	// GetPackage The package, its files, tags, dependencies and stylesheets
+	// GetMap The map of a view, drawn with a stylesheet, ready to lay out
+	// (GET /maps/{view})
+	GetMap(w http.ResponseWriter, r *http.Request, view ViewFileName, params GetMapParams)
+	// GetPackage The package, its files, tags, dependencies, views and stylesheets
 	// (GET /package)
 	GetPackage(w http.ResponseWriter, r *http.Request)
 	// GetProblems What `of-lang check` finds in the package
 	// (GET /problems)
 	GetProblems(w http.ResponseWriter, r *http.Request)
-	// DeleteStylesheet Remove the file of a stylesheet
-	// (DELETE /stylesheets/{stylesheet})
-	DeleteStylesheet(w http.ResponseWriter, r *http.Request, stylesheet StylesheetName, params DeleteStylesheetParams)
-	// GetStylesheet One stylesheet, as an object and as YAML text
-	// (GET /stylesheets/{stylesheet})
-	GetStylesheet(w http.ResponseWriter, r *http.Request, stylesheet StylesheetName)
-	// PutStylesheet Write a stylesheet, making it when it does not exist
-	// (PUT /stylesheets/{stylesheet})
-	PutStylesheet(w http.ResponseWriter, r *http.Request, stylesheet StylesheetName)
+	// DeleteViewFile Remove a file of views/
+	// (DELETE /views/{name})
+	DeleteViewFile(w http.ResponseWriter, r *http.Request, name ViewFileName, params DeleteViewFileParams)
+	// GetViewFile One file of views/, a view or a stylesheet, as an object and as YAML text
+	// (GET /views/{name})
+	GetViewFile(w http.ResponseWriter, r *http.Request, name ViewFileName)
+	// PutViewFile Write a file of views/, making it when it does not exist
+	// (PUT /views/{name})
+	PutViewFile(w http.ResponseWriter, r *http.Request, name ViewFileName)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -1631,17 +1703,33 @@ func (siw *ServerInterfaceWrapper) GetMap(w http.ResponseWriter, r *http.Request
 	var err error
 	_ = err
 
-	// ------------- Path parameter "stylesheet" -------------
-	var stylesheet StylesheetName
+	// ------------- Path parameter "view" -------------
+	var view ViewFileName
 
-	err = runtime.BindStyledParameterWithOptions("simple", "stylesheet", r.PathValue("stylesheet"), &stylesheet, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "view", r.PathValue("view"), &view, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stylesheet", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMapParams
+
+	// ------------- Optional query parameter "stylesheet" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "stylesheet", r.URL.Query(), &params.Stylesheet, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "stylesheet"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stylesheet", Err: err})
+		}
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetMap(w, r, stylesheet)
+		siw.Handler.GetMap(w, r, view, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1679,23 +1767,23 @@ func (siw *ServerInterfaceWrapper) GetProblems(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
-// DeleteStylesheet operation middleware
-func (siw *ServerInterfaceWrapper) DeleteStylesheet(w http.ResponseWriter, r *http.Request) {
+// DeleteViewFile operation middleware
+func (siw *ServerInterfaceWrapper) DeleteViewFile(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "stylesheet" -------------
-	var stylesheet StylesheetName
+	// ------------- Path parameter "name" -------------
+	var name ViewFileName
 
-	err = runtime.BindStyledParameterWithOptions("simple", "stylesheet", r.PathValue("stylesheet"), &stylesheet, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stylesheet", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
 		return
 	}
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params DeleteStylesheetParams
+	var params DeleteViewFileParams
 
 	// ------------- Required query parameter "baseVersion" -------------
 
@@ -1711,7 +1799,7 @@ func (siw *ServerInterfaceWrapper) DeleteStylesheet(w http.ResponseWriter, r *ht
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteStylesheet(w, r, stylesheet, params)
+		siw.Handler.DeleteViewFile(w, r, name, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1721,23 +1809,23 @@ func (siw *ServerInterfaceWrapper) DeleteStylesheet(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
-// GetStylesheet operation middleware
-func (siw *ServerInterfaceWrapper) GetStylesheet(w http.ResponseWriter, r *http.Request) {
+// GetViewFile operation middleware
+func (siw *ServerInterfaceWrapper) GetViewFile(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "stylesheet" -------------
-	var stylesheet StylesheetName
+	// ------------- Path parameter "name" -------------
+	var name ViewFileName
 
-	err = runtime.BindStyledParameterWithOptions("simple", "stylesheet", r.PathValue("stylesheet"), &stylesheet, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stylesheet", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetStylesheet(w, r, stylesheet)
+		siw.Handler.GetViewFile(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1747,23 +1835,23 @@ func (siw *ServerInterfaceWrapper) GetStylesheet(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
-// PutStylesheet operation middleware
-func (siw *ServerInterfaceWrapper) PutStylesheet(w http.ResponseWriter, r *http.Request) {
+// PutViewFile operation middleware
+func (siw *ServerInterfaceWrapper) PutViewFile(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "stylesheet" -------------
-	var stylesheet StylesheetName
+	// ------------- Path parameter "name" -------------
+	var name ViewFileName
 
-	err = runtime.BindStyledParameterWithOptions("simple", "stylesheet", r.PathValue("stylesheet"), &stylesheet, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stylesheet", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PutStylesheet(w, r, stylesheet)
+		siw.Handler.PutViewFile(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1895,15 +1983,15 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/package", wrapper.GetPackage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/problems", wrapper.GetProblems)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/maps/{stylesheet}", wrapper.GetMap)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/maps/{view}", wrapper.GetMap)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/definitions", wrapper.CreateDefinition)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/definitions/{name}", wrapper.DeleteDefinition)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/definitions/{name}", wrapper.GetDefinition)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/definitions/{name}", wrapper.ReplaceDefinitionText)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/edits", wrapper.ApplyEdits)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/stylesheets/{stylesheet}", wrapper.DeleteStylesheet)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stylesheets/{stylesheet}", wrapper.GetStylesheet)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/stylesheets/{stylesheet}", wrapper.PutStylesheet)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/views/{name}", wrapper.DeleteViewFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/views/{name}", wrapper.GetViewFile)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/views/{name}", wrapper.PutViewFile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/events", wrapper.StreamEvents)
 
 	return m
@@ -2264,7 +2352,8 @@ func (response StreamEvents200TexteventStreamResponse) VisitStreamEventsResponse
 }
 
 type GetMapRequestObject struct {
-	Stylesheet StylesheetName `json:"stylesheet"`
+	View   ViewFileName `json:"view"`
+	Params GetMapParams
 }
 
 type GetMapResponseObject interface {
@@ -2341,18 +2430,18 @@ func (response GetProblems200JSONResponse) VisitGetProblemsResponse(w http.Respo
 	return err
 }
 
-type DeleteStylesheetRequestObject struct {
-	Stylesheet StylesheetName `json:"stylesheet"`
-	Params     DeleteStylesheetParams
+type DeleteViewFileRequestObject struct {
+	Name   ViewFileName `json:"name"`
+	Params DeleteViewFileParams
 }
 
-type DeleteStylesheetResponseObject interface {
-	VisitDeleteStylesheetResponse(w http.ResponseWriter) error
+type DeleteViewFileResponseObject interface {
+	VisitDeleteViewFileResponse(w http.ResponseWriter) error
 }
 
-type DeleteStylesheet200JSONResponse struct{ EditedJSONResponse }
+type DeleteViewFile200JSONResponse struct{ EditedJSONResponse }
 
-func (response DeleteStylesheet200JSONResponse) VisitDeleteStylesheetResponse(w http.ResponseWriter) error {
+func (response DeleteViewFile200JSONResponse) VisitDeleteViewFileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.EditedJSONResponse); err != nil {
@@ -2364,9 +2453,9 @@ func (response DeleteStylesheet200JSONResponse) VisitDeleteStylesheetResponse(w 
 	return err
 }
 
-type DeleteStylesheet404JSONResponse struct{ NotFoundJSONResponse }
+type DeleteViewFile404JSONResponse struct{ NotFoundJSONResponse }
 
-func (response DeleteStylesheet404JSONResponse) VisitDeleteStylesheetResponse(w http.ResponseWriter) error {
+func (response DeleteViewFile404JSONResponse) VisitDeleteViewFileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -2378,9 +2467,9 @@ func (response DeleteStylesheet404JSONResponse) VisitDeleteStylesheetResponse(w 
 	return err
 }
 
-type DeleteStylesheet409JSONResponse struct{ ConflictJSONResponse }
+type DeleteViewFile409JSONResponse struct{ ConflictJSONResponse }
 
-func (response DeleteStylesheet409JSONResponse) VisitDeleteStylesheetResponse(w http.ResponseWriter) error {
+func (response DeleteViewFile409JSONResponse) VisitDeleteViewFileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
@@ -2392,17 +2481,17 @@ func (response DeleteStylesheet409JSONResponse) VisitDeleteStylesheetResponse(w 
 	return err
 }
 
-type GetStylesheetRequestObject struct {
-	Stylesheet StylesheetName `json:"stylesheet"`
+type GetViewFileRequestObject struct {
+	Name ViewFileName `json:"name"`
 }
 
-type GetStylesheetResponseObject interface {
-	VisitGetStylesheetResponse(w http.ResponseWriter) error
+type GetViewFileResponseObject interface {
+	VisitGetViewFileResponse(w http.ResponseWriter) error
 }
 
-type GetStylesheet200JSONResponse StylesheetDetail
+type GetViewFile200JSONResponse ViewFileDetail
 
-func (response GetStylesheet200JSONResponse) VisitGetStylesheetResponse(w http.ResponseWriter) error {
+func (response GetViewFile200JSONResponse) VisitGetViewFileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -2414,9 +2503,9 @@ func (response GetStylesheet200JSONResponse) VisitGetStylesheetResponse(w http.R
 	return err
 }
 
-type GetStylesheet404JSONResponse struct{ NotFoundJSONResponse }
+type GetViewFile404JSONResponse struct{ NotFoundJSONResponse }
 
-func (response GetStylesheet404JSONResponse) VisitGetStylesheetResponse(w http.ResponseWriter) error {
+func (response GetViewFile404JSONResponse) VisitGetViewFileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -2428,18 +2517,18 @@ func (response GetStylesheet404JSONResponse) VisitGetStylesheetResponse(w http.R
 	return err
 }
 
-type PutStylesheetRequestObject struct {
-	Stylesheet StylesheetName `json:"stylesheet"`
-	Body       *PutStylesheetJSONRequestBody
+type PutViewFileRequestObject struct {
+	Name ViewFileName `json:"name"`
+	Body *PutViewFileJSONRequestBody
 }
 
-type PutStylesheetResponseObject interface {
-	VisitPutStylesheetResponse(w http.ResponseWriter) error
+type PutViewFileResponseObject interface {
+	VisitPutViewFileResponse(w http.ResponseWriter) error
 }
 
-type PutStylesheet200JSONResponse struct{ EditedJSONResponse }
+type PutViewFile200JSONResponse struct{ EditedJSONResponse }
 
-func (response PutStylesheet200JSONResponse) VisitPutStylesheetResponse(w http.ResponseWriter) error {
+func (response PutViewFile200JSONResponse) VisitPutViewFileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.EditedJSONResponse); err != nil {
@@ -2451,9 +2540,9 @@ func (response PutStylesheet200JSONResponse) VisitPutStylesheetResponse(w http.R
 	return err
 }
 
-type PutStylesheet400JSONResponse struct{ BadEditJSONResponse }
+type PutViewFile400JSONResponse struct{ BadEditJSONResponse }
 
-func (response PutStylesheet400JSONResponse) VisitPutStylesheetResponse(w http.ResponseWriter) error {
+func (response PutViewFile400JSONResponse) VisitPutViewFileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.BadEditJSONResponse); err != nil {
@@ -2465,9 +2554,9 @@ func (response PutStylesheet400JSONResponse) VisitPutStylesheetResponse(w http.R
 	return err
 }
 
-type PutStylesheet409JSONResponse struct{ ConflictJSONResponse }
+type PutViewFile409JSONResponse struct{ ConflictJSONResponse }
 
-func (response PutStylesheet409JSONResponse) VisitPutStylesheetResponse(w http.ResponseWriter) error {
+func (response PutViewFile409JSONResponse) VisitPutViewFileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
@@ -2499,24 +2588,24 @@ type StrictServerInterface interface {
 	// StreamEvents Server-sent events, one each time the files of the package change
 	// (GET /events)
 	StreamEvents(ctx context.Context, request StreamEventsRequestObject) (StreamEventsResponseObject, error)
-	// GetMap The map that a stylesheet gives, ready to lay out
-	// (GET /maps/{stylesheet})
+	// GetMap The map of a view, drawn with a stylesheet, ready to lay out
+	// (GET /maps/{view})
 	GetMap(ctx context.Context, request GetMapRequestObject) (GetMapResponseObject, error)
-	// GetPackage The package, its files, tags, dependencies and stylesheets
+	// GetPackage The package, its files, tags, dependencies, views and stylesheets
 	// (GET /package)
 	GetPackage(ctx context.Context, request GetPackageRequestObject) (GetPackageResponseObject, error)
 	// GetProblems What `of-lang check` finds in the package
 	// (GET /problems)
 	GetProblems(ctx context.Context, request GetProblemsRequestObject) (GetProblemsResponseObject, error)
-	// DeleteStylesheet Remove the file of a stylesheet
-	// (DELETE /stylesheets/{stylesheet})
-	DeleteStylesheet(ctx context.Context, request DeleteStylesheetRequestObject) (DeleteStylesheetResponseObject, error)
-	// GetStylesheet One stylesheet, as an object and as YAML text
-	// (GET /stylesheets/{stylesheet})
-	GetStylesheet(ctx context.Context, request GetStylesheetRequestObject) (GetStylesheetResponseObject, error)
-	// PutStylesheet Write a stylesheet, making it when it does not exist
-	// (PUT /stylesheets/{stylesheet})
-	PutStylesheet(ctx context.Context, request PutStylesheetRequestObject) (PutStylesheetResponseObject, error)
+	// DeleteViewFile Remove a file of views/
+	// (DELETE /views/{name})
+	DeleteViewFile(ctx context.Context, request DeleteViewFileRequestObject) (DeleteViewFileResponseObject, error)
+	// GetViewFile One file of views/, a view or a stylesheet, as an object and as YAML text
+	// (GET /views/{name})
+	GetViewFile(ctx context.Context, request GetViewFileRequestObject) (GetViewFileResponseObject, error)
+	// PutViewFile Write a file of views/, making it when it does not exist
+	// (PUT /views/{name})
+	PutViewFile(ctx context.Context, request PutViewFileRequestObject) (PutViewFileResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -2734,10 +2823,11 @@ func (sh *strictHandler) StreamEvents(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetMap operation middleware
-func (sh *strictHandler) GetMap(w http.ResponseWriter, r *http.Request, stylesheet StylesheetName) {
+func (sh *strictHandler) GetMap(w http.ResponseWriter, r *http.Request, view ViewFileName, params GetMapParams) {
 	var request GetMapRequestObject
 
-	request.Stylesheet = stylesheet
+	request.View = view
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetMap(ctx, request.(GetMapRequestObject))
@@ -2807,26 +2897,26 @@ func (sh *strictHandler) GetProblems(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// DeleteStylesheet operation middleware
-func (sh *strictHandler) DeleteStylesheet(w http.ResponseWriter, r *http.Request, stylesheet StylesheetName, params DeleteStylesheetParams) {
-	var request DeleteStylesheetRequestObject
+// DeleteViewFile operation middleware
+func (sh *strictHandler) DeleteViewFile(w http.ResponseWriter, r *http.Request, name ViewFileName, params DeleteViewFileParams) {
+	var request DeleteViewFileRequestObject
 
-	request.Stylesheet = stylesheet
+	request.Name = name
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.DeleteStylesheet(ctx, request.(DeleteStylesheetRequestObject))
+		return sh.ssi.DeleteViewFile(ctx, request.(DeleteViewFileRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DeleteStylesheet")
+		handler = middleware(handler, "DeleteViewFile")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DeleteStylesheetResponseObject); ok {
-		if err := validResponse.VisitDeleteStylesheetResponse(w); err != nil {
+	} else if validResponse, ok := response.(DeleteViewFileResponseObject); ok {
+		if err := validResponse.VisitDeleteViewFileResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -2834,25 +2924,25 @@ func (sh *strictHandler) DeleteStylesheet(w http.ResponseWriter, r *http.Request
 	}
 }
 
-// GetStylesheet operation middleware
-func (sh *strictHandler) GetStylesheet(w http.ResponseWriter, r *http.Request, stylesheet StylesheetName) {
-	var request GetStylesheetRequestObject
+// GetViewFile operation middleware
+func (sh *strictHandler) GetViewFile(w http.ResponseWriter, r *http.Request, name ViewFileName) {
+	var request GetViewFileRequestObject
 
-	request.Stylesheet = stylesheet
+	request.Name = name
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.GetStylesheet(ctx, request.(GetStylesheetRequestObject))
+		return sh.ssi.GetViewFile(ctx, request.(GetViewFileRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetStylesheet")
+		handler = middleware(handler, "GetViewFile")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetStylesheetResponseObject); ok {
-		if err := validResponse.VisitGetStylesheetResponse(w); err != nil {
+	} else if validResponse, ok := response.(GetViewFileResponseObject); ok {
+		if err := validResponse.VisitGetViewFileResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -2860,13 +2950,13 @@ func (sh *strictHandler) GetStylesheet(w http.ResponseWriter, r *http.Request, s
 	}
 }
 
-// PutStylesheet operation middleware
-func (sh *strictHandler) PutStylesheet(w http.ResponseWriter, r *http.Request, stylesheet StylesheetName) {
-	var request PutStylesheetRequestObject
+// PutViewFile operation middleware
+func (sh *strictHandler) PutViewFile(w http.ResponseWriter, r *http.Request, name ViewFileName) {
+	var request PutViewFileRequestObject
 
-	request.Stylesheet = stylesheet
+	request.Name = name
 
-	var body PutStylesheetJSONRequestBody
+	var body PutViewFileJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -2874,18 +2964,18 @@ func (sh *strictHandler) PutStylesheet(w http.ResponseWriter, r *http.Request, s
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.PutStylesheet(ctx, request.(PutStylesheetRequestObject))
+		return sh.ssi.PutViewFile(ctx, request.(PutViewFileRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "PutStylesheet")
+		handler = middleware(handler, "PutViewFile")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(PutStylesheetResponseObject); ok {
-		if err := validResponse.VisitPutStylesheetResponse(w); err != nil {
+	} else if validResponse, ok := response.(PutViewFileResponseObject); ok {
+		if err := validResponse.VisitPutViewFileResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

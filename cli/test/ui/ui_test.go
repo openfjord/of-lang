@@ -107,8 +107,11 @@ type editResult struct {
 
 // mapAnswer is the part of a map that the specs look at.
 type mapAnswer struct {
-	Title string `json:"title"`
-	Bands []struct {
+	Title      string `json:"title"`
+	View       string `json:"view"`
+	Stylesheet string `json:"stylesheet"`
+	Renderer   string `json:"renderer"`
+	Bands      []struct {
 		ID string `json:"id"`
 	} `json:"bands"`
 	Boxes []struct {
@@ -192,14 +195,20 @@ ISBN:
   type: string
   definition: The number of a book.
 `,
-			"styles/lending.yaml": `title: Lending
+			"views/lending.yaml": `is: View
+title: Lending
+stylesheet: printed
 hide:
   - { valueType: ISBN }
+anchors:
+  Member: { rightOf: Book }
+`,
+			"views/printed.yaml": `is: Stylesheet
+title: Printed
+extends: hex
 style:
   - select: { kind: Book }
     color: crimson
-anchors:
-  Member: { rightOf: Book }
 `,
 		})
 		base = startUI(dir)
@@ -215,10 +224,12 @@ anchors:
 				Name string `json:"name"`
 			} `json:"tags"`
 			Dependencies []any `json:"dependencies"`
-			Stylesheets  []struct {
+			Views        []struct {
 				Name  string `json:"name"`
+				Is    string `json:"is"`
 				Title string `json:"title"`
-			} `json:"stylesheets"`
+			} `json:"views"`
+			BuiltinStylesheets []string `json:"builtinStylesheets"`
 		}
 		Expect(getJSON(base+"/api/package", &p)).To(Equal(http.StatusOK))
 		Expect(p.Name).To(Equal("@acme/library"))
@@ -229,14 +240,21 @@ anchors:
 		Expect(p.Tags[0].Name).To(Equal("lending"))
 		Expect(p.Dependencies).NotTo(BeNil())
 		Expect(p.Dependencies).To(BeEmpty())
-		Expect(p.Stylesheets).To(HaveLen(1))
-		Expect(p.Stylesheets[0].Name).To(Equal("lending"))
-		Expect(p.Stylesheets[0].Title).To(Equal("Lending"))
+		Expect(p.Views).To(HaveLen(2))
+		Expect(p.Views[0].Name).To(Equal("lending"))
+		Expect(p.Views[0].Is).To(Equal("View"))
+		Expect(p.Views[0].Title).To(Equal("Lending"))
+		Expect(p.Views[1].Name).To(Equal("printed"))
+		Expect(p.Views[1].Is).To(Equal("Stylesheet"))
+		Expect(p.BuiltinStylesheets).To(Equal([]string{"flat", "hex", "2.5d"}))
 	})
 
 	It("draws the default map", func() {
 		var m mapAnswer
 		Expect(getJSON(base+"/api/maps/default", &m)).To(Equal(http.StatusOK))
+		Expect(m.View).To(Equal("default"))
+		Expect(m.Stylesheet).To(Equal("flat"))
+		Expect(m.Renderer).To(Equal("flat"))
 		Expect(listBoxNames(m)).To(Equal([]string{"Book", "Member", "ISBN"}))
 		Expect(m.Arrows).To(HaveLen(1))
 		Expect(m.Arrows[0].Name).To(Equal("borrowsBook"))
@@ -245,32 +263,64 @@ anchors:
 		Expect(m.Problems).To(BeEmpty())
 	})
 
-	It("applies a stylesheet", func() {
+	It("draws a view with its stylesheet", func() {
 		var m mapAnswer
 		Expect(getJSON(base+"/api/maps/lending", &m)).To(Equal(http.StatusOK))
 		Expect(m.Title).To(Equal("Lending"))
+		Expect(m.Stylesheet).To(Equal("printed"))
+		Expect(m.Renderer).To(Equal("hex"))
 		Expect(listBoxNames(m)).To(Equal([]string{"Book", "Member"}))
 		Expect(m.Boxes[0].Style["color"]).To(Equal("crimson"))
 		Expect(m.Boxes[1].Anchor).To(Equal(map[string]any{"rightOf": "Book"}))
 	})
 
-	It("reports the problems of a stylesheet", func() {
+	It("draws a view with another stylesheet", func() {
+		var m mapAnswer
+		Expect(getJSON(base+"/api/maps/lending?stylesheet=2.5d", &m)).To(Equal(http.StatusOK))
+		Expect(m.Stylesheet).To(Equal("2.5d"))
+		Expect(m.Renderer).To(Equal("2.5d"))
+		Expect(listBoxNames(m)).To(Equal([]string{"Book", "Member"}))
+		Expect(m.Boxes[0].Style["color"]).To(BeNil())
+	})
+
+	It("reports the problems of a view and of its stylesheet, as warnings", func() {
 		var r editResult
-		Expect(sendJSON(http.MethodPut, base+"/api/stylesheets/broken", map[string]any{
+		Expect(sendJSON(http.MethodPut, base+"/api/views/broken", map[string]any{
 			"baseVersion": readVersion(base),
-			"text":        "show:\n  - { kind: Nope }\nstyle:\n  - select: { kind: Book }\n    color: light-dark(#fff, #000)\n",
+			"text":        "is: View\nstylesheet: smudged\nshow:\n  - { kind: Nope }\n",
+		}, &r)).To(Equal(http.StatusOK))
+		Expect(sendJSON(http.MethodPut, base+"/api/views/smudged", map[string]any{
+			"baseVersion": readVersion(base),
+			"text":        "is: Stylesheet\nstyle:\n  - select: { kind: Book }\n    color: light-dark(#fff, #000)\n",
 		}, &r)).To(Equal(http.StatusOK))
 		var m mapAnswer
 		Expect(getJSON(base+"/api/maps/broken", &m)).To(Equal(http.StatusOK))
 		Expect(m.Problems).To(HaveLen(3))
-		Expect(m.Problems[0].Message).To(ContainSubstring("put a color with # in quotes"))
-		Expect(m.Problems[1].Message).To(Equal("Nope is not a definition that the package can use"))
-		Expect(m.Problems[2].Message).To(Equal("the selector chooses nothing"))
+		Expect(m.Problems[0].Message).To(Equal("Nope is not a definition that the package can use"))
+		Expect(m.Problems[1].Message).To(Equal("the selector chooses nothing"))
+		Expect(m.Problems[2].Message).To(ContainSubstring("put a color with # in quotes"))
+		for _, p := range m.Problems {
+			Expect(p.Severity).To(Equal("warning"))
+		}
 	})
 
-	It("answers 404 for a stylesheet that is not there", func() {
+	It("reads a file of views/ as text and as an object", func() {
+		var d struct {
+			Name string         `json:"name"`
+			File map[string]any `json:"file"`
+			Text string         `json:"text"`
+		}
+		Expect(getJSON(base+"/api/views/printed", &d)).To(Equal(http.StatusOK))
+		Expect(d.File["is"]).To(Equal("Stylesheet"))
+		Expect(d.File["extends"]).To(Equal("hex"))
+		Expect(d.Text).To(HavePrefix("is: Stylesheet\n"))
+	})
+
+	It("answers 404 for a view that is not there, or that is a stylesheet", func() {
 		var e editResult
 		Expect(getJSON(base+"/api/maps/nope", &e)).To(Equal(http.StatusNotFound))
+		Expect(getJSON(base+"/api/maps/printed", &e)).To(Equal(http.StatusNotFound))
+		Expect(getJSON(base+"/api/maps/lending?stylesheet=nope", &e)).To(Equal(http.StatusNotFound))
 	})
 
 	It("reads a definition with what names it", func() {
@@ -305,7 +355,7 @@ anchors:
 		Expect(err).NotTo(HaveOccurred())
 		Expect(string(data)).To(ContainSubstring("# A book, not a copy of it.\nTitle:\n"))
 		Expect(string(data)).To(ContainSubstring("to: Title"))
-		style, err := os.ReadFile(filepath.Join(dir, "styles", "lending.yaml"))
+		style, err := os.ReadFile(filepath.Join(dir, "views", "printed.yaml"))
 		Expect(err).NotTo(HaveOccurred())
 		Expect(string(style)).To(ContainSubstring("{ kind: Title }"))
 	})
@@ -397,7 +447,11 @@ dependsOn:
   "@acme/library": ^0.1
   "@acme/lending": ^0.1
 `,
-			"all/styles/places.yaml": `title: Places
+			"all/views/places.yaml": `is: View
+title: Places
+stylesheet: placed
+`,
+			"all/views/placed.yaml": `is: Stylesheet
 anchors:
   "@acme/lending": { x: 40, y: 600 }
   "@acme/library:defs/library.of.yaml": { x: 10, y: 20 }
@@ -447,6 +501,6 @@ anchors:
 		Expect(m.Bands[0].ID).To(Equal("@acme/library:defs/library.of.yaml"))
 		Expect(m.Bands[0].Anchor).To(Equal(map[string]any{"x": 10.0, "y": 20.0}))
 		Expect(m.Problems).To(HaveLen(1))
-		Expect(m.Problems[0].Message).To(ContainSubstring("@acme/library is a package, which the stylesheet places by x and y only"))
+		Expect(m.Problems[0].Message).To(ContainSubstring("@acme/library is a package, which a stylesheet places by x and y only"))
 	})
 })

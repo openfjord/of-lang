@@ -36,8 +36,9 @@ platform/
     personal-data.md
   examples/                        # files of facts that describe particular cases
     personal-data-through-a-call.of.yaml
-  styles/                          # stylesheets of of-lang ui, which the language ignores
+  views/                           # views and stylesheets, which present the package
     privacy.yaml
+    printed.yaml
   packages/                        # packages that this package embeds, one folder each
   tests/                           # tests, which check the definitions
     examples/                         # tests that hold their own facts
@@ -53,9 +54,8 @@ names the package, and makes the folders `defs/`, `examples/` and `tests/`.
 - **PK1.** The top level of a package MUST hold the manifest and
   `README.md` ([PK19](#the-readme)). It MAY hold
   the lock file, `defs/`, `docs/`, `examples/`, `packages/`
-  ([embedded packages](#embedded-packages)), `styles/` and `tests/`,
-  and MUST NOT hold anything else. The language ignores `styles/`: only
-  `of-lang ui` reads it. A folder with no files is the same as no folder. The manifest
+  ([embedded packages](#embedded-packages)), `tests/` and `views/`
+  ([views and stylesheets](view.md)), and MUST NOT hold anything else. A folder with no files is the same as no folder. The manifest
   is a YAML file named `package.yaml` or `package.yml`, in every form of the
   language. A package MUST NOT hold both.
 - **PK2.** In `defs/`, `docs/`, `examples/` and `tests/`, the author chooses the layout.

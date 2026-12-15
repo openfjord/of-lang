@@ -14,11 +14,21 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 )
 
-// Stylesheet is a parsed stylesheet, with the line of each part, so a
-// problem can name it.
-type Stylesheet struct {
-	Name        string
-	File        string
+// File is a parsed file of views/, a view or a stylesheet, with the line of
+// each part, so a problem can name it. Combine joins a view and a stylesheet
+// into the File that a map is drawn from.
+type File struct {
+	Name string
+	File string
+	// Is is IsView or IsStylesheet, or "" when the file does not say.
+	Is string
+	// Uses is the stylesheet that a view names, and UsesLine its line.
+	Uses     string
+	UsesLine int
+	// Extends is the stylesheet of the tool that a stylesheet starts from,
+	// and ExtendsLine its line.
+	Extends     string
+	ExtendsLine int
 	Title       string
 	Description string
 	HasShow     bool
@@ -55,7 +65,7 @@ type Ordered struct {
 	File string
 }
 
-// Group is a band that a stylesheet adds.
+// Group is a band that a view adds.
 type Group struct {
 	Line   int
 	Title  string
@@ -95,37 +105,61 @@ func (a Anchor) target() string {
 	return a.RightOf + a.LeftOf + a.Above + a.Below
 }
 
-// StylesDir is the folder of the stylesheets in a package.
-const StylesDir = "styles"
+// ViewsDir is the folder of the views and the stylesheets of a package.
+const ViewsDir = "views"
 
-// stylesheetName is the form of the name of a stylesheet.
-var stylesheetName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+// What a file of views/ is, from its is key.
+const (
+	IsView       = "View"
+	IsStylesheet = "Stylesheet"
+)
 
-// IsStylesheetName says whether a name can name a stylesheet.
-func IsStylesheetName(name string) bool {
-	return stylesheetName.MatchString(name)
+// Flat, Hex and Board are the stylesheets that come with the tool. Flat
+// draws a view when it names no stylesheet.
+const (
+	Flat  = "flat"
+	Hex   = "hex"
+	Board = "2.5d"
+)
+
+// Builtins are the names of the stylesheets that come with the tool.
+var Builtins = []string{Flat, Hex, Board}
+
+// IsBuiltin says whether a name is a stylesheet that comes with the tool.
+func IsBuiltin(name string) bool {
+	return slices.Contains(Builtins, name)
 }
 
-// StylesheetPath returns the path of a stylesheet in its package.
-func StylesheetPath(name string) string {
-	return StylesDir + "/" + name + ".yaml"
+// fileName is the form of the name of a file of views/.
+var fileName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+
+// IsName says whether a name can name a file of views/.
+func IsName(name string) bool {
+	return fileName.MatchString(name)
 }
 
-// The keys of a stylesheet, of a selector, of a group, of a rule of style
-// and of an anchor.
+// FilePath returns the path of a file of views/ in its package.
+func FilePath(name string) string {
+	return ViewsDir + "/" + name + ".yaml"
+}
+
+// The keys of a view and of a stylesheet, of a selector, of a group, of a
+// rule of style and of an anchor.
 var (
-	stylesheetKeys = []string{"title", "description", "show", "hide", "order", "groups", "style", "css", "anchors"}
+	viewKeys       = []string{"is", "title", "description", "stylesheet", "show", "hide", "order", "groups", "anchors"}
+	stylesheetKeys = []string{"is", "title", "description", "extends", "style", "css", "anchors"}
 	selectorKeys   = []string{"kind", "link", "valueType", "action", "actor", "extends", "tag", "file", "package", "future", "pending"}
 	anchorSides    = []string{"rightOf", "leftOf", "above", "below"}
 )
 
-// ParseStylesheet reads a stylesheet. What it cannot read is a problem of
-// the stylesheet, and the rest still counts.
-func ParseStylesheet(name string, data []byte) Stylesheet {
-	st := Stylesheet{Name: name, File: StylesheetPath(name)}
+// ParseFile reads a file of views/. What it cannot read is a problem of
+// the file, and the rest still counts. A file that does not say whether it
+// is a view or a stylesheet counts for nothing.
+func ParseFile(name string, data []byte) File {
+	st := File{Name: name, File: FilePath(name)}
 	var doc yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		st.parsed = append(st.parsed, st.problem(0, "%s", strings.TrimPrefix(err.Error(), "yaml: ")))
+		st.parsed = append(st.parsed, st.problem("VW2", 0, "%s", strings.TrimPrefix(err.Error(), "yaml: ")))
 		return st
 	}
 	if len(doc.Content) == 0 {
@@ -133,12 +167,41 @@ func ParseStylesheet(name string, data []byte) Stylesheet {
 	}
 	top := doc.Content[0]
 	if top.Kind != yaml.MappingNode {
-		st.parsed = append(st.parsed, st.problem(top.Line, "a stylesheet is a mapping of keys"))
+		st.parsed = append(st.parsed, st.problem("VW1", top.Line, "a file of views/ is a mapping of keys, with is: View or is: Stylesheet"))
+		return st
+	}
+	for i := 0; i+1 < len(top.Content); i += 2 {
+		if k, v := top.Content[i], top.Content[i+1]; k.Value == "is" {
+			st.Is = v.Value
+		}
+	}
+	keys := viewKeys
+	switch st.Is {
+	case IsView:
+	case IsStylesheet:
+		keys = stylesheetKeys
+	case "":
+		st.parsed = append(st.parsed, st.problem("VW1", top.Line, "a file of views/ says what it is, with is: View or is: Stylesheet"))
+		return st
+	default:
+		st.parsed = append(st.parsed, st.problem("VW1", top.Line, "is is View or Stylesheet, not %s", st.Is))
+		st.Is = ""
 		return st
 	}
 	for i := 0; i+1 < len(top.Content); i += 2 {
 		k, v := top.Content[i], top.Content[i+1]
+		if !slices.Contains(keys, k.Value) {
+			st.parsed = append(st.parsed, st.problem("VW2", k.Line, "%s is not a key of a %s; the keys are %s", k.Value, st.sortName(), strings.Join(keys, ", ")))
+			continue
+		}
 		switch k.Value {
+		case "is":
+		case "stylesheet":
+			st.Uses = st.readString(k, v)
+			st.UsesLine = v.Line
+		case "extends":
+			st.Extends = st.readString(k, v)
+			st.ExtendsLine = v.Line
 		case "title":
 			st.Title = st.readString(k, v)
 		case "description":
@@ -180,40 +243,87 @@ func ParseStylesheet(name string, data []byte) Stylesheet {
 					st.Anchors = append(st.Anchors, a)
 				}
 			}
-		default:
-			st.parsed = append(st.parsed, st.problem(k.Line, "%s is not a key of a stylesheet; the keys are %s", k.Value, strings.Join(stylesheetKeys, ", ")))
 		}
 	}
 	return st
 }
 
-// problem makes an error of the stylesheet at a line.
-func (st Stylesheet) problem(line int, format string, args ...any) Problem {
-	return Problem{Severity: "error", Message: fmt.Sprintf(format, args...), File: st.File, Line: line}
+// Builtin returns the stylesheet of the tool with a name, which has no file.
+func Builtin(name string) File {
+	return File{Name: name, Is: IsStylesheet, Extends: name}
 }
 
-// warning makes a warning of the stylesheet at a line.
-func (st Stylesheet) warning(line int, format string, args ...any) Problem {
-	return Problem{Severity: "warning", Message: fmt.Sprintf(format, args...), File: st.File, Line: line}
+// Renderer says how the app draws a stylesheet: flat, hex or 2.5d, the
+// stylesheet of the tool that it extends.
+func (st File) Renderer() string {
+	if IsBuiltin(st.Extends) {
+		return st.Extends
+	}
+	return Flat
 }
 
-func (st *Stylesheet) expect(k, v *yaml.Node, kind yaml.Kind, what string) bool {
+// sortName names what the file is, for a message: view or stylesheet.
+func (st File) sortName() string {
+	if st.Is == IsStylesheet {
+		return "stylesheet"
+	}
+	return "view"
+}
+
+// Combine joins a view and the stylesheet that draws it into the File that
+// the map is drawn from: what to show and how to group it from the view,
+// how it looks from the stylesheet. Where both anchor one box, the
+// stylesheet's anchor wins. The problems of both files count.
+func Combine(view, sheet File) File {
+	out := view
+	out.Style = sheet.Style
+	out.CSS = sheet.CSS
+	out.parsed = slices.Concat(view.parsed, sheet.parsed)
+	out.Anchors = nil
+	override := map[string]AnchorRule{}
+	for _, a := range sheet.Anchors {
+		override[a.Box] = a
+	}
+	for _, a := range view.Anchors {
+		if o, ok := override[a.Box]; ok {
+			out.Anchors = append(out.Anchors, o)
+			delete(override, a.Box)
+			continue
+		}
+		out.Anchors = append(out.Anchors, a)
+	}
+	for _, a := range sheet.Anchors {
+		if _, ok := override[a.Box]; ok {
+			out.Anchors = append(out.Anchors, a)
+		}
+	}
+	return out
+}
+
+// problem makes a problem of the file at a line. Each problem of views/ is
+// a warning (VW5): a view has no authority, so it never makes a package
+// invalid.
+func (st File) problem(rule string, line int, format string, args ...any) Problem {
+	return Problem{Severity: "warning", Rule: rule, Message: fmt.Sprintf(format, args...), File: st.File, Line: line}
+}
+
+func (st *File) expect(k, v *yaml.Node, kind yaml.Kind, what string) bool {
 	if v.Kind != kind {
-		st.parsed = append(st.parsed, st.problem(v.Line, "%s is %s", k.Value, what))
+		st.parsed = append(st.parsed, st.problem("VW2", v.Line, "%s is %s", k.Value, what))
 		return false
 	}
 	return true
 }
 
-func (st *Stylesheet) readString(k, v *yaml.Node) string {
+func (st *File) readString(k, v *yaml.Node) string {
 	if v.Kind != yaml.ScalarNode {
-		st.parsed = append(st.parsed, st.problem(v.Line, "%s is a string", k.Value))
+		st.parsed = append(st.parsed, st.problem("VW2", v.Line, "%s is a string", k.Value))
 		return ""
 	}
 	return v.Value
 }
 
-func (st *Stylesheet) readSelectors(k, v *yaml.Node) []Selector {
+func (st *File) readSelectors(k, v *yaml.Node) []Selector {
 	if !st.expect(k, v, yaml.SequenceNode, "a list of selectors") {
 		return nil
 	}
@@ -226,9 +336,9 @@ func (st *Stylesheet) readSelectors(k, v *yaml.Node) []Selector {
 	return out
 }
 
-func (st *Stylesheet) readSelector(n *yaml.Node) (Selector, bool) {
+func (st *File) readSelector(n *yaml.Node) (Selector, bool) {
 	if n.Kind != yaml.MappingNode || len(n.Content) == 0 {
-		st.parsed = append(st.parsed, st.problem(n.Line, "a selector is an object with one condition or more, such as { kind: Service }"))
+		st.parsed = append(st.parsed, st.problem("VW2", n.Line, "a selector is an object with one condition or more, such as { kind: Service }"))
 		return Selector{}, false
 	}
 	s := Selector{Line: n.Line}
@@ -238,7 +348,7 @@ func (st *Stylesheet) readSelector(n *yaml.Node) (Selector, bool) {
 		case "future", "pending":
 			b, err := strconv.ParseBool(v.Value)
 			if err != nil {
-				st.parsed = append(st.parsed, st.problem(v.Line, "%s is true or false", k.Value))
+				st.parsed = append(st.parsed, st.problem("VW2", v.Line, "%s is true or false", k.Value))
 				continue
 			}
 			if k.Value == "future" {
@@ -265,16 +375,16 @@ func (st *Stylesheet) readSelector(n *yaml.Node) (Selector, bool) {
 		case "package":
 			s.Package = v.Value
 		default:
-			st.parsed = append(st.parsed, st.problem(k.Line, "%s is not a condition of a selector; the conditions are %s", k.Value, strings.Join(selectorKeys, ", ")))
+			st.parsed = append(st.parsed, st.problem("VW2", k.Line, "%s is not a condition of a selector; the conditions are %s", k.Value, strings.Join(selectorKeys, ", ")))
 		}
 	}
 	return s, true
 }
 
-func (st *Stylesheet) readGroup(n *yaml.Node) Group {
+func (st *File) readGroup(n *yaml.Node) Group {
 	g := Group{Line: n.Line}
 	if n.Kind != yaml.MappingNode {
-		st.parsed = append(st.parsed, st.problem(n.Line, "a group has a title and a select"))
+		st.parsed = append(st.parsed, st.problem("VW2", n.Line, "a group has a title and a select"))
 		return g
 	}
 	for i := 0; i+1 < len(n.Content); i += 2 {
@@ -285,16 +395,16 @@ func (st *Stylesheet) readGroup(n *yaml.Node) Group {
 		case "select":
 			g.Select = st.readSelectors(k, v)
 		default:
-			st.parsed = append(st.parsed, st.problem(k.Line, "%s is not a key of a group; a group has a title and a select", k.Value))
+			st.parsed = append(st.parsed, st.problem("VW2", k.Line, "%s is not a key of a group; a group has a title and a select", k.Value))
 		}
 	}
 	return g
 }
 
-func (st *Stylesheet) readStyleRule(n *yaml.Node) StyleRule {
+func (st *File) readStyleRule(n *yaml.Node) StyleRule {
 	r := StyleRule{Line: n.Line}
 	if n.Kind != yaml.MappingNode {
-		st.parsed = append(st.parsed, st.problem(n.Line, "a rule of style has a select and properties"))
+		st.parsed = append(st.parsed, st.problem("VW2", n.Line, "a rule of style has a select and properties"))
 		return r
 	}
 	props := 0
@@ -315,7 +425,7 @@ func (st *Stylesheet) readStyleRule(n *yaml.Node) StyleRule {
 				if v.Style&(yaml.DoubleQuotedStyle|yaml.SingleQuotedStyle) == 0 && strings.Contains(v.Value, "(") && !strings.Contains(v.Value, ")") {
 					hint = "; YAML reads a # after a space as a comment, so put a color with # in quotes"
 				}
-				st.parsed = append(st.parsed, st.problem(v.Line, "%s is not a color of CSS%s", v.Value, hint))
+				st.parsed = append(st.parsed, st.problem("VW2", v.Line, "%s is not a color of CSS%s", v.Value, hint))
 				r.Color = ""
 			}
 		case "emphasis":
@@ -323,34 +433,34 @@ func (st *Stylesheet) readStyleRule(n *yaml.Node) StyleRule {
 			if slices.Contains([]string{"strong", "normal", "faint"}, v.Value) {
 				r.Emphasis = v.Value
 			} else {
-				st.parsed = append(st.parsed, st.problem(v.Line, "emphasis is strong, normal or faint"))
+				st.parsed = append(st.parsed, st.problem("VW2", v.Line, "emphasis is strong, normal or faint"))
 			}
 		case "collapsed":
 			props++
 			b, err := strconv.ParseBool(v.Value)
 			if err != nil {
-				st.parsed = append(st.parsed, st.problem(v.Line, "collapsed is true or false"))
+				st.parsed = append(st.parsed, st.problem("VW2", v.Line, "collapsed is true or false"))
 				continue
 			}
 			r.Collapsed = &b
 		default:
-			st.parsed = append(st.parsed, st.problem(k.Line, "%s is not a property of style; the properties are color, emphasis and collapsed", k.Value))
+			st.parsed = append(st.parsed, st.problem("VW2", k.Line, "%s is not a property of style; the properties are color, emphasis and collapsed", k.Value))
 		}
 	}
 	if !hasSelect {
-		st.parsed = append(st.parsed, st.problem(n.Line, "a rule of style has a select"))
+		st.parsed = append(st.parsed, st.problem("VW2", n.Line, "a rule of style has a select"))
 		r.Select = Selector{Line: n.Line, Kind: "\x00"}
 	}
 	if props == 0 {
-		st.parsed = append(st.parsed, st.problem(n.Line, "a rule of style gives one property or more"))
+		st.parsed = append(st.parsed, st.problem("VW2", n.Line, "a rule of style gives one property or more"))
 	}
 	return r
 }
 
-func (st *Stylesheet) readAnchor(k, v *yaml.Node) (AnchorRule, bool) {
+func (st *File) readAnchor(k, v *yaml.Node) (AnchorRule, bool) {
 	r := AnchorRule{Line: k.Line, Box: k.Value}
 	if v.Kind != yaml.MappingNode {
-		st.parsed = append(st.parsed, st.problem(v.Line, "the anchor of %s is a position, such as { x: 0, y: 0 }, or next to a box, such as { rightOf: Service }", k.Value))
+		st.parsed = append(st.parsed, st.problem("VW4", v.Line, "the anchor of %s is a position, such as { x: 0, y: 0 }, or next to a box, such as { rightOf: Service }", k.Value))
 		return r, false
 	}
 	var sides []string
@@ -360,7 +470,7 @@ func (st *Stylesheet) readAnchor(k, v *yaml.Node) (AnchorRule, bool) {
 		case "x", "y", "gap":
 			f, err := strconv.ParseFloat(vv.Value, 64)
 			if err != nil {
-				st.parsed = append(st.parsed, st.problem(vv.Line, "%s is a number", kk.Value))
+				st.parsed = append(st.parsed, st.problem("VW4", vv.Line, "%s is a number", kk.Value))
 				return r, false
 			}
 			switch kk.Value {
@@ -384,32 +494,41 @@ func (st *Stylesheet) readAnchor(k, v *yaml.Node) (AnchorRule, bool) {
 			r.Anchor.Below = vv.Value
 			sides = append(sides, kk.Value)
 		default:
-			st.parsed = append(st.parsed, st.problem(kk.Line, "%s is not a key of an anchor; an anchor has x and y, or one of %s with an optional gap", kk.Value, strings.Join(anchorSides, ", ")))
+			st.parsed = append(st.parsed, st.problem("VW4", kk.Line, "%s is not a key of an anchor; an anchor has x and y, or one of %s with an optional gap", kk.Value, strings.Join(anchorSides, ", ")))
 			return r, false
 		}
 	}
 	a := r.Anchor
 	switch {
+	case st.Is == IsView && (a.X != nil || a.Y != nil || a.Gap != nil):
+		st.parsed = append(st.parsed, st.problem("VW4", v.Line, "the anchor of %s in a view is next to a box, such as { rightOf: Service }; a position or a gap goes in a stylesheet", k.Value))
+		return r, false
 	case len(sides) > 1:
-		st.parsed = append(st.parsed, st.problem(v.Line, "the anchor of %s is next to one box only, not %s", k.Value, strings.Join(sides, " and ")))
+		st.parsed = append(st.parsed, st.problem("VW4", v.Line, "the anchor of %s is next to one box only, not %s", k.Value, strings.Join(sides, " and ")))
 		return r, false
 	case len(sides) == 1 && (a.X != nil || a.Y != nil):
-		st.parsed = append(st.parsed, st.problem(v.Line, "the anchor of %s is a position or next to a box, not both", k.Value))
+		st.parsed = append(st.parsed, st.problem("VW4", v.Line, "the anchor of %s is a position or next to a box, not both", k.Value))
 		return r, false
 	case len(sides) == 0 && (a.X == nil || a.Y == nil):
-		st.parsed = append(st.parsed, st.problem(v.Line, "the position of %s has both x and y", k.Value))
+		st.parsed = append(st.parsed, st.problem("VW4", v.Line, "the position of %s has both x and y", k.Value))
 		return r, false
 	case len(sides) == 0 && a.Gap != nil:
-		st.parsed = append(st.parsed, st.problem(v.Line, "gap goes with a box next to another, not with a position"))
+		st.parsed = append(st.parsed, st.problem("VW4", v.Line, "gap goes with a box next to another, not with a position"))
 		return r, false
 	}
 	return r, true
 }
 
-// checkStylesheet returns the problems of a stylesheet against what the map
+// checkFile returns the problems of a view or a stylesheet against what the map
 // can show: what the file could not say, then names that are not there.
-func checkStylesheet(w definitions.World, st Stylesheet, c content) []Problem {
+func checkFile(w definitions.World, st File, c content, sheets map[string]bool, groups []Group) []Problem {
 	out := slices.Clone(st.parsed)
+	if st.Uses != "" && !IsBuiltin(st.Uses) && !sheets[st.Uses] {
+		out = append(out, st.problem("VW3", st.UsesLine, "%s is neither a stylesheet of views/ nor one of %s", st.Uses, strings.Join(Builtins, ", ")))
+	}
+	if st.Extends != "" && !IsBuiltin(st.Extends) {
+		out = append(out, st.problem("VW3", st.ExtendsLine, "a stylesheet extends one of %s, not %s", strings.Join(Builtins, ", "), st.Extends))
+	}
 	files := map[string]bool{}
 	for _, b := range c.bands {
 		if slices.Contains(c.drawn, b.Package) {
@@ -442,22 +561,22 @@ func checkStylesheet(w definitions.World, st Stylesheet, c content) []Problem {
 			it, ok := c.byName[n.name]
 			switch {
 			case !ok:
-				out = append(out, st.problem(s.Line, "%s is not a definition that the package can use", n.name))
+				out = append(out, st.problem("VW3", s.Line, "%s is not a definition that the package can use", n.name))
 			case it.sort != n.sort:
-				out = append(out, st.problem(s.Line, "%s is %s, not %s", n.name, describeSort(it.sort), describeSort(n.sort)))
+				out = append(out, st.problem("VW3", s.Line, "%s is %s, not %s", n.name, describeSort(it.sort), describeSort(n.sort)))
 			}
 		}
 		if s.Tag != "" && !tags[s.Tag] {
-			out = append(out, st.problem(s.Line, "%s is not a tag of the package", s.Tag))
+			out = append(out, st.problem("VW3", s.Line, "%s is not a tag of the package", s.Tag))
 		}
 		if s.File != "" && !files[s.File] {
-			out = append(out, st.problem(s.Line, "%s is not a file of defs/", s.File))
+			out = append(out, st.problem("VW3", s.Line, "%s is not a file of defs/", s.File))
 		}
 		if s.Package != "" && !pkgs[s.Package] {
-			out = append(out, st.problem(s.Line, "%s is neither the package nor one of its dependencies", s.Package))
+			out = append(out, st.problem("VW3", s.Line, "%s is neither the package nor one of its dependencies", s.Package))
 		}
 		if !slices.ContainsFunc(c.items, func(it item) bool { return matches(s, it) }) {
-			out = append(out, st.warning(s.Line, "the selector chooses nothing"))
+			out = append(out, st.problem("VW3", s.Line, "the selector chooses nothing"))
 		}
 	}
 	for _, s := range slices.Concat(st.Show, st.Hide) {
@@ -467,9 +586,9 @@ func checkStylesheet(w definitions.World, st Stylesheet, c content) []Problem {
 	for _, o := range st.Order {
 		switch {
 		case !files[o.File]:
-			out = append(out, st.problem(o.Line, "%s is not a file of defs/", o.File))
+			out = append(out, st.problem("VW3", o.Line, "%s is not a file of defs/", o.File))
 		case seen[o.File]:
-			out = append(out, st.problem(o.Line, "%s is in order twice", o.File))
+			out = append(out, st.problem("VW2", o.Line, "%s is in order twice", o.File))
 		}
 		seen[o.File] = true
 	}
@@ -477,13 +596,13 @@ func checkStylesheet(w definitions.World, st Stylesheet, c content) []Problem {
 	for _, g := range st.Groups {
 		switch {
 		case g.Title == "":
-			out = append(out, st.problem(g.Line, "a group has a title"))
+			out = append(out, st.problem("VW2", g.Line, "a group has a title"))
 		case titles[g.Title]:
-			out = append(out, st.problem(g.Line, "two groups have the title %s", g.Title))
+			out = append(out, st.problem("VW2", g.Line, "two groups have the title %s", g.Title))
 		}
 		titles[g.Title] = true
 		if len(g.Select) == 0 {
-			out = append(out, st.problem(g.Line, "a group has a select"))
+			out = append(out, st.problem("VW2", g.Line, "a group has a select"))
 		}
 		for _, s := range g.Select {
 			checkSel(s)
@@ -493,34 +612,38 @@ func checkStylesheet(w definitions.World, st Stylesheet, c content) []Problem {
 		checkSel(r.Select)
 	}
 	for _, a := range st.Anchors {
-		if place := describePlace(st, c, a.Box); place != "" {
+		if place := describePlace(groups, c, a.Box); place != "" {
+			if st.Is == IsView {
+				out = append(out, st.problem("VW4", a.Line, "%s is a %s, which only a stylesheet places", a.Box, place))
+				continue
+			}
 			if a.Anchor.X == nil || a.Anchor.Y == nil {
-				out = append(out, st.problem(a.Line, "%s is a %s, which the stylesheet places by x and y only", a.Box, place))
+				out = append(out, st.problem("VW4", a.Line, "%s is a %s, which a stylesheet places by x and y only", a.Box, place))
 			}
 			continue
 		}
 		it, ok := c.byName[a.Box]
 		switch {
 		case !ok:
-			out = append(out, st.problem(a.Line, "%s is not a definition that the package can use", a.Box))
+			out = append(out, st.problem("VW3", a.Line, "%s is not a definition that the package can use", a.Box))
 		case it.sort == sortLink:
-			out = append(out, st.problem(a.Line, "%s is a link, which is an arrow: only boxes have anchors", a.Box))
+			out = append(out, st.problem("VW4", a.Line, "%s is a link, which is an arrow: only boxes have anchors", a.Box))
 		}
 		if t := a.Anchor.target(); t != "" {
 			if it, ok := c.byName[t]; !ok || it.sort == sortLink {
-				out = append(out, st.problem(a.Line, "%s is not a box", t))
+				out = append(out, st.problem("VW3", a.Line, "%s is not a box", t))
 			}
 		}
 	}
 	if cycle := findAnchorCycle(st.Anchors); cycle != "" {
-		out = append(out, st.problem(0, "the anchors go round in a circle: %s", cycle))
+		out = append(out, st.problem("VW4", 0, "the anchors go round in a circle: %s", cycle))
 	}
 	return out
 }
 
 // describePlace says whether an anchor's name is a package or a band, which
-// the stylesheet can pin as well as a box: "package", "band" or "".
-func describePlace(st Stylesheet, c content, name string) string {
+// a stylesheet can pin as well as a box; groups are the groups of the view: "package", "band" or "".
+func describePlace(groups []Group, c content, name string) string {
 	for _, b := range c.bands {
 		if b.Package == name {
 			return "package"
@@ -529,7 +652,7 @@ func describePlace(st Stylesheet, c content, name string) string {
 			return "band"
 		}
 	}
-	for _, g := range st.Groups {
+	for _, g := range groups {
 		if groupID(g.Title) == name {
 			return "band"
 		}
@@ -589,7 +712,7 @@ func matchesAny(list []Selector, it item) bool {
 }
 
 // isShown says whether a stylesheet shows a definition.
-func isShown(st Stylesheet, it item) bool {
+func isShown(st File, it item) bool {
 	if st.HasShow && !matchesAny(st.Show, it) {
 		return false
 	}
@@ -598,7 +721,7 @@ func isShown(st Stylesheet, it item) bool {
 
 // styleFor gives a definition its style: each rule in order, a later one
 // winning.
-func styleFor(st Stylesheet, it item) Style {
+func styleFor(st File, it item) Style {
 	s := Style{Emphasis: "normal"}
 	for _, r := range st.Style {
 		if !matches(r.Select, it) {
@@ -618,7 +741,7 @@ func styleFor(st Stylesheet, it item) Style {
 }
 
 // orderBands puts the bands that order lists first, in its order.
-func orderBands(st Stylesheet, bands []Band) []Band {
+func orderBands(st File, bands []Band) []Band {
 	rank := func(b Band) int {
 		i := slices.IndexFunc(st.Order, func(o Ordered) bool { return o.File == b.File })
 		if i < 0 {
@@ -636,7 +759,7 @@ func orderBands(st Stylesheet, bands []Band) []Band {
 // applyAnchors gives each box its anchor. A box next to a box of a
 // different band moves into that band. An anchor that names a box that the
 // map does not show, or that closes a circle, has no effect.
-func applyAnchors(st Stylesheet, boxes []Box) []Box {
+func applyAnchors(st File, boxes []Box) []Box {
 	index := map[string]int{}
 	for i, b := range boxes {
 		index[b.Name] = i
@@ -682,7 +805,7 @@ func applyAnchors(st Stylesheet, boxes []Box) []Box {
 // orderAnchored puts the anchored boxes in the order of the stylesheet's
 // anchors, in the places that anchored boxes hold; the rest keep their
 // order.
-func orderAnchored(st Stylesheet, boxes []Box) []Box {
+func orderAnchored(st File, boxes []Box) []Box {
 	rank := func(name string) int {
 		return slices.IndexFunc(st.Anchors, func(a AnchorRule) bool { return a.Box == name })
 	}

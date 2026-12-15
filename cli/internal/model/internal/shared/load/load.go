@@ -273,14 +273,15 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage, version source.Vers
 			pkg.Readme = path.Join(pkg.Dir, name)
 		case slices.Contains([]string{"defs", "docs", "examples", "tests"}, name) && e.IsDir():
 			// Read below.
-		case name == "styles" && e.IsDir():
-			// The stylesheets of of-lang ui, which the language ignores.
+		case name == "views" && e.IsDir():
+			// Views and stylesheets, which present the package and define
+			// nothing; the check reads them apart (VW5).
 		case name == embeddedFolder && e.IsDir():
 			checkEmbedded(st, pkg)
 		case e.IsDir() && !hasFiles(st.view, path.Join(pkg.Dir, name)):
 			// A folder with no files is the same as no folder (PK1).
 		default:
-			st.diags = append(st.diags, diag.Make(definitions.Pos{File: path.Join(pkg.Dir, name)}, "PK1", "the top level of a package holds only the manifest, the lock file, README.md, defs/, docs/, examples/, packages/, styles/ and tests/"))
+			st.diags = append(st.diags, diag.Make(definitions.Pos{File: path.Join(pkg.Dir, name)}, "PK1", "the top level of a package holds only the manifest, the lock file, README.md, defs/, docs/, examples/, packages/, tests/ and views/"))
 		}
 	}
 	if pkg.Readme == "" && len(manifests) > 0 {

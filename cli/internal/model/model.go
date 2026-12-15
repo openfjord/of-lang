@@ -95,25 +95,26 @@ func DescribePackageContents(deps Dependencies, ctx context.Context, args Descri
 	return usecases.DescribePackageContents(deps, ctx, args)
 }
 
-// DrawMap builds the map of a package that a stylesheet gives, for of-lang
-// ui to lay out and draw.
+// DrawMap builds the map of a view of a package, drawn with a stylesheet,
+// for of-lang ui to lay out and draw.
 func DrawMap(deps Dependencies, ctx context.Context, args DrawMapArgs) (DrawMapResult, error) {
 	return usecases.DrawMap(deps, ctx, args)
 }
 
-// ReadStylesheet reads one stylesheet of a package, with its problems.
-func ReadStylesheet(deps Dependencies, ctx context.Context, args ReadStylesheetArgs) (ReadStylesheetResult, error) {
-	return usecases.ReadStylesheet(deps, ctx, args)
+// ReadViewFile reads one file of views/ of a package, a view or a
+// stylesheet, with its problems.
+func ReadViewFile(deps Dependencies, ctx context.Context, args ReadViewFileArgs) (ReadViewFileResult, error) {
+	return usecases.ReadViewFile(deps, ctx, args)
 }
 
-// WriteStylesheet writes a stylesheet, from its text or its plain data.
-func WriteStylesheet(deps Dependencies, ctx context.Context, args WriteStylesheetArgs) (EditResult, error) {
-	return usecases.WriteStylesheet(deps, ctx, args)
+// WriteViewFile writes a file of views/, from its text or its plain data.
+func WriteViewFile(deps Dependencies, ctx context.Context, args WriteViewFileArgs) (EditResult, error) {
+	return usecases.WriteViewFile(deps, ctx, args)
 }
 
-// DeleteStylesheet removes a stylesheet.
-func DeleteStylesheet(deps Dependencies, ctx context.Context, args DeleteStylesheetArgs) (EditResult, error) {
-	return usecases.DeleteStylesheet(deps, ctx, args)
+// DeleteViewFile removes a file of views/.
+func DeleteViewFile(deps Dependencies, ctx context.Context, args DeleteViewFileArgs) (EditResult, error) {
+	return usecases.DeleteViewFile(deps, ctx, args)
 }
 
 // ReadDefinition reads one definition as its file writes it, with what
@@ -209,9 +210,9 @@ type (
 	DescribePackageArgs         = usecases.DescribePackageArgs
 	DescribePackageContentsArgs = usecases.DescribePackageContentsArgs
 	DrawMapArgs                 = usecases.DrawMapArgs
-	ReadStylesheetArgs          = usecases.ReadStylesheetArgs
-	WriteStylesheetArgs         = usecases.WriteStylesheetArgs
-	DeleteStylesheetArgs        = usecases.DeleteStylesheetArgs
+	ReadViewFileArgs            = usecases.ReadViewFileArgs
+	WriteViewFileArgs           = usecases.WriteViewFileArgs
+	DeleteViewFileArgs          = usecases.DeleteViewFileArgs
 	ReadDefinitionArgs          = usecases.ReadDefinitionArgs
 	ReplaceDefinitionTextArgs   = usecases.ReplaceDefinitionTextArgs
 	CreateDefinitionArgs        = usecases.CreateDefinitionArgs
@@ -238,9 +239,9 @@ type (
 	ListRulesResult               = usecases.ListRulesResult
 	DescribePackageResult         = usecases.DescribePackageResult
 	DescribePackageContentsResult = usecases.DescribePackageContentsResult
-	StylesheetSummary             = usecases.StylesheetSummary
+	ViewSummary                   = usecases.ViewSummary
 	DrawMapResult                 = usecases.DrawMapResult
-	ReadStylesheetResult          = usecases.ReadStylesheetResult
+	ReadViewFileResult            = usecases.ReadViewFileResult
 	ReadDefinitionResult          = usecases.ReadDefinitionResult
 	EditResult                    = usecases.EditResult
 	Reference                     = usecases.Reference

@@ -17,65 +17,78 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/uimap"
 )
 
-// ReadStylesheetArgs names a stylesheet of a package.
-type ReadStylesheetArgs struct {
-	Package    definitions.Package
-	Stylesheet string
+// ReadViewFileArgs names a file of views/: a view or a stylesheet.
+type ReadViewFileArgs struct {
+	Package definitions.Package
+	Name    string
 }
 
-// ReadStylesheetResult is a stylesheet as text and as plain data, with what
-// is wrong with it.
-type ReadStylesheetResult struct {
+// ReadViewFileResult is a file of views/ as text and as plain data, with
+// what is wrong with it.
+type ReadViewFileResult struct {
 	Text     string
 	Object   map[string]any
 	Version  string
 	Problems []Problem
 }
 
-// ReadStylesheet reads one stylesheet of a package.
-func ReadStylesheet(deps definitions.Dependencies, ctx context.Context, args ReadStylesheetArgs) (ReadStylesheetResult, error) {
-	if !uimap.IsStylesheetName(args.Stylesheet) {
-		return ReadStylesheetResult{}, fmt.Errorf("stylesheet %s: %w", args.Stylesheet, ErrNotFound)
+// ReadViewFile reads one file of views/ of a package.
+func ReadViewFile(deps definitions.Dependencies, ctx context.Context, args ReadViewFileArgs) (ReadViewFileResult, error) {
+	if !uimap.IsName(args.Name) {
+		return ReadViewFileResult{}, fmt.Errorf("%s: %w", args.Name, ErrNotFound)
 	}
-	data, err := fs.ReadFile(args.Package.Files, uimap.StylesheetPath(args.Stylesheet))
+	file := uimap.FilePath(args.Name)
+	data, err := fs.ReadFile(args.Package.Files, file)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return ReadStylesheetResult{}, fmt.Errorf("stylesheet %s: %w", args.Stylesheet, ErrNotFound)
+		return ReadViewFileResult{}, fmt.Errorf("%s: %w", args.Name, ErrNotFound)
 	case err != nil:
-		return ReadStylesheetResult{}, fmt.Errorf("read stylesheet %s: %w", args.Stylesheet, err)
+		return ReadViewFileResult{}, fmt.Errorf("read %s: %w", file, err)
 	}
 	object := map[string]any{}
 	_ = yaml.Unmarshal(data, &object)
-	drawn, err := DrawMap(deps, ctx, DrawMapArgs{Package: args.Package, Stylesheet: args.Stylesheet})
+	views, err := uimap.ReadViews(args.Package.Files)
 	if err != nil {
-		return ReadStylesheetResult{}, err
+		return ReadViewFileResult{}, err
 	}
-	return ReadStylesheetResult{
-		Text: string(data), Object: object, Version: drawn.Map.Version, Problems: drawn.Map.Problems,
-	}, nil
+	l, _, err := loadLeniently(deps, ctx, args.Package)
+	if err != nil {
+		return ReadViewFileResult{}, err
+	}
+	version, err := hashFiles(args.Package.Files)
+	if err != nil {
+		return ReadViewFileResult{}, err
+	}
+	problems := []Problem{}
+	for _, p := range uimap.Check(l, views) {
+		if p.File == file {
+			problems = append(problems, p)
+		}
+	}
+	return ReadViewFileResult{Text: string(data), Object: object, Version: version, Problems: problems}, nil
 }
 
-// WriteStylesheetArgs is a stylesheet to write: its text, or its plain
+// WriteViewFileArgs is a file of views/ to write: its text, or its plain
 // data.
-type WriteStylesheetArgs struct {
+type WriteViewFileArgs struct {
 	Package     definitions.Package
-	Stylesheet  string
+	Name        string
 	BaseVersion string
 	Text        *string
 	Object      map[string]any
 }
 
-// WriteStylesheet writes a stylesheet, making it when it does not exist.
+// WriteViewFile writes a file of views/, making it when it does not exist.
 // With plain data, each key whose value did not change keeps its text and
 // its comments.
-func WriteStylesheet(deps definitions.Dependencies, ctx context.Context, args WriteStylesheetArgs) (EditResult, error) {
-	if !uimap.IsStylesheetName(args.Stylesheet) {
-		return EditResult{}, BadEditError{Reason: fmt.Sprintf("%s is not a name of a stylesheet: lowercase letters, digits and hyphens, starting with a letter", args.Stylesheet)}
+func WriteViewFile(deps definitions.Dependencies, ctx context.Context, args WriteViewFileArgs) (EditResult, error) {
+	if !uimap.IsName(args.Name) {
+		return EditResult{}, BadEditError{Reason: fmt.Sprintf("%s is not a name of a file of views/: lowercase letters, digits and hyphens, starting with a letter", args.Name)}
 	}
 	if err := checkVersion(args.Package, args.BaseVersion); err != nil {
 		return EditResult{}, err
 	}
-	file := uimap.StylesheetPath(args.Stylesheet)
+	file := uimap.FilePath(args.Name)
 	var data []byte
 	switch {
 	case args.Text != nil:
@@ -85,15 +98,15 @@ func WriteStylesheet(deps definitions.Dependencies, ctx context.Context, args Wr
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return EditResult{}, fmt.Errorf("read %s: %w", file, err)
 		}
-		merged, err := mergeStylesheet(old, args.Object)
+		merged, err := mergeViewFile(old, args.Object)
 		if err != nil {
 			return EditResult{}, err
 		}
 		data = merged
 	default:
-		return EditResult{}, BadEditError{Reason: "give the stylesheet as text or as an object"}
+		return EditResult{}, BadEditError{Reason: "give the file as text or as an object"}
 	}
-	if err := deps.MakePackageFolder(ctx, args.Package, uimap.StylesDir); err != nil {
+	if err := deps.MakePackageFolder(ctx, args.Package, uimap.ViewsDir); err != nil {
 		return EditResult{}, err
 	}
 	if err := deps.WritePackageFile(ctx, args.Package, file, data); err != nil {
@@ -102,24 +115,24 @@ func WriteStylesheet(deps definitions.Dependencies, ctx context.Context, args Wr
 	return checkAfterEdit(deps, ctx, args.Package)
 }
 
-// DeleteStylesheetArgs names a stylesheet to remove.
-type DeleteStylesheetArgs struct {
+// DeleteViewFileArgs names a file of views/ to remove.
+type DeleteViewFileArgs struct {
 	Package     definitions.Package
-	Stylesheet  string
+	Name        string
 	BaseVersion string
 }
 
-// DeleteStylesheet removes the file of a stylesheet.
-func DeleteStylesheet(deps definitions.Dependencies, ctx context.Context, args DeleteStylesheetArgs) (EditResult, error) {
-	if !uimap.IsStylesheetName(args.Stylesheet) {
-		return EditResult{}, fmt.Errorf("stylesheet %s: %w", args.Stylesheet, ErrNotFound)
+// DeleteViewFile removes a file of views/.
+func DeleteViewFile(deps definitions.Dependencies, ctx context.Context, args DeleteViewFileArgs) (EditResult, error) {
+	if !uimap.IsName(args.Name) {
+		return EditResult{}, fmt.Errorf("%s: %w", args.Name, ErrNotFound)
 	}
 	if err := checkVersion(args.Package, args.BaseVersion); err != nil {
 		return EditResult{}, err
 	}
-	file := uimap.StylesheetPath(args.Stylesheet)
+	file := uimap.FilePath(args.Name)
 	if _, err := fs.Stat(args.Package.Files, file); err != nil {
-		return EditResult{}, fmt.Errorf("stylesheet %s: %w", args.Stylesheet, ErrNotFound)
+		return EditResult{}, fmt.Errorf("%s: %w", args.Name, ErrNotFound)
 	}
 	if err := deps.RemovePackageFile(ctx, args.Package, file); err != nil {
 		return EditResult{}, err
@@ -127,14 +140,14 @@ func DeleteStylesheet(deps definitions.Dependencies, ctx context.Context, args D
 	return checkAfterEdit(deps, ctx, args.Package)
 }
 
-// stylesheetKeyOrder is the order of the keys that a stylesheet does not
+// viewKeyOrder is the order of the keys that a file of views/ does not
 // have yet.
-var stylesheetKeyOrder = []string{"title", "description", "show", "hide", "order", "groups", "style", "anchors", "css"}
+var viewKeyOrder = []string{"is", "title", "description", "stylesheet", "extends", "show", "hide", "order", "groups", "style", "anchors", "css"}
 
-// mergeStylesheet writes plain data over a stylesheet's text: a key whose
+// mergeViewFile writes plain data over the text of a file of views/: a key whose
 // value is the same keeps its node, with its comments; a changed key gets a
 // new value; a key that the data leaves out goes.
-func mergeStylesheet(old []byte, object map[string]any) ([]byte, error) {
+func mergeViewFile(old []byte, object map[string]any) ([]byte, error) {
 	var doc yaml.Node
 	if len(bytes.TrimSpace(old)) > 0 {
 		if err := yaml.Unmarshal(old, &doc); err != nil {
@@ -158,7 +171,7 @@ func mergeStylesheet(old []byte, object map[string]any) ([]byte, error) {
 		}
 		kept = append(kept, k, next)
 	}
-	for _, key := range stylesheetKeyOrder {
+	for _, key := range viewKeyOrder {
 		want, ok := object[key]
 		if !ok || slices.ContainsFunc(kept, func(n *yaml.Node) bool { return n.Value == key }) {
 			continue
@@ -174,10 +187,10 @@ func mergeStylesheet(old []byte, object map[string]any) ([]byte, error) {
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)
 	if err := enc.Encode(&doc); err != nil {
-		return nil, fmt.Errorf("write the stylesheet: %w", err)
+		return nil, fmt.Errorf("write the file: %w", err)
 	}
 	if err := enc.Close(); err != nil {
-		return nil, fmt.Errorf("write the stylesheet: %w", err)
+		return nil, fmt.Errorf("write the file: %w", err)
 	}
 	return buf.Bytes(), nil
 }
@@ -194,7 +207,7 @@ func makeValueNode(old *yaml.Node, want any) (*yaml.Node, error) {
 	}
 	var n yaml.Node
 	if err := n.Encode(want); err != nil {
-		return nil, fmt.Errorf("write the stylesheet: %w", err)
+		return nil, fmt.Errorf("write the file: %w", err)
 	}
 	if old != nil && old.Kind == yaml.MappingNode && n.Kind == yaml.MappingNode {
 		n.Content = keepKeyOrder(old, n.Content)

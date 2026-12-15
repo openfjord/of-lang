@@ -3,8 +3,9 @@
 // Package uimap builds the map that of-lang ui draws: the bands, boxes and
 // arrows of a package's definitions, with a stylesheet applied. It decides
 // what the map holds and how each part looks; the web app lays it out.
-// Stylesheets are not part of the language: docs/stylesheets.md in the
-// repository openfjord/of-lang-ui tells their format.
+// language/reference/view.md tells the format of views and stylesheets, and
+// docs/stylesheets.md in the repository openfjord/of-lang-ui tells how the
+// app draws them.
 package uimap
 
 import (
@@ -19,13 +20,15 @@ import (
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/load"
 )
 
-// DefaultName is the name of the map that a package with no
-// styles/default.yaml gets.
+// DefaultName is the name of the view that tools open first. A package
+// with no views/default.yaml has a default view that shows everything.
 const DefaultName = "default"
 
 // Map is what the web app draws. Its JSON is the contract's Map.
 type Map struct {
+	View       string       `json:"view"`
 	Stylesheet string       `json:"stylesheet"`
+	Renderer   string       `json:"renderer"`
 	Title      string       `json:"title"`
 	Version    string       `json:"version"`
 	Packages   []MapPackage `json:"packages"`
@@ -139,16 +142,21 @@ type item struct {
 	ancestors []string
 }
 
-// Draw builds the map of a loaded package with a stylesheet. The
-// stylesheet's problems are on the map; a stylesheet with errors still
-// draws, without what it cannot use.
-func Draw(l load.Loaded, st Stylesheet, version string) Map {
+// Draw builds the map of a loaded package from a view and the stylesheet
+// that draws it. sheets are the names of the stylesheets of views/. The
+// problems of both files are on the map; they still draw, without what
+// they cannot use.
+func Draw(l load.Loaded, view, sheet File, sheets map[string]bool, version string) Map {
 	w := l.World
 	content := collect(l)
-	problems := checkStylesheet(w, st, content)
+	problems := slices.Concat(
+		checkFile(w, view, content, sheets, view.Groups),
+		checkFile(w, sheet, content, sheets, view.Groups),
+	)
 	if problems == nil {
 		problems = []Problem{}
 	}
+	st := Combine(view, sheet)
 
 	visible := map[string]bool{}
 	for _, it := range content.items {
@@ -172,7 +180,9 @@ func Draw(l load.Loaded, st Stylesheet, version string) Map {
 	}
 
 	m := Map{
-		Stylesheet: st.Name,
+		View:       view.Name,
+		Stylesheet: sheet.Name,
+		Renderer:   sheet.Renderer(),
 		Title:      st.Title,
 		Version:    version,
 		Packages:   []MapPackage{},
@@ -457,7 +467,7 @@ func groupID(title string) string {
 
 // listPlaces maps each package and band that the stylesheet pins to its
 // position.
-func listPlaces(st Stylesheet) map[string]*Anchor {
+func listPlaces(st File) map[string]*Anchor {
 	out := map[string]*Anchor{}
 	for _, a := range st.Anchors {
 		if a.Anchor.X != nil && a.Anchor.Y != nil {

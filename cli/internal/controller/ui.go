@@ -122,7 +122,10 @@ func makeAPIPackage(c model.DescribePackageContentsResult) uiapi.Package {
 		Files:          append([]string{}, c.DefsFiles...),
 		Tags:           []uiapi.Tag{},
 		Dependencies:   []uiapi.Dependency{},
-		Stylesheets:    []uiapi.StylesheetEntry{},
+		Views:          []uiapi.ViewFileEntry{},
+		BuiltinStylesheets: []uiapi.Renderer{
+			uiapi.Flat, uiapi.Hex, uiapi.N25d,
+		},
 	}
 	for _, t := range c.Tags {
 		p.Tags = append(p.Tags, uiapi.Tag{Name: t.Name, Description: t.Description})
@@ -130,12 +133,16 @@ func makeAPIPackage(c model.DescribePackageContentsResult) uiapi.Package {
 	for _, d := range c.DependsOn {
 		p.Dependencies = append(p.Dependencies, uiapi.Dependency{Name: d.Package, Version: d.Range})
 	}
-	for _, s := range c.Stylesheets {
-		var desc *string
-		if s.Description != "" {
-			desc = &s.Description
+	for _, v := range c.Views {
+		entry := uiapi.ViewFileEntry{Name: v.Name, Title: v.Title}
+		if v.Description != "" {
+			entry.Description = &v.Description
 		}
-		p.Stylesheets = append(p.Stylesheets, uiapi.StylesheetEntry{Description: desc, Name: s.Name, Title: s.Title})
+		if v.Is != "" {
+			is := uiapi.ViewFileSort(v.Is)
+			entry.Is = &is
+		}
+		p.Views = append(p.Views, entry)
 	}
 	return p
 }

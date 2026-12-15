@@ -6,20 +6,17 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
-	"path"
 	"slices"
 	"strings"
-
-	"go.yaml.in/yaml/v3"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/diag"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/load"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/source"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/uimap"
 )
 
 // DescribePackageContentsArgs gives the package to describe.
@@ -30,31 +27,31 @@ type DescribePackageContentsArgs struct {
 
 // DescribePackageContentsResult is what a package holds, for a tool that
 // shows it and edits it: its files of definitions, its tags, its
-// dependencies and its stylesheets, with a version of its files that
+// dependencies and the files of its views/, with a version of its files that
 // changes with each change to them.
 type DescribePackageContentsResult struct {
 	Package      string
 	Version      string
 	FilesVersion string
 	// DefsFiles are the files of defs/, as paths from the package's folder.
-	DefsFiles   []string
-	Tags        []definitions.TagDecl
-	DependsOn   []definitions.Dependency
-	Stylesheets []StylesheetSummary
+	DefsFiles []string
+	Tags      []definitions.TagDecl
+	DependsOn []definitions.Dependency
+	Views     []ViewSummary
 	// Diagnostics are the problems that the load found. A package with
 	// problems is still described, as far as it can be read.
 	Diagnostics []definitions.Diagnostic
 }
 
-// StylesheetSummary names one stylesheet in styles/.
-type StylesheetSummary struct {
-	Name        string
+// ViewSummary names one file of views/: a view or a stylesheet.
+type ViewSummary struct {
+	Name string
+	// Is is uimap.IsView or uimap.IsStylesheet, or "" when the file does
+	// not say.
+	Is          string
 	Title       string
 	Description string
 }
-
-// stylesDir is the folder of the stylesheets of of-lang ui.
-const stylesDir = "styles"
 
 // DescribePackageContents describes what a package holds. Unlike the use
 // cases that run the package, it does not stop at problems: a tool that
@@ -73,7 +70,7 @@ func DescribePackageContents(deps definitions.Dependencies, ctx context.Context,
 	if err != nil {
 		return DescribePackageContentsResult{}, err
 	}
-	styles, err := listStylesheets(args.Package.Files)
+	views, err := listViews(args.Package.Files)
 	if err != nil {
 		return DescribePackageContentsResult{}, err
 	}
@@ -86,7 +83,7 @@ func DescribePackageContents(deps definitions.Dependencies, ctx context.Context,
 		DefsFiles:    listRelativePaths(root.Dir, root.Files),
 		Tags:         slices.Clone(man.Tags),
 		DependsOn:    listDependencies(man.DependsOn),
-		Stylesheets:  styles,
+		Views:        views,
 		Diagnostics:  diag.Sort(ds),
 	}, nil
 }
@@ -146,35 +143,22 @@ func hashEachFile(files fs.FS) (string, map[string]string, error) {
 	return hex.EncodeToString(h.Sum(nil))[:16], each, nil
 }
 
-// listStylesheets returns the stylesheets in styles/, by name. A stylesheet
-// that is not YAML is still listed, with its name as its title: what is wrong
-// with it is for the map to show.
-func listStylesheets(files fs.FS) ([]StylesheetSummary, error) {
-	entries, err := fs.ReadDir(files, stylesDir)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return []StylesheetSummary{}, nil
-	case err != nil:
-		return nil, fmt.Errorf("read %s/: %w", stylesDir, err)
+// listViews returns the files of views/, by name. A file that cannot be
+// read is still listed, with its name as its title: what is wrong with it is
+// for the check to say.
+func listViews(files fs.FS) ([]ViewSummary, error) {
+	views, err := uimap.ReadViews(files)
+	if err != nil {
+		return nil, err
 	}
-	out := []StylesheetSummary{}
-	for _, e := range entries {
-		name, ok := strings.CutSuffix(e.Name(), ".yaml")
-		if e.IsDir() || !ok {
-			continue
+	out := []ViewSummary{}
+	for _, name := range slices.Sorted(maps.Keys(views.Files)) {
+		f := views.Files[name]
+		title := f.Title
+		if title == "" {
+			title = name
 		}
-		data, err := fs.ReadFile(files, path.Join(stylesDir, e.Name()))
-		if err != nil {
-			return nil, fmt.Errorf("read %s/%s: %w", stylesDir, e.Name(), err)
-		}
-		var head struct {
-			Title       string `yaml:"title"`
-			Description string `yaml:"description"`
-		}
-		if yaml.Unmarshal(data, &head) != nil || head.Title == "" {
-			head.Title = name
-		}
-		out = append(out, StylesheetSummary{Name: name, Title: head.Title, Description: head.Description})
+		out = append(out, ViewSummary{Name: name, Is: f.Is, Title: title, Description: f.Description})
 	}
 	return out, nil
 }

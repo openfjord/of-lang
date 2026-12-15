@@ -162,3 +162,4 @@ takes, and the requirements that the tool checks.
 | [Pending changes](reference/pending.md) | `pending`: a change that nobody has accepted yet | PD |
 | [Future statements](reference/future.md) | `future`: a placeholder, whose problems are warnings | FU |
 | [Annotations](reference/annotations.md) | `annotations`: keys and strings for tools, which the language ignores | AN |
+| [Views and stylesheets](reference/view.md) | `views/`: views, which present a package and have no authority, and stylesheets, which say how a view looks | VW |

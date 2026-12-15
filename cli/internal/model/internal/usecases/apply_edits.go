@@ -107,7 +107,7 @@ type editing struct {
 }
 
 // startEditing reads the root package's files that edits can change: its
-// files of the language and its stylesheets.
+// files of the language and of its views/.
 func startEditing(deps definitions.Dependencies, ctx context.Context, pkg definitions.Package) (editing, error) {
 	l, _, err := loadLeniently(deps, ctx, pkg)
 	if err != nil {
@@ -128,7 +128,7 @@ func startEditing(deps definitions.Dependencies, ctx context.Context, pkg defini
 	for _, f := range root.Files {
 		ed.defsFiles = append(ed.defsFiles, rel(f))
 	}
-	styles, _ := fs.Glob(pkg.Files, uimap.StylesDir+"/*.yaml")
+	styles, _ := fs.Glob(pkg.Files, uimap.ViewsDir+"/*.yaml")
 	for _, f := range append(styles, "package.yaml") {
 		data, err := readPackageFile(pkg, f)
 		if err != nil {
@@ -364,7 +364,7 @@ func relativePath(dir, file string) (string, error) {
 }
 
 // renameDefinition renames a definition of the root package wherever a
-// file of the package names it: definitions, examples, tests and
+// file of the package names it: definitions, examples, tests, views and
 // stylesheets.
 func renameDefinition(ed *editing, from, to string) error {
 	if _, err := fileOf(ed, from); err != nil {

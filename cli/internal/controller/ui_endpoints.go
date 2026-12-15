@@ -73,9 +73,13 @@ func makeUIProblems(pkg model.Package, ds []model.Diagnostic) []model.UIProblem 
 	return out
 }
 
-// GetMap answers GET /maps/{stylesheet}.
+// GetMap answers GET /maps/{view}.
 func (a uiAPI) GetMap(ctx context.Context, r uiapi.GetMapRequestObject) (uiapi.GetMapResponseObject, error) {
-	drawn, err := model.DrawMap(a.deps, ctx, model.DrawMapArgs{Package: a.pkg, Stylesheet: r.Stylesheet})
+	args := model.DrawMapArgs{Package: a.pkg, View: r.View}
+	if r.Params.Stylesheet != nil {
+		args.Stylesheet = *r.Params.Stylesheet
+	}
+	drawn, err := model.DrawMap(a.deps, ctx, args)
 	if err != nil {
 		return nil, err
 	}
@@ -188,41 +192,41 @@ func (a uiAPI) ApplyEdits(ctx context.Context, r uiapi.ApplyEditsRequestObject) 
 	return uiapi.ApplyEdits200JSONResponse{EditedJSONResponse: out}, nil
 }
 
-// GetStylesheet answers GET /stylesheets/{stylesheet}.
-func (a uiAPI) GetStylesheet(ctx context.Context, r uiapi.GetStylesheetRequestObject) (uiapi.GetStylesheetResponseObject, error) {
-	st, err := model.ReadStylesheet(a.deps, ctx, model.ReadStylesheetArgs{Package: a.pkg, Stylesheet: r.Stylesheet})
+// GetViewFile answers GET /views/{name}.
+func (a uiAPI) GetViewFile(ctx context.Context, r uiapi.GetViewFileRequestObject) (uiapi.GetViewFileResponseObject, error) {
+	vf, err := model.ReadViewFile(a.deps, ctx, model.ReadViewFileArgs{Package: a.pkg, Name: r.Name})
 	if err != nil {
 		return nil, err
 	}
-	out, err := convertJSON[uiapi.StylesheetDetail](map[string]any{
-		"name": r.Stylesheet, "stylesheet": st.Object, "text": st.Text, "version": st.Version,
-		"problems": slices.Concat([]model.UIProblem{}, st.Problems),
+	out, err := convertJSON[uiapi.ViewFileDetail](map[string]any{
+		"name": r.Name, "file": vf.Object, "text": vf.Text, "version": vf.Version,
+		"problems": slices.Concat([]model.UIProblem{}, vf.Problems),
 	})
 	if err != nil {
-		// A stylesheet that does not fit the contract's shape still opens as
+		// A file that does not fit the contract's shape still opens as
 		// text, with its problems.
-		out, err = convertJSON[uiapi.StylesheetDetail](map[string]any{
-			"name": r.Stylesheet, "stylesheet": map[string]any{}, "text": st.Text, "version": st.Version,
-			"problems": slices.Concat([]model.UIProblem{}, st.Problems),
+		out, err = convertJSON[uiapi.ViewFileDetail](map[string]any{
+			"name": r.Name, "file": map[string]any{}, "text": vf.Text, "version": vf.Version,
+			"problems": slices.Concat([]model.UIProblem{}, vf.Problems),
 		})
 		if err != nil {
 			return nil, err
 		}
 	}
-	return uiapi.GetStylesheet200JSONResponse(out), nil
+	return uiapi.GetViewFile200JSONResponse(out), nil
 }
 
-// PutStylesheet answers PUT /stylesheets/{stylesheet}.
-func (a uiAPI) PutStylesheet(ctx context.Context, r uiapi.PutStylesheetRequestObject) (uiapi.PutStylesheetResponseObject, error) {
-	args := model.WriteStylesheetArgs{Package: a.pkg, Stylesheet: r.Stylesheet, BaseVersion: r.Body.BaseVersion, Text: r.Body.Text}
-	if r.Body.Stylesheet != nil {
-		object, err := convertJSON[map[string]any](r.Body.Stylesheet)
+// PutViewFile answers PUT /views/{name}.
+func (a uiAPI) PutViewFile(ctx context.Context, r uiapi.PutViewFileRequestObject) (uiapi.PutViewFileResponseObject, error) {
+	args := model.WriteViewFileArgs{Package: a.pkg, Name: r.Name, BaseVersion: r.Body.BaseVersion, Text: r.Body.Text}
+	if r.Body.File != nil {
+		object, err := convertJSON[map[string]any](r.Body.File)
 		if err != nil {
 			return nil, model.BadEditError{Reason: err.Error()}
 		}
 		args.Object = object
 	}
-	res, err := model.WriteStylesheet(a.deps, ctx, args)
+	res, err := model.WriteViewFile(a.deps, ctx, args)
 	if err != nil {
 		return nil, err
 	}
@@ -230,12 +234,12 @@ func (a uiAPI) PutStylesheet(ctx context.Context, r uiapi.PutStylesheetRequestOb
 	if err != nil {
 		return nil, err
 	}
-	return uiapi.PutStylesheet200JSONResponse{EditedJSONResponse: out}, nil
+	return uiapi.PutViewFile200JSONResponse{EditedJSONResponse: out}, nil
 }
 
-// DeleteStylesheet answers DELETE /stylesheets/{stylesheet}.
-func (a uiAPI) DeleteStylesheet(ctx context.Context, r uiapi.DeleteStylesheetRequestObject) (uiapi.DeleteStylesheetResponseObject, error) {
-	res, err := model.DeleteStylesheet(a.deps, ctx, model.DeleteStylesheetArgs{Package: a.pkg, Stylesheet: r.Stylesheet, BaseVersion: r.Params.BaseVersion})
+// DeleteViewFile answers DELETE /views/{name}.
+func (a uiAPI) DeleteViewFile(ctx context.Context, r uiapi.DeleteViewFileRequestObject) (uiapi.DeleteViewFileResponseObject, error) {
+	res, err := model.DeleteViewFile(a.deps, ctx, model.DeleteViewFileArgs{Package: a.pkg, Name: r.Name, BaseVersion: r.Params.BaseVersion})
 	if err != nil {
 		return nil, err
 	}
@@ -243,7 +247,7 @@ func (a uiAPI) DeleteStylesheet(ctx context.Context, r uiapi.DeleteStylesheetReq
 	if err != nil {
 		return nil, err
 	}
-	return uiapi.DeleteStylesheet200JSONResponse{EditedJSONResponse: out}, nil
+	return uiapi.DeleteViewFile200JSONResponse{EditedJSONResponse: out}, nil
 }
 
 // eventPoll is how often the event stream looks at the files.
