@@ -190,7 +190,9 @@ One version covers the whole repository. To release version `X.Y.Z`:
    the release of [openfjord/of-lang-ui](https://github.com/openfjord/of-lang-ui)
    that the binary embeds, and that the release exists. To ship changes to the
    web app, release of-lang-ui first, then set its version here.
-3. Tag that commit and push the tag:
+3. Set `"version": "X.Y.Z"` in `plugin/.claude-plugin/plugin.json`, the
+   Claude Code plugin of of-lang, in the same commit.
+4. Tag that commit and push the tag:
 
    ```bash
    git tag vX.Y.Z
@@ -210,6 +212,28 @@ The release workflow (`.github/workflows/release.yml`) then:
 - publishes a GitHub release with the binaries, their checksums, and the
   changelog entry as its notes.
 
-Then update `Formula/of-lang.rb` in
-[openfjord/homebrew-tap](https://github.com/openfjord/homebrew-tap): set `url`
-to the new tag's source archive and `sha256` to its checksum.
+Then, once the release is published:
+
+- Update `Formula/of-lang.rb` in
+  [openfjord/homebrew-tap](https://github.com/openfjord/homebrew-tap): set
+  `url` to the new tag's source archive and `sha256` to its checksum.
+- Update the `of-lang` entry of `.claude-plugin/marketplace.json` in
+  [openfjord/claude-plugins](https://github.com/openfjord/claude-plugins),
+  the marketplace that lists the plugin in `plugin/`. Set its source to
+
+  ```json
+  {
+    "source": "git-subdir",
+    "url": "https://github.com/openfjord/of-lang.git",
+    "path": "plugin",
+    "ref": "vX.Y.Z"
+  }
+  ```
+
+  The first release that holds `plugin/` adds the entry. Update the table in
+  its `README.md`, run `claude plugin validate .`, install the plugin in a
+  separate Claude Code config to test it, then push. Its `AGENTS.md` has the
+  details.
+
+The release is done only when both the formula and the marketplace point at
+the new tag.
