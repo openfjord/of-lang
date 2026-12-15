@@ -85,9 +85,12 @@ package for each subdomain, and a package for the architecture:
     architecture/          # @<scope>/architecture: the how
 ```
 
-- The **meta package** gathers the system. It has no kinds of its own: its
-  definitions, if it has any, are only the links between its packages,
-  which keep the leaves from knowing each other.
+- The **meta package** gathers the system, and defines nothing of its
+  own. It does not join its packages: it is no place for a link or a rule
+  between them. The one exception is a meta package that is the **facade**
+  of its packages: they are internal, never used on their own, and other
+  packages use only the meta package. Only then may it hold what joins
+  them.
 - The **domain package** holds what the whole domain shares: the things,
   links and rules that more than one subdomain uses.
 - Each **subdomain package** holds one subdomain. It depends on its parent
@@ -133,16 +136,16 @@ Signs of a bad split:
 When two leaves must relate, keep them apart, in this order of choice:
 
 1. **Move what they share up** to their parent, where both can use it.
-2. **Put the link between them in the meta package.** It depends on every
-   package, so a link from a kind of one leaf to a kind of another can be
-   defined there, and neither leaf knows of the other.
-3. **Let the parent define the general form**: a kind or a link that the
+2. **Let the parent define the general form**: a kind or a link that the
    parent opens with `openFor` (`extend` for a kind, `under` for a link),
    and that each leaf extends with its own.
-4. **Merge the two leaves**, if they cannot be kept apart: they are one
+3. **Merge the two leaves**, if they cannot be kept apart: they are one
    subdomain.
-5. Only when none of these works, let one leaf depend on the other, and
+4. Only when none of these works, let one leaf depend on the other, and
    report it as an exception to the tree.
+
+Do not join the two leaves in the meta package, unless it is their facade,
+as the default layout says.
 
 These choices are for two product packages. Between product and
 architecture there is no choice to make: the architecture package depends
@@ -160,9 +163,7 @@ are measured before and after each change:
 1. **The links between packages.** A link whose two ends are kinds of
    different packages crosses a boundary. Many links between the same two
    packages mean that the two are one subdomain, or that the boundary is
-   in the wrong place. This also holds for links in the meta package: they
-   keep two leaves apart, but many of them between the same two leaves
-   say that the leaves belong together.
+   in the wrong place.
 2. **The imports, across packages and within packages.**
    - **Across packages** (`pkg:` imports): each name that a package
      imports from another is a dependency on it. A leaf imports only from
