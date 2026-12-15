@@ -1,0 +1,14 @@
+{
+  "name": "openfjord",
+  "owner": {
+    "name": "OpenFjord"
+  },
+  "description": "Plugins for the OpenFjord modeling language (of-lang).",
+  "plugins": [
+    {
+      "name": "of-lang",
+      "source": "./plugin",
+      "description": "Skills that write models in the OpenFjord modeling language (of-lang): from specs, and from existing code."
+    }
+  ]
+}
