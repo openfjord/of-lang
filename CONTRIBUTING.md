@@ -215,7 +215,10 @@ Then, once the release is published:
 
 - Update `Formula/of-lang.rb` in
   [openfjord/homebrew-tap](https://github.com/openfjord/homebrew-tap): set
-  `url` to the new tag's source archive and `sha256` to its checksum.
+  `url` to the new tag's source archive and `sha256` to its checksum. The
+  source does not hold the web app, so the formula downloads it as the
+  resource `webapp`: when `ui-version.txt` names a new release of the app,
+  set that resource's `url` and `sha256` to it too.
 - Update the `of-lang` entry of `.claude-plugin/marketplace.json` in
   [openfjord/claude-plugins](https://github.com/openfjord/claude-plugins),
   the marketplace that lists the plugin in `plugin/`. Set its source to
