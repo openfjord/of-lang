@@ -10,19 +10,19 @@ import (
 )
 
 // Specs for rule DC2 in language/reference/package.md.
-// Each It() runs of-lang on the YAML in the constant just above it.
+// Each It() runs of-lang on the files in the constant just above it.
 var _ = Describe("package", func() {
 
 	Describe(rules.Rule("DC2"), func() {
 		const linkToAFileThatDoesNotExistDefs = `
+			import:
+			  - from: file:lending.of.md
+			    use: [LendingRules]
+
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
 			  docs: [LendingRules]
-
-			LendingRules:
-			  is: Doc
-			  path: file:../docs/lending.md
 
 			sequelOf:
 			  is: Link
@@ -39,16 +39,19 @@ var _ = Describe("package", func() {
 		`
 
 		const linkToAFileThatDoesNotExistLending = `
+			---
+			doc: LendingRules
+			---
 			# Lending
 
-			A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).
+			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
 		`
 
 		It("rejects a link to a file that does not exist", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, linkToAFileThatDoesNotExistDefs),
-				rules.File("docs/fines.md", linkToAFileThatDoesNotExistFines),
-				rules.File("docs/lending.md", linkToAFileThatDoesNotExistLending),
+				rules.File("defs/fines.of.md", linkToAFileThatDoesNotExistFines),
+				rules.File("defs/lending.of.md", linkToAFileThatDoesNotExistLending),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("DC2",
@@ -61,14 +64,14 @@ var _ = Describe("package", func() {
 		//
 
 		const linkToAStatementThatTheFileDoesNotHaveDefs = `
+			import:
+			  - from: file:lending.of.md
+			    use: [LendingRules]
+
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
 			  docs: [LendingRules]
-
-			LendingRules:
-			  is: Doc
-			  path: file:../docs/lending.md
 
 			sequelOf:
 			  is: Link
@@ -81,24 +84,27 @@ var _ = Describe("package", func() {
 		const linkToAStatementThatTheFileDoesNotHaveFines = `
 			# Fines
 
-			A late book costs a fine. See [shelves](../defs/library.of.yaml#Shelf). <!-- breaks DC2 -->
+			A late book costs a fine. See [shelves](library.of.yaml#Shelf). <!-- breaks DC2 -->
 		`
 
 		const linkToAStatementThatTheFileDoesNotHaveLending = `
+			---
+			doc: LendingRules
+			---
 			# Lending
 
-			A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).
+			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
 		`
 
 		It("rejects a link to a statement that the file does not have", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, linkToAStatementThatTheFileDoesNotHaveDefs),
-				rules.File("docs/fines.md", linkToAStatementThatTheFileDoesNotHaveFines),
-				rules.File("docs/lending.md", linkToAStatementThatTheFileDoesNotHaveLending),
+				rules.File("defs/fines.of.md", linkToAStatementThatTheFileDoesNotHaveFines),
+				rules.File("defs/lending.of.md", linkToAStatementThatTheFileDoesNotHaveLending),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("DC2",
-				"DC2: ../defs/library.of.yaml has no statement Shelf",
+				"DC2: library.of.yaml has no statement Shelf",
 			))
 		})
 
@@ -107,6 +113,10 @@ var _ = Describe("package", func() {
 		//
 
 		const linksAndAnEmbedDefs = `
+			import:
+			  - from: file:lending.of.md
+			    use: [LendingRules]
+
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
@@ -115,10 +125,6 @@ var _ = Describe("package", func() {
 			Loan:
 			  is: Kind
 			  definition: One book lent to one member.
-
-			LendingRules:
-			  is: Doc
-			  path: file:../docs/lending.md
 
 			lentBook:
 			  is: Link
@@ -133,22 +139,25 @@ var _ = Describe("package", func() {
 
 			A late book costs a fine.
 
-			![](../defs/library.of.yaml#Loan)
+			![](library.of.yaml#Loan)
 
-			![](../defs/library.of.yaml)
+			![](library.of.yaml)
 		`
 
 		const linksAndAnEmbedLending = `
+			---
+			doc: LendingRules
+			---
 			# Lending
 
-			A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).
+			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
 		`
 
 		It("accepts links and an embed", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, linksAndAnEmbedDefs),
-				rules.File("docs/fines.md", linksAndAnEmbedFines),
-				rules.File("docs/lending.md", linksAndAnEmbedLending),
+				rules.File("defs/fines.of.md", linksAndAnEmbedFines),
+				rules.File("defs/lending.of.md", linksAndAnEmbedLending),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

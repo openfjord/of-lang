@@ -76,9 +76,12 @@ QUICKSTART_HEADER = re.compile(
 CONSOLE_OPEN = "```console"
 PROMPT = "$ of-lang "
 CHAPTERS = "[0-9][0-9]-*.md"
+# Docs (.of.md) are Markdown, which a page tells about in prose; it does not
+# show them as snippets.
 PACKAGE_FILES = (
     "package.of.y*ml",
-    "defs/**/*.of.*",
+    "defs/**/*.of.y*ml",
+    "defs/**/*.of.json",
     "examples/**/*.of.*",
     "tests/**/*.of.*",
 )

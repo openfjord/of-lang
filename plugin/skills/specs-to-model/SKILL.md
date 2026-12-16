@@ -381,7 +381,7 @@ statement with this table:
 | A persona or a role that acts directly on the things the model holds | an `Actor`, never only a `Kind`; when the model also keeps facts about them, a `Kind` for their record too, which the actor links to |
 | People the model only describes, who do not act on its things | a `Kind` |
 | Something a persona does to a thing | an `Action`, with its `target` and `actors` |
-| A process, a sequence over time, a behavior that rules cannot check | a `Doc` in `docs/`, and acceptance tests that cover it |
+| A process, a sequence over time, a behavior that rules cannot check | a doc (`.of.md`) in `defs/`, next to the definitions it tells about, and acceptance tests that cover it |
 | A user story or a scenario with a given, a when and a then | an `AcceptanceTest` |
 | A component, its responsibility, an API between components, where it runs | an architecture package: kinds, links and rules of their own |
 | A technology choice, a toolchain, a coding rule | not modeled: it binds the code directly |
@@ -443,8 +443,8 @@ list; write only that part.
   words, the imports and the loop of check and test are there. The words
   come from the specs, and from their glossary if they have one. Do not
   invent a term the specs do not use.
-- A **doc** in `docs/` is Markdown with a `Doc` statement in the package's
-  `defs/`. It tells what rules cannot: processes, names, sequences. It
+- A **doc** is a Markdown file in `defs/` whose name ends in `.of.md`, next
+  to the definitions it tells about, with front matter that names it. It tells what rules cannot: processes, names, sequences. It
   states the design as it is, never as a change from an earlier one.
 
 ### 7. Write the tests

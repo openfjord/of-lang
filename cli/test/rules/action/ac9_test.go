@@ -63,6 +63,10 @@ var _ = Describe("action", func() {
 		//
 
 		const docsThatNameADocDefs = `
+			import:
+			  - from: file:lending.of.md
+			    use: [LendingRules]
+
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
@@ -77,10 +81,6 @@ var _ = Describe("action", func() {
 			  to: Book
 			  reads: "{from} is for {to}"
 			  definition: The book that the loan lends out.
-
-			LendingRules:
-			  is: Doc
-			  path: file:../docs/lending.md
 
 			Librarian:
 			  is: Actor
@@ -114,16 +114,19 @@ var _ = Describe("action", func() {
 		`
 
 		const docsThatNameADocLending = `
+			---
+			doc: LendingRules
+			---
 			# Lending
 
-			A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).
+			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
 		`
 
 		It("accepts docs that name a doc", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, docsThatNameADocDefs),
-				rules.File("docs/fines.md", docsThatNameADocFines),
-				rules.File("docs/lending.md", docsThatNameADocLending),
+				rules.File("defs/fines.of.md", docsThatNameADocFines),
+				rules.File("defs/lending.of.md", docsThatNameADocLending),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

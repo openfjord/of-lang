@@ -3,10 +3,8 @@ import:
     use: [Name]
   - from: file:table.of.yaml
     use: [Table]
-
-Backups:
-  is: Doc
-  path: file:../docs/backups.md
+  - from: file:backups.of.md
+    use: [Backups]
 
 Sensitivity:
   is: ValueType

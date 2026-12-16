@@ -13,7 +13,7 @@ import (
 )
 
 // DefinitionSorts are the sorts that may appear in defs/.
-var DefinitionSorts = []definitions.Sort{definitions.SortKind, definitions.SortLink, definitions.SortValueType, definitions.SortRule, definitions.SortAction, definitions.SortActor, definitions.SortDoc}
+var DefinitionSorts = []definitions.Sort{definitions.SortKind, definitions.SortLink, definitions.SortValueType, definitions.SortRule, definitions.SortAction, definitions.SortActor}
 
 // BuiltinPkg is the package that holds the language's built-in definitions.
 // The parentheses make it a name no package can have.

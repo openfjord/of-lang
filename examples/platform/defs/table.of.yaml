@@ -1,6 +1,8 @@
 import:
   - from: file:names.of.yaml
     use: [Name]
+  - from: file:personal-data.of.md
+    use: [PersonalDataCare]
 
 Table:
   is: Kind
@@ -14,10 +16,6 @@ Table:
   fields:
     name:
       type: Name
-
-PersonalDataCare:
-  is: Doc
-  path: file:../docs/personal-data.md
 
 DataClass:
   is: Kind

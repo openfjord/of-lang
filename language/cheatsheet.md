@@ -16,8 +16,8 @@ The name of every file in `defs/`, `examples/` and `tests/` ends in `.of.yaml` o
 ```
 my-package/
   package.of.yaml    # required: the manifest
-  defs/              # optional: Kind, Link, ValueType, Rule, Action, Actor, Doc
-  docs/              # optional: Markdown that links to or embeds definitions; each file has a Doc, or other docs refer to it
+  defs/              # optional: Kind, Link, ValueType, Rule, Action, Actor; docs, in .of.md files
+  docs/              # optional: documentation about the package; the tool does not read it
   examples/          # optional: Fact; files of facts that describe particular cases
   tests/             # optional: Test, AcceptanceTest
   views/             # optional: View, Stylesheet; how tools present the package; no authority
@@ -56,7 +56,7 @@ import:
     use: [Team, { name: Region, as: SalesRegion }]
 
 SomeStatement:
-  is: Kind        # or Link, ValueType, Rule, Action, Actor, Doc; Fact in examples/; Test, AcceptanceTest in tests/
+  is: Kind        # or Link, ValueType, Rule, Action, Actor; Fact in examples/; Test, AcceptanceTest in tests/
 ```
 
 The import schemes are `file:` and `pkg:`. A later version can add more.
@@ -85,7 +85,7 @@ Service:                                 # UpperCamelCase
   is: Kind
   definition: A program that runs in production and answers requests.   # required
   id: "service/{name}"                   # optional: the form of each id; parts are fields or exactly-1 links
-  tags: [privacy]                        # optional; names from package.of.yaml; on any definition but a Doc
+  tags: [privacy]                        # optional; names from package.of.yaml; on any definition
   examples:    [the checkout service]
   notExamples: [a script that a developer runs one time and does not keep]
   fields:
@@ -94,7 +94,7 @@ Service:                                 # UpperCamelCase
     timeoutSeconds: { type: Seconds, optional: true }
   links:                                 # optional: how many of a link each service has
     ownedBy: exactly 1                   # exactly N | at least N | at most N | none; a link or an inverse name
-  docs: [PlatformGuide]                  # optional; Docs of this package
+  docs: [PlatformGuide]                  # optional; docs of this package, imported from their .of.md files
 
 Account:
   is: Kind
@@ -106,10 +106,6 @@ Account:
       properties:
         timezone: { type: string, optional: true }
         times:    { type: string }
-
-PlatformGuide:                           # UpperCamelCase
-  is: Doc
-  path: file:../docs/platform.md         # a Markdown file in docs/, relative to this file
 
 PublicService:
   is: Kind
@@ -173,13 +169,30 @@ retireService:                           # lowerCamelCase, two words or more
   actors: [Engineer]                     # required: actors only
 ```
 
+A doc is a Markdown file in `defs/`, next to the definitions it tells about.
+Its name ends in `.of.md`. Front matter gives it a name, which other files
+import; a doc that only other docs link to needs none. `defs/platform.of.md`:
+
+```markdown
+---
+doc: PlatformGuide                       # UpperCamelCase; the only key
+---
+# How the platform runs services
+```
+
+```yaml
+import:
+  - from: file:platform.of.md
+    use: [PlatformGuide]
+```
+
 A doc refers to definitions in standard Markdown:
 
 | Written in a doc | Means |
 |---|---|
-| `[text](../defs/privacy.of.yaml#Name)` | a link to the statement `Name` |
-| `![](../defs/privacy.of.yaml#Name)` | the statement `Name`, embedded there |
-| `![](../defs/privacy.of.yaml)` | the whole file, embedded |
+| `[text](privacy.of.yaml#Name)` | a link to the statement `Name` |
+| `![](privacy.of.yaml#Name)` | the statement `Name`, embedded there |
+| `![](privacy.of.yaml)` | the whole file, embedded |
 
 By default, the RDF export holds everything. An optional list of tags limits it. Tags do not pass through
 `extends` or `under`. The export does not include a reference to an untagged

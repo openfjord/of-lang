@@ -10,140 +10,22 @@ import (
 )
 
 // Specs for rule DC3 in language/reference/package.md.
-// Each It() runs of-lang on the YAML in the constant just above it.
-// In that YAML, a "# breaks DC3" comment marks each line that the
-// tool must report.
+// Each It() runs of-lang on the files in the constants just above it.
+// In those files, a "breaks DC3" comment marks each line that the tool must
+// report. The first line of a doc with front matter is "---", so a comment
+// "breaks DC3 on the first line" marks that line.
 var _ = Describe("package", func() {
 
 	Describe(rules.Rule("DC3"), func() {
-		const docWithoutPath = `
-			LendingRules:
-			  is: Doc  # breaks DC3
-		`
+		const keyOtherThanDocDefs = `
+			import:
+			  - from: file:lending.of.md
+			    use: [LendingRules]
 
-		It("rejects a doc without path", func(ctx SpecContext) {
-			library := rules.Defs(docWithoutPath)
-			result := rules.Check(ctx, library)
-			Expect(result).To(rules.BreakRule("DC3",
-				"DC3: doc LendingRules needs path:",
-			))
-		})
-
-		//
-		// ---
-		//
-
-		const pathToAFileOutsideDocsDefs = `
-			LendingRules:
-			  is: Doc
-			  path: file:../../org/docs/lending.md  # breaks DC3
-		`
-
-		const pathToAFileOutsideDocsOrgManifest = `
-			package: "@acme/org"
-			version: 1.2.0
-			authors:
-			  - Org team
-			rdfNamespace: org
-		`
-
-		const pathToAFileOutsideDocsOrgLending = `
-			# Lending
-		`
-
-		It("rejects a path to a file outside docs", func(ctx SpecContext) {
-			library := rules.Pkg(
-				rules.File(rules.DefsPath, pathToAFileOutsideDocsDefs),
-				rules.File(".of-lang/packages/@acme/org/package.of.yaml", pathToAFileOutsideDocsOrgManifest),
-				rules.File(".of-lang/packages/@acme/org/docs/lending.md", pathToAFileOutsideDocsOrgLending),
-			)
-			result := rules.Check(ctx, library)
-			Expect(result).To(rules.BreakRule("DC3",
-				"DC3: ../../org/docs/lending.md is not in the docs/ folder of the package",
-			))
-		})
-
-		//
-		// ---
-		//
-
-		const pathToAFileThatDoesNotExist = `
-			LendingRules:
-			  is: Doc
-			  path: file:../docs/nope.md  # breaks DC3
-		`
-
-		It("rejects a path to a file that does not exist", func(ctx SpecContext) {
-			library := rules.Defs(pathToAFileThatDoesNotExist)
-			result := rules.Check(ctx, library)
-			Expect(result).To(rules.BreakRule("DC3",
-				"DC3: ../docs/nope.md does not exist",
-			))
-		})
-
-		//
-		// ---
-		//
-
-		const pathToAFileThatIsNotMarkdownDefs = `
-			LendingRules:
-			  is: Doc
-			  path: file:../docs/lending.txt  # breaks DC3
-		`
-
-		const pathToAFileThatIsNotMarkdownDocsLendingTxt = `
-			Lending
-		`
-
-		It("rejects a path to a file that is not Markdown", func(ctx SpecContext) {
-			library := rules.Pkg(
-				rules.File(rules.DefsPath, pathToAFileThatIsNotMarkdownDefs),
-				rules.File("docs/lending.txt", pathToAFileThatIsNotMarkdownDocsLendingTxt),
-			)
-			result := rules.Check(ctx, library)
-			Expect(result).To(rules.BreakRule("DC3",
-				"DC3: ../docs/lending.txt is not a Markdown file (.md)",
-			))
-		})
-
-		//
-		// ---
-		//
-
-		const pathWithoutFileDefs = `
-			LendingRules:
-			  is: Doc
-			  path: ../docs/lending.md  # breaks DC3
-		`
-
-		const pathWithoutFileLending = `
-			# Lending
-		`
-
-		It("rejects a path without file", func(ctx SpecContext) {
-			library := rules.Pkg(
-				rules.File(rules.DefsPath, pathWithoutFileDefs),
-				rules.File("docs/lending.md", pathWithoutFileLending),
-			)
-			result := rules.Check(ctx, library)
-			Expect(result).To(rules.BreakRule("DC3",
-				"DC3: path of LendingRules starts with file:",
-			))
-		})
-
-		//
-		// ---
-		//
-
-		const docWithAPathDefs = `
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
 			  docs: [LendingRules]
-
-			LendingRules:
-			  is: Doc
-			  path: file:../docs/lending.md
 
 			sequelOf:
 			  is: Link
@@ -153,23 +35,193 @@ var _ = Describe("package", func() {
 			  definition: The book that this book continues.
 		`
 
-		const docWithAPathFines = `
-			# Fines
-
-			A late book costs a fine.
-		`
-
-		const docWithAPathLending = `
+		const keyOtherThanDocLending = `
+			---
+			doc: LendingRules
+			tags: [lending]  # breaks DC3
+			---
 			# Lending
 
-			A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).
+			A loan lends [a book](library.of.yaml#Book).
 		`
 
-		It("accepts a doc with a path", func(ctx SpecContext) {
+		It("rejects a key other than doc in the front matter", func(ctx SpecContext) {
 			library := rules.Pkg(
-				rules.File(rules.DefsPath, docWithAPathDefs),
-				rules.File("docs/fines.md", docWithAPathFines),
-				rules.File("docs/lending.md", docWithAPathLending),
+				rules.File(rules.DefsPath, keyOtherThanDocDefs),
+				rules.File("defs/lending.of.md", keyOtherThanDocLending),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.BreakRule("DC3",
+				"DC3: tags is not allowed in the front matter of a doc; allowed: [doc]",
+			))
+		})
+
+		//
+		// ---
+		//
+
+		const frontMatterWithoutAnEndDefs = `
+			Book:
+			  is: Kind
+			  definition: A title the library holds.
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
+		`
+
+		const frontMatterWithoutAnEndLending = `
+			---
+			doc: LendingRules
+
+			# Lending <!-- breaks DC3 on the first line -->
+
+			A loan lends [a book](library.of.yaml#Book).
+		`
+
+		const frontMatterWithoutAnEndReadme = `
+			# The library
+
+			How the library lends books: [lending](defs/lending.of.md).
+		`
+
+		It("rejects front matter without a line of --- at its end", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File(rules.DefsPath, frontMatterWithoutAnEndDefs),
+				rules.File("defs/lending.of.md", frontMatterWithoutAnEndLending),
+				rules.File("README.md", frontMatterWithoutAnEndReadme),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.BreakRule("DC3",
+				"DC3: the front matter of a doc ends with a line of ---",
+			))
+		})
+
+		//
+		// ---
+		//
+
+		const frontMatterWithoutDocDefs = `
+			Book:
+			  is: Kind
+			  definition: A title the library holds.
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
+		`
+
+		const frontMatterWithoutDocLending = `
+			---
+			---
+			# Lending <!-- breaks DC3 on the first line -->
+
+			A loan lends [a book](library.of.yaml#Book).
+		`
+
+		const frontMatterWithoutDocReadme = `
+			# The library
+
+			How the library lends books: [lending](defs/lending.of.md).
+		`
+
+		It("rejects front matter without doc", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File(rules.DefsPath, frontMatterWithoutDocDefs),
+				rules.File("defs/lending.of.md", frontMatterWithoutDocLending),
+				rules.File("README.md", frontMatterWithoutDocReadme),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.BreakRule("DC3",
+				"DC3: the front matter of a doc needs doc:",
+			))
+		})
+
+		//
+		// ---
+		//
+
+		const docWithoutANameDefs = `
+			Book:
+			  is: Kind
+			  definition: A title the library holds.
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
+		`
+
+		const docWithoutANameLending = `
+			---
+			doc:  # breaks DC3
+			---
+			# Lending
+
+			A loan lends [a book](library.of.yaml#Book).
+		`
+
+		const docWithoutANameReadme = `
+			# The library
+
+			How the library lends books: [lending](defs/lending.of.md).
+		`
+
+		It("rejects doc without a name", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File(rules.DefsPath, docWithoutANameDefs),
+				rules.File("defs/lending.of.md", docWithoutANameLending),
+				rules.File("README.md", docWithoutANameReadme),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.BreakRule("DC3",
+				"DC3: doc is the name of the doc",
+			))
+		})
+
+		//
+		// ---
+		//
+
+		const namedDocDefs = `
+			import:
+			  - from: file:lending.of.md
+			    use: [LendingRules]
+
+			Book:
+			  is: Kind
+			  definition: A title the library holds.
+			  docs: [LendingRules]
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
+		`
+
+		const namedDocLending = `
+			---
+			doc: LendingRules
+			---
+			# Lending
+
+			A loan lends [a book](library.of.yaml#Book).
+		`
+
+		It("accepts front matter with doc", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File(rules.DefsPath, namedDocDefs),
+				rules.File("defs/lending.of.md", namedDocLending),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

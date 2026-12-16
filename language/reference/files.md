@@ -14,7 +14,8 @@ which is the default.
 The name of a file ends in `.of.`, then the name of its form: `.of.yaml`
 or `.of.yml` for YAML, `.of.json` for JSON. For example, `service.of.yaml`. The ending
 tells editors and tools which files are in the language and which form they
-use. All the files of one package use the same form.
+use. All the files of one package use the same form. A [doc](package.md#docs)
+in `defs/` is Markdown in every form, and its name ends in `.of.md`.
 
 The manifest of a package is different. It is always YAML, whatever the form
 of the package, and its name is `package.of.yaml` or `package.of.yml`
@@ -25,16 +26,18 @@ statements. The key of each statement is its name.
 
 - **FL15.** The name of every file in `defs/`, `examples/` and `tests/` MUST end in
   `.of.`, then an ending of a form that the tool reads: `yaml` or `yml` for
-  YAML, `json` for JSON. Any other file there
-  is an error. The tool does not ignore it.
+  YAML, `json` for JSON. In `defs/`, the name of a doc ends in `.of.md`.
+  Any other file there is an error. The tool does not ignore it.
 - **FL18.** All the files in `defs/`, `examples/` and `tests/` of a package MUST use the
-  same form.
+  same form. Docs are Markdown in every form.
 
 ```yaml
 # defs/table.of.yaml
 import:
   - from: file:names.of.yaml
     use: [Name]
+  - from: file:personal-data.of.md
+    use: [PersonalDataCare]
 
 Table:
   is: Kind
@@ -48,10 +51,6 @@ Table:
   fields:
     name:
       type: Name
-
-PersonalDataCare:
-  is: Doc
-  path: file:../docs/personal-data.md
 
 DataClass:
   is: Kind
@@ -93,7 +92,6 @@ includes keys that a later version of the language adds.
 | `Rule` | `defs/` | [Constraint rules](constraint.md) and [derivative rules](derivative.md) |
 | `Action` | `defs/` | [Actions](action.md) |
 | `Actor` | `defs/` | [Actors](actor.md) |
-| `Doc` | `defs/` | [Docs](package.md#docs) |
 | `Fact` | `examples/` | [Facts](fact.md) |
 | `Test` | `tests/` | [Tests](test.md) |
 | `AcceptanceTest` | `tests/` | [Acceptance tests](test.md#acceptance-tests) |
@@ -113,7 +111,7 @@ that adds facts.
   The tool does not ignore it.
 - **FL3.** A file MUST NOT repeat a key in the same mapping.
 - **FL4.** Statements in `defs/` MUST be `Kind`, `Link`, `ValueType`,
-  `Rule`, `Action`, `Actor` or `Doc`. Statements in `examples/` MUST be
+  `Rule`, `Action` or `Actor`. Statements in `examples/` MUST be
   `Fact`. Statements in `tests/` MUST be `Test` or `AcceptanceTest`. A fact that a
   test uses goes under the `facts` of that test ([tests](test.md#examples)),
   and is not a statement.
@@ -233,7 +231,7 @@ for each word, active voice and simple verb tenses.
 | `examples`, `notExamples` | kinds |
 | `says` | rules, tests |
 | `message` | constraint rules |
-| Markdown | `README.md` and files in `docs/` |
+| Markdown | `README.md` and docs in `defs/` |
 
 - **FL16.** All free-form text SHOULD follow ASD-STE100. The tool MAY warn
   about the rules that it can check, such as sentence length and noun

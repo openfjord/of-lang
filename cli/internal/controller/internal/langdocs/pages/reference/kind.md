@@ -80,8 +80,8 @@ PublicService:
   kind that it extends, directly or through other kinds. A rule that is
   stricter for the narrower kind goes in a [constraint](constraint.md), for
   example "each public service must have a timeout".
-- **KD14.** Each name in `docs` MUST be a `Doc` of the same package, which
-  the file defines or imports.
+- **KD14.** Each name in `docs` MUST be a [doc](package.md#docs) of the
+  same package, which the file imports.
 
 ## Kinds with no facts of their own
 

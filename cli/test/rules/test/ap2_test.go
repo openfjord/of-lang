@@ -22,10 +22,6 @@ var _ = Describe("test", func() {
 			  is: Kind
 			  definition: A title the library holds.
 
-			Lending:
-			  is: Doc
-			  path: file:../docs/lending.md
-
 			sequelOf:
 			  is: Link
 			  from: Book
@@ -35,15 +31,20 @@ var _ = Describe("test", func() {
 		`
 
 		const coverOfANameThatIsNotImportedLending = `
+			---
+			doc: Lending
+			---
 			# Lending
 
-			A loan lends [a book](../defs/library.of.yaml#Book).
+			A loan lends [a book](library.of.yaml#Book).
 		`
 
 		const coverOfANameThatIsNotImportedTests = `
 			import:
 			  - from: file:../../defs/library.of.yaml
-			    use: [Book, Lending]
+			    use: [Book]
+			  - from: file:../../defs/lending.of.md
+			    use: [Lending]
 
 			aLoanEndsOnTime:
 			  is: AcceptanceTest
@@ -59,7 +60,7 @@ var _ = Describe("test", func() {
 		It("rejects a cover of a name that the file does not import", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, coverOfANameThatIsNotImportedDefs),
-				rules.File("docs/lending.md", coverOfANameThatIsNotImportedLending),
+				rules.File("defs/lending.of.md", coverOfANameThatIsNotImportedLending),
 				rules.File("tests/acceptance/lending.of.yaml", coverOfANameThatIsNotImportedTests),
 			)
 			result := rules.Test(ctx, library)
@@ -73,14 +74,14 @@ var _ = Describe("test", func() {
 		//
 
 		const emptyCoversDefs = `
+			import:
+			  - from: file:lending.of.md
+			    use: [Lending]
+
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
 			  docs: [Lending]
-
-			Lending:
-			  is: Doc
-			  path: file:../docs/lending.md
 
 			sequelOf:
 			  is: Link
@@ -91,9 +92,12 @@ var _ = Describe("test", func() {
 		`
 
 		const emptyCoversLending = `
+			---
+			doc: Lending
+			---
 			# Lending
 
-			A loan lends [a book](../defs/library.of.yaml#Book).
+			A loan lends [a book](library.of.yaml#Book).
 		`
 
 		const emptyCoversTests = `
@@ -115,7 +119,7 @@ var _ = Describe("test", func() {
 		It("rejects an empty covers", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, emptyCoversDefs),
-				rules.File("docs/lending.md", emptyCoversLending),
+				rules.File("defs/lending.of.md", emptyCoversLending),
 				rules.File("tests/acceptance/lending.of.yaml", emptyCoversTests),
 			)
 			result := rules.Test(ctx, library)

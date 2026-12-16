@@ -32,8 +32,6 @@ func decodeDefinition(files source.Files, w *definitions.World, pkg definitions.
 		w.Links[q] = decodeLink(q, path, m, scope, &ds)
 	case definitions.SortValueType:
 		w.ValueTypes[q] = decodeValueType(q, path, m, scope, &ds)
-	case definitions.SortDoc:
-		w.Docs[q] = decodeDoc(files, q, pkg, path, m, &ds)
 	case definitions.SortAction:
 		w.Actions[q] = decodeAction(q, path, m, scope, &ds)
 	case definitions.SortActor:
@@ -49,41 +47,6 @@ func decodeDefinition(files source.Files, w *definitions.World, pkg definitions.
 		// Reported when the package's files were collected.
 	}
 	return ds
-}
-
-// decodeDoc reads a Doc: the path of a Markdown file in its package's docs/
-// folder, relative to the file that defines the Doc.
-func decodeDoc(files source.Files, q definitions.QName, pkg definitions.LoadedPackage, path string, m source.Map, ds *[]definitions.Diagnostic) definitions.Doc {
-	reportUnknownKeys(m, []string{"is", "path"}, "FL2", ds)
-	d := definitions.Doc{Q: q, Pos: m.Pos}
-	p, ok := findPair(m, "path")
-	if !ok {
-		*ds = append(*ds, diag.Make(m.Pos, "DC3", "doc %s needs path:", q.Name))
-		return d
-	}
-	text, ok := source.ReadScalar(path, p.Value, ds)
-	if !ok {
-		return d
-	}
-	rel, found := strings.CutPrefix(text, "file:")
-	if !found {
-		*ds = append(*ds, diag.Make(p.Pos, "DC3", "path of %s starts with file:", q.Name))
-		return d
-	}
-	full := source.ResolveBeside(path, rel)
-	switch {
-	case !source.IsWithin(pkg.Dir+"/docs", full):
-		*ds = append(*ds, diag.Make(p.Pos, "DC3", "%s is not in the docs/ folder of the package", rel))
-	case !strings.HasSuffix(full, ".md"):
-		*ds = append(*ds, diag.Make(p.Pos, "DC3", "%s is not a Markdown file (.md)", rel))
-	default:
-		if !files.Exists(full) {
-			*ds = append(*ds, diag.Make(p.Pos, "DC3", "%s does not exist", rel))
-		} else {
-			d.Path = full
-		}
-	}
-	return d
 }
 
 // reportUnknownKeys reports every key that is not in the allowed list, naming

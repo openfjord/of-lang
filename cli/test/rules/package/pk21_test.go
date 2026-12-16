@@ -114,13 +114,12 @@ var _ = Describe("package", func() {
 			  to: Book
 			  reads: "{from} is a sequel of {to}"
 			  definition: The book that this book continues.
-
-			LendingRules:
-			  is: Doc  # breaks PK21
-			  path: file:../docs/lending.md
 		`
 
 		const orphanDocLending = `
+			---
+			doc: LendingRules  # breaks PK21
+			---
 			# Lending
 
 			A member can borrow a book for three weeks.
@@ -129,7 +128,7 @@ var _ = Describe("package", func() {
 		It("rejects a doc that no kind lists and no acceptance test covers", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, orphanDocDefs),
-				rules.File("docs/lending.md", orphanDocLending),
+				rules.File("defs/lending.of.md", orphanDocLending),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK21",
@@ -228,13 +227,12 @@ var _ = Describe("package", func() {
 			  to: Book
 			  reads: "{from} is a sequel of {to}"
 			  definition: The book that this book continues.
-
-			LendingRules:
-			  is: Doc
-			  path: file:../docs/lending.md
 		`
 
 		const docCoveredByAnAcceptanceTestLending = `
+			---
+			doc: LendingRules
+			---
 			# Lending
 
 			A member can borrow a book for three weeks.
@@ -242,7 +240,7 @@ var _ = Describe("package", func() {
 
 		const docCoveredByAnAcceptanceTestTests = `
 			import:
-			  - from: file:../../defs/library.of.yaml
+			  - from: file:../../defs/lending.of.md
 			    use: [{ name: LendingRules, as: Rules }]
 
 			aLoanEndsOnTime:
@@ -259,7 +257,7 @@ var _ = Describe("package", func() {
 		It("accepts a doc that only an acceptance test covers, through the name that its file imports", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, docCoveredByAnAcceptanceTestDefs),
-				rules.File("docs/lending.md", docCoveredByAnAcceptanceTestLending),
+				rules.File("defs/lending.of.md", docCoveredByAnAcceptanceTestLending),
 				rules.File("tests/acceptance/lending.of.yaml", docCoveredByAnAcceptanceTestTests),
 			)
 			result := rules.Check(ctx, library)

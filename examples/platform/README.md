@@ -10,9 +10,9 @@ those tables hold. The platform team owns this package. It depends on
   [DataClass](defs/table.of.yaml#DataClass) tell which sorts of data each
   table holds.
 - The privacy topic tells which data classes each service handles: read
-  [Personal data](docs/personal-data.md).
+  [Personal data](defs/personal-data.of.md).
 - The backups topic keeps each backup in a region that allows it: read
-  [Backups](docs/backups.md).
+  [Backups](defs/backups.of.md).
 
 The files in `examples/` describe particular cases, and the tests in
 `tests/` check the rules.

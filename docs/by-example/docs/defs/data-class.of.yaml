@@ -1,11 +1,11 @@
+import:
+  - from: file:personal-data.of.md
+    use: [PersonalDataCare]
+
 DataClass:
   is: Kind
   definition: A sort of data that needs care, such as personal data or payment data.
   docs: [PersonalDataCare]
-
-PersonalDataCare:
-  is: Doc
-  path: file:../docs/personal-data.md
 
 Table:
   is: Kind

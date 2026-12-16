@@ -13,8 +13,9 @@ nowhere else.
 
 A package is also the unit that people version, own, review and depend on.
 It holds definitions: kinds, links, value types, constraints and
-derivatives. Its `README.md`, which every package has, introduces it. Its docs tell what the
-definitions cannot say: the reasons, the processes and the context. Its
+derivatives. Its `README.md`, which every package has, introduces it. Its docs, next to the
+definitions, tell what the definitions cannot say: the reasons, the
+processes and the context. Its
 examples are facts that describe particular cases. Its tests prove the
 definitions, and its acceptance tests state how to check what no rule can
 check.
@@ -32,8 +33,8 @@ platform/
     team.of.yaml                      # the link between teams, and the derivative about teams
     table.of.yaml                     # Table, DataClass, and the link between them
     privacy.of.yaml                   # the privacy topic: its links, derivatives and constraint
-  docs/                            # Markdown that explains the definitions
-    personal-data.md
+    personal-data.of.md               # a doc: why personal data needs care
+  docs/                            # documentation about the package; the tool does not read it
   examples/                        # files of facts that describe particular cases
     personal-data-through-a-call.of.yaml
   views/                           # views and stylesheets, which present the package
@@ -60,16 +61,22 @@ names the package, and makes the folders `defs/`, `examples/` and `tests/`.
   of the language. A package MUST NOT hold both. `package.yaml` and
   `package.yml` are the old names of the manifest: the tool MUST refuse a
   package that holds a file with an old name, and say to rename it.
-- **PK2.** In `defs/`, `docs/`, `examples/` and `tests/`, the author chooses the layout.
+- **PK2.** In `defs/`, `examples/` and `tests/`, the author chooses the layout.
   Files in `defs/`, `examples/` and `tests/` have names that end in `.of.`, then the
   name of the form of the package, such as `.of.yaml`
   ([FL15](files.md#files-and-statements)). A file in `defs/` MAY hold
-  definitions of any sort, in any combination. A file in `examples/` holds
+  definitions of any sort, in any combination. `defs/` also holds the
+  [docs](#docs), Markdown files whose names end in `.of.md`. A file in `examples/` holds
   [facts](fact.md), and a file in `tests/` holds [tests](test.md).
 - **PK3.** In `defs/`, a definition SHOULD be in the file of its topic:
   - a link, constraint or derivative that concerns one kind, with that kind
   - definitions that serve one topic across several kinds, such as
-    privacy, together in one file for that topic.
+    privacy, together in one file for that topic
+  - a doc next to the file of the definitions that list it in `docs`.
+- **PK22.** `docs/` holds documentation about the package, for its readers:
+  how to use it, how it is built, its history. It is not part of the
+  knowledge of the package. The tool does not read it, and nothing in
+  `defs/` refers to it.
 
 ## The manifest
 
@@ -309,8 +316,8 @@ or in `openFor` is connected, because other packages use it. Facts and tests
 connect nothing else: a test checks knowledge, and adds none. Each name
 resolves through the imports of its file.
 
-- **PK21.** Each kind, value type, actor and doc in `defs/` MUST be
-  connected, or MUST have `future: true`. Links, rules and actions always
+- **PK21.** Each kind, value type and actor in `defs/` MUST be connected,
+  or MUST have `future: true`. Each doc with a name MUST be connected. Links, rules and actions always
   refer to something, so this rule does not apply to them.
 
 ```
@@ -319,26 +326,31 @@ defs/library.of.yaml:2:3: kind Book connects to nothing in the package: no link,
 
 ## Docs
 
-Markdown files in `docs/` give the reasons, the methods and the context
-(reason 5). A doc has a Markdown link to a definition or embeds it. Thus, a
+A doc is a Markdown file in `defs/`, whose name ends in `.of.md`. Docs give
+the reasons, the methods and the context (reason 5). A doc sits next to the
+definitions it tells about. It has a Markdown link to a definition or embeds
+it. Thus, a
 reader sees the text and the definitions together:
 
 ````markdown
+---
+doc: PersonalDataCare
+---
 # Personal data
 
 Personal data is data about a person, such as a name or an address. A service
 handles each data class of its tables, and each data class that the services
 that it depends on handle:
 
-![](../defs/privacy.of.yaml#dataFromTable)
+![](privacy.of.yaml#dataFromTable)
 
-![](../defs/privacy.of.yaml#dataFromService)
+![](privacy.of.yaml#dataFromService)
 
 In the past, a customer asked which services had her address. The checkout
 service got the address from a different service, and the privacy notice did
 not tell the customer. Thus, the privacy notice must name each data class
 that a public service handles. Refer to
-[publicServiceDeclaresItsData](../defs/privacy.of.yaml#publicServiceDeclaresItsData).
+[publicServiceDeclaresItsData](privacy.of.yaml#publicServiceDeclaresItsData).
 ````
 
 | Written | Means |
@@ -358,22 +370,27 @@ each definition lists the docs that have a Markdown link to it or embed it.
 `README.md`, at the top of a package, introduces the package: what it is
 for, what it holds, and where a reader starts. A viewer of a repository shows
 it when the reader opens the folder of the package. It is a doc: it can have
-Markdown links to definitions and to docs, and embed definitions. It needs no
-`Doc`, because no kind lists it in `docs`.
+Markdown links to definitions and to docs, and embed definitions. It has no
+name, because no kind lists it in `docs`.
 
 - **PK19.** Every package MUST have `README.md` at its top.
 
-### Doc definitions
+### The name of a doc
 
-A `Doc` gives a doc a name among the definitions of the package. A kind
-lists the docs that tell more about it in `docs`. Thus, the generated page of
-the kind can show its docs, and a reader of the kind can find them:
+A doc gets a name among the definitions of the package from its front
+matter: a block of YAML between two lines of `---`, at the top of the file,
+with the key `doc`. A kind or an action lists the docs that tell more about
+it in `docs`. Thus, the generated page of the kind can show its docs, and a
+reader of the kind can find them. A different file uses the name as any
+other name of the package: it imports it from the doc.
 
 ```yaml
 # defs/table.of.yaml
-PersonalDataCare:
-  is: Doc
-  path: file:../docs/personal-data.md
+import:
+  - from: file:names.of.yaml
+    use: [Name]
+  - from: file:personal-data.of.md
+    use: [PersonalDataCare]
 
 DataClass:
   is: Kind
@@ -388,23 +405,19 @@ DataClass:
   docs: [PersonalDataCare]
 ```
 
-| Key | Required | Value |
+| Key of the front matter | Required | Value |
 |---|---|---|
-| `is` | yes | `Doc` |
-| `path` | yes | `file:` and the path of a Markdown file in `docs/`, relative to this file |
+| `doc` | yes, if the file has front matter | the name of the doc, in UpperCamelCase |
 
-A doc that only other docs refer to is internal: it needs no `Doc`. For
-example, a long doc can move one of its parts to a file of its own, and link
-to it.
+A doc that only other docs refer to is internal: it needs no name, and no
+front matter. For example, a long doc can move one of its parts to a file of
+its own, and link to it.
 
 - **DC1.** Paths MUST be relative to the doc.
 - **DC2.** A Markdown link or an embed MUST point to a file that exists. If
   there is a part after `#`, it MUST be the name of a statement in that file.
-- **DC3.** A `Doc` MUST have `path`, with `file:` and the path of a
-  Markdown file (`.md`) in the `docs/` folder of its package. The path is
-  relative to the file of the `Doc`, and the file MUST exist.
-- **DC4.** Two `Doc` definitions MUST NOT have the same file.
-- **DC5.** Each Markdown file in `docs/` MUST be the file of a `Doc`, or the
-  target of a Markdown link or an embed in a different doc in `docs/` or in
-  `README.md`.
-- **DC6.** A `Doc` is internal to its package. `exports` does not list it.
+- **DC3.** The front matter of a doc MUST hold `doc`, a name, and no other
+  key.
+- **DC5.** A doc with no name MUST be the target of a Markdown link or an
+  embed in a different doc of `defs/`, or in `README.md`.
+- **DC6.** A doc is internal to its package. `exports` does not list it.

@@ -10,7 +10,7 @@ import (
 )
 
 // Specs for rule DC6 in language/reference/package.md.
-// Each It() runs of-lang on the YAML in the constant just above it.
+// Each It() runs of-lang on the files in the constants just above it.
 // In that YAML, a "# breaks DC6" comment marks each line that the
 // tool must report.
 var _ = Describe("package", func() {
@@ -27,14 +27,14 @@ var _ = Describe("package", func() {
 		`
 
 		const exportOfADocDefs = `
+			import:
+			  - from: file:lending.of.md
+			    use: [LendingRules]
+
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
 			  docs: [LendingRules]
-
-			LendingRules:
-			  is: Doc
-			  path: file:../docs/lending.md
 
 			sequelOf:
 			  is: Link
@@ -51,17 +51,20 @@ var _ = Describe("package", func() {
 		`
 
 		const exportOfADocLending = `
+			---
+			doc: LendingRules
+			---
 			# Lending
 
-			A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).
+			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
 		`
 
 		It("rejects an export of a doc", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, exportOfADocManifest),
 				rules.File(rules.DefsPath, exportOfADocDefs),
-				rules.File("docs/fines.md", exportOfADocFines),
-				rules.File("docs/lending.md", exportOfADocLending),
+				rules.File("defs/fines.of.md", exportOfADocFines),
+				rules.File("defs/lending.of.md", exportOfADocLending),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("DC6",
@@ -84,14 +87,15 @@ var _ = Describe("package", func() {
 		`
 
 		const docThatThePackageDoesNotExportDefs = `
+			import:
+			  - from: file:lending.of.md
+			    use: [LendingRules]
+
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
 			  docs: [LendingRules]
 
-			LendingRules:
-			  is: Doc
-			  path: file:../docs/lending.md
 		`
 
 		const docThatThePackageDoesNotExportFines = `
@@ -101,17 +105,20 @@ var _ = Describe("package", func() {
 		`
 
 		const docThatThePackageDoesNotExportLending = `
+			---
+			doc: LendingRules
+			---
 			# Lending
 
-			A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).
+			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
 		`
 
 		It("accepts a doc that the package does not export", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, docThatThePackageDoesNotExportManifest),
 				rules.File(rules.DefsPath, docThatThePackageDoesNotExportDefs),
-				rules.File("docs/fines.md", docThatThePackageDoesNotExportFines),
-				rules.File("docs/lending.md", docThatThePackageDoesNotExportLending),
+				rules.File("defs/fines.of.md", docThatThePackageDoesNotExportFines),
+				rules.File("defs/lending.of.md", docThatThePackageDoesNotExportLending),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

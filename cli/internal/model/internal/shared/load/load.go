@@ -78,6 +78,12 @@ func Read(root definitions.Package, opts Options) (Loaded, []definitions.Diagnos
 			}
 		}
 		st.diags = append(st.diags, findFileCircles(st.files, pkg)...)
+		for defName, d := range pkg.Defs {
+			if d.Sort == definitions.SortDoc {
+				q := definitions.QName{Pkg: name, Name: defName}
+				w.Docs[q] = definitions.Doc{Q: q, Pos: d.Pos, Path: d.File}
+			}
+		}
 		for _, file := range pkg.Files {
 			f := st.files[file]
 			scope, ds := ResolveScope(st.view, st.packages, pkg, f)
@@ -282,8 +288,11 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage) error {
 			oldLocks = append(oldLocks, name)
 		case name == ReadmeName && !e.IsDir():
 			pkg.Readme = path.Join(pkg.Dir, name)
-		case slices.Contains([]string{"defs", "docs", "examples", "tests"}, name) && e.IsDir():
+		case slices.Contains([]string{"defs", "examples", "tests"}, name) && e.IsDir():
 			// Read below.
+		case name == "docs" && e.IsDir():
+			// Documentation about the package, which the tool does not
+			// read (PK22).
 		case name == "views" && e.IsDir():
 			// Views and stylesheets, which present the package and define
 			// nothing; the check reads them apart (VW5).
@@ -315,7 +324,7 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage) error {
 	languageFile := func(file string) bool {
 		f, ok := source.DetectForm(file)
 		if !ok {
-			st.diags = append(st.diags, diag.Make(definitions.Pos{File: file}, "FL15", "files in defs/, examples/ and tests/ end in .of.yaml, .of.yml or .of.json"))
+			st.diags = append(st.diags, diag.Make(definitions.Pos{File: file}, "FL15", "files in defs/, examples/ and tests/ end in .of.yaml, .of.yml or .of.json, and docs in defs/ in .of.md"))
 			return false
 		}
 		switch {
@@ -327,6 +336,10 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage) error {
 		return true
 	}
 	err = walkFiles(st.view, path.Join(pkg.Dir, "defs"), func(file string) error {
+		if strings.HasSuffix(file, DocSuffix) {
+			pkg.Docs = append(pkg.Docs, file)
+			return addDoc(st, pkg, file)
+		}
 		if !languageFile(file) {
 			return nil
 		}
@@ -363,16 +376,72 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage) error {
 			return fmt.Errorf("read %s of %s: %w", folder.name, pkg.Name, err)
 		}
 	}
-	err = walkFiles(st.view, path.Join(pkg.Dir, "docs"), func(file string) error {
-		if strings.HasSuffix(file, ".md") {
-			pkg.Docs = append(pkg.Docs, file)
-		}
-		return nil
-	})
+	return nil
+}
+
+// DocSuffix ends the name of each doc in defs/ (FL15).
+const DocSuffix = ".of.md"
+
+// addDoc reads the front matter of a doc in defs/ and, when it names the
+// doc, defines the name in the package (DC3).
+func addDoc(st *state, pkg *definitions.LoadedPackage, file string) error {
+	data, err := st.view.ReadFile(file)
 	if err != nil {
-		return fmt.Errorf("read docs of %s: %w", pkg.Name, err)
+		return fmt.Errorf("read %s: %w", file, err)
+	}
+	name, pos, ds := ReadDocName(file, data)
+	st.diags = append(st.diags, ds...)
+	if name != "" {
+		define(st, pkg, name, definitions.Definition{Sort: definitions.SortDoc, Pos: pos, File: file})
 	}
 	return nil
+}
+
+// ReadDocName reads the name of a doc from its front matter: a block of YAML
+// between two lines of ---, at the top of the file, that holds doc and no
+// other key (DC3). It returns "" when the doc has no front matter.
+func ReadDocName(file string, data []byte) (string, definitions.Pos, []definitions.Diagnostic) {
+	lines := strings.Split(string(data), "\n")
+	if len(lines) == 0 || strings.TrimRight(lines[0], "\r ") != "---" {
+		return "", definitions.Pos{}, nil
+	}
+	end := -1
+	for i := 1; i < len(lines); i++ {
+		if strings.TrimRight(lines[i], "\r ") == "---" {
+			end = i
+			break
+		}
+	}
+	top := definitions.Pos{File: file, Line: 1, Column: 1}
+	if end < 0 {
+		return "", top, []definitions.Diagnostic{diag.Make(top, "DC3", "the front matter of a doc ends with a line of ---")}
+	}
+	var node yaml.Node
+	if err := yaml.Unmarshal([]byte(strings.Join(lines[1:end], "\n")), &node); err != nil {
+		return "", top, []definitions.Diagnostic{diag.Make(top, "DC3", "the front matter of a doc is YAML: %v", err)}
+	}
+	var ds []definitions.Diagnostic
+	if len(node.Content) == 0 || node.Content[0].Kind != yaml.MappingNode {
+		return "", top, []definitions.Diagnostic{diag.Make(top, "DC3", "the front matter of a doc needs doc:")}
+	}
+	m := node.Content[0]
+	name, namePos := "", top
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		k, v := m.Content[i], m.Content[i+1]
+		pos := definitions.Pos{File: file, Line: k.Line + 1, Column: k.Column}
+		switch {
+		case k.Value != "doc":
+			ds = append(ds, diag.Make(pos, "DC3", "%s is not allowed in the front matter of a doc; allowed: [doc]", k.Value))
+		case v.Kind != yaml.ScalarNode || v.Value == "":
+			ds = append(ds, diag.Make(pos, "DC3", "doc is the name of the doc"))
+		default:
+			name, namePos = v.Value, definitions.Pos{File: file, Line: v.Line + 1, Column: v.Column}
+		}
+	}
+	if name == "" && len(ds) == 0 {
+		ds = append(ds, diag.Make(top, "DC3", "the front matter of a doc needs doc:"))
+	}
+	return name, namePos, ds
 }
 
 // walkFiles calls fn for every file under dir, in name order, descending into

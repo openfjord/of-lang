@@ -410,7 +410,9 @@ be true after (`then`):
 # tests/acceptance/daily-backups.of.yaml
 import:
   - from: file:../../defs/backups.of.yaml
-    use: [Backups, Backup, backupOf, backupInAllowedRegion]
+    use: [Backup, backupOf, backupInAllowedRegion]
+  - from: file:../../defs/backups.of.md
+    use: [Backups]
 
 eachTableIsBackedUpEachDay:
   is: AcceptanceTest

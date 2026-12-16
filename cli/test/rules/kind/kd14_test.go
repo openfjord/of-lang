@@ -55,6 +55,10 @@ var _ = Describe("kind", func() {
 		//
 
 		const docsThatNamesADocDefs = `
+			import:
+			  - from: file:lending.of.md
+			    use: [LendingRules]
+
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
@@ -63,10 +67,6 @@ var _ = Describe("kind", func() {
 			  is: Kind
 			  definition: A person with a library card.
 			  docs: [LendingRules]
-
-			LendingRules:
-			  is: Doc
-			  path: file:../docs/lending.md
 
 			hasBorrowed:
 			  is: Link
@@ -83,9 +83,12 @@ var _ = Describe("kind", func() {
 		`
 
 		const docsThatNamesADocLending = `
+			---
+			doc: LendingRules
+			---
 			# Lending
 
-			A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).
+			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
 		`
 
 		const docsThatNamesADocFacts = `
@@ -98,11 +101,11 @@ var _ = Describe("kind", func() {
 			  kind: Member
 		`
 
-		It("accepts docs that name a Doc", func(ctx SpecContext) {
+		It("accepts docs that name a doc", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, docsThatNamesADocDefs),
-				rules.File("docs/fines.md", docsThatNamesADocFines),
-				rules.File("docs/lending.md", docsThatNamesADocLending),
+				rules.File("defs/fines.of.md", docsThatNamesADocFines),
+				rules.File("defs/lending.of.md", docsThatNamesADocLending),
 				rules.File("examples/busy-week.of.yaml", docsThatNamesADocFacts),
 			)
 			result := rules.Check(ctx, library)

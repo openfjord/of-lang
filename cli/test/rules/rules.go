@@ -549,12 +549,19 @@ func (m breakMatcher) marked(p Package) map[string]bool {
 	return markedLines(p, regexp.MustCompile(`breaks `+regexp.QuoteMeta(m.rule)+`\b`))
 }
 
-// markedLines returns the lines that match a mark, as "file:line".
+// markedLines returns the lines that match a mark, as "file:line". A mark
+// that is followed by "on the first line" marks the first line of its file
+// instead of its own line. The first line of a doc with front matter is
+// "---", which has no room for a mark.
 func markedLines(p Package, mark *regexp.Regexp) map[string]bool {
 	out := map[string]bool{}
+	first := regexp.MustCompile(mark.String() + ` on the first line\b`)
 	for _, f := range p.files {
 		for i, line := range strings.Split(f.text, "\n") {
-			if mark.MatchString(line) {
+			switch {
+			case first.MatchString(line):
+				out[f.path+":1"] = true
+			case mark.MatchString(line):
 				out[fmt.Sprintf("%s:%d", f.path, i+1)] = true
 			}
 		}

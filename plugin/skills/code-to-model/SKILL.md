@@ -391,7 +391,7 @@ proposal of step 6. Then sort each statement with this table:
 | A role, a permission group: users who act directly on the things the model holds | an `Actor`, never only a `Kind`; when the model also keeps facts about them, a `Kind` for their record too, which the actor links to |
 | People the code only records, who do not act on its things (a customer in an order, an author of a post) | a `Kind` |
 | An operation that users start and that changes a thing: a command, a button, a public function, a request | an `Action`, with its `target` and `actors` |
-| A sequence over time: a workflow, a state machine, a job | a `Doc` in `docs/`, with acceptance tests; states may be an `enum` |
+| A sequence over time: a workflow, a state machine, a job | a doc (`.of.md`) in `defs/`, next to the definitions it tells about, with acceptance tests; states may be an `enum` |
 | A test in the code that shows a behavior | a `Test` or an `AcceptanceTest` |
 | A part of the code (a module, a library, a process, a service), its responsibility, the calls between parts, where each runs | an architecture package: kinds, links and rules of their own |
 | The language, a library, a framework, plumbing | not modeled |

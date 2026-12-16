@@ -10,19 +10,19 @@ import (
 )
 
 // Specs for rule DC5 in language/reference/package.md.
-// Each It() runs of-lang on the YAML in the constant just above it.
+// Each It() runs of-lang on the files in the constants just above it.
 var _ = Describe("package", func() {
 
 	Describe(rules.Rule("DC5"), func() {
 		const docThatNothingNamesDefs = `
+			import:
+			  - from: file:lending.of.md
+			    use: [LendingRules]
+
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
 			  docs: [LendingRules]
-
-			LendingRules:
-			  is: Doc
-			  path: file:../docs/lending.md
 
 			sequelOf:
 			  is: Link
@@ -43,21 +43,24 @@ var _ = Describe("package", func() {
 		`
 
 		const docThatNothingNamesLending = `
+			---
+			doc: LendingRules
+			---
 			# Lending
 
-			A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).
+			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
 		`
 
-		It("rejects a doc that nothing names", func(ctx SpecContext) {
+		It("rejects a doc with no name that no other doc refers to", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, docThatNothingNamesDefs),
-				rules.File("docs/fines.md", docThatNothingNamesFines),
-				rules.File("docs/hours.md", docThatNothingNamesHours),
-				rules.File("docs/lending.md", docThatNothingNamesLending),
+				rules.File("defs/fines.of.md", docThatNothingNamesFines),
+				rules.File("defs/hours.of.md", docThatNothingNamesHours),
+				rules.File("defs/lending.of.md", docThatNothingNamesLending),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("DC5",
-				"DC5: no Doc names this file, and no other doc refers to it",
+				"DC5: this doc has no name, and no other doc refers to it",
 			))
 		})
 
@@ -66,14 +69,14 @@ var _ = Describe("package", func() {
 		//
 
 		const docThatOnlyADocRefersToDefs = `
+			import:
+			  - from: file:lending.of.md
+			    use: [LendingRules]
+
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
 			  docs: [LendingRules]
-
-			LendingRules:
-			  is: Doc
-			  path: file:../docs/lending.md
 
 			sequelOf:
 			  is: Link
@@ -90,16 +93,19 @@ var _ = Describe("package", func() {
 		`
 
 		const docThatOnlyADocRefersToLending = `
+			---
+			doc: LendingRules
+			---
 			# Lending
 
-			A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).
+			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
 		`
 
 		It("accepts a doc that only a doc refers to", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, docThatOnlyADocRefersToDefs),
-				rules.File("docs/fines.md", docThatOnlyADocRefersToFines),
-				rules.File("docs/lending.md", docThatOnlyADocRefersToLending),
+				rules.File("defs/fines.of.md", docThatOnlyADocRefersToFines),
+				rules.File("defs/lending.of.md", docThatOnlyADocRefersToLending),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())
@@ -112,7 +118,7 @@ var _ = Describe("package", func() {
 		const docThatOnlyTheReadmeRefersToReadmeMd = `
 			# The library
 
-			Read [the fines](docs/fines.md).
+			Read [the fines](defs/fines.of.md).
 		`
 
 		const docThatOnlyTheReadmeRefersToFines = `
@@ -124,7 +130,7 @@ var _ = Describe("package", func() {
 		It("accepts a doc that only the README refers to", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File("README.md", docThatOnlyTheReadmeRefersToReadmeMd),
-				rules.File("docs/fines.md", docThatOnlyTheReadmeRefersToFines),
+				rules.File("defs/fines.of.md", docThatOnlyTheReadmeRefersToFines),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

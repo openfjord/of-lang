@@ -91,9 +91,8 @@ func Examine(files source.Files, w definitions.World) []definitions.Diagnostic {
 	return diag.Sort(ds)
 }
 
-// checkDocDefinitions reports a Doc whose name is not UpperCamelCase, two
-// Docs that name the same file, and a doc that no Doc names and no other doc
-// refers to.
+// checkDocDefinitions reports a doc whose name is not UpperCamelCase, and a
+// doc with no name that no other doc refers to.
 func checkDocDefinitions(files source.Files, w definitions.World, pkg definitions.LoadedPackage) []definitions.Diagnostic {
 	var ds []definitions.Diagnostic
 	named := map[string]definitions.QName{}
@@ -103,13 +102,6 @@ func checkDocDefinitions(files source.Files, w definitions.World, pkg definition
 		}
 		if !upperCamel.MatchString(d.Q.Name) {
 			ds = append(ds, diag.Make(d.Pos, "FL7", "doc %s must be UpperCamelCase", d.Q.Name))
-		}
-		if d.Path == "" {
-			continue
-		}
-		if other, ok := named[d.Path]; ok {
-			ds = append(ds, diag.Make(d.Pos, "DC4", "%s and %s name the same file", other.Name, d.Q.Name))
-			continue
 		}
 		named[d.Path] = d.Q
 	}
@@ -127,7 +119,7 @@ func checkDocDefinitions(files source.Files, w definitions.World, pkg definition
 	}
 	for _, doc := range pkg.Docs {
 		if _, ok := named[doc]; !ok && !referred[doc] {
-			ds = append(ds, diag.Make(definitions.Pos{File: doc, Line: 1, Column: 1}, "DC5", "no Doc names this file, and no other doc refers to it"))
+			ds = append(ds, diag.Make(definitions.Pos{File: doc, Line: 1, Column: 1}, "DC5", "this doc has no name, and no other doc refers to it"))
 		}
 	}
 	return ds

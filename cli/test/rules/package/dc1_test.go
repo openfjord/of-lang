@@ -10,18 +10,16 @@ import (
 )
 
 // Specs for rule DC1 in language/reference/package.md.
-// Each It() runs of-lang on the YAML in the constant just above it.
+// Each It() runs of-lang on the files in the constants just above it.
 var _ = Describe("package", func() {
 
 	Describe(rules.Rule("DC1"), func() {
 		const linkWithAPathFromTheTopOfThePackageDefs = `
-			LendingRules:
-			  is: Doc
-			  path: file:../docs/lending.md
-
-			Fines:
-			  is: Doc
-			  path: file:../docs/fines.md
+			import:
+			  - from: file:lending.of.md
+			    use: [LendingRules]
+			  - from: file:fines.of.md
+			    use: [Fines]
 
 			Book:
 			  is: Kind
@@ -37,26 +35,32 @@ var _ = Describe("package", func() {
 		`
 
 		const linkWithAPathFromTheTopOfThePackageFines = `
+			---
+			doc: Fines
+			---
 			# Fines
 
 			A late book costs a fine.
 		`
 
 		const linkWithAPathFromTheTopOfThePackageLending = `
+			---
+			doc: LendingRules
+			---
 			# Lending
 
-			See [the fines](docs/fines.md). <!-- breaks DC1 -->
+			See [the fines](defs/fines.of.md). <!-- breaks DC1 -->
 		`
 
 		It("rejects a link with a path from the top of the package", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, linkWithAPathFromTheTopOfThePackageDefs),
-				rules.File("docs/fines.md", linkWithAPathFromTheTopOfThePackageFines),
-				rules.File("docs/lending.md", linkWithAPathFromTheTopOfThePackageLending),
+				rules.File("defs/fines.of.md", linkWithAPathFromTheTopOfThePackageFines),
+				rules.File("defs/lending.of.md", linkWithAPathFromTheTopOfThePackageLending),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("DC1",
-				"DC2: docs/fines.md does not exist",
+				"DC2: defs/fines.of.md does not exist",
 			))
 		})
 
@@ -65,14 +69,14 @@ var _ = Describe("package", func() {
 		//
 
 		const linksWithPathsRelativeToTheDocDefs = `
+			import:
+			  - from: file:lending.of.md
+			    use: [LendingRules]
+
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
 			  docs: [LendingRules]
-
-			LendingRules:
-			  is: Doc
-			  path: file:../docs/lending.md
 
 			sequelOf:
 			  is: Link
@@ -89,16 +93,19 @@ var _ = Describe("package", func() {
 		`
 
 		const linksWithPathsRelativeToTheDocLending = `
+			---
+			doc: LendingRules
+			---
 			# Lending
 
-			A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).
+			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
 		`
 
 		It("accepts links with paths relative to the doc", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, linksWithPathsRelativeToTheDocDefs),
-				rules.File("docs/fines.md", linksWithPathsRelativeToTheDocFines),
-				rules.File("docs/lending.md", linksWithPathsRelativeToTheDocLending),
+				rules.File("defs/fines.of.md", linksWithPathsRelativeToTheDocFines),
+				rules.File("defs/lending.of.md", linksWithPathsRelativeToTheDocLending),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

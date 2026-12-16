@@ -42,53 +42,6 @@ var _ = Describe("tag", func() {
 		// ---
 		//
 
-		const tagsOnADocManifest = `
-			package: "@acme/library"
-			version: 0.1.0
-			authors:
-			  - Ana Lima <ana@acme.example>
-			rdfNamespace: library
-			tags:
-			  - name: lending
-			    description: What the desk needs to lend books.
-		`
-
-		const tagsOnADocDefs = `
-			LendingRules:
-			  is: Doc
-			  path: file:../docs/lending.md
-			  tags: [lending]  # breaks TG3
-		`
-
-		const tagsOnADocFines = `
-			# Fines
-
-			A late book costs a fine.
-		`
-
-		const tagsOnADocLending = `
-			# Lending
-
-			A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).
-		`
-
-		It("rejects tags on a doc", func(ctx SpecContext) {
-			library := rules.Pkg(
-				rules.File(rules.ManifestPath, tagsOnADocManifest),
-				rules.File(rules.DefsPath, tagsOnADocDefs),
-				rules.File("docs/fines.md", tagsOnADocFines),
-				rules.File("docs/lending.md", tagsOnADocLending),
-			)
-			result := rules.Check(ctx, library)
-			Expect(result).To(rules.BreakRule("TG3",
-				"FL2: tags is not allowed here; allowed: [is path]",
-			))
-		})
-
-		//
-		// ---
-		//
-
 		const tagsOnATestManifest = `
 			package: "@acme/library"
 			version: 0.1.0

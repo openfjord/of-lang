@@ -79,11 +79,6 @@ var _ = Describe("package", func() {
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
-			  docs: [LendingRules]
-
-			LendingRules:
-			  is: Doc
-			  path: file:../docs/lending.md
 
 			sequelOf:
 			  is: Link
@@ -93,16 +88,10 @@ var _ = Describe("package", func() {
 			  definition: The book that this book continues.
 		`
 
-		const lockFileAndDocsAtTheTopFines = `
-			# Fines
+		const lockFileAndDocsAtTheTopGuide = `
+			# How to use the package
 
-			A late book costs a fine.
-		`
-
-		const lockFileAndDocsAtTheTopLending = `
-			# Lending
-
-			A loan lends [a book](../defs/library.of.yaml#Book). See [the fines](fines.md).
+			Start with [the definitions](../defs/library.of.yaml).
 		`
 
 		const lockFileAndDocsAtTheTopPackageOfLockYaml = `
@@ -112,8 +101,7 @@ var _ = Describe("package", func() {
 		It("accepts a lock file and docs at the top", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, lockFileAndDocsAtTheTopDefs),
-				rules.File("docs/fines.md", lockFileAndDocsAtTheTopFines),
-				rules.File("docs/lending.md", lockFileAndDocsAtTheTopLending),
+				rules.File("docs/guide.md", lockFileAndDocsAtTheTopGuide),
 				rules.File("package.of.lock.yaml", lockFileAndDocsAtTheTopPackageOfLockYaml),
 			)
 			result := rules.Check(ctx, library)

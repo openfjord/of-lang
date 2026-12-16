@@ -22,10 +22,6 @@ var _ = Describe("test", func() {
 			  is: Kind
 			  definition: A title the library holds.
 
-			Lending:
-			  is: Doc
-			  path: file:../docs/lending.md
-
 			sequelOf:
 			  is: Link
 			  from: Book
@@ -35,15 +31,20 @@ var _ = Describe("test", func() {
 		`
 
 		const whenWithTwoEventsLending = `
+			---
+			doc: Lending
+			---
 			# Lending
 
-			A loan lends [a book](../defs/library.of.yaml#Book).
+			A loan lends [a book](library.of.yaml#Book).
 		`
 
 		const whenWithTwoEventsTests = `
 			import:
 			  - from: file:../../defs/library.of.yaml
-			    use: [Book, Lending]
+			    use: [Book]
+			  - from: file:../../defs/lending.of.md
+			    use: [Lending]
 
 			aLoanEndsOnTime:
 			  is: AcceptanceTest
@@ -61,7 +62,7 @@ var _ = Describe("test", func() {
 		It("rejects a when that is a list", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, whenWithTwoEventsDefs),
-				rules.File("docs/lending.md", whenWithTwoEventsLending),
+				rules.File("defs/lending.of.md", whenWithTwoEventsLending),
 				rules.File("tests/acceptance/lending.of.yaml", whenWithTwoEventsTests),
 			)
 			result := rules.Test(ctx, library)
@@ -79,10 +80,6 @@ var _ = Describe("test", func() {
 			  is: Kind
 			  definition: A title the library holds.
 
-			Lending:
-			  is: Doc
-			  path: file:../docs/lending.md
-
 			sequelOf:
 			  is: Link
 			  from: Book
@@ -92,15 +89,20 @@ var _ = Describe("test", func() {
 		`
 
 		const givenThatIsNotAListLending = `
+			---
+			doc: Lending
+			---
 			# Lending
 
-			A loan lends [a book](../defs/library.of.yaml#Book).
+			A loan lends [a book](library.of.yaml#Book).
 		`
 
 		const givenThatIsNotAListTests = `
 			import:
 			  - from: file:../../defs/library.of.yaml
-			    use: [Book, Lending]
+			    use: [Book]
+			  - from: file:../../defs/lending.of.md
+			    use: [Lending]
 
 			aLoanEndsOnTime:
 			  is: AcceptanceTest
@@ -115,7 +117,7 @@ var _ = Describe("test", func() {
 		It("rejects a given that is not a list", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, givenThatIsNotAListDefs),
-				rules.File("docs/lending.md", givenThatIsNotAListLending),
+				rules.File("defs/lending.of.md", givenThatIsNotAListLending),
 				rules.File("tests/acceptance/lending.of.yaml", givenThatIsNotAListTests),
 			)
 			result := rules.Test(ctx, library)

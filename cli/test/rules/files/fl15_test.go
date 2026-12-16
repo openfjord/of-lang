@@ -26,7 +26,7 @@ var _ = Describe("files", func() {
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL15",
-				"FL15: files in defs/, examples/ and tests/ end in .of.yaml, .of.yml or .of.json",
+				"FL15: files in defs/, examples/ and tests/ end in .of.yaml, .of.yml or .of.json, and docs in defs/ in .of.md",
 			))
 		})
 
@@ -44,7 +44,7 @@ var _ = Describe("files", func() {
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL15",
-				"FL15: files in defs/, examples/ and tests/ end in .of.yaml, .of.yml or .of.json",
+				"FL15: files in defs/, examples/ and tests/ end in .of.yaml, .of.yml or .of.json, and docs in defs/ in .of.md",
 			))
 		})
 

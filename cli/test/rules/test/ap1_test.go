@@ -22,10 +22,6 @@ var _ = Describe("test", func() {
 			  is: Kind
 			  definition: A title the library holds.
 
-			Lending:
-			  is: Doc
-			  path: file:../docs/lending.md
-
 			sequelOf:
 			  is: Link
 			  from: Book
@@ -35,15 +31,20 @@ var _ = Describe("test", func() {
 		`
 
 		const acceptanceTestWithoutWhenLending = `
+			---
+			doc: Lending
+			---
 			# Lending
 
-			A loan lends [a book](../defs/library.of.yaml#Book).
+			A loan lends [a book](library.of.yaml#Book).
 		`
 
 		const acceptanceTestWithoutWhenTests = `
 			import:
 			  - from: file:../../defs/library.of.yaml
-			    use: [Book, Lending]
+			    use: [Book]
+			  - from: file:../../defs/lending.of.md
+			    use: [Lending]
 
 			aLoanEndsOnTime:
 			  is: AcceptanceTest  # breaks AP1
@@ -58,7 +59,7 @@ var _ = Describe("test", func() {
 		It("rejects an acceptance test with no when", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, acceptanceTestWithoutWhenDefs),
-				rules.File("docs/lending.md", acceptanceTestWithoutWhenLending),
+				rules.File("defs/lending.of.md", acceptanceTestWithoutWhenLending),
 				rules.File("tests/acceptance/lending.of.yaml", acceptanceTestWithoutWhenTests),
 			)
 			result := rules.Test(ctx, library)
@@ -76,10 +77,6 @@ var _ = Describe("test", func() {
 			  is: Kind
 			  definition: A title the library holds.
 
-			Lending:
-			  is: Doc
-			  path: file:../docs/lending.md
-
 			sequelOf:
 			  is: Link
 			  from: Book
@@ -89,15 +86,20 @@ var _ = Describe("test", func() {
 		`
 
 		const acceptanceTestWithExpectLending = `
+			---
+			doc: Lending
+			---
 			# Lending
 
-			A loan lends [a book](../defs/library.of.yaml#Book).
+			A loan lends [a book](library.of.yaml#Book).
 		`
 
 		const acceptanceTestWithExpectTests = `
 			import:
 			  - from: file:../../defs/library.of.yaml
-			    use: [Book, Lending]
+			    use: [Book]
+			  - from: file:../../defs/lending.of.md
+			    use: [Lending]
 
 			aLoanEndsOnTime:
 			  is: AcceptanceTest
@@ -114,7 +116,7 @@ var _ = Describe("test", func() {
 		It("rejects an acceptance test with expect", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, acceptanceTestWithExpectDefs),
-				rules.File("docs/lending.md", acceptanceTestWithExpectLending),
+				rules.File("defs/lending.of.md", acceptanceTestWithExpectLending),
 				rules.File("tests/acceptance/lending.of.yaml", acceptanceTestWithExpectTests),
 			)
 			result := rules.Test(ctx, library)
@@ -132,10 +134,6 @@ var _ = Describe("test", func() {
 			  is: Kind
 			  definition: A title the library holds.
 
-			Lending:
-			  is: Doc
-			  path: file:../docs/lending.md
-
 			sequelOf:
 			  is: Link
 			  from: Book
@@ -145,15 +143,20 @@ var _ = Describe("test", func() {
 		`
 
 		const wholeAcceptanceTestLending = `
+			---
+			doc: Lending
+			---
 			# Lending
 
-			A loan lends [a book](../defs/library.of.yaml#Book).
+			A loan lends [a book](library.of.yaml#Book).
 		`
 
 		const wholeAcceptanceTestTests = `
 			import:
 			  - from: file:../../defs/library.of.yaml
-			    use: [Book, Lending]
+			    use: [Book]
+			  - from: file:../../defs/lending.of.md
+			    use: [Lending]
 
 			aLoanEndsOnTime:
 			  is: AcceptanceTest
@@ -169,7 +172,7 @@ var _ = Describe("test", func() {
 		It("accepts an acceptance test with all its keys", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, wholeAcceptanceTestDefs),
-				rules.File("docs/lending.md", wholeAcceptanceTestLending),
+				rules.File("defs/lending.of.md", wholeAcceptanceTestLending),
 				rules.File("tests/acceptance/lending.of.yaml", wholeAcceptanceTestTests),
 			)
 			result := rules.Test(ctx, library)

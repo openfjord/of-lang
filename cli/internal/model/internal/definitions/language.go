@@ -269,7 +269,8 @@ type LinkCount struct {
 	N        int
 }
 
-// Doc names a Markdown file in its package's docs/ folder.
+// Doc is a Markdown file in its package's defs/ folder, whose front matter
+// names it.
 type Doc struct {
 	Q   QName
 	Pos Pos
