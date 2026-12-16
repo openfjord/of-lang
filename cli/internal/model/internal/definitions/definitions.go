@@ -1,26 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package definitions holds the model's types, and nothing else: the parts
-// its use cases' answers are built from, and its errors (this file), its
-// dependencies (dependencies.go), the language's definitions (language.go),
+// its use cases' answers are built from (this file), its dependencies
+// (dependencies.go), the language's definitions (language.go),
 // facts and how they were reached (facts.go), diagnostics (diagnostics.go),
 // the packages the caller passes in (packages.go), and test results
 // (tests.go). What each use case takes and returns lives beside the use case.
 // Each type is plain data. Its only methods compute a value from its own
-// fields, such as its text, and error types carry the method Go requires.
+// fields, such as its text.
 package definitions
-
-import "fmt"
-
-// NotFoundError is the error returned when the facts have no such thing.
-type NotFoundError struct {
-	ID   string
-	Path string
-}
-
-func (e NotFoundError) Error() string {
-	return fmt.Sprintf("%s is not a fact in %s", e.ID, e.Path)
-}
 
 // KindSummary is one kind in the package, with its definition as written.
 type KindSummary struct {
@@ -139,24 +127,4 @@ type Dependency struct {
 type Change struct {
 	Added   []string
 	Removed []string
-}
-
-// FactLine is one fact about a thing, written as a line of text, with the
-// reason it holds.
-type FactLine struct {
-	Fact   Fact
-	Text   string
-	Reason ReasonType
-}
-
-// Explanation describes why a fact holds, with the facts it follows from.
-type Explanation struct {
-	Fact   Fact
-	Reason ReasonType
-	// At is where a stated fact is written.
-	At         Pos
-	Derivative string
-	Says       string
-	Bindings   []Binding
-	Because    []Explanation
 }

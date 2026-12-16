@@ -7,7 +7,6 @@ package setup
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -109,29 +108,6 @@ func RunTests(deps definitions.Dependencies, ctx context.Context, pkg definition
 		return definitions.World{}, nil, diag.Errors(ds), err
 	}
 	return pr.Loaded.World, outcomes, nil, nil
-}
-
-// ErrNoFacts is the error for why and explain with no file of facts. The
-// files in docs/examples/ describe particular cases, not the package, so
-// they are not looked in.
-var ErrNoFacts = errors.New("name a file of facts with --facts: the package has no facts of its own")
-
-// LoadFacts returns the facts that ShowThing and ExplainFact look in: the
-// file of facts the user names, with what the rules derive from it.
-func LoadFacts(p Prepared, given definitions.Content) (g definitions.Graph, ds []definitions.Diagnostic, err error) {
-	if given.Path == "" {
-		return g, nil, ErrNoFacts
-	}
-	f, ds := facts.Parse(p.Loaded, given)
-	if diag.HasErrors(ds) {
-		return g, diag.Errors(ds), nil
-	}
-	return engine.Run(p.Loaded.World, p.Strata, f.Graph).Graph, nil, nil
-}
-
-// ReportNotFound returns the error for a thing that the facts do not have.
-func ReportNotFound(id string, given definitions.Content) error {
-	return definitions.NotFoundError{ID: id, Path: given.Path}
 }
 
 // ReportNotAPackage returns an error if the package already has a manifest,

@@ -36,25 +36,18 @@ writes it by hand: the derivative adds it for each loan.
 
 ## What you can ask now
 
-**What do we know about Ana now?**
+**What does the model conclude from the loans?**
 
 ```console
-$ of-lang why --facts docs/examples/busy-week.of.yaml member/ana
-member/ana is a Member
-  name: Ana
-  member/ana has loan loan/1
-  member/ana has borrowed book/dune      (derived)
+$ of-lang run docs/examples/busy-week.of.yaml
+derived:
+  member/ana has borrowed book/dune  (derivative memberHasBorrowedBook)
+rejected:
+  nothing
 ```
 
-**Why does the model think Ana borrowed Dune?**
-
-```console
-$ of-lang why --facts docs/examples/busy-week.of.yaml member/ana hasBorrowed book/dune
-member/ana has borrowed book/dune
-  by memberHasBorrowedBook, because:
-    loan/1 is borrowed by member/ana
-    loan/1 is for book/dune
-```
+Nobody wrote that Ana has borrowed Dune. The run derives it, and names the
+derivative that added it.
 
 Next: [Prove the rules with Tests](09-prove-the-rules-with-tests.md).
 

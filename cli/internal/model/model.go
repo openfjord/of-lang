@@ -181,12 +181,6 @@ func RunFacts(deps Dependencies, ctx context.Context, args RunFactsArgs) (RunFac
 	return usecases.RunFacts(deps, ctx, args)
 }
 
-// ShowThing returns the facts about one thing: its kinds, its fields, and its
-// links in both directions, each in the order the run added it.
-func ShowThing(deps Dependencies, ctx context.Context, args ShowThingArgs) (ShowThingResult, error) {
-	return usecases.ShowThing(deps, ctx, args)
-}
-
 // TestPackage runs every test in the package, each against only its own facts.
 // Diagnostics mean the tests could not run.
 func TestPackage(deps Dependencies, ctx context.Context, args TestPackageArgs) (TestPackageResult, error) {
@@ -197,12 +191,6 @@ func TestPackage(deps Dependencies, ctx context.Context, args TestPackageArgs) (
 // which tests cover it.
 func MeasureTestCoverage(deps Dependencies, ctx context.Context, args MeasureTestCoverageArgs) (MeasureTestCoverageResult, error) {
 	return usecases.MeasureTestCoverage(deps, ctx, args)
-}
-
-// ExplainFact reports whether a fact holds and why: where it is written, or
-// which rule derived it and from which facts.
-func ExplainFact(deps Dependencies, ctx context.Context, args ExplainFactArgs) (ExplainFactResult, error) {
-	return usecases.ExplainFact(deps, ctx, args)
 }
 
 // The dependencies: every way the model reaches outside itself. The caller
@@ -246,8 +234,6 @@ type (
 	InitPackageArgs             = usecases.InitPackageArgs
 	RelateKindsArgs             = usecases.RelateKindsArgs
 	RunFactsArgs                = usecases.RunFactsArgs
-	ShowThingArgs               = usecases.ShowThingArgs
-	ExplainFactArgs             = usecases.ExplainFactArgs
 )
 
 // What the use cases return.
@@ -281,13 +267,10 @@ type (
 	InitPackageResult             = usecases.InitPackageResult
 	RelateKindsResult             = usecases.RelateKindsResult
 	RunFactsResult                = usecases.RunFactsResult
-	ShowThingResult               = usecases.ShowThingResult
-	ExplainFactResult             = usecases.ExplainFactResult
 )
 
 // What the use cases' answers are built from, and the errors they return.
 type (
-	NotFoundError = definitions.NotFoundError
 	KindSummary   = definitions.KindSummary
 	KindNode      = definitions.KindNode
 	Union         = definitions.Union
@@ -303,8 +286,6 @@ type (
 	Dependency    = definitions.Dependency
 	TagDecl       = definitions.TagDecl
 	Change        = definitions.Change
-	FactLine      = definitions.FactLine
-	Explanation   = definitions.Explanation
 )
 
 // The kinds of row in the list of rules.

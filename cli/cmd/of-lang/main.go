@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Command of-lang checks packages written in the modeling language, tells
-// what they define, runs their rules over facts, tells why a fact holds,
-// compares two sets of facts, and runs a package's tests.
+// what they define, runs their rules over facts, compares two sets of facts, and runs a package's tests.
 package main
 
 import (

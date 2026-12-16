@@ -57,7 +57,7 @@ build the app.
 
 ## Commands
 
-Nine commands, in four groups: the package, its terms, its facts, and the
+Eight commands, in four groups: the package, its terms, its facts, and the
 language. The
 commands work on the package of the current folder: the nearest folder, this
 one or one above it, that has a `package.of.yaml`. `run` works on the package
@@ -78,7 +78,6 @@ of-lang explain <ValueType> --value <value>
 of-lang explain <Kind> <Kind>
 
 of-lang run <facts-file> [--against <before-file>]
-of-lang why <thing> [<link-or-kind> [<object>]] [--facts <facts-file>]
 
 of-lang docs [<page>|<rule>]
 of-lang docs --find <text>
@@ -95,14 +94,12 @@ of-lang docs --find <text>
 | `ui` | serves a web app that shows the package's definitions, at `http://127.0.0.1:7070` until Ctrl-C, and opens it in a window; `--port` takes a different port, and `0` a free one; `--no-window` only serves. See [the user interface](#the-user-interface) |
 | `explain` | with no name: each kind with its definition; `--tree` shows which kinds extend which, and the kinds of each union. `--rules`: each constraint rule with its `says`, and each link count. With one name: the kind, value type or action, with its definition, examples, fields, link counts and id, or the values that it allows, or what the action works on, takes and who can do it; `--value` tells whether a value is a value of the value type, and why not. With two kinds: whether the first is the second, and the shortest chains of links that connect them |
 | `run` | derives what follows from a file of facts, checks the constraint rules and the link counts, and lists every derived fact and every rejection. `--against` names a second file of facts, and shows what changes from that file to this one: stated, derived and rejected |
-| `why` | with only a thing: the thing, as sentences, with the facts that the rules add to it. With a link and an object (`thing link object`), or a kind (`thing Kind`): why that fact holds |
 | `docs` | the language's own documentation, as this version of the tool knows it; it needs no package. With nothing: the list of pages, which are the cheat sheet, each page of the reference and each page of the language by example. With a page, such as `constraint` or `none`: that page. With the id of a rule, such as `FL22`: the rule, with the page and the section that hold it. `--find` lists each line of each page that holds the text, in any case |
 
 | Flag | Means |
 |---|---|
 | `-C <dir>`, `--dir <dir>` | run as if in `<dir>` |
 | `-h`, `--help` | the commands; after a command, that command's arguments and flags |
-| `--facts <facts-file>` | for `why`: the file of facts to look at; `why` needs it, since a package has no facts of its own |
 | `--packages <dir>` | one more folder to look for dependencies in, after the package's `packages/` and the `.of-lang/packages/` folders ([where the tool finds a dependency](../language/reference/package.md#where-the-tool-finds-a-dependency)); repeatable |
 | `--format text\|json` | the output format; `text` by default |
 | `--version` | prints the tool's version |
@@ -427,41 +424,6 @@ rejected:
 `run --against` exits with 0 when both files run: a difference is not a
 problem. A problem in either file stops it, and it exits with 1.
 
-### `why`
-
-With only a thing: each fact about it, its kind, its fields and its links,
-in both directions. A fact that the file does not state is marked
-`(derived)`, or `(default)` for the default of a field.
-
-```
-$ of-lang -C library why --facts docs/examples/busy-week.of.yaml member/ana
-member/ana is a Member
-  name: Ana
-  member/ana has loan loan/1
-  member/ana has borrowed book/dune      (derived)
-```
-
-With a link and an object, or with a kind: the fact, and what made it hold:
-a derivative, or `under` or `chains` on a link, with the facts that it used.
-A derived fact among them unfolds into its own reason, indented below it. A
-stated fact tells where it is written.
-
-```
-$ of-lang -C platform why --facts docs/examples/personal-data-through-a-call.of.yaml service/checkout handlesData data/personal
-service/checkout handles data/personal
-  by dataFromService, because:
-    service/checkout depends on service/accounts
-    service/accounts handles data/personal
-      by dataFromTable, because:
-        service/accounts reads table/customers
-        table/customers holds data/personal
-```
-
-`why` looks at the file of facts that `--facts` names, with what the rules
-derive from it. Without `--facts` it stops, and says to name a file: the
-files of `docs/examples/` describe particular cases, not the package. A fact
-that does not hold gives `does not hold:` and the fact, and exits with 1.
-
 ### `docs`
 
 The language's documentation, as this version of the tool knows it: the
@@ -594,9 +556,9 @@ by what it produces.
 
 A change to a package returns one report, for the facts in its tests and
 examples. The report compares the package as it is with an earlier version
-of it, such as the one in a git commit. It joins `run --against` and `why`:
-what was stated, what newly follows and why, what no longer follows, and
-what is rejected.
+of it, such as the one in a git commit. It adds to `run --against` the
+reason for each change: what was stated, what newly follows and why, what no
+longer follows, and what is rejected.
 
 ```
 Stated (2)

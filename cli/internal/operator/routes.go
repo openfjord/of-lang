@@ -40,9 +40,6 @@ func buildRoutes(c *cli) map[string]command {
 		"run": func(e controller.Env, ctx context.Context) (int, error) {
 			return controller.Run(e, ctx, controller.RunArgs(c.Run))
 		},
-		"why": func(e controller.Env, ctx context.Context) (int, error) {
-			return controller.Why(e, ctx, controller.WhyArgs(c.Why))
-		},
 		"docs": func(e controller.Env, ctx context.Context) (int, error) {
 			return controller.Docs(e, ctx, controller.DocsArgs(c.Docs))
 		},

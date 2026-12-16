@@ -56,15 +56,15 @@ rejected:
   nothing
 ```
 
-**What does this fact say?**
+**Does the package check, with its file of facts?**
 
 ```console
-$ of-lang why --facts docs/examples/busy-week.of.yaml loan/1
-loan/1 is a Loan
-  due: 2026-12-15
-  loan/1 is for book/dune
-  loan/1 is borrowed by member/ana
+$ of-lang check
+ok
 ```
+
+`check` checks the definitions and the files of facts in `docs/examples/`.
+It does not run the rules over the facts; `run` does.
 
 **What if a loan names no book?**
 

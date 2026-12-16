@@ -29,7 +29,6 @@ type cli struct {
 	Test    testCmd    `cmd:"" group:"package" help:"Run the package's tests."`
 	Explain explainCmd `cmd:"" group:"terms" help:"Each kind; one kind, value type or action; or how two kinds relate."`
 	Run     runCmd     `cmd:"" group:"facts" help:"Derive facts and check the rules."`
-	Why     whyCmd     `cmd:"" group:"facts" help:"One thing and the facts about it, or why one fact holds."`
 	UI      uiCmd      `cmd:"" name:"ui" group:"package" help:"Show the package's definitions as a map in the browser, and edit them."`
 	Docs    docsCmd    `cmd:"" group:"language" help:"The language's documentation: the list of pages, one page, one rule, or the lines that hold a text."`
 }
@@ -65,13 +64,6 @@ type explainCmd struct {
 type runCmd struct {
 	Facts   string `arg:"" name:"facts.yaml" help:"The file of facts."`
 	Against string `placeholder:"<before.yaml>" help:"What changes from the other file of facts."`
-}
-
-type whyCmd struct {
-	Thing      string `arg:"" name:"thing" help:"The id of a thing."`
-	LinkOrKind string `arg:"" optional:"" name:"link-or-kind" help:"A link or a kind of the thing."`
-	Object     string `arg:"" optional:"" name:"object" help:"The thing at the other end of the link."`
-	Facts      string `placeholder:"<facts.yaml>" help:"The file of facts to look in."`
 }
 
 type docsCmd struct {

@@ -333,46 +333,6 @@ func Run(e Env, ctx context.Context, c RunArgs) (int, error) {
 	})
 }
 
-// WhyArgs is what why takes.
-type WhyArgs struct {
-	Thing      string
-	LinkOrKind string
-	Object     string
-	Facts      string
-}
-
-// Why shows one thing and the facts about it, or why one fact holds.
-func Why(e Env, ctx context.Context, c WhyArgs) (int, error) {
-	r := reporter{out: e.Out, json: e.JSON, wd: e.WorkingDir}
-	pkg, deps, err := readPackageHere(e)
-	if err != nil {
-		return describeFailure(r, err)
-	}
-	var given model.Content
-	if c.Facts != "" {
-		if given, err = readFacts(e, c.Facts); err != nil {
-			return describeFailure(r, err)
-		}
-	}
-	if c.LinkOrKind == "" {
-		t, err := model.ShowThing(deps, ctx, model.ShowThingArgs{Package: pkg, Thing: c.Thing, Facts: given})
-		return printAnswer(r, t.Diagnostics, err, func() (int, error) { return ExitOK, r.show(t) })
-	}
-	a, err := model.ExplainFact(deps, ctx, model.ExplainFactArgs{
-		Package: pkg,
-		Thing:   c.Thing, LinkOrKind: c.LinkOrKind, Object: c.Object, Facts: given,
-	})
-	return printAnswer(r, a.Diagnostics, err, func() (int, error) {
-		if !a.Holds {
-			if err := r.printNotHeld(a.World, a.Fact); err != nil {
-				return ExitBroken, err
-			}
-			return ExitProblems, nil
-		}
-		return ExitOK, r.printExplanation(a.World, a.Explanation)
-	})
-}
-
 // UIArgs is what ui takes.
 type UIArgs struct {
 	// Port is the port to listen on, at 127.0.0.1; 0 takes a free one.

@@ -72,14 +72,13 @@ Then a tool can do things that text in a wiki page cannot do:
   source, not many copies.
 - **Give AI agents exact knowledge.** An AI agent reads the model to learn
   what a term means and which rules apply. It asks the tool questions, and
-  gets answers with their steps. The tool checks each change that the agent
+  gets answers with the rules behind them. The tool checks each change that the agent
   makes, and rejects a change that breaks a rule.
 
 In `of-lang`, `pkg info` tells what a package is, `check` checks it, and
 `test` answers the questions that the package writes as tests. `explain`
 tells what a model says. `run` derives what follows from facts and checks
-them, and with `--against` shows what a change to the facts does. `why`
-tells why a fact holds. The report for a change to the model, the pages
+them, and with `--against` shows what a change to the facts does. The report for a change to the model, the pages
 and the export are planned; [the tool's page](../cli/README.md) describes them.
 
 A database schema or a JSON Schema does not do this. A database schema tells

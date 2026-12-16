@@ -181,19 +181,17 @@ service/checkout:
 </tr>
 </table>
 
-`why` shows why a fact holds, down to the facts that the file states:
+`run` derives the data down the chain, one service at a time, and names the
+derivative that added each fact:
 
 ```console
-$ of-lang -C derivatives-together why service/checkout handlesData data/personal
-service/checkout handles data/personal
-  by dataFromDependency, because:
-    service/checkout depends on service/orders
-    service/orders handles data/personal
-      by dataFromDependency, because:
-        service/orders depends on service/database
-        service/database handles data/personal
-          by dataFromStore, because:
-            service/database stores data/personal
+$ of-lang run derivatives-together/docs/examples/data-in-the-database.of.yaml
+derived:
+  service/database handles data/personal  (derivative dataFromStore)
+  service/orders handles data/personal  (derivative dataFromDependency)
+  service/checkout handles data/personal  (derivative dataFromDependency)
+rejected:
+  nothing
 ```
 
 More about this: [how derivatives run](../../language/reference/derivative.md#how-derivatives-run)
