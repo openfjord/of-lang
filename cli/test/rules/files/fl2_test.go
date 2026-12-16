@@ -27,7 +27,7 @@ var _ = Describe("files", func() {
 			library := rules.Defs(misspelledKeyOfAKind)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL2",
-				"FL2: definiton is not allowed here; allowed: [is definition extends oneOf noFactsOfItsOwn examples notExamples fields links id tags docs]",
+				"FL2: definiton is not allowed here; allowed: [is definition extends oneOf abstract examples notExamples fields links id tags docs]",
 			))
 		})
 
@@ -85,7 +85,7 @@ var _ = Describe("files", func() {
 			library := rules.Defs(statementWithPending)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL2",
-				"FL2: pending is not allowed here; allowed: [is definition extends oneOf noFactsOfItsOwn examples notExamples fields links id tags docs]",
+				"FL2: pending is not allowed here; allowed: [is definition extends oneOf abstract examples notExamples fields links id tags docs]",
 			))
 		})
 	})

@@ -264,8 +264,8 @@ func readFact(w definitions.World, scope map[string]lang.Ref, path string, g *de
 		*ds = append(*ds, diag.Make(pos, "KD10", "%s is a union; a fact names one of its listed kinds", kindName))
 		return nil
 	}
-	if world.HasNoFactsOfItsOwn(w, kref.Q) {
-		*ds = append(*ds, diag.Make(pos, "KD25", "%s has no facts of its own; a fact names a kind that extends it", kindName))
+	if world.IsAbstract(w, kref.Q) {
+		*ds = append(*ds, diag.Make(pos, "KD25", "%s is abstract; a fact names a kind that extends it", kindName))
 		return nil
 	}
 	engine.Add(g, engine.MakeKindFact(id, kref.Q), definitions.Reason{Type: definitions.ReasonStated, Pos: pos})

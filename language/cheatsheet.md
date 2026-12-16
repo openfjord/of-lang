@@ -98,7 +98,7 @@ Service:                                 # UpperCamelCase
 
 Account:
   is: Kind
-  noFactsOfItsOwn: true                  # optional: each account is a thing of a kind that extends it; not on a union
+  abstract: true                         # optional: each account is a thing of a kind that extends it; not on a union
   definition: A name and a key that can sign in to the platform.
   fields:
     schedule:                            # an object: each part is required unless optional: true

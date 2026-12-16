@@ -20,14 +20,14 @@ var _ = Describe("kind", func() {
 			Reader:
 			  is: Kind
 			  definition: Anyone who can take a loan.
-			  noFactsOfItsOwn: yes please  # breaks KD24
+			  abstract: yes please  # breaks KD24
 		`
 
-		It("rejects noFactsOfItsOwn that is not true or false", func(ctx SpecContext) {
+		It("rejects abstract that is not true or false", func(ctx SpecContext) {
 			library := rules.Defs(markThatIsNotTrueOrFalse)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("KD24",
-				"KD24: noFactsOfItsOwn of Reader must be true or false",
+				"KD24: abstract of Reader must be true or false",
 			))
 		})
 
@@ -39,7 +39,7 @@ var _ = Describe("kind", func() {
 			Reader:
 			  is: Kind
 			  definition: Anyone who can take a loan.
-			  noFactsOfItsOwn: true
+			  abstract: true
 
 			Member:
 			  is: Kind
@@ -57,7 +57,7 @@ var _ = Describe("kind", func() {
 			  kind: Member
 		`
 
-		It("accepts a fact of a kind that extends a kind with no facts of its own", func(ctx SpecContext) {
+		It("accepts a fact of a kind that extends an abstract kind", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, narrowerKindOfAKindWithNoFactsDefs),
 				rules.File("docs/examples/busy-week.of.yaml", narrowerKindOfAKindWithNoFactsFacts),

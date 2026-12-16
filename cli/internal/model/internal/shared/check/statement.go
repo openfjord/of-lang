@@ -317,8 +317,8 @@ func (c *stmt) checkDerivation(d definitions.Derivation, env map[string]definiti
 			c.add(d.Pos, "KD10", "%s is a union; becomes names one of its listed kinds", d.Kind.Name)
 			return
 		}
-		if world.HasNoFactsOfItsOwn(c.w, d.Kind) {
-			c.add(d.Pos, "KD25", "%s has no facts of its own; becomes names a kind that extends it", d.Kind.Name)
+		if world.IsAbstract(c.w, d.Kind) {
+			c.add(d.Pos, "KD25", "%s is abstract; becomes names a kind that extends it", d.Kind.Name)
 			return
 		}
 		if ok && (d.Kind == kind || !slices.Contains(world.ListAncestors(c.w, d.Kind), kind)) {

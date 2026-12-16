@@ -82,9 +82,9 @@ func IsUnion(w definitions.World, k definitions.QName) bool {
 	return len(w.Kinds[k].OneOf) > 0
 }
 
-// HasNoFactsOfItsOwn reports whether no fact may name the kind itself (KD25).
-func HasNoFactsOfItsOwn(w definitions.World, k definitions.QName) bool {
-	return w.Kinds[k].NoFactsOfItsOwn
+// IsAbstract reports whether no fact may name the kind itself (KD25).
+func IsAbstract(w definitions.World, k definitions.QName) bool {
+	return w.Kinds[k].Abstract
 }
 
 // ListFields returns a kind's fields, including those it inherits, starting

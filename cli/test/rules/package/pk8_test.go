@@ -27,7 +27,7 @@ var _ = Describe("package", func() {
 			library := rules.Defs(kindWithAuthorsOfItsOwn)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK8",
-				"FL2: authors is not allowed here; allowed: [is definition extends oneOf noFactsOfItsOwn examples notExamples fields links id tags docs]",
+				"FL2: authors is not allowed here; allowed: [is definition extends oneOf abstract examples notExamples fields links id tags docs]",
 			))
 		})
 

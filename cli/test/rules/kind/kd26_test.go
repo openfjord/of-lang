@@ -29,14 +29,14 @@ var _ = Describe("kind", func() {
 			  is: Kind
 			  definition: Anyone who can take a loan.
 			  oneOf: [Member, PartnerLibrary]
-			  noFactsOfItsOwn: true  # breaks KD26
+			  abstract: true  # breaks KD26
 		`
 
-		It("rejects a union with noFactsOfItsOwn", func(ctx SpecContext) {
+		It("rejects an abstract union", func(ctx SpecContext) {
 			library := rules.Defs(unionWithTheMark)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("KD26",
-				"KD26: Reader is a union, so it has no noFactsOfItsOwn; a union has no facts of its own",
+				"KD26: Reader is a union, so it has no abstract; a union has no facts of its own",
 			))
 		})
 	})

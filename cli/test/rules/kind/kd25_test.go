@@ -20,7 +20,7 @@ var _ = Describe("kind", func() {
 			Reader:
 			  is: Kind
 			  definition: Anyone who can take a loan.
-			  noFactsOfItsOwn: true
+			  abstract: true
 			  fields:
 			    name:
 			      type: string
@@ -54,14 +54,14 @@ var _ = Describe("kind", func() {
 			    name: Ana
 		`
 
-		It("rejects a fact of a kind with no facts of its own", func(ctx SpecContext) {
+		It("rejects a fact of an abstract kind", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, readerDefs),
 				rules.File("docs/examples/busy-week.of.yaml", factOfAKindWithNoFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("KD25",
-				"KD25: Reader has no facts of its own; a fact names a kind that extends it",
+				"KD25: Reader is abstract; a fact names a kind that extends it",
 			))
 		})
 
@@ -78,7 +78,7 @@ var _ = Describe("kind", func() {
 			  is: Kind
 			  extends: Patron
 			  definition: Anyone who can take a loan.
-			  noFactsOfItsOwn: true
+			  abstract: true
 
 			Member:
 			  is: Kind
@@ -96,11 +96,11 @@ var _ = Describe("kind", func() {
 			      becomes: Reader
 		`
 
-		It("rejects a derivative that becomes a kind with no facts of its own", func(ctx SpecContext) {
+		It("rejects a derivative that becomes an abstract kind", func(ctx SpecContext) {
 			library := rules.Defs(derivativeThatBecomesAKindWithNoFacts)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("KD25",
-				"KD25: Reader has no facts of its own; becomes names a kind that extends it",
+				"KD25: Reader is abstract; becomes names a kind that extends it",
 			))
 		})
 
