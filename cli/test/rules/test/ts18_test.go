@@ -129,6 +129,13 @@ var _ = Describe("test", func() {
 			Loan:
 			  is: Kind
 			  definition: One book lent to one member.
+
+			renewsLoan:
+			  is: Link
+			  from: Loan
+			  to: Loan
+			  reads: "{from} renews {to}"
+			  definition: The loan that this loan extends.
 		`
 
 		const countWithAnotherKeyTestsCountsOfYaml = `

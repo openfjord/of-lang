@@ -80,6 +80,28 @@ can see which shape a value has.
 <tr>
 <td>
 
+A link connects `Service` to the rest of the package: a service depends on
+the services that it calls. A kind that nothing refers to is an error
+([connected
+definitions](../../language/reference/package.md#connected-definitions)).
+
+</td>
+<td>
+
+```yaml
+dependsOn:
+  is: Link
+  from: Service
+  to: Service
+  reads: "{from} depends on {to}"
+  definition: The first service calls the second service to do its work.
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
 A test holds two services. The database always runs three replicas, and
 the checkout service runs from two to ten.
 

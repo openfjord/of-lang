@@ -32,6 +32,13 @@ var _ = Describe("kind", func() {
 			  definition: A short code.
 			  type: string
 			  maxLength: 10
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const valueThatTheNarrowerFieldDoesNotAllowFacts = `
@@ -81,6 +88,13 @@ var _ = Describe("kind", func() {
 			  definition: A short code.
 			  type: string
 			  maxLength: 10
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const valueThatTheValueTypeDoesNotAllowFacts = `
@@ -131,6 +145,13 @@ var _ = Describe("kind", func() {
 			  definition: A short code.
 			  type: string
 			  maxLength: 10
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const valueThatTheValueTypeAndTheFieldAllowFacts = `

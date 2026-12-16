@@ -83,7 +83,7 @@ func findRootPackage(dir string) string {
 // readManifestName returns the name that the manifest in a folder gives its
 // package, or nothing.
 func readManifestName(dir string) string {
-	for _, file := range model.ListManifestNames() {
+	for _, file := range findManifestNames() {
 		path := filepath.Join(dir, file)
 		data, err := os.ReadFile(path)
 		if err == nil {

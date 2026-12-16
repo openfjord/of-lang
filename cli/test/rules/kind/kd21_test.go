@@ -23,6 +23,13 @@ var _ = Describe("kind", func() {
 			  id: "book/{title}"  # breaks KD21
 			  fields:
 			    title: { type: boolean }
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("rejects a field part that is not text or a number", func(ctx SpecContext) {
@@ -76,6 +83,13 @@ var _ = Describe("kind", func() {
 			  id: "book/{title}"  # breaks KD21
 			  fields:
 			    title: { type: string, optional: true }
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("rejects an optional field part", func(ctx SpecContext) {
@@ -97,6 +111,13 @@ var _ = Describe("kind", func() {
 			  id: "book/{title}"
 			  fields:
 			    title: { type: string, optional: true, default: untitled }
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const fieldPartWithADefaultFacts = `

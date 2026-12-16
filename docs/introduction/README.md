@@ -50,3 +50,5 @@ files as [the example package](../../examples/library/).
 - [The cheat sheet](../../language/cheatsheet.md) shows all of the syntax on
   one page.
 - [The reference](../../language/README.md#reference) gives each rule.
+- `of-lang docs` shows the cheat sheet, the reference and the language by
+  example, as the version of the tool that you have knows them.

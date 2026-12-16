@@ -64,7 +64,7 @@ var _ = Describe("package", func() {
 			library := rules.OmitReadme(rules.Pkg(
 				rules.File(rules.ManifestPath, dependencyWithNoReadmeManifest),
 				rules.File("README.md", "# @acme/library\n"),
-				rules.File(".of-lang/packages/@acme/org/package.yaml", orgManifest),
+				rules.File(".of-lang/packages/@acme/org/package.of.yaml", orgManifest),
 				rules.File(".of-lang/packages/@acme/org/defs/team.of.yaml", orgDefs),
 			))
 			result := rules.Check(ctx, library)
@@ -81,6 +81,13 @@ var _ = Describe("package", func() {
 			Book:
 			  is: Kind
 			  definition: A printed work that the library lends.
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("accepts a package with README.md at its top", func(ctx SpecContext) {

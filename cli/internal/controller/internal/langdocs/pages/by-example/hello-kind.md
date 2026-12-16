@@ -20,7 +20,7 @@ with a scope, here `@by-example`.
 <td>
 
 ```yaml
-# package.yaml
+# package.of.yaml
 package: "@by-example/hello-kind"
 version: 0.1.0
 ```
@@ -40,6 +40,23 @@ Description Framework) uses `rdfNamespace`, and nothing else does.
 authors:
   - Platform team <platform@acme.example>
 rdfNamespace: hello-kind
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
+`exports` lists the definitions that other packages can use. Other packages
+use `Service`, so it is connected. A kind that nothing refers to is an error
+([connected definitions](../../language/reference/package.md#connected-definitions)).
+
+</td>
+<td>
+
+```yaml
+exports:
+  kinds: [Service]
 ```
 
 </td>

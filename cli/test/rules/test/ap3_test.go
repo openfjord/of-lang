@@ -25,6 +25,13 @@ var _ = Describe("test", func() {
 			Lending:
 			  is: Doc
 			  path: file:../docs/lending.md
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const whenWithTwoEventsLending = `
@@ -75,6 +82,13 @@ var _ = Describe("test", func() {
 			Lending:
 			  is: Doc
 			  path: file:../docs/lending.md
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const givenThatIsNotAListLending = `

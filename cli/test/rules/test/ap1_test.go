@@ -25,6 +25,13 @@ var _ = Describe("test", func() {
 			Lending:
 			  is: Doc
 			  path: file:../docs/lending.md
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const acceptanceTestWithoutWhenLending = `
@@ -72,6 +79,13 @@ var _ = Describe("test", func() {
 			Lending:
 			  is: Doc
 			  path: file:../docs/lending.md
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const acceptanceTestWithExpectLending = `
@@ -121,6 +135,13 @@ var _ = Describe("test", func() {
 			Lending:
 			  is: Doc
 			  path: file:../docs/lending.md
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const wholeAcceptanceTestLending = `

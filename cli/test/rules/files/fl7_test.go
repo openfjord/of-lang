@@ -20,6 +20,13 @@ var _ = Describe("files", func() {
 			bookShelf:
 			  is: Kind  # breaks FL7
 			  definition: A shelf.
+
+			nextToShelf:
+			  is: Link
+			  from: bookShelf
+			  to: bookShelf
+			  reads: "{from} is next to {to}"
+			  definition: The shelf beside this shelf.
 		`
 
 		It("rejects a kind in lowerCamelCase", func(ctx SpecContext) {
@@ -224,6 +231,19 @@ var _ = Describe("files", func() {
 			  is: ValueType  # breaks FL7
 			  definition: The title of a book.
 			  type: string
+
+			Book:
+			  is: Kind
+			  definition: A title the library holds.
+			  fields:
+			    title: { type: title }
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("rejects a value type in lowerCamelCase", func(ctx SpecContext) {
@@ -243,7 +263,7 @@ var _ = Describe("files", func() {
 			  is: Kind
 			  definition: A title the library holds.
 			  fields:
-			    title: { type: string }
+			    title: { type: Title }
 
 			Member:
 			  is: Kind

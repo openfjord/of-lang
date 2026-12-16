@@ -17,7 +17,7 @@ tells editors and tools which files are in the language and which form they
 use. All the files of one package use the same form.
 
 The manifest of a package is different. It is always YAML, whatever the form
-of the package, and its name is `package.yaml` or `package.yml`
+of the package, and its name is `package.of.yaml` or `package.of.yml`
 ([the manifest](package.md#the-manifest)).
 
 In the YAML form, a file is a mapping: an optional `import` block, and then

@@ -73,6 +73,13 @@ var _ = Describe("package", func() {
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("rejects an export of the wrong sort", func(ctx SpecContext) {

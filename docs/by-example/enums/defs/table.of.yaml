@@ -6,3 +6,10 @@ Table:
       type: string
     sensitivity:
       enum: [public, internal, confidential]
+
+refersTo:
+  is: Link
+  from: Table
+  to: Table
+  reads: "{from} refers to {to}"
+  definition: Some columns of the first table hold keys of rows in the second table.

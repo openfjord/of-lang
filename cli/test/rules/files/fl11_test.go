@@ -108,7 +108,7 @@ var _ = Describe("files", func() {
 				rules.File(rules.DefsPath, nameThatThePackageDoesNotExportDefs),
 				rules.File("examples/busy-week.of.yaml", nameThatThePackageDoesNotExportFacts),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", nameThatThePackageDoesNotExportOrgDefs),
-				rules.File(".of-lang/packages/@acme/org/package.yaml", nameThatThePackageDoesNotExportOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/package.of.yaml", nameThatThePackageDoesNotExportOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL11",
@@ -201,7 +201,7 @@ var _ = Describe("files", func() {
 				rules.File(rules.DefsPath, packageThatIsNotInDependsonDefs),
 				rules.File("examples/busy-week.of.yaml", packageThatIsNotInDependsonFacts),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", packageThatIsNotInDependsonOrgDefs),
-				rules.File(".of-lang/packages/@acme/org/package.yaml", packageThatIsNotInDependsonOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/package.of.yaml", packageThatIsNotInDependsonOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL11",
@@ -261,7 +261,7 @@ var _ = Describe("files", func() {
 				rules.File(rules.ManifestPath, nameThatThePackageExportsManifest),
 				rules.File("examples/busy-week.of.yaml", nameThatThePackageExportsFacts),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", nameThatThePackageExportsOrgDefs),
-				rules.File(".of-lang/packages/@acme/org/package.yaml", nameThatThePackageExportsOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/package.of.yaml", nameThatThePackageExportsOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

@@ -198,7 +198,7 @@ var _ = Describe("package", func() {
 				rules.File("examples/busy-week.of.yaml", packagesThatDependOnEachOtherFacts),
 				rules.File("tests/loans.of.yaml", packagesThatDependOnEachOtherTests),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", packagesThatDependOnEachOtherOrgDefs),
-				rules.File(".of-lang/packages/@acme/org/package.yaml", packagesThatDependOnEachOtherOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/package.of.yaml", packagesThatDependOnEachOtherOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK10",
@@ -255,8 +255,8 @@ var _ = Describe("package", func() {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, dependencyThatDependsOnAThirdPackageManifest),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", dependencyThatDependsOnAThirdPackageOrgDefs),
-				rules.File(".of-lang/packages/@acme/org/package.yaml", dependencyThatDependsOnAThirdPackageOrgManifest),
-				rules.File(".of-lang/packages/@acme/people/package.yaml", dependencyThatDependsOnAThirdPackagePeopleManifest),
+				rules.File(".of-lang/packages/@acme/org/package.of.yaml", dependencyThatDependsOnAThirdPackageOrgManifest),
+				rules.File(".of-lang/packages/@acme/people/package.of.yaml", dependencyThatDependsOnAThirdPackagePeopleManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

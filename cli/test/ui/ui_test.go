@@ -54,7 +54,7 @@ func writeFiles(files map[string]string) string {
 	dir := GinkgoT().TempDir()
 	files = maps.Clone(files)
 	for name := range maps.Keys(files) {
-		if path.Base(name) != "package.yaml" {
+		if path.Base(name) != "package.of.yaml" {
 			continue
 		}
 		if readme := path.Join(path.Dir(name), "README.md"); files[readme] == "" {
@@ -164,7 +164,7 @@ var _ = Describe("of-lang ui", func() {
 
 	BeforeEach(func() {
 		dir = writeFiles(map[string]string{
-			"package.yaml": `package: "@acme/library"
+			"package.of.yaml": `package: "@acme/library"
 version: 0.1.0
 authors:
   - Ana Lima <ana@acme.example>
@@ -517,7 +517,7 @@ var _ = Describe("of-lang ui on a package that defines nothing", func() {
 
 	BeforeEach(func() {
 		dir := writeFiles(map[string]string{
-			"all/packages/library/package.yaml": `package: "@acme/library"
+			"all/packages/library/package.of.yaml": `package: "@acme/library"
 version: 0.1.0
 authors:
   - Ana Lima <ana@acme.example>
@@ -530,7 +530,7 @@ exports:
   is: Kind
   definition: A title the library holds.
 `,
-			"all/packages/lending/package.yaml": `package: "@acme/lending"
+			"all/packages/lending/package.of.yaml": `package: "@acme/lending"
 version: 0.1.0
 authors:
   - Ana Lima <ana@acme.example>
@@ -553,7 +553,7 @@ borrowsBook:
   reads: "{from} borrows {to}"
   definition: The member has the book now.
 `,
-			"all/package.yaml": `package: "@acme/all"
+			"all/package.of.yaml": `package: "@acme/all"
 version: 0.1.0
 authors:
   - Ana Lima <ana@acme.example>

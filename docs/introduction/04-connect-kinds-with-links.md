@@ -6,8 +6,9 @@ title: Connect Kinds with Links — The of-lang tutorial
 
 > Step 4 of [the tutorial](README.md).
 
-A loan joins a book to a member. Define the Kind, and say how many of each
-link it must have:
+`hasBorrowed`, from [step 2](02-define-a-kind.md), says that a member has
+borrowed a book, but not until when. A loan joins a book to a member, with a
+due date. Define the Kind, and say how many of each link it must have:
 
 ```yaml
 # defs/library.of.yaml
@@ -66,12 +67,12 @@ Loan (Kind)
     borrowedBy   exactly 1   a Loan is borrowed by a Member
 ```
 
-**How is a member connected to a book?**
+**How is a member connected to a loan?**
 
 ```console
-$ of-lang explain Member Book
-is a:   no: nothing makes a Member a Book
-links:  Member  —hasLoan→  Loan  —lentBook→  Book
+$ of-lang explain Member Loan
+is a:   no: nothing makes a Member a Loan
+links:  Member  —hasLoan→  Loan
 ```
 
 Next: [Special cases and alternatives](05-special-cases-and-alternatives.md).

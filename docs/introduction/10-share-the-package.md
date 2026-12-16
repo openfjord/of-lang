@@ -6,10 +6,10 @@ title: Share the package — The of-lang tutorial
 
 > Step 10 of [the tutorial](README.md).
 
-List what other packages may use in `package.yaml`:
+List what other packages may use in `package.of.yaml`:
 
 ```yaml
-# package.yaml
+# package.of.yaml
 exports:
   kinds: [Book, ReferenceBook, Member, PremiumMember, Loan, Borrower]
   links: [lentBook, borrowedBy, hasBorrowed, sequelOf]
@@ -17,11 +17,11 @@ exports:
 ```
 
 Another package declares that it depends on yours in its own
-`package.yaml`:
+`package.of.yaml`:
 
 <!-- snippet: skip, the manifest of another package -->
 ```yaml
-# package.yaml
+# package.of.yaml
 dependsOn:
   "@acme/library": ^0.1
 ```
@@ -32,7 +32,7 @@ for every package of the computer:
 
 ```text
 loans/
-  package.yaml
+  package.of.yaml
   .of-lang/
     packages/
       @acme/

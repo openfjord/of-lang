@@ -51,6 +51,27 @@ Team:
 <tr>
 <td>
 
+A link connects the two kinds: a team owns each service. A kind that nothing
+refers to is an error ([connected
+definitions](../../language/reference/package.md#connected-definitions)).
+
+</td>
+<td>
+
+```yaml
+ownedBy:
+  is: Link
+  from: Service
+  to: Team
+  reads: "{from} is owned by {to}"
+  definition: The team that builds and runs the service.
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
 A test states two services and one team.
 
 </td>

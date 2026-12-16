@@ -59,7 +59,7 @@ The manifest starts with the four required keys.
 <td>
 
 ```yaml
-# package.yaml
+# package.of.yaml
 package: "@by-example/open-for"
 version: 0.1.0
 authors:

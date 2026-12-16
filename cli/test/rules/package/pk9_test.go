@@ -51,7 +51,7 @@ var _ = Describe("package", func() {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, dependencyOutsideTheRangeManifest),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", dependencyOutsideTheRangeOrgDefs),
-				rules.File(".of-lang/packages/@acme/org/package.yaml", dependencyOutsideTheRangeOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/package.of.yaml", dependencyOutsideTheRangeOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK9",
@@ -267,7 +267,7 @@ var _ = Describe("package", func() {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, rangeOfAnUnknownFormManifest),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", rangeOfAnUnknownFormOrgDefs),
-				rules.File(".of-lang/packages/@acme/org/package.yaml", rangeOfAnUnknownFormOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/package.of.yaml", rangeOfAnUnknownFormOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK9",
@@ -315,7 +315,7 @@ var _ = Describe("package", func() {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, dependencyInEachFormOfRangeManifest),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", dependencyInEachFormOfRangeOrgDefs),
-				rules.File(".of-lang/packages/@acme/org/package.yaml", dependencyInEachFormOfRangeOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/package.of.yaml", dependencyInEachFormOfRangeOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

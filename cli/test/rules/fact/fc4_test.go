@@ -22,6 +22,13 @@ var _ = Describe("fact", func() {
 			  definition: A title the library holds.
 			  fields:
 			    title: { type: string }
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const valueOfTheWrongTypeFacts = `
@@ -66,6 +73,13 @@ var _ = Describe("fact", func() {
 			  definition: A short code.
 			  type: string
 			  maxLength: 10
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const valueThatBreaksAValueTypeFacts = `
@@ -116,6 +130,13 @@ var _ = Describe("fact", func() {
 			      type: integer
 			      minimum: 1
 			      optional: true
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const valuesThatTheFieldsAllowFacts = `

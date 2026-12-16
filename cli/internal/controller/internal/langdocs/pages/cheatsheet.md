@@ -11,27 +11,29 @@ title: Cheat sheet — The OpenFjord modeling language
 
 The name of every file in `defs/`, `examples/` and `tests/` ends in `.of.yaml` or `.of.yml`
 (in the JSON form, `.of.json`; a package uses one form). The manifest is always YAML:
-`package.yaml` or `package.yml`.
+`package.of.yaml` or `package.of.yml`.
 
 ```
 my-package/
-  package.yaml       # required: the manifest
+  package.of.yaml    # required: the manifest
   defs/              # optional: Kind, Link, ValueType, Rule, Action, Actor, Doc
   docs/              # optional: Markdown that links to or embeds definitions; each file has a Doc, or other docs refer to it
   examples/          # optional: Fact; files of facts that describe particular cases
   tests/             # optional: Test, AcceptanceTest
+  views/             # optional: View, Stylesheet; how tools present the package; no authority
 ```
 
 ```yaml
-# package.yaml
+# package.of.yaml
 package: "@acme/platform"          # required; quoted because of the leading @
 version: 0.1.0                     # required
 authors:                           # required; one author or more
   - Platform team <platform@acme.example>          # Name <email> (url); email and url are optional
   - { name: Ana Lima, email: ana@acme.example, url: https://acme.example/ana }
 rdfNamespace: platform             # required; used only in exported RDF
+purpose: lib                       # optional: lib (the default), knowledge for other packages; app, built as code
 dependsOn:
-  "@acme/org": ^1.2
+  "@acme/org": ^1.2                # 1.2.3 exactly; ^1.2 below the next major (below the next minor in 0.x); ~1.2 below the next minor
 exports:
   kinds: [Service]
   links: [ownedBy]
@@ -64,6 +66,18 @@ name. A file does not import field names.
 All free-form text (`definition`, `reads`, `examples`, `says`,
 `message`, docs) follows ASD-STE100 Simplified Technical English.
 
+Any statement can also have `future` and `annotations`:
+
+```yaml
+CostCenter:
+  is: Kind
+  future: true                           # a placeholder: it may leave out required keys but is;
+                                         # each problem that involves it is a warning, not an error
+  annotations:                           # strings for other tools; the language ignores them
+    docs.example.com/owner: platform-team   # an optional domain prefix, then a name
+    reviewed: "2026-12-01"               # no prefix: for the package's authors; quote what YAML would not read as text
+```
+
 ## Definitions
 
 ```yaml
@@ -71,7 +85,7 @@ Service:                                 # UpperCamelCase
   is: Kind
   definition: A program that runs in production and answers requests.   # required
   id: "service/{name}"                   # optional: the form of each id; parts are fields or exactly-1 links
-  tags: [privacy]                        # optional; names from package.yaml; on any definition but a Doc
+  tags: [privacy]                        # optional; names from package.of.yaml; on any definition but a Doc
   examples:    [the checkout service]
   notExamples: [a script that a developer runs one time and does not keep]
   fields:
@@ -81,6 +95,17 @@ Service:                                 # UpperCamelCase
   links:                                 # optional: how many of a link each service has
     ownedBy: exactly 1                   # exactly N | at least N | at most N | none; a link or an inverse name
   docs: [PlatformGuide]                  # optional; Docs of this package
+
+Account:
+  is: Kind
+  noFactsOfItsOwn: true                  # optional: each account is a thing of a kind that extends it; not on a union
+  definition: A name and a key that can sign in to the platform.
+  fields:
+    schedule:                            # an object: each part is required unless optional: true
+      type: object
+      properties:
+        timezone: { type: string, optional: true }
+        times:    { type: string }
 
 PlatformGuide:                           # UpperCamelCase
   is: Doc
@@ -148,6 +173,14 @@ retireService:                           # lowerCamelCase, two words or more
   actors: [Engineer]                     # required: actors only
 ```
 
+A doc refers to definitions in standard Markdown:
+
+| Written in a doc | Means |
+|---|---|
+| `[text](../defs/privacy.of.yaml#Name)` | a link to the statement `Name` |
+| `![](../defs/privacy.of.yaml#Name)` | the statement `Name`, embedded there |
+| `![](../defs/privacy.of.yaml)` | the whole file, embedded |
+
 By default, the RDF export holds everything. An optional list of tags limits it. Tags do not pass through
 `extends` or `under`. The export does not include a reference to an untagged
 definition. It also does not include a link whose `from` or `to` kind is
@@ -158,7 +191,8 @@ or a value type), `enum` `const` `default` `pattern` `minLength` `maxLength`
 `format` (`date` `date-time` `duration` `uri`) `minimum` `maximum` `items`
 `properties` `optional` `oneOf` (variants: exactly one choice matches; object
 choices carry a `const` part such as `variant`). The language does not have
-`null`, `$ref`, `required`, `anyOf`, `allOf`, `not` or `if`.
+`null`, `$ref`, `required`, `anyOf`, `allOf`, `not`, `if`, `then`, `else` or
+`additionalProperties`.
 
 ## Match and filter
 
@@ -309,7 +343,57 @@ checkoutNeedsOrdersAndTheDatabase:
         are:                             # exactly these rows, in any order; are: [] finds nothing
           - $needed: service/database
           - $needed: service/orders      # two variables: - { $service: service/checkout, $team: team/web }
+
+# tests/acceptance/daily-backups.of.yaml — what rules cannot check; the tool lists it as not run
+eachTableIsBackedUpEachDay:
+  is: AcceptanceTest
+  says: The platform makes a backup of each table each day, in a region that allows its data.
+  covers: [Backups, Backup, backupOf, backupInAllowedRegion]   # definitions and docs; test --coverage counts them
+  given:                                 # what is true before
+    - a table that the platform holds
+  when: a day ends                       # the one event
+  then:                                  # what must be true after
+    - the platform has a backup of the table, made on that day
 ```
+
+## Views
+
+Files of `views/` present the package; nothing depends on them, and
+`of-lang check` reports their problems as warnings.
+
+```yaml
+# views/privacy.yaml
+is: View
+title: Privacy                           # optional; without it, the name of the file
+description: What a privacy review reads.
+stylesheet: printed                      # optional: a stylesheet of views/, or flat, hex or 2.5d; flat by default
+show:   [ { tag: privacy } ]             # optional selectors; without show, every definition
+hide:   [ { file: defs/names.of.yaml } ] # hides even what show chooses
+order:  [defs/table.of.yaml]             # files of defs/, in order
+groups:
+  - title: Data
+    select: [ { kind: Table }, { kind: DataClass } ]
+anchors:
+  PublicService: { below: Service }      # rightOf, leftOf, above or below another box
+
+# views/printed.yaml
+is: Stylesheet
+title: Printed
+extends: flat                            # flat, hex or 2.5d; flat by default
+style:
+  - select: { kind: DataClass }          # one selector
+    color: crimson                       # also emphasis, collapsed
+    emphasis: strong
+css: |
+  .of-box[data-sort="valueType"] { font-style: italic; }
+anchors:                                 # override the view's anchors
+  Service:   { x: 0, y: 0 }              # a position
+  DataClass: { below: Table, gap: 60 }   # or next to a box, with a gap
+```
+
+A selector's conditions all hold: `kind`, `link`, `valueType`, `action`,
+`actor`, `extends`, `tag`, `file`, `package`, `future`. `views/default.yaml`
+is the view that tools open first.
 
 ## How it runs
 

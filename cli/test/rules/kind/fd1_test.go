@@ -126,6 +126,13 @@ var _ = Describe("kind", func() {
 			      minLength: 13
 			      maxLength: 13
 			      optional: true
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const fieldWithEachKeywordFacts = `

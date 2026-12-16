@@ -18,10 +18,18 @@ var _ = Describe("package", func() {
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
+			  docs: [LendingRules]
 
 			LendingRules:
 			  is: Doc
 			  path: file:../docs/lending.md
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const docThatNothingNamesFines = `
@@ -61,10 +69,18 @@ var _ = Describe("package", func() {
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
+			  docs: [LendingRules]
 
 			LendingRules:
 			  is: Doc
 			  path: file:../docs/lending.md
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const docThatOnlyADocRefersToFines = `

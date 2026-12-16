@@ -60,7 +60,7 @@ build the app.
 Nine commands, in four groups: the package, its terms, its facts, and the
 language. The
 commands work on the package of the current folder: the nearest folder, this
-one or one above it, that has a `package.yaml`. `run` works on the package
+one or one above it, that has a `package.of.yaml`. `run` works on the package
 that holds its file of facts. `-C <dir>` runs a command as if in another
 folder.
 
@@ -88,7 +88,7 @@ of-lang docs --find <text>
 
 | Command | Does |
 |---|---|
-| `pkg init` | asks for the package name, the version, the authors and the RDF namespace, writes `package.yaml` and `README.md`, and makes `defs/`, `examples/` and `tests/`; `-y` accepts each default |
+| `pkg init` | asks for the package name, the version, the authors and the RDF namespace, writes `package.of.yaml` and `README.md`, and makes `defs/`, `examples/` and `tests/`; `-y` accepts each default |
 | `pkg info` | the name, the version, the authors and the purpose of the package, what it defines, what it exports, and each package that it depends on, with the names that its files use from it |
 | `check` | with packages, or none for the current one: checks the definitions, the docs and the files of facts in `examples/`, but does not run the rules over the facts; `run` does |
 | `test` | runs every test in the package's `tests/`, including tests of derived terms and tests of what a pattern finds (`matches`); each test runs with only its own facts. It lists acceptance tests as not run. `--coverage` tells, for each rule, which tests cover it, and for each doc and action, which acceptance tests cover it |
@@ -135,7 +135,7 @@ package name: (@acme/library)
 version: (0.1.0)
 authors: Ana Lima <ana@acme.example>
 rdf namespace: (library)
-made package.yaml, README.md, defs/, examples/ and tests/
+made package.of.yaml, README.md, defs/, examples/ and tests/
 ```
 
 ### `pkg info`
@@ -148,7 +148,7 @@ $ of-lang -C platform pkg info
 @acme/platform 0.1.0
 authors:              Platform team <platform@acme.example>
 purpose:              lib
-defines:              7 kinds, 6 value types, 12 links, 4 constraint rules, 4 derivative rules, 2 docs
+defines:              9 kinds, 6 value types, 14 links, 4 constraint rules, 4 derivative rules, 2 docs
 exports kinds:        Service, PublicService, SharedService, Table, DataClass
 exports links:        ownedBy, dependsOn, readsTable, writesTable, holdsData, handlesData, declaresData, dependsOnTeam
 exports value types:  Name, Seconds, Percent, URL
@@ -372,7 +372,7 @@ the second, and no links connect them.
 Every derived fact as its `reads` sentence, with what derived it: a derivative, or
 `under` or `chains` on a link. Then every rejection, with its message. The
 file of facts finds its package: the nearest folder above it with a
-`package.yaml`.
+`package.of.yaml`.
 
 ```
 $ of-lang run platform/examples/personal-data-through-a-call.of.yaml
@@ -696,7 +696,7 @@ other language server, including the YAML one.
 ### Two layers in one server
 
 - **Structure, from a schema.** One JSON Schema per statement type, chosen by
-  `is:`, plus one for the manifest (`package.yaml` or `package.yml`), hand-written and embedded in the
+  `is:`, plus one for the manifest (`package.of.yaml` or `package.of.yml`), hand-written and embedded in the
   binary. The schemas are the source of truth for the shape of statements:
   every key, its description, and the fixed words it allows (`is at most`,
   `becomes`). The field keywords are part of them, so a field

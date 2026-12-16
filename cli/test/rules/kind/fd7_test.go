@@ -75,6 +75,13 @@ var _ = Describe("kind", func() {
 			        - { type: string }
 			        - { type: string, maxLength: 10 }
 			      optional: true
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const valueThatMatchesTwoChoicesFacts = `
@@ -120,6 +127,13 @@ var _ = Describe("kind", func() {
 			        - { type: string, enum: [paper, cloth] }
 			        - { type: integer }
 			      optional: true
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const valueThatMatchesOneChoiceFacts = `

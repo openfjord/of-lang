@@ -21,7 +21,7 @@ func FindDefaultAuthor(ctx context.Context) string {
 
 // ErrNoPackage is the error when no folder, from the start folder up, holds
 // a package.
-var ErrNoPackage = errors.New("no package.yaml")
+var ErrNoPackage = errors.New("no package.of.yaml")
 
 // FindLocalPackage returns the nearest folder with a manifest, from the
 // absolute folder start up. The caller says where it looked.

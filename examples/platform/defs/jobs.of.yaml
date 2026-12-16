@@ -1,0 +1,31 @@
+import:
+  - from: file:names.of.yaml
+    use: [Name]
+  - from: pkg:@acme/org
+    use: [Team]
+
+Job:
+  is: Kind
+  definition: A program that runs at set times and then stops, and that answers no requests.
+  fields:
+    name:
+      type: Name                 # a value type, imported
+    status:
+      enum: [active, retired]
+      default: active
+    attempts:
+      type: integer
+      minimum: 1
+      optional: true
+    schedule:
+      type: object
+      properties:
+        timezone: { type: string, optional: true }
+        times:    { type: string }
+
+runBy:
+  is: Link
+  from: Job
+  to: Team
+  reads: "{from} is run by {to}"
+  definition: The team that builds and runs the job.

@@ -19,3 +19,10 @@ holdsData:
 Team:
   is: Kind
   definition: A group of people who build and run services.
+
+ownedBy:
+  is: Link
+  from: Table
+  to: Team
+  reads: "{from} is owned by {to}"
+  definition: The team that looks after the table.

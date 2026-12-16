@@ -6,3 +6,14 @@ DataClass:
 PersonalDataCare:
   is: Doc
   path: file:../docs/personal-data.md
+
+Table:
+  is: Kind
+  definition: A set of rows in a database that all have the same columns.
+
+holdsData:
+  is: Link
+  from: Table
+  to: DataClass
+  reads: "{from} holds {to}"
+  definition: Some columns of the table contain data of this sort.

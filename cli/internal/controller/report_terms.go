@@ -11,9 +11,9 @@ import (
 
 func (r reporter) printMadePackage(pkg string) error {
 	if r.json {
-		return writeJSON(r.out, map[string]any{"package": pkg, "made": []string{"package.yaml", "defs/", "examples/", "tests/"}})
+		return writeJSON(r.out, map[string]any{"package": pkg, "made": []string{"package.of.yaml", "defs/", "examples/", "tests/"}})
 	}
-	return writeLines(r.out, []string{"made package.yaml, README.md, defs/, examples/ and tests/"})
+	return writeLines(r.out, []string{"made package.of.yaml, README.md, defs/, examples/ and tests/"})
 }
 
 func (r reporter) printKinds(kinds []model.KindSummary) error {

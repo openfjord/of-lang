@@ -3,3 +3,5 @@ version: 0.1.0
 authors:
   - Platform team <platform@acme.example>
 rdfNamespace: hello-kind
+exports:
+  kinds: [Service]

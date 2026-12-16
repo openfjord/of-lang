@@ -262,6 +262,13 @@ var _ = Describe("test", func() {
 			  id: "shelf/{code}"
 			  fields:
 			    code: { type: string }
+
+			nextTo:
+			  is: Link
+			  from: Shelf
+			  to: Shelf
+			  reads: "{from} is next to {to}"
+			  definition: The shelf beside this shelf.
 		`
 
 		const testThatExpectsAWrongIdTestsShelvesOfYaml = `

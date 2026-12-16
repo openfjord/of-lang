@@ -60,6 +60,31 @@ PersonalDataCare:
 
 </td>
 </tr>
+<tr>
+<td>
+
+A link connects `DataClass` to the rest of the package: a table holds data
+of each class. A kind that nothing refers to is an error ([connected
+definitions](../../language/reference/package.md#connected-definitions)).
+
+</td>
+<td>
+
+```yaml
+Table:
+  is: Kind
+  definition: A set of rows in a database that all have the same columns.
+
+holdsData:
+  is: Link
+  from: Table
+  to: DataClass
+  reads: "{from} holds {to}"
+  definition: Some columns of the table contain data of this sort.
+```
+
+</td>
+</tr>
 </table>
 
 The file `docs/personal-data.md` is standard Markdown. It tells why each

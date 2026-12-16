@@ -25,6 +25,13 @@ var _ = Describe("actor", func() {
 			  is: Kind
 			  definition: One book lent to one member.
 
+			lentAt:
+			  is: Link
+			  from: Loan
+			  to: Branch
+			  reads: "{from} is lent at {to}"
+			  definition: The branch that lent the book.
+
 			Librarian:
 			  is: Actor
 			  links:
@@ -61,6 +68,13 @@ var _ = Describe("actor", func() {
 			Loan:
 			  is: Kind
 			  definition: One book lent to one member.
+
+			lentAt:
+			  is: Link
+			  from: Loan
+			  to: Branch
+			  reads: "{from} is lent at {to}"
+			  definition: The branch that lent the book.
 
 			Librarian:
 			  is: Actor
@@ -100,6 +114,13 @@ var _ = Describe("actor", func() {
 			  is: Kind
 			  definition: One book lent to one member.
 
+			lentAt:
+			  is: Link
+			  from: Loan
+			  to: Branch
+			  reads: "{from} is lent at {to}"
+			  definition: The branch that lent the book.
+
 			Librarian:
 			  is: Actor
 			  links:
@@ -116,6 +137,12 @@ var _ = Describe("actor", func() {
 			  is: Actor
 			  links:
 			    worksAt: exactly 1  # breaks AT2
+
+			renewLoan:
+			  is: Action
+			  definition: Gives a loan more time.
+			  target: Loan
+			  actors: [Porter]
 		`
 
 		It("rejects a link that starts at another actor", func(ctx SpecContext) {
@@ -138,6 +165,13 @@ var _ = Describe("actor", func() {
 			Loan:
 			  is: Kind
 			  definition: One book lent to one member.
+
+			lentAt:
+			  is: Link
+			  from: Loan
+			  to: Branch
+			  reads: "{from} is lent at {to}"
+			  definition: The branch that lent the book.
 
 			Librarian:
 			  is: Actor
@@ -172,6 +206,13 @@ var _ = Describe("actor", func() {
 			Loan:
 			  is: Kind
 			  definition: One book lent to one member.
+
+			lentAt:
+			  is: Link
+			  from: Loan
+			  to: Branch
+			  reads: "{from} is lent at {to}"
+			  definition: The branch that lent the book.
 
 			Librarian:
 			  is: Actor

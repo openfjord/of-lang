@@ -20,6 +20,7 @@ var _ = Describe("package", func() {
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
+			  docs: [LendingRules, LendingAgain]
 
 			LendingRules:
 			  is: Doc
@@ -28,6 +29,13 @@ var _ = Describe("package", func() {
 			LendingAgain:
 			  is: Doc  # breaks DC4
 			  path: file:../docs/lending.md
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const twoDocsWithOneFileFines = `
@@ -62,6 +70,7 @@ var _ = Describe("package", func() {
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
+			  docs: [LendingRules, Fines]
 
 			LendingRules:
 			  is: Doc
@@ -70,6 +79,13 @@ var _ = Describe("package", func() {
 			Fines:
 			  is: Doc
 			  path: file:../docs/fines.md
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const twoDocsWithTwoFilesFines = `

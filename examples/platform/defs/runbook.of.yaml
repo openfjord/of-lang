@@ -1,0 +1,18 @@
+import:
+  - from: file:service.of.yaml
+    use: [Service]
+
+Runbook:
+  is: Kind
+  annotations:
+    docs.example.com/owner: platform-team
+    docs.example.com/issue: "https://example.com/issues/42"
+    reviewed: "2026-12-01"
+  definition: The steps that the on-call team follows when a service fails.
+
+hasRunbook:
+  is: Link
+  from: Service
+  to: Runbook
+  reads: "{from} has {to}"
+  definition: The runbook that the on-call team of the service follows.

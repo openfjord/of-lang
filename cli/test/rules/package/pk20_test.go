@@ -41,7 +41,7 @@ var _ = Describe("package", func() {
 		It("rejects an embedded package that dependsOn does not name", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, embeddedButNotDependedOnManifest),
-				rules.File("packages/core/package.yaml", coreManifest),
+				rules.File("packages/core/package.of.yaml", coreManifest),
 				rules.File("packages/core/defs/core.of.yaml", coreDefs),
 			)
 			result := rules.Check(ctx, library)
@@ -67,9 +67,9 @@ var _ = Describe("package", func() {
 		It("rejects a folder that does not have the last part of the package's name", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, folderWithAnotherNameManifest),
-				rules.File("packages/core/package.yaml", coreManifest),
+				rules.File("packages/core/package.of.yaml", coreManifest),
 				rules.File("packages/core/defs/core.of.yaml", coreDefs),
-				rules.File("packages/base/package.yaml", coreManifest),
+				rules.File("packages/base/package.of.yaml", coreManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK20",
@@ -122,9 +122,9 @@ var _ = Describe("package", func() {
 		It("accepts embedded packages that find each other in packages/", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, metaManifest),
-				rules.File("packages/core/package.yaml", coreManifest),
+				rules.File("packages/core/package.of.yaml", coreManifest),
 				rules.File("packages/core/defs/core.of.yaml", coreDefs),
-				rules.File("packages/lending/package.yaml", lendingManifest),
+				rules.File("packages/lending/package.of.yaml", lendingManifest),
 				rules.File("packages/lending/defs/lending.of.yaml", lendingDefs),
 			)
 			result := rules.Check(ctx, library)

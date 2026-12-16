@@ -39,6 +39,19 @@ var _ = Describe("kind", func() {
 			  is: ValueType
 			  definition: The number of a book.
 			  type: string
+
+			Book:
+			  is: Kind
+			  definition: A title the library holds.
+			  fields:
+			    isbn: { type: Isbn }
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("accepts a value type with a definition", func(ctx SpecContext) {

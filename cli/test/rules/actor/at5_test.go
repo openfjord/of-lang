@@ -118,7 +118,7 @@ var _ = Describe("actor", func() {
 				rules.File(rules.ManifestPath, actorFromAnotherPackageManifest),
 				rules.File(rules.DefsPath, actorFromAnotherPackageDefs),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", actorFromAnotherPackageOrgDefs),
-				rules.File(".of-lang/packages/@acme/org/package.yaml", actorFromAnotherPackageOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/package.of.yaml", actorFromAnotherPackageOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("AT5",
@@ -163,7 +163,7 @@ var _ = Describe("actor", func() {
 				rules.File(rules.ManifestPath, actorFromAnotherPackageManifest),
 				rules.File(rules.DefsPath, exportedActorFromAnotherPackageDefs),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", actorFromAnotherPackageOrgDefs),
-				rules.File(".of-lang/packages/@acme/org/package.yaml", exportedActorFromAnotherPackageOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/package.of.yaml", exportedActorFromAnotherPackageOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

@@ -9,3 +9,10 @@ Service:
       properties:
         language: { type: string }
         version:  { type: string, optional: true }
+
+dependsOn:
+  is: Link
+  from: Service
+  to: Service
+  reads: "{from} depends on {to}"
+  definition: The first service calls the second service to do its work.

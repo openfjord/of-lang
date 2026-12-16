@@ -20,7 +20,7 @@ The manifest starts with the four required keys.
 <td>
 
 ```yaml
-# package.yaml
+# package.of.yaml
 package: "@by-example/dependencies"
 version: 0.1.0
 authors:
@@ -120,7 +120,7 @@ so `test` finds it:
 
 ```text
 dependencies/
-  package.yaml
+  package.of.yaml
   .of-lang/
     packages/
       @by-example/

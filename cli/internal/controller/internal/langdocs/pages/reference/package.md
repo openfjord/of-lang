@@ -23,8 +23,8 @@ check.
 
 ```
 platform/
-  package.yaml                     # the manifest
-  package.lock.yaml                # the exact versions of the dependencies; the tool writes it
+  package.of.yaml                  # the manifest
+  package.of.lock.yaml             # the exact versions of the dependencies; the tool writes it
   README.md                        # what the package is for, and what it holds
   defs/                            # definitions
     names.of.yaml                     # value types
@@ -56,8 +56,10 @@ names the package, and makes the folders `defs/`, `examples/` and `tests/`.
   the lock file, `defs/`, `docs/`, `examples/`, `packages/`
   ([embedded packages](#embedded-packages)), `tests/` and `views/`
   ([views and stylesheets](view.md)), and MUST NOT hold anything else. A folder with no files is the same as no folder. The manifest
-  is a YAML file named `package.yaml` or `package.yml`, in every form of the
-  language. A package MUST NOT hold both.
+  is a YAML file named `package.of.yaml` or `package.of.yml`, in every form
+  of the language. A package MUST NOT hold both. `package.yaml` and
+  `package.yml` are the old names of the manifest: the tool MUST refuse a
+  package that holds a file with an old name, and say to rename it.
 - **PK2.** In `defs/`, `docs/`, `examples/` and `tests/`, the author chooses the layout.
   Files in `defs/`, `examples/` and `tests/` have names that end in `.of.`, then the
   name of the form of the package, such as `.of.yaml`
@@ -72,7 +74,7 @@ names the package, and makes the folders `defs/`, `examples/` and `tests/`.
 ## The manifest
 
 ```yaml
-# package.yaml
+# package.of.yaml
 package: "@acme/platform"         # namespace, then name; quoted, since YAML reserves a leading @
 version: 0.1.0
 authors:                          # who wrote the package
@@ -80,7 +82,7 @@ authors:                          # who wrote the package
 rdfNamespace: platform            # used only in exported RDF, never in the files
 purpose: lib                      # knowledge for other packages; app is built as code
 dependsOn:
-  "@acme/org": ^1.2               # semantic-version range; package.lock.yaml pins the exact version
+  "@acme/org": ^1.2               # semantic-version range; package.of.lock.yaml pins the exact version
 exports:                          # what other packages may use; the rest is internal
   kinds: [Service, PublicService, SharedService, Table, DataClass]
   links: [ownedBy, dependsOn, readsTable, writesTable, holdsData, handlesData, declaresData, dependsOnTeam]
@@ -113,13 +115,15 @@ tags:                             # the labels that definitions of this package 
 - **PK18.** `purpose` MUST be `app` or `lib`.
 - **PK15.** Each item in `tags` MUST have a `name` and a `description`, and
   no other key. Two items MUST NOT have the same `name`.
-- **PK16.** The lock file is a YAML file named `package.lock.yaml` or
-  `package.lock.yml`. It gives the exact version of each package that the
+- **PK16.** The lock file is a YAML file named `package.of.lock.yaml` or
+  `package.of.lock.yml`. It gives the exact version of each package that the
   package depends on, directly or through other packages. The tool writes
   it, and a person MUST NOT edit it. The tool uses the lock file only when it
   checks, tests or exports this package itself. When a different package
   depends on this package, the lock file of that different package decides
-  the versions.
+  the versions. `package.lock.yaml` and `package.lock.yml` are the old names
+  of the lock file: the tool MUST refuse a package that holds a file with an
+  old name, and say to rename it.
 
 ## Purpose
 
@@ -229,7 +233,7 @@ and its definitions are only the links between them:
 
 ```
 viber/                             # @viber/all
-  package.yaml
+  package.of.yaml
   README.md
   packages/
     core/                          # @viber/core
@@ -275,6 +279,43 @@ them.
   A derivative is major because the facts that it adds can make the
   constraints of a different package reject. Removing a constraint is minor,
   because then the package only rejects less.
+
+## Connected definitions
+
+Each definition adds knowledge that the package can use. A kind, a value
+type, an actor or a doc that nothing refers to adds no such knowledge: no
+rule can use it, and no reader can find it from the rest of the package. A
+placeholder for later is a [future](future.md) statement, with
+`future: true`.
+
+A definition is connected when a different definition of the package refers
+to it:
+
+- the `from` or `to` of a link
+- the `oneOf` of a union. The union is connected too.
+- `extends`. Both the kind that extends and the kind that it extends are
+  connected.
+- a rule: a kind in its `match`, in a condition such as `is a`, in a nested
+  block, or in `becomes` of `derive`
+- the `target` or the `actors` of an action
+- the `type` of a field, also in `items`, `properties` and `oneOf`, of a
+  kind or of a value type
+- the `docs` of a kind or of an action
+
+An actor counts a link that starts or ends at it
+([AT2](actor.md#actor-rules)), so that link connects it. A doc is also
+connected when an acceptance test in `tests/` covers it. A name in `exports`
+or in `openFor` is connected, because other packages use it. Facts and tests
+connect nothing else: a test checks knowledge, and adds none. Each name
+resolves through the imports of its file.
+
+- **PK21.** Each kind, value type, actor and doc in `defs/` MUST be
+  connected, or MUST have `future: true`. Links, rules and actions always
+  refer to something, so this rule does not apply to them.
+
+```
+defs/library.of.yaml:2:3: kind Book connects to nothing in the package: no link, union, extends, rule or action refers to it; connect it, or mark it future: true (PK21)
+```
 
 ## Docs
 

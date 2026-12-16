@@ -25,6 +25,13 @@ var _ = Describe("test", func() {
 			Lending:
 			  is: Doc
 			  path: file:../docs/lending.md
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const coverOfANameThatIsNotImportedLending = `
@@ -69,10 +76,18 @@ var _ = Describe("test", func() {
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
+			  docs: [Lending]
 
 			Lending:
 			  is: Doc
 			  path: file:../docs/lending.md
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const emptyCoversLending = `

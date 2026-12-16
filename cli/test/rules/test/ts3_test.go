@@ -238,6 +238,13 @@ var _ = Describe("test", func() {
 			Member:
 			  is: Kind
 			  definition: A person with a library card.
+
+			sponsoredBy:
+			  is: Link
+			  from: Member
+			  to: Member
+			  reads: "{from} is sponsored by {to}"
+			  definition: The member who vouched for this member.
 		`
 
 		const rejectedThatNamesAKindTestsRejectedOfYaml = `
@@ -290,6 +297,13 @@ var _ = Describe("test", func() {
 			      is below:
 			        value: 1
 			  message: The library must hold one book or more.
+
+			hasBorrowed:
+			  is: Link
+			  from: Member
+			  to: Book
+			  reads: "{from} has borrowed {to}"
+			  definition: The member took the book home on a loan.
 		`
 
 		const rejectedThatNamesAConstraintTestsRejectedOfYaml = `

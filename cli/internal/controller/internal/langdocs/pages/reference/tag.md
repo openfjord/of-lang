@@ -28,7 +28,7 @@ The manifest of the package lists its tags, each with a name and a description
 ([the manifest](package.md#the-manifest)):
 
 ```yaml
-# package.yaml
+# package.of.yaml
 tags:
   - name: privacy
     description: What a privacy review needs to tell customers which services handle which sorts of data.

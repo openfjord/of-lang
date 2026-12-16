@@ -32,6 +32,13 @@ var _ = Describe("kind", func() {
 			  oneOf:
 			    - { type: string }
 			    - { type: integer }
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("rejects a field that adds a keyword to a value type with oneOf", func(ctx SpecContext) {
@@ -62,6 +69,13 @@ var _ = Describe("kind", func() {
 			  oneOf:
 			    - { type: string }
 			    - { type: integer }
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const fieldThatAddsOptionalToAValueTypeWithOneofFacts = `

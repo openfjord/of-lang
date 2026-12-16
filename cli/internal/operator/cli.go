@@ -8,7 +8,7 @@ import "github.com/alecthomas/kong"
 const description = `The modeling language's tool.
 
 The commands work on the package of the current folder: the nearest folder,
-this one or one above it, with a package.yaml. run works on the package that
+this one or one above it, with a package.of.yaml. run works on the package that
 holds its file of facts.
 
 Exit codes: 0 everything passes, 1 problems found, 2 the tool could not run.`

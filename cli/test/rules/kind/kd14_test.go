@@ -67,6 +67,13 @@ var _ = Describe("kind", func() {
 			LendingRules:
 			  is: Doc
 			  path: file:../docs/lending.md
+
+			hasBorrowed:
+			  is: Link
+			  from: Member
+			  to: Book
+			  reads: "{from} has borrowed {to}"
+			  definition: The member took the book home on a loan.
 		`
 
 		const docsThatNamesADocFines = `

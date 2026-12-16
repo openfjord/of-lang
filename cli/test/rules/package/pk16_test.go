@@ -14,22 +14,22 @@ import (
 var _ = Describe("package", func() {
 
 	Describe(rules.Rule("PK16"), func() {
-		const twoLockFilesPackageLockYaml = `
+		const twoLockFilesPackageOfLockYaml = `
 			{}
 		`
 
-		const twoLockFilesPackageLockYml = `
+		const twoLockFilesPackageOfLockYml = `
 			{}
 		`
 
 		It("rejects two lock files", func(ctx SpecContext) {
 			library := rules.Pkg(
-				rules.File("package.lock.yaml", twoLockFilesPackageLockYaml),
-				rules.File("package.lock.yml", twoLockFilesPackageLockYml),
+				rules.File("package.of.lock.yaml", twoLockFilesPackageOfLockYaml),
+				rules.File("package.of.lock.yml", twoLockFilesPackageOfLockYml),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK16",
-				"PK16: a package has package.lock.yaml or package.lock.yml, not both",
+				"PK16: a package has package.of.lock.yaml or package.of.lock.yml, not both",
 			))
 		})
 
@@ -37,16 +37,57 @@ var _ = Describe("package", func() {
 		// ---
 		//
 
-		const lockFileNamedPackageLockYmlPackageLockYml = `
+		const lockFileNamedPackageOfLockYmlPackageOfLockYml = `
 			{}
 		`
 
-		It("accepts a lock file named package.lock.yml", func(ctx SpecContext) {
+		It("accepts a lock file named package.of.lock.yml", func(ctx SpecContext) {
 			library := rules.Pkg(
-				rules.File("package.lock.yml", lockFileNamedPackageLockYmlPackageLockYml),
+				rules.File("package.of.lock.yml", lockFileNamedPackageOfLockYmlPackageOfLockYml),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())
+		})
+
+		//
+		// ---
+		//
+
+		const lockFileWithTheOldNamePackageLockYaml = `
+			{}
+		`
+
+		It("rejects a lock file with the old name", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File("package.lock.yaml", lockFileWithTheOldNamePackageLockYaml),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.BreakRule("PK16",
+				"PK16: package.lock.yaml is the old name of the lock file: rename it to package.of.lock.yaml",
+			))
+		})
+
+		//
+		// ---
+		//
+
+		const lockFileWithBothNamesPackageOfLockYaml = `
+			{}
+		`
+
+		const lockFileWithBothNamesPackageLockYaml = `
+			{}
+		`
+
+		It("rejects a lock file with the old name beside the new one", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File("package.of.lock.yaml", lockFileWithBothNamesPackageOfLockYaml),
+				rules.File("package.lock.yaml", lockFileWithBothNamesPackageLockYaml),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.BreakRule("PK16",
+				"PK16: package.lock.yaml is the old name of the lock file, and the package has package.of.lock.yaml: remove package.lock.yaml",
+			))
 		})
 	})
 })

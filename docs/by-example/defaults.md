@@ -49,6 +49,28 @@ Service:
 <tr>
 <td>
 
+A link connects `Service` to the rest of the package: a service depends on
+the services that it calls. A kind that nothing refers to is an error
+([connected
+definitions](../../language/reference/package.md#connected-definitions)).
+
+</td>
+<td>
+
+```yaml
+dependsOn:
+  is: Link
+  from: Service
+  to: Service
+  reads: "{from} depends on {to}"
+  definition: The first service calls the second service to do its work.
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
 To see the default at work, a test states two services. The first one gives
 no tier.
 

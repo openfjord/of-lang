@@ -159,6 +159,26 @@ rejected:
 The file is [`examples/atlas-lent.of.yaml`](steps/step-07/examples/atlas-lent.of.yaml)
 in the package of this step.
 
+**What does a rule of the language say?**
+
+When `of-lang check` finds a problem, it names the rule of the language that
+the problem breaks, such as `CN5`. The tool knows the rules of its own
+version. Ask it for one:
+
+```console
+$ of-lang docs CN5
+CN5, in constraint: Rules
+
+- **CN5.** Conditions MUST write a variable alone (`$service`). A message
+  MUST write `{$variable}` or `{$variable: field}`. Every variable that they
+  use MUST have a kind item.
+```
+
+`of-lang docs` with no name lists the pages that the tool knows: the cheat
+sheet, the reference and the language by example. `of-lang docs constraint`
+shows the page about constraint rules, and `of-lang docs --find unless` finds
+each line that holds `unless`.
+
 Next: [Infer with a Derivative](08-infer-with-a-derivative.md).
 
 More about this: [constraint rules](../../language/reference/constraint.md) in the

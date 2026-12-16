@@ -39,6 +39,24 @@ Member:
     name: { type: string }
 ```
 
+Each kind must be connected to the rest of the package: a kind that nothing
+refers to adds nothing that the package can use, and `check` reports it. Say
+that a member has borrowed books, with a **Link**:
+
+```yaml
+# defs/library.of.yaml
+hasBorrowed:
+  is: Link
+  from: Member
+  to: Book
+  reads: "{from} has borrowed {to}"
+  definition: The member took the book home on one of their loans.
+```
+
+[Step 4](04-connect-kinds-with-links.md) explains links. A kind that is a
+placeholder for later can have `future: true` instead
+([connected definitions](../../language/reference/package.md#connected-definitions)).
+
 ## What you can ask now
 
 **What kinds of thing does the model know about?**
@@ -61,6 +79,14 @@ Book (Kind)
     title    string    required
     pages    integer   required
     series   string    optional
+```
+
+**How is a member connected to a book?**
+
+```console
+$ of-lang explain Member Book
+is a:   no: nothing makes a Member a Book
+links:  Member  —hasBorrowed→  Book
 ```
 
 Next: [Shape values with a ValueType](03-shape-values-with-a-value-type.md).

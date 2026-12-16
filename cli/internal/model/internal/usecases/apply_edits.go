@@ -14,6 +14,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
+	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/load"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/uimap"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/yamledit"
 )
@@ -129,7 +130,13 @@ func startEditing(deps definitions.Dependencies, ctx context.Context, pkg defini
 		ed.defsFiles = append(ed.defsFiles, rel(f))
 	}
 	styles, _ := fs.Glob(pkg.Files, uimap.ViewsDir+"/*.yaml")
-	for _, f := range append(styles, "package.yaml") {
+	for _, name := range load.ManifestNames {
+		if _, err := fs.Stat(pkg.Files, name); err == nil {
+			styles = append(styles, name)
+			break
+		}
+	}
+	for _, f := range styles {
 		data, err := readPackageFile(pkg, f)
 		if err != nil {
 			return editing{}, err

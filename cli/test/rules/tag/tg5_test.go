@@ -209,6 +209,13 @@ var _ = Describe("tag", func() {
 			  is: ValueType
 			  definition: The title of a book.
 			  type: string
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("rejects a tagged kind with a field of a value type without the tag", func(ctx SpecContext) {
@@ -503,6 +510,13 @@ var _ = Describe("tag", func() {
 			  definition: A title the library holds.
 			  fields:
 			    title: { type: string }
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const untaggedDefinitionThatRefersToATaggedOneFacts = `

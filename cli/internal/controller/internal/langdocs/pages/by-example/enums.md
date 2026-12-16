@@ -49,6 +49,28 @@ is public, internal or confidential, and nothing else.
 <tr>
 <td>
 
+A link connects `Table` to the rest of the package: a table refers to the
+tables whose rows it names. A kind that nothing refers to is an error
+([connected
+definitions](../../language/reference/package.md#connected-definitions)).
+
+</td>
+<td>
+
+```yaml
+refersTo:
+  is: Link
+  from: Table
+  to: Table
+  reads: "{from} refers to {to}"
+  definition: Some columns of the first table hold keys of rows in the second table.
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
 A test states two tables. Each one gives a sensitivity from the list.
 
 </td>

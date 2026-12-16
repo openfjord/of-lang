@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"maps"
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
@@ -46,7 +47,7 @@ func Prepare(deps definitions.Dependencies, ctx context.Context, pkg definitions
 	if err != nil || diag.HasErrors(ds) {
 		return Prepared{Loaded: l}, diag.Errors(ds), err
 	}
-	if ds := l.Futures.Mark(check.Examine(l.Source, l.World)); diag.HasErrors(ds) {
+	if ds := l.Futures.Mark(examine(l)); diag.HasErrors(ds) {
 		return Prepared{Loaded: l}, diag.Errors(ds), nil
 	}
 	strata, ds := engine.Stratify(l.World)
@@ -61,7 +62,7 @@ func Check(deps definitions.Dependencies, ctx context.Context, pkg definitions.P
 	if err != nil || diag.HasErrors(ds) {
 		return l, ds, err
 	}
-	ds = append(ds, l.Futures.Mark(check.Examine(l.Source, l.World))...)
+	ds = append(ds, l.Futures.Mark(examine(l))...)
 	for _, path := range l.World.Packages[l.World.Root].Examples {
 		_, fds, err := facts.Read(l, path)
 		if err != nil {
@@ -172,6 +173,11 @@ func ReportNotAPackage(pkg definitions.Package) error {
 			return fmt.Errorf("%s is already a package: it has %s", pkg.Origin, name)
 		}
 	}
+	for _, old := range slices.Sorted(maps.Keys(load.OldManifestNames)) {
+		if _, err := fs.Stat(pkg.Files, old); err == nil {
+			return fmt.Errorf("%s is already a package: it has %s, the old name of the manifest; rename it to %s", pkg.Origin, old, load.OldManifestNames[old])
+		}
+	}
 	return nil
 }
 
@@ -179,4 +185,10 @@ func ReportNotAPackage(pkg definitions.Package) error {
 // not a warning.
 func hasErrorViolations(res definitions.Result) bool {
 	return slices.ContainsFunc(res.Violations, func(v definitions.Violation) bool { return !v.Warning })
+}
+
+// examine checks the definitions of the package, and finds the definitions
+// that nothing connects to the rest of the package (PK21).
+func examine(l load.Loaded) []definitions.Diagnostic {
+	return diag.Sort(append(check.Examine(l.Source, l.World), check.FindOrphans(l)...))
 }

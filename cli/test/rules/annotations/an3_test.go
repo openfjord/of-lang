@@ -23,6 +23,13 @@ var _ = Describe("annotations", func() {
 			    fields: "{ height: { type: string } }"
 			    extends: Room
 			  definition: A shelf in the reading room.
+
+			nextToShelf:
+			  is: Link
+			  from: Shelf
+			  to: Shelf
+			  reads: "{from} is next to {to}"
+			  definition: The shelf beside this shelf.
 		`
 
 		It("does not read annotations that look like keys", func(ctx SpecContext) {

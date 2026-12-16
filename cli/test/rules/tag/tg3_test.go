@@ -21,6 +21,13 @@ var _ = Describe("tag", func() {
 			  is: Kind
 			  tags: [lending]  # breaks TG3
 			  definition: A person with a library card.
+
+			sponsoredBy:
+			  is: Link
+			  from: Member
+			  to: Member
+			  reads: "{from} is sponsored by {to}"
+			  definition: The member who vouched for this member.
 		`
 
 		It("rejects a tag that the manifest does not declare", func(ctx SpecContext) {
@@ -198,7 +205,7 @@ var _ = Describe("tag", func() {
 			  tags: [lending]
 			  definition: A title the library holds.
 			  fields:
-			    title: { type: string }
+			    title: { type: Title }
 
 			Member:
 			  is: Kind

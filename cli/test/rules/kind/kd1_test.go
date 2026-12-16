@@ -37,6 +37,13 @@ var _ = Describe("kind", func() {
 			Shelf:
 			  is: Kind
 			  definition: A shelf in the reading room.
+
+			nextTo:
+			  is: Link
+			  from: Shelf
+			  to: Shelf
+			  reads: "{from} is next to {to}"
+			  definition: The shelf beside this shelf.
 		`
 
 		It("accepts a kind with a definition", func(ctx SpecContext) {

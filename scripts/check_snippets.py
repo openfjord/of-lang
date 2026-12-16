@@ -7,7 +7,7 @@
 
 Each snippet starts with a comment that names its file in the platform
 example, such as ``# defs/service.of.yaml``, ``# views/privacy.yaml`` or
-``# package.yaml``. A snippet can
+``# package.of.yaml``. A snippet can
 hold several files, each starting with such a comment.
 
 A statement that the platform package already has must be exactly the real one, and
@@ -71,19 +71,19 @@ STEP_PREFIX = "step-"
 QUICKSTART = EXAMPLES / "quickstart"
 QUICKSTART_PAGES = (REPO / "README.md", REPO / "docs" / "home.md")
 QUICKSTART_HEADER = re.compile(
-    r"^# ([a-z0-9-]+/(?:(?:defs|examples|tests)/\S+\.of\.ya?ml|package\.ya?ml))\s*$"
+    r"^# ([a-z0-9-]+/(?:(?:defs|examples|tests)/\S+\.of\.ya?ml|package\.of\.ya?ml))\s*$"
 )
 CONSOLE_OPEN = "```console"
 PROMPT = "$ of-lang "
 CHAPTERS = "[0-9][0-9]-*.md"
 PACKAGE_FILES = (
-    "package.y*ml",
+    "package.of.y*ml",
     "defs/**/*.of.*",
     "examples/**/*.of.*",
     "tests/**/*.of.*",
 )
-MANIFESTS = frozenset({"package.yaml", "package.yml"})
-HEADER = re.compile(r"^# ((?:defs|examples|tests)/\S+\.of\.ya?ml|views/\S+\.yaml|package\.ya?ml)\s*$")
+MANIFESTS = frozenset({"package.of.yaml", "package.of.yml"})
+HEADER = re.compile(r"^# ((?:defs|examples|tests)/\S+\.of\.ya?ml|views/\S+\.yaml|package\.of\.ya?ml)\s*$")
 FENCE_OPEN = "```yaml"
 MARK = re.compile(r"^<!-- snippet: (skip|part), \S.* -->$")
 FENCE_CLOSE = "```"
@@ -506,7 +506,7 @@ def check_chapter(tool: Path, page: Path) -> tuple[int, tuple[str, ...]]:
     """
     where = page.relative_to(REPO).as_posix()
     step = STEPS / f"{STEP_PREFIX}{page.name[:2]}"
-    if not (step / "package.yaml").exists():
+    if not (step / "package.of.yaml").exists():
         return 0, (f"{where}: the chapter has no package steps/{step.name}",)
     snippets, unnamed = find_snippets(page)
     problems = [
@@ -589,8 +589,8 @@ def main() -> int:
             found, unnamed = find_snippets(page)
             snippets.extend(found)
             problems.extend(unnamed)
-    examples = sorted(p.parent for p in BY_EXAMPLE.glob("*/package.y*ml"))
-    steps = sorted(p.parent for p in STEPS.glob("*/package.y*ml"))
+    examples = sorted(p.parent for p in BY_EXAMPLE.glob("*/package.of.y*ml"))
+    steps = sorted(p.parent for p in STEPS.glob("*/package.of.y*ml"))
     chapters = sorted(INTRODUCTION.glob(CHAPTERS))
     shown = len(snippets)
     with tempfile.TemporaryDirectory() as tmp:

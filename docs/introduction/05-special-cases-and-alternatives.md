@@ -57,6 +57,7 @@ Point `borrowedBy` at `Borrower` instead of `Member`, and it accepts both.
 $ of-lang explain ReferenceBook Book
 is a:   yes: ReferenceBook extends Book
 links:  ReferenceBook  ←lentBook—  Loan  —lentBook→  Book
+        ReferenceBook  ←hasBorrowed—  Member  —hasBorrowed→  Book
 ```
 
 **How do the kinds fit together?**

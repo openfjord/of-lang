@@ -73,3 +73,10 @@ PartnerLibrary:
   definition: Another library that borrows books on behalf of its own readers.
   fields:
     name: { type: string }
+
+hasBorrowed:
+  is: Link
+  from: Member
+  to: Book
+  reads: "{from} has borrowed {to}"
+  definition: The member took the book home on one of their loans.

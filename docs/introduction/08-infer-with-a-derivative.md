@@ -31,7 +31,8 @@ memberHasBorrowedBook:
       to:   $book
 ```
 
-Define `hasBorrowed` as a Link like any other. Nobody writes it by hand.
+`hasBorrowed` is the link of [step 2](02-define-a-kind.md). Now nobody
+writes it by hand: the derivative adds it for each loan.
 
 ## What you can ask now
 

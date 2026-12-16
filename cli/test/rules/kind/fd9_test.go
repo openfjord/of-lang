@@ -181,6 +181,13 @@ var _ = Describe("kind", func() {
 			      enum: [fiction, poetry]
 			    copies:
 			      enum: [1, 2, 3]
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("accepts an enum of text and an enum of numbers", func(ctx SpecContext) {
@@ -201,6 +208,13 @@ var _ = Describe("kind", func() {
 			    title: { type: string }
 			    rating:
 			      enum: [1, 1.5, 2]
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("accepts an enum of whole numbers and fractions", func(ctx SpecContext) {

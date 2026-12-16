@@ -59,6 +59,71 @@ it. Its links tell where the actor stands in the product: the team of an
 engineer, the team that an agent acts for. They are declarations only. The
 tool checks that each one is correct, but no fact uses them.
 
+## An actor or a kind
+
+People can be in a package in two ways. To choose, ask one question: do
+they act directly on the things in the package?
+
+- If they do, they MUST be modeled as an actor, never only as a kind.
+  The actions that they do name them in `actors`. An engineer who retires
+  a service is an actor of a package of services. When the package also
+  keeps facts about them, they have a kind as well, for their record
+  ([people who act and have a record](#people-who-act-and-have-a-record)).
+- If they do not, and the package only describes them, they are a
+  [kind](kind.md). The package holds facts about them, as it does about
+  any other thing.
+
+Some people act through another person. In a library, a member does not
+lend a book: the member asks, and a librarian records the loan. The
+librarian is the actor of the action that lends the book, and the member
+is a kind, whose loans the package records. Look at who does the action,
+not at who wants it.
+
+The same people can be an actor in one package and a kind in another.
+
+### People who act and have a record
+
+Often the people who act are also people the package keeps facts about. A
+shopper places orders directly, so the shopper is an actor. The shop also
+records the address of the shopper and the orders that the shopper placed.
+An actor has no fields, and no fact links to it (AT3, AT4), so the record
+is a kind. Model the two apart, and connect them with a link of the actor:
+
+<!-- snippet: skip, the platform example has no actors -->
+```yaml
+# defs/shop.of.yaml
+Shopper:                       # who acts
+  is: Actor
+  links:
+    signsInAs: exactly 1
+
+Customer:                      # the record of the person
+  is: Kind
+  definition: The record that the shop keeps of a person who buys from it.
+  fields:
+    name:    { type: string }
+    address: { type: string }
+
+signsInAs:
+  is: Link
+  from: Shopper
+  to: Customer
+  reads: "{from} signs in as {to}"
+  definition: The record of the person who uses the shop. The shop gives each shopper exactly one.
+
+placeOrder:
+  is: Action
+  definition: Asks the shop to sell one or more products.
+  target: Order
+  actors: [Shopper]            # the actor does the action
+```
+
+The actor does the actions. The kind holds the facts: the fields of the
+person, and the links of other things to the person, such as the customer
+who placed an order. The link of the actor says whose record the kind is.
+Never name the kind in `actors`, and never give the actor the facts of the
+record.
+
 ## Actor rules
 
 - **AT1.** An actor MUST be a statement in `defs/`.

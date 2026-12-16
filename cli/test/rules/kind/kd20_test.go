@@ -65,6 +65,13 @@ var _ = Describe("kind", func() {
 			  id: "book/{name}"  # breaks KD20
 			  fields:
 			    title: { type: string }
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("rejects part that names nothing", func(ctx SpecContext) {

@@ -99,6 +99,13 @@ var _ = Describe("kind", func() {
 			        - { type: string }
 			        - { type: integer }
 			      optional: true
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const fieldWithOneofFacts = `

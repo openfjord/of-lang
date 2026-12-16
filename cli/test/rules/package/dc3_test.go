@@ -54,7 +54,7 @@ var _ = Describe("package", func() {
 		It("rejects a path to a file outside docs", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, pathToAFileOutsideDocsDefs),
-				rules.File(".of-lang/packages/@acme/org/package.yaml", pathToAFileOutsideDocsOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/package.of.yaml", pathToAFileOutsideDocsOrgManifest),
 				rules.File(".of-lang/packages/@acme/org/docs/lending.md", pathToAFileOutsideDocsOrgLending),
 			)
 			result := rules.Check(ctx, library)
@@ -139,10 +139,18 @@ var _ = Describe("package", func() {
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
+			  docs: [LendingRules]
 
 			LendingRules:
 			  is: Doc
 			  path: file:../docs/lending.md
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const docWithAPathFines = `

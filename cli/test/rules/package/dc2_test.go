@@ -18,10 +18,18 @@ var _ = Describe("package", func() {
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
+			  docs: [LendingRules]
 
 			LendingRules:
 			  is: Doc
 			  path: file:../docs/lending.md
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const linkToAFileThatDoesNotExistFines = `
@@ -56,10 +64,18 @@ var _ = Describe("package", func() {
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
+			  docs: [LendingRules]
 
 			LendingRules:
 			  is: Doc
 			  path: file:../docs/lending.md
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const linkToAStatementThatTheFileDoesNotHaveFines = `
@@ -94,6 +110,7 @@ var _ = Describe("package", func() {
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
+			  docs: [LendingRules]
 
 			Loan:
 			  is: Kind
@@ -102,6 +119,13 @@ var _ = Describe("package", func() {
 			LendingRules:
 			  is: Doc
 			  path: file:../docs/lending.md
+
+			lentBook:
+			  is: Link
+			  from: Loan
+			  to: Book
+			  reads: "{from} is for {to}"
+			  definition: The book that the loan lends out.
 		`
 
 		const linksAndAnEmbedFines = `
@@ -144,6 +168,13 @@ var _ = Describe("package", func() {
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("rejects a link in the README to a statement that the file does not have", func(ctx SpecContext) {

@@ -135,7 +135,7 @@ var _ = Describe("package", func() {
 				rules.File(rules.ManifestPath, manifestWithEachKeyManifest),
 				rules.File(rules.DefsPath, manifestWithEachKeyDefs),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", manifestWithEachKeyOrgDefs),
-				rules.File(".of-lang/packages/@acme/org/package.yaml", manifestWithEachKeyOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/package.of.yaml", manifestWithEachKeyOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

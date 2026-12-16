@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -105,10 +106,19 @@ type state struct {
 	unused map[string][]definitions.Diagnostic
 }
 
-// ListManifestNames are the names a manifest may have.
-var ManifestNames = []string{"package.yaml", "package.yml"}
+// ManifestNames are the names a manifest may have.
+var ManifestNames = []string{"package.of.yaml", "package.of.yml"}
 
-var lockNames = []string{"package.lock.yaml", "package.lock.yml"}
+// OldManifestNames are the names a manifest had before, each with its new
+// name. The tool finds a package by them, only to refuse it and say to
+// rename the manifest (PK1).
+var OldManifestNames = map[string]string{"package.yaml": "package.of.yaml", "package.yml": "package.of.yml"}
+
+var lockNames = []string{"package.of.lock.yaml", "package.of.lock.yml"}
+
+// oldLockNames are the names the lock file had before, each with its new
+// name (PK16).
+var oldLockNames = map[string]string{"package.lock.yaml": "package.of.lock.yaml", "package.lock.yml": "package.of.lock.yml"}
 
 // embeddedFolder is the folder of a package that holds the packages it
 // embeds, one folder each (PK20).
@@ -157,12 +167,24 @@ func checkEmbedded(st *state, pkg *definitions.LoadedPackage) {
 	}
 }
 
+// refuseOldName returns the problem with a file at the top of a package
+// that has the old name of the manifest or the lock file: rename it, or,
+// when the package has the file by its new name too, remove it.
+func refuseOldName(dir, old, renamed, rule, what string, present []string) definitions.Diagnostic {
+	at := definitions.Pos{File: path.Join(dir, old)}
+	if len(present) > 0 {
+		return diag.Make(at, rule, "%s is the old name of the %s, and the package has %s: remove %s", old, what, present[0], old)
+	}
+	return diag.Make(at, rule, "%s is the old name of the %s: rename it to %s", old, what, renamed)
+}
+
 // ReadmeName is the file at the top of a package that introduces it (PK19).
 const ReadmeName = "README.md"
 
-// findManifestPath finds the manifest of the package in dir.
+// findManifestPath finds the manifest of the package in dir. With no
+// manifest, it finds one with an old name, which collectFiles refuses (PK1).
 func findManifestPath(files source.Files, dir string) (string, bool) {
-	for _, name := range ManifestNames {
+	for _, name := range slices.Concat(ManifestNames, slices.Sorted(maps.Keys(OldManifestNames))) {
 		p := path.Join(dir, name)
 		if files.Exists(p) {
 			return p, true
@@ -184,7 +206,7 @@ func loadPackage(st *state, src definitions.Package, wantName string, from defin
 	st.view = source.View(st.sources...)
 	file, ok := findManifestPath(st.view, dir)
 	if !ok {
-		return "", fmt.Errorf("%s has no package.yaml or package.yml", dir)
+		return "", fmt.Errorf("%s has no package.of.yaml or package.of.yml", dir)
 	}
 	data, err := st.view.ReadFile(file)
 	if err != nil {
@@ -243,7 +265,7 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage) error {
 	if err != nil {
 		return fmt.Errorf("read package %s: %w", pkg.Name, err)
 	}
-	var manifests, locks []string
+	var manifests, oldManifests, locks, oldLocks []string
 	for _, e := range entries {
 		name := e.Name()
 		switch {
@@ -252,8 +274,12 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage) error {
 			// package.
 		case slices.Contains(ManifestNames, name) && !e.IsDir():
 			manifests = append(manifests, name)
+		case OldManifestNames[name] != "" && !e.IsDir():
+			oldManifests = append(oldManifests, name)
 		case slices.Contains(lockNames, name) && !e.IsDir():
 			locks = append(locks, name)
+		case oldLockNames[name] != "" && !e.IsDir():
+			oldLocks = append(oldLocks, name)
 		case name == ReadmeName && !e.IsDir():
 			pkg.Readme = path.Join(pkg.Dir, name)
 		case slices.Contains([]string{"defs", "docs", "examples", "tests"}, name) && e.IsDir():
@@ -273,10 +299,16 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage) error {
 		st.diags = append(st.diags, diag.Make(definitions.Pos{File: path.Join(pkg.Dir, manifests[0])}, "PK19", "the package has no README.md"))
 	}
 	if len(manifests) > 1 {
-		st.diags = append(st.diags, diag.Make(definitions.Pos{File: path.Join(pkg.Dir, manifests[1])}, "PK1", "a package has package.yaml or package.yml, not both"))
+		st.diags = append(st.diags, diag.Make(definitions.Pos{File: path.Join(pkg.Dir, manifests[1])}, "PK1", "a package has package.of.yaml or package.of.yml, not both"))
+	}
+	for _, name := range oldManifests {
+		st.diags = append(st.diags, refuseOldName(pkg.Dir, name, OldManifestNames[name], "PK1", "manifest", manifests))
 	}
 	if len(locks) > 1 {
-		st.diags = append(st.diags, diag.Make(definitions.Pos{File: path.Join(pkg.Dir, locks[1])}, "PK16", "a package has package.lock.yaml or package.lock.yml, not both"))
+		st.diags = append(st.diags, diag.Make(definitions.Pos{File: path.Join(pkg.Dir, locks[1])}, "PK16", "a package has package.of.lock.yaml or package.of.lock.yml, not both"))
+	}
+	for _, name := range oldLocks {
+		st.diags = append(st.diags, refuseOldName(pkg.Dir, name, oldLockNames[name], "PK16", "lock file", locks))
 	}
 	var form source.Form
 	var formPath string

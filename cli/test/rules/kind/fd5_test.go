@@ -26,6 +26,13 @@ var _ = Describe("kind", func() {
 			      type: string  # breaks FD5
 			      maxLength: 2
 			      const: book
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("rejects const that the field does not allow", func(ctx SpecContext) {
@@ -50,6 +57,13 @@ var _ = Describe("kind", func() {
 			      type: integer  # breaks FD5
 			      minimum: 1
 			      default: 0
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("rejects a default that the field does not allow", func(ctx SpecContext) {
@@ -73,6 +87,13 @@ var _ = Describe("kind", func() {
 			    pages:
 			      type: integer  # breaks FD5
 			      enum: [few, many]
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("rejects an enum value that the type does not allow", func(ctx SpecContext) {
@@ -102,6 +123,13 @@ var _ = Describe("kind", func() {
 			      type: integer
 			      enum: [100, 200]
 			      default: 100
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const enumDefaultAndConstThatTheFieldAllowsFacts = `

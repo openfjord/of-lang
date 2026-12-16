@@ -20,7 +20,7 @@ package ([PK1](package.md#layout)):
 
 ```
 platform/
-  package.yaml
+  package.of.yaml
   defs/
   views/
     privacy.yaml          # a view

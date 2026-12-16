@@ -113,6 +113,13 @@ var _ = Describe("kind", func() {
 			  reads: "{from} is for {to}"
 			  inverse: lentIn
 			  definition: The book that the loan lends out.
+
+			borrowedBy:
+			  is: Link
+			  from: Loan
+			  to: Member
+			  reads: "{from} is borrowed by {to}"
+			  definition: The member who took the book home.
 		`
 
 		It("rejects count of an inverse name that ends at another kind", func(ctx SpecContext) {

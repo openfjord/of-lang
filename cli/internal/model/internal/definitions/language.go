@@ -484,7 +484,7 @@ type Author struct {
 	URL   string
 }
 
-// Manifest is a package's package.yaml.
+// Manifest is a package's package.of.yaml.
 type Manifest struct {
 	Pos          Pos
 	Package      string

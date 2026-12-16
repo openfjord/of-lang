@@ -25,6 +25,13 @@ var _ = Describe("annotations", func() {
 			    Owner: reading-room
 			    a: "b"
 			  definition: A shelf in the reading room.
+
+			nextToShelf:
+			  is: Link
+			  from: Shelf
+			  to: Shelf
+			  reads: "{from} is next to {to}"
+			  definition: The shelf beside this shelf.
 		`
 
 		It("accepts names with and without a domain in front", func(ctx SpecContext) {

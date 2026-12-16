@@ -14,3 +14,10 @@ Member:
   definition: A person with a library card.
   fields:
     name: { type: string }
+
+hasBorrowed:
+  is: Link
+  from: Member
+  to: Book
+  reads: "{from} has borrowed {to}"
+  definition: The member took the book home on one of their loans.

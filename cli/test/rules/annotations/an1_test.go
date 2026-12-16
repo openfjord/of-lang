@@ -23,6 +23,13 @@ var _ = Describe("annotations", func() {
 			    docs.example.com/owner: reading-room
 			    reviewed: "2026-12-01"
 			  definition: A shelf in the reading room.
+
+			nextToShelf:
+			  is: Link
+			  from: Shelf
+			  to: Shelf
+			  reads: "{from} is next to {to}"
+			  definition: The shelf beside this shelf.
 		`
 
 		It("accepts annotations on a definition", func(ctx SpecContext) {
@@ -82,6 +89,13 @@ var _ = Describe("annotations", func() {
 			Shelf:
 			  is: Kind
 			  definition: A shelf in the reading room.
+
+			nextToShelf:
+			  is: Link
+			  from: Shelf
+			  to: Shelf
+			  reads: "{from} is next to {to}"
+			  definition: The shelf beside this shelf.
 		`
 
 		const annotationsOnAFact = `

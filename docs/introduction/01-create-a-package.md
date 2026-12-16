@@ -33,10 +33,10 @@ rdf namespace: (library)
   RDF (Resource Description Framework, a standard format for describing
   things and their connections).
 
-Your answers go into `package.yaml`:
+Your answers go into `package.of.yaml`:
 
 ```yaml
-# package.yaml
+# package.of.yaml
 package: "@acme/library"
 version: 0.1.0
 authors:
@@ -48,7 +48,7 @@ An author can also be written out in full:
 
 <!-- snippet: skip, the long form of an author, which the package does not use -->
 ```yaml
-# package.yaml
+# package.of.yaml
 authors:
   - name: Ana Lima
     email: ana@acme.example
@@ -59,11 +59,11 @@ It also writes `README.md` and creates the folders:
 
 ```text
 library/
-  package.yaml    ← your answers
-  README.md       ← what the package is for; every package has one
-  defs/           ← the model goes here
-  examples/       ← facts that describe particular cases go here
-  tests/          ← facts that check the model go here
+  package.of.yaml  ← your answers
+  README.md        ← what the package is for; every package has one
+  defs/            ← the model goes here
+  examples/        ← facts that describe particular cases go here
+  tests/           ← facts that check the model go here
 ```
 
 To skip the questions and accept every default, run `of-lang pkg init -y`.

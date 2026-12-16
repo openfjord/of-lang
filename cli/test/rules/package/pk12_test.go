@@ -72,7 +72,7 @@ var _ = Describe("package", func() {
 				rules.File(rules.ManifestPath, derivativeThatAddsALinkOfAnotherPackageManifest),
 				rules.File(rules.DefsPath, derivativeThatAddsALinkOfAnotherPackageDefs),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", derivativeThatAddsALinkOfAnotherPackageOrgDefs),
-				rules.File(".of-lang/packages/@acme/org/package.yaml", derivativeThatAddsALinkOfAnotherPackageOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/package.of.yaml", derivativeThatAddsALinkOfAnotherPackageOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK12",
@@ -133,7 +133,7 @@ var _ = Describe("package", func() {
 				rules.File(rules.ManifestPath, kindThatExtendsAKindThatIsNotOpenManifest),
 				rules.File(rules.DefsPath, kindThatExtendsAKindThatIsNotOpenDefs),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", kindThatExtendsAKindThatIsNotOpenOrgDefs),
-				rules.File(".of-lang/packages/@acme/org/package.yaml", kindThatExtendsAKindThatIsNotOpenOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/package.of.yaml", kindThatExtendsAKindThatIsNotOpenOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK12",
@@ -198,7 +198,7 @@ var _ = Describe("package", func() {
 				rules.File(rules.ManifestPath, linkUnderALinkThatIsNotOpenManifest),
 				rules.File(rules.DefsPath, linkUnderALinkThatIsNotOpenDefs),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", linkUnderALinkThatIsNotOpenOrgDefs),
-				rules.File(".of-lang/packages/@acme/org/package.yaml", linkUnderALinkThatIsNotOpenOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/package.of.yaml", linkUnderALinkThatIsNotOpenOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK12",
@@ -272,7 +272,7 @@ var _ = Describe("package", func() {
 				rules.File(rules.ManifestPath, kindThatExtendsAKindThatIsOpenAndALinkToItManifest),
 				rules.File(rules.DefsPath, kindThatExtendsAKindThatIsOpenAndALinkToItDefs),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", kindThatExtendsAKindThatIsOpenAndALinkToItOrgDefs),
-				rules.File(".of-lang/packages/@acme/org/package.yaml", kindThatExtendsAKindThatIsOpenAndALinkToItOrgManifest),
+				rules.File(".of-lang/packages/@acme/org/package.of.yaml", kindThatExtendsAKindThatIsOpenAndALinkToItOrgManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

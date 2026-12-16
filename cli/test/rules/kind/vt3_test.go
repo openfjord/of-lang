@@ -31,6 +31,13 @@ var _ = Describe("kind", func() {
 			  definition: A day of the calendar.
 			  type: string
 			  format: date
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("rejects a field that changes the format", func(ctx SpecContext) {
@@ -61,6 +68,13 @@ var _ = Describe("kind", func() {
 			  type: integer
 			  minimum: 1
 			  maximum: 100
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("rejects a field that widens maximum", func(ctx SpecContext) {
@@ -90,6 +104,13 @@ var _ = Describe("kind", func() {
 			  definition: A short code.
 			  type: string
 			  maxLength: 10
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("rejects a field that widens maxLength", func(ctx SpecContext) {
@@ -120,6 +141,13 @@ var _ = Describe("kind", func() {
 			  type: integer
 			  minimum: 1
 			  maximum: 100
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("rejects a field that widens minimum", func(ctx SpecContext) {
@@ -149,6 +177,13 @@ var _ = Describe("kind", func() {
 			  definition: A short code.
 			  type: string
 			  minLength: 2
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		It("rejects a field that widens minLength", func(ctx SpecContext) {
@@ -181,6 +216,13 @@ var _ = Describe("kind", func() {
 			  type: string
 			  minLength: 2
 			  maxLength: 10
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const fieldThatNarrowsAValueTypeFacts = `

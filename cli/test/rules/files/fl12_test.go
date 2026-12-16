@@ -55,6 +55,13 @@ var _ = Describe("files", func() {
 			Member:
 			  is: Kind
 			  definition: A person with a library card.
+
+			hasBorrowed:
+			  is: Link
+			  from: Member
+			  to: Book
+			  reads: "{from} has borrowed {to}"
+			  definition: The member took the book home on a loan.
 		`
 
 		const importRenamedToANameThatTheFileImportsFacts = `

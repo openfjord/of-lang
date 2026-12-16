@@ -24,10 +24,16 @@ func findLocalPackage(start string) (string, error) {
 }
 
 func hasManifest(dir string) bool {
-	for _, name := range model.ListManifestNames() {
+	for _, name := range findManifestNames() {
 		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
 			return true
 		}
 	}
 	return false
+}
+
+// findManifestNames returns the names of a manifest, then its old names: a
+// folder with an old one is a package too, which the check refuses (PK1).
+func findManifestNames() []string {
+	return append(model.ListManifestNames(), model.ListOldManifestNames()...)
 }

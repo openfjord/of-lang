@@ -22,6 +22,13 @@ var _ = Describe("fact", func() {
 			  definition: A title the library holds.
 			  fields:
 			    title: { type: string }
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const fieldThatTheKindDoesNotHaveFacts = `
@@ -56,6 +63,13 @@ var _ = Describe("fact", func() {
 			Member:
 			  is: Kind
 			  definition: A person with a library card.
+
+			referredBy:
+			  is: Link
+			  from: Member
+			  to: Member
+			  reads: "{from} was referred by {to}"
+			  definition: The member who brought this member to the library.
 		`
 
 		const linkThatTheFileDoesNotImportFacts = `

@@ -13,6 +13,13 @@ const libraryDefs = `
 	Shelf:
 	  is: Kind
 	  definition: A shelf that holds books.
+
+	onShelf:
+	  is: Link
+	  from: Book
+	  to: Shelf
+	  reads: "{from} is on {to}"
+	  definition: The shelf that holds the book.
 `
 
 // library returns the library package with the given files of views/.

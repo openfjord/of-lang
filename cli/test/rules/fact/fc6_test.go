@@ -20,6 +20,13 @@ var _ = Describe("fact", func() {
 			Member:
 			  is: Kind
 			  definition: A person with a library card.
+
+			referredBy:
+			  is: Link
+			  from: Member
+			  to: Member
+			  reads: "{from} was referred by {to}"
+			  definition: The member who brought this member to the library.
 		`
 
 		const factThatDeclaresAFieldFacts = `

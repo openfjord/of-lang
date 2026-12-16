@@ -91,6 +91,27 @@ Job:
 <tr>
 <td>
 
+A link connects `Job` to the rest of the package: a job can wait for a
+different job. A kind that nothing refers to is an error ([connected
+definitions](../../language/reference/package.md#connected-definitions)).
+
+</td>
+<td>
+
+```yaml
+runsAfter:
+  is: Link
+  from: Job
+  to: Job
+  reads: "{from} runs after {to}"
+  definition: The first job starts only when the second job has finished.
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
 A test holds two jobs. Each value is a valid number of minutes, so the
 facts are valid.
 

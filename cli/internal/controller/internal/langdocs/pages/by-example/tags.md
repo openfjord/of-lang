@@ -20,7 +20,7 @@ The manifest starts with the four required keys.
 <td>
 
 ```yaml
-# package.yaml
+# package.of.yaml
 package: "@by-example/tags"
 version: 0.1.0
 authors:
@@ -118,6 +118,28 @@ does not include it.
 Team:
   is: Kind
   definition: A group of people who build and run services.
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
+A definition with no tag can refer to a tagged definition. `ownedBy`
+connects `Team` to the rest of the package: a kind that nothing refers to is
+an error ([connected
+definitions](../../language/reference/package.md#connected-definitions)).
+
+</td>
+<td>
+
+```yaml
+ownedBy:
+  is: Link
+  from: Table
+  to: Team
+  reads: "{from} is owned by {to}"
+  definition: The team that looks after the table.
 ```
 
 </td>

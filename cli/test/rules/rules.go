@@ -31,7 +31,7 @@ const (
 	// this file.
 	DefsPath = "defs/library.of.yaml"
 	// ManifestPath is the path of the package manifest.
-	ManifestPath = "package.yaml"
+	ManifestPath = "package.of.yaml"
 )
 
 // referenceDir returns the folder that holds the reference. The path is
@@ -148,10 +148,11 @@ func OmitReadme(p Package) Package {
 }
 
 // Pkg returns a package with the given files. If none of them is a manifest
+// (package.of.yaml or package.of.yml) or has an old name of the manifest
 // (package.yaml or package.yml), Pkg adds the default manifest.
 func Pkg(files ...PackageFile) Package {
 	for _, f := range files {
-		if f.path == ManifestPath || f.path == "package.yml" {
+		if slices.Contains([]string{ManifestPath, "package.of.yml", "package.yaml", "package.yml"}, f.path) {
 			return Package{files: files}
 		}
 	}
@@ -259,7 +260,7 @@ func runCommand(ctx context.Context, p Package, command string, paths ...string)
 }
 
 // writePackage writes a package to a new temporary folder named library and
-// returns its path. A file with a path such as ../org/package.yaml is
+// returns its path. A file with a path such as ../org/package.of.yaml is
 // written next to that folder, as a second package. Each package that has
 // no README.md gets a short one (PK19), unless OmitReadme made p.
 func writePackage(p Package) string {
@@ -290,7 +291,7 @@ func addReadmes(p Package) []PackageFile {
 	}
 	files := slices.Clone(p.files)
 	for _, f := range p.files {
-		if name := filepath.Base(f.path); name != ManifestPath && name != "package.yml" {
+		if name := filepath.Base(f.path); name != ManifestPath && name != "package.of.yml" {
 			continue
 		}
 		readme := filepath.Join(filepath.Dir(f.path), "README.md")

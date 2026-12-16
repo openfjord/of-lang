@@ -71,6 +71,13 @@ var _ = Describe("tag", func() {
 			  definition: A title the library holds.
 			  fields:
 			    title: { type: string }
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const twoTagsFacts = `

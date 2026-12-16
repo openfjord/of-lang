@@ -88,6 +88,13 @@ var _ = Describe("kind", func() {
 			      type: string
 			      pattern: "^[0-9]{13}$"
 			      optional: true
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
 
 		const patternAndEachFormatFacts = `

@@ -9,6 +9,7 @@ package model
 
 import (
 	"context"
+	"maps"
 	"slices"
 
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
@@ -54,7 +55,7 @@ func SuggestInitDefaults(deps Dependencies, ctx context.Context, args SuggestIni
 	return usecases.SuggestInitDefaults(deps, ctx, args)
 }
 
-// InitPackage writes package.yaml, creates the defs/, examples/ and tests/
+// InitPackage writes package.of.yaml, creates the defs/, examples/ and tests/
 // folders, and checks the new package.
 func InitPackage(deps Dependencies, ctx context.Context, args InitPackageArgs) (InitPackageResult, error) {
 	return usecases.InitPackage(deps, ctx, args)
@@ -364,6 +365,13 @@ var ErrPackageNotFound = definitions.ErrPackageNotFound
 // ListManifestNames returns the file names a package manifest may have.
 func ListManifestNames() []string {
 	return slices.Clone(load.ManifestNames)
+}
+
+// ListOldManifestNames returns the names a manifest had before. A folder
+// with a manifest by an old name is a package that the tool refuses (PK1):
+// it finds the folder, and the check says to rename the manifest.
+func ListOldManifestNames() []string {
+	return slices.Sorted(maps.Keys(load.OldManifestNames))
 }
 
 // ReadPackageName returns the name a manifest gives its package, or an empty

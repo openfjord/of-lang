@@ -12,3 +12,10 @@ Job:
       type: Minutes
     timeoutMinutes:
       type: Minutes
+
+runsAfter:
+  is: Link
+  from: Job
+  to: Job
+  reads: "{from} runs after {to}"
+  definition: The first job starts only when the second job has finished.

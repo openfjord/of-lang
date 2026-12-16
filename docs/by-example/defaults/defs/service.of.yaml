@@ -7,3 +7,10 @@ Service:
     tier:
       enum: [critical, standard]
       default: standard
+
+dependsOn:
+  is: Link
+  from: Service
+  to: Service
+  reads: "{from} depends on {to}"
+  definition: The first service calls the second service to do its work.
