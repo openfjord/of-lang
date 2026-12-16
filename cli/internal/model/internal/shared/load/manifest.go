@@ -48,11 +48,7 @@ func parseManifest(path string, data []byte) (definitions.Manifest, []definition
 		case p == definitions.PurposeBlueprint || p == definitions.PurposeKnowledge:
 			m.Purpose = p
 		default:
-			if np, old := definitions.NewPurpose(p); old {
-				ds = append(ds, diag.Make(source.Locate(path, n), "PK18", "purpose %s is the old name of %s: rename it", p, np))
-			} else {
-				ds = append(ds, diag.Make(source.Locate(path, n), "PK18", "purpose is blueprint or knowledge, not %q", p))
-			}
+			ds = append(ds, diag.Make(source.Locate(path, n), "PK18", "purpose is blueprint or knowledge, not %q", p))
 		}
 	}
 	if m.Package != "" && !packageNamePattern.MatchString(m.Package) {

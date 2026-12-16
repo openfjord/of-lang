@@ -112,9 +112,7 @@ tags:                             # the labels that definitions of this package 
 - **PK4.** The manifest MUST have `package`, `version`, `authors` and
   `rdfNamespace`, and MUST NOT have a key that is not in the table.
 - **PK5.** `version` MUST be `MAJOR.MINOR.PATCH`, three whole numbers.
-- **PK18.** `purpose` MUST be `blueprint` or `knowledge`. `app` and `lib` are
-  the old names of these values: the tool MUST refuse them, and say which
-  name to use.
+- **PK18.** `purpose` MUST be `blueprint` or `knowledge`.
 - **PK15.** Each item in `tags` MUST have a `name` and a `description`, and
   no other key. Two items MUST NOT have the same `name`.
 - **PK16.** The lock file is a YAML file named `package.of.lock.yaml` or

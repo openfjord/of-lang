@@ -37,29 +37,6 @@ var _ = Describe("package", func() {
 		// ---
 		//
 
-		const oldNameManifest = `
-			package: "@acme/library"
-			version: 0.1.0
-			authors:
-			  - Ana Lima <ana@acme.example>
-			rdfNamespace: library
-			purpose: app  # breaks PK18
-		`
-
-		It("rejects the old name app, and says to use blueprint", func(ctx SpecContext) {
-			library := rules.Pkg(
-				rules.File(rules.ManifestPath, oldNameManifest),
-			)
-			result := rules.Check(ctx, library)
-			Expect(result).To(rules.BreakRule("PK18",
-				`PK18: purpose app is the old name of blueprint: rename it`,
-			))
-		})
-
-		//
-		// ---
-		//
-
 		const blueprintPackageManifest = `
 			package: "@acme/library"
 			version: 0.1.0

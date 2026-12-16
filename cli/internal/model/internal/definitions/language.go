@@ -507,16 +507,6 @@ const (
 	PurposeKnowledge = "knowledge"
 )
 
-// The old names of the purposes, which PK18 refuses with the new name.
-var oldPurposes = map[string]string{"app": PurposeBlueprint, "lib": PurposeKnowledge}
-
-// NewPurpose returns the name that replaces an old name of a purpose,
-// and whether p is an old name.
-func NewPurpose(p string) (string, bool) {
-	n, ok := oldPurposes[p]
-	return n, ok
-}
-
 // Definition records where a name is defined in a package.
 type Definition struct {
 	Sort Sort
