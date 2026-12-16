@@ -40,15 +40,19 @@ from pathlib import Path
 import yaml
 
 SUFFIXES = (".of.yaml", ".of.yml", ".of.json")
+# The names of a package's manifest. package.yaml and package.yml are the
+# names that versions of of-lang before 0.6 used; they are read too, so the
+# script also measures a model that is not renamed yet.
+MANIFESTS = ("package.of.yaml", "package.of.yml", "package.yaml", "package.yml")
 
 
 def find_packages(root: Path) -> dict[Path, str]:
     """Each folder that holds a package manifest, with the package's name."""
     found: dict[Path, str] = {}
-    for manifest in sorted(root.rglob("package.y*ml")):
-        if manifest.name not in ("package.yaml", "package.yml"):
+    for manifest in sorted(root.rglob("package.*")):
+        if manifest.name not in MANIFESTS:
             continue
-        if ".of-lang" in manifest.parts:
+        if ".of-lang" in manifest.parts or manifest.parent in found:
             continue
         data = yaml.safe_load(manifest.read_text()) or {}
         name = data.get("package")
@@ -82,7 +86,7 @@ def used_names(items) -> list[tuple[str, str]]:
 def measure(root: Path, architecture: set[str], keys: set[str] = frozenset()) -> dict:
     packages = find_packages(root)
     if not packages:
-        raise SystemExit(f"no package.yaml under {root}")
+        raise SystemExit(f"no package.of.yaml under {root}")
 
     across: Counter = Counter()  # (from package, to package) -> names imported
     within_names: Counter = Counter()  # package -> names imported between its files

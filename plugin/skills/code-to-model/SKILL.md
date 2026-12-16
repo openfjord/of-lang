@@ -78,7 +78,7 @@ for the architecture:
 
 ```
 <system>/                  # @<scope>/<system>: the meta package
-  package.yaml             # dependsOn names each package in packages/
+  package.of.yaml          # dependsOn names each package in packages/
   README.md
   packages/
     <domain>/              # @<scope>/<domain>: the domain (product)
@@ -170,6 +170,11 @@ subdomains. So:
   rules that it needs, and a field of the shared key. It assumes nothing
   about how another subdomain defines a user. Its id form is its own too,
   such as `customer/{user}` and `payer/{user}`.
+- That kind is the subdomain's **record** of the user. Where the user also
+  acts directly in the subdomain, the subdomain has an actor too (a
+  shopper, a requester), which does its actions and links to the record
+  (`signsInAs`, `exactly 1`), as `write-of-lang` describes. The actor
+  never carries the key or the facts: the record does.
 - Two subdomains' things are the same user when they carry the same key.
   Neither needs a link to the other's kind to say so. Where the domain
   needs to say more about them together, the parent says it: it depends
@@ -265,6 +270,33 @@ the links between them.
 
 ### The other rules
 
+- **Add knowledge, not data.** Each addition must let a reader, a rule or
+  a test know something about the domain that they could not know before:
+  what a thing is, how things relate, what must hold, what follows from
+  what. Data from which nothing can be learned does not belong in a
+  package:
+
+  - a field that nothing in the domain uses or asks about
+  - a kind that only copies the columns of a table, the fields of a form
+    or the properties of a class, with no meaning of its own
+  - a list of particular things: those are facts, in `examples/` or
+    `tests/`, and only as many as a case needs
+  - a doc that repeats what the definitions already say
+  - a value type with no form, range or values of its own
+
+  Before you add something, say in one line what it lets someone know. If
+  you cannot, leave it out.
+
+  **No orphans, unless marked `future`.** An orphan is a definition that
+  nothing connects to the rest of the package: a kind that no link, union,
+  `extends`, rule or action names; a value type that no field uses; an
+  actor that no action or link names; a doc that no definition lists and no
+  acceptance test covers. Alone, it says nothing the package can use, and
+  `of-lang check` refuses it (PK21). The one way to keep an orphan is as a
+  placeholder with `future: true`, for what the package will connect
+  later. A name that the package exports for other packages is connected
+  through them, and is not an orphan. Tests and facts do not connect a
+  definition: they check knowledge, they add none.
 - **Propose before you write.** Do not add a kind, link, field, value type,
   rule, action, actor, doc or test that the model does not have until the
   user says yes to the list of additions. A broad request such as "model
@@ -326,10 +358,9 @@ scope touches. Sort its packages into product and architecture, and report
 any that mixes the two. Name the subdomain that each product package
 captures. Measure the links between packages and the imports as they
 are, as "Two things to measure" says, so that the report can compare
-them with the measures after the change. For the syntax, use the cheat sheet
-(`language/cheatsheet.md` in the of-lang repository, or
-https://lang.openfjord.io/), and the reference pages in
-`language/reference/` for the exact rules.
+them with the measures after the change. For the syntax, follow the `write-of-lang`
+skill: the installed tool serves the language of its own version with
+`of-lang docs`.
 
 ### 4. Pull out statements
 
@@ -357,7 +388,8 @@ proposal of step 6. Then sort each statement with this table:
 | A check that refuses a combination, with an error users get | a constraint `Rule`; the error text is its `message` |
 | A maximum count, size or amount | a constraint `Rule`, named in the `covers` of an acceptance test |
 | A value computed from others, a status set from conditions | a derivative `Rule` |
-| A role, a permission group | an `Actor` |
+| A role, a permission group: users who act directly on the things the model holds | an `Actor`, never only a `Kind`; when the model also keeps facts about them, a `Kind` for their record too, which the actor links to |
+| People the code only records, who do not act on its things (a customer in an order, an author of a post) | a `Kind` |
 | An operation that users start and that changes a thing: a command, a button, a public function, a request | an `Action`, with its `target` and `actors` |
 | A sequence over time: a workflow, a state machine, a job | a `Doc` in `docs/`, with acceptance tests; states may be an `enum` |
 | A test in the code that shows a behavior | a `Test` or an `AcceptanceTest` |
@@ -385,7 +417,8 @@ Show the user one list, grouped by package and file, product packages
 first, each package marked product or architecture:
 
 - each addition and each change, with its name, its kind of statement
-  (Kind, Link, Rule, …), one line on what it says, and its evidence
+  (Kind, Link, Rule, …), one line on what it says and what it
+  lets a reader or a rule know, and its evidence
 - the tests that go with it
 - the links between packages and the imports that the split gives
 - the questions: each inconsistency in the code, and each place where the
@@ -397,9 +430,9 @@ list; write only that part.
 
 ### 7. Write the model and its tests
 
-Write as `specs-to-model` says in its steps 6 and 7: placement, names,
-definitions in ASD-STE100 Simplified Technical English, imports, docs, and
-a test for each rule, each doc, each action and each limit. In addition:
+Write as `specs-to-model` says in its steps 6 and 7: the placement and the
+product words there, and the rest with the `write-of-lang` skill, with a
+test for each rule, each doc, each action and each limit. In addition:
 
 - Use the words that users see in the code's surface (command names,
   messages, docs) for product definitions, not the names of internal types.

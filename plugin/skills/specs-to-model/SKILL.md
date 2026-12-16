@@ -70,7 +70,7 @@ for the architecture:
 
 ```
 <system>/                  # @<scope>/<system>: the meta package
-  package.yaml             # dependsOn names each package in packages/
+  package.of.yaml          # dependsOn names each package in packages/
   README.md
   packages/
     <domain>/              # @<scope>/<domain>: the domain (product)
@@ -162,6 +162,11 @@ subdomains. So:
   rules that it needs, and a field of the shared key. It assumes nothing
   about how another subdomain defines a user. Its id form is its own too,
   such as `customer/{user}` and `payer/{user}`.
+- That kind is the subdomain's **record** of the user. Where the user also
+  acts directly in the subdomain, the subdomain has an actor too (a
+  shopper, a requester), which does its actions and links to the record
+  (`signsInAs`, `exactly 1`), as `write-of-lang` describes. The actor
+  never carries the key or the facts: the record does.
 - Two subdomains' things are the same user when they carry the same key.
   Neither needs a link to the other's kind to say so. Where the domain
   needs to say more about them together, the parent says it: it depends
@@ -257,6 +262,33 @@ the links between them.
 
 ### The other rules
 
+- **Add knowledge, not data.** Each addition must let a reader, a rule or
+  a test know something about the domain that they could not know before:
+  what a thing is, how things relate, what must hold, what follows from
+  what. Data from which nothing can be learned does not belong in a
+  package:
+
+  - a field that nothing in the domain uses or asks about
+  - a kind that only copies the columns of a table, the fields of a form
+    or the properties of a class, with no meaning of its own
+  - a list of particular things: those are facts, in `examples/` or
+    `tests/`, and only as many as a case needs
+  - a doc that repeats what the definitions already say
+  - a value type with no form, range or values of its own
+
+  Before you add something, say in one line what it lets someone know. If
+  you cannot, leave it out.
+
+  **No orphans, unless marked `future`.** An orphan is a definition that
+  nothing connects to the rest of the package: a kind that no link, union,
+  `extends`, rule or action names; a value type that no field uses; an
+  actor that no action or link names; a doc that no definition lists and no
+  acceptance test covers. Alone, it says nothing the package can use, and
+  `of-lang check` refuses it (PK21). The one way to keep an orphan is as a
+  placeholder with `future: true`, for what the package will connect
+  later. A name that the package exports for other packages is connected
+  through them, and is not an orphan. Tests and facts do not connect a
+  definition: they check knowledge, they add none.
 - **Propose before you write.** Do not add a kind, link, field, value type,
   rule, action, actor, doc or test that the model does not have until the
   user says yes to the list of additions. A broad request such as "model the
@@ -318,9 +350,8 @@ Before you read the specs closely, know what the model already says:
   ```
 
   and `of-lang explain <Kind>` for each kind the scope touches.
-- For the syntax, use the cheat sheet (`language/cheatsheet.md` in the
-  of-lang repository, or https://lang.openfjord.io/), and the reference
-  pages in `language/reference/` for the exact rules.
+- For the syntax, follow the `write-of-lang` skill: the installed tool
+  serves the language of its own version with `of-lang docs`.
 
 ### 3. Read the specs and pull out statements
 
@@ -347,7 +378,8 @@ statement with this table:
 | "must", "must not", "only", "never" about a combination of things | a constraint `Rule` |
 | A limit: a maximum count, size or amount | a constraint `Rule`, named in the `covers` of an acceptance test |
 | "therefore", "is considered", "becomes" | a derivative `Rule` |
-| A persona, a role | an `Actor` |
+| A persona or a role that acts directly on the things the model holds | an `Actor`, never only a `Kind`; when the model also keeps facts about them, a `Kind` for their record too, which the actor links to |
+| People the model only describes, who do not act on its things | a `Kind` |
 | Something a persona does to a thing | an `Action`, with its `target` and `actors` |
 | A process, a sequence over time, a behavior that rules cannot check | a `Doc` in `docs/`, and acceptance tests that cover it |
 | A user story or a scenario with a given, a when and a then | an `AcceptanceTest` |
@@ -383,7 +415,8 @@ Show the user one list, grouped by package and file, with the product
 packages first and each package marked product or architecture:
 
 - each addition and each change, with its name, its kind of statement
-  (Kind, Link, Rule, …), one line on what it says, and the spec it comes
+  (Kind, Link, Rule, …), one line on what it says and what it
+  lets a reader or a rule know, and the spec it comes
   from
 - the tests that go with it (step 7)
 - the links between packages and the imports that the change adds
@@ -406,31 +439,20 @@ list; write only that part.
   interfaces between them, or technologies. An interface that users call,
   such as the public functions of a library, is product. An acceptance test in a product package tells what the
   user does and sees, not which part of the system does the work.
-- **Name it** as the cheat sheet says: kinds, value types, actors and docs
-  in UpperCamelCase; links, rules and actions in lowerCamelCase of two words
-  or more. Use the words of the specs, and of their glossary if they have
-  one. Do not invent a term the specs do not use.
-- **Define it.** Every definition, `says`, `message` and doc is plain, short
-  sentences in ASD-STE100 Simplified Technical English, as the language
-  asks. A kind's `notExamples` name what it is easily mistaken for.
-- **Import** each name a file uses but does not define, and no other.
+- **Write it with the `write-of-lang` skill**: the syntax, the names, the
+  words, the imports and the loop of check and test are there. The words
+  come from the specs, and from their glossary if they have one. Do not
+  invent a term the specs do not use.
 - A **doc** in `docs/` is Markdown with a `Doc` statement in the package's
   `defs/`. It tells what rules cannot: processes, names, sequences. It
   states the design as it is, never as a change from an earlier one.
 
 ### 7. Write the tests
 
-- For each constraint rule that is not a limit, a `Test` whose facts break
-  it, with the rule under `rejected`, and a test whose facts are close but
-  accepted, with `expect: {}`.
-- For a limit, an `AcceptanceTest` whose `covers` names the rule. Do not
-  write a test of facts that piles up things to cross the limit.
-- For each derivative rule, a `Test` with what it derives under `derived`,
-  and, where a near case should not derive, under `notDerived`.
-- For `extends`, `under`, `chains` and `inverse` that matter to the specs,
-  a test of terms (no facts).
-- For each doc and each action, an `AcceptanceTest` whose `covers` names
-  it, with `given`, `when` and `then` taken from the spec's scenario.
+Write the tests that `write-of-lang` asks for: a test for each rule, each
+limit, each doc and each action. Take the `given`, `when` and `then` of
+each acceptance test from the spec's scenario, and the facts of each test
+from the spec's examples where it gives them.
 
 ### 8. Check
 
