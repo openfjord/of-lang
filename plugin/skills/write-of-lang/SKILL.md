@@ -116,8 +116,22 @@ definition: they check knowledge, they add none.
 - Every `definition`, `reads`, `says`, `message` and doc is written in
   ASD-STE100 Simplified Technical English: short sentences, one meaning
   for each word, active voice.
+- **A definition never explains a word with the word itself.** "Day: a
+  day in the calendar", "Run: one run of an application" and "VeganDish:
+  a dish suitable for vegans" tell nothing to a reader, or an agent, who
+  does not know the word. Open with what sort of thing it is (the kind it
+  extends, or a plainer word), then say what sets it apart: "VeganDish: a
+  dish made only from ingredients that come from plants." The same holds
+  for a synonym that says no more ("Run: one execution of an
+  application"), and for two words defined by each other. The tool cannot
+  see this; read each definition as someone who does not know the word.
+- Write definitions, rules and messages positively where you can: "Every
+  ingredient of a vegan dish comes from plants", not "a nut-free dish must
+  not contain nuts".
 - A kind's `examples` and `notExamples` help a reader tell it apart: a
-  `notExamples` names what the kind is easily mistaken for.
+  `notExamples` names what the kind is easily mistaken for, as a real
+  thing ("the margherita, which the menu sells as vegetarian"), not as a
+  negation.
 - A `message` names the things of the match (`{$service}`) and says what
   is wrong in the domain's words.
 

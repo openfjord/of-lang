@@ -287,6 +287,12 @@ the links between them.
   Before you add something, say in one line what it lets someone know. If
   you cannot, leave it out.
 
+- **A definition never explains a word with the word itself.** It opens
+  with what sort of thing it is, then says what sets it apart, as
+  `write-of-lang` describes. When you review a model, read each
+  definition as someone who does not know the word; the tool cannot see
+  this.
+
   **No orphans, unless marked `future`.** An orphan is a definition that
   nothing connects to the rest of the package: a kind that no link, union,
   `extends`, rule or action names; a value type that no field uses; an
