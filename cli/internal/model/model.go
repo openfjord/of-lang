@@ -55,7 +55,7 @@ func SuggestInitDefaults(deps Dependencies, ctx context.Context, args SuggestIni
 	return usecases.SuggestInitDefaults(deps, ctx, args)
 }
 
-// InitPackage writes package.of.yaml, creates the defs/, docs/examples/ and tests/
+// InitPackage writes package.of.yaml, creates the defs/ and tests/
 // folders, and checks the new package.
 func InitPackage(deps Dependencies, ctx context.Context, args InitPackageArgs) (InitPackageResult, error) {
 	return usecases.InitPackage(deps, ctx, args)

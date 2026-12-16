@@ -49,7 +49,7 @@ platform/
 
 `of-lang pkg init` makes a new package: it asks for the name, the version,
 the authors and the RDF namespace, writes the manifest and a `README.md` that
-names the package, and makes the folders `defs/`, `docs/examples/` and `tests/`.
+names the package, and makes the folders `defs/` and `tests/`.
 `of-lang pkg init -y` accepts the default answers ([`pkg init`](../../cli/README.md#pkg-init)).
 
 - **PK1.** The top level of a package MUST hold the manifest and
@@ -76,9 +76,10 @@ names the package, and makes the folders `defs/`, `docs/examples/` and `tests/`.
 - **PK22.** `docs/` holds documentation about the package, for its readers:
   how to use it, how it is built, its history, and examples. It is not part
   of the knowledge of the package, and nothing in `defs/` refers to it. The
-  tool reads only `docs/examples/`, which holds [files of facts](fact.md)
-  that describe particular cases; it checks them, and does not read the
-  rest of `docs/`.
+  tool reads only `docs/examples/`, when the package has it: it holds
+  [files of facts](fact.md) that describe particular cases, and the tool
+  checks them. Like `docs/`, it is optional, and nothing needs it. The tool
+  does not read the rest of `docs/`.
 
 ## The manifest
 

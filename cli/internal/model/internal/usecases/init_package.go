@@ -30,7 +30,7 @@ type InitPackageResult struct {
 }
 
 // InitPackage writes package.of.yaml and README.md, creates the defs/,
-// docs/examples/ and tests/ folders, and checks the new package (PK19).
+// tests/ folders, and checks the new package (PK19).
 func InitPackage(deps definitions.Dependencies, ctx context.Context, args InitPackageArgs) (InitPackageResult, error) {
 	if err := setup.ReportNotAPackage(args.Package); err != nil {
 		return InitPackageResult{}, err
@@ -50,7 +50,7 @@ func InitPackage(deps definitions.Dependencies, ctx context.Context, args InitPa
 	if err := deps.WritePackageFile(ctx, args.Package, "README.md", []byte(readme)); err != nil {
 		return InitPackageResult{}, fmt.Errorf("write README.md: %w", err)
 	}
-	for _, sub := range []string{"defs", "docs/examples", "tests"} {
+	for _, sub := range []string{"defs", "tests"} {
 		if err := deps.MakePackageFolder(ctx, args.Package, sub); err != nil {
 			return InitPackageResult{}, fmt.Errorf("make %s/: %w", sub, err)
 		}

@@ -88,7 +88,7 @@ of-lang docs --find <text>
 
 | Command | Does |
 |---|---|
-| `pkg init` | asks for the package name, the version, the authors and the RDF namespace, writes `package.of.yaml` and `README.md`, and makes `defs/`, `docs/examples/` and `tests/`; `-y` accepts each default |
+| `pkg init` | asks for the package name, the version, the authors and the RDF namespace, writes `package.of.yaml` and `README.md`, and makes `defs/` and `tests/`; `-y` accepts each default |
 | `pkg info` | the name, the version, the authors and the purpose of the package, what it defines, what it exports, and each package that it depends on, with the names that its files use from it |
 | `check` | with packages, or none for the current one: checks the definitions, the docs and the files of facts in `docs/examples/`, but does not run the rules over the facts; `run` does |
 | `test` | runs every test in the package's `tests/`, including tests of derived terms and tests of what a pattern finds (`matches`); each test runs with only its own facts. It lists acceptance tests as not run. `--coverage` tells, for each rule, which tests cover it, and for each doc and action, which acceptance tests cover it |
@@ -135,7 +135,7 @@ package name: (@acme/library)
 version: (0.1.0)
 authors: Ana Lima <ana@acme.example>
 rdf namespace: (library)
-made package.of.yaml, README.md, defs/, docs/examples/ and tests/
+made package.of.yaml, README.md, defs/ and tests/
 ```
 
 ### `pkg info`

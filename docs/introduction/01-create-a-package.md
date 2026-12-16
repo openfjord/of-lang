@@ -62,7 +62,6 @@ library/
   package.of.yaml  ← your answers
   README.md        ← what the package is for; every package has one
   defs/            ← the model goes here
-  docs/examples/   ← facts that describe particular cases go here
   tests/           ← facts that check the model go here
 ```
 
