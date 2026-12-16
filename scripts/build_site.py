@@ -49,6 +49,9 @@ GITHUB = "https://github.com/openfjord/of-lang"
 SITE_NAME = "The OpenFjord modeling language"
 HOME = "docs/home.md"
 SKIPPED_FOLDERS = frozenset({"_site", "node_modules"})
+# The tool's copy of the docs, which of-lang docs embeds: the site has the
+# pages themselves, so it leaves the copy out.
+SKIPPED_PATHS = ("cli/internal/controller/internal/langdocs/pages/",)
 IMAGE_ENDINGS = frozenset({".png", ".svg", ".jpg", ".jpeg", ".gif", ".webp"})
 HAS_SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:|^//")
 HTML_LINK = re.compile(r'\b(src|href)="([^"]*)"')
@@ -727,6 +730,7 @@ def repo_files() -> frozenset[str]:
         path.relative_to(REPO).as_posix()
         for path in REPO.rglob("*")
         if path.is_file()
+        and not path.relative_to(REPO).as_posix().startswith(SKIPPED_PATHS)
         and not any(
             part.startswith(".") or part in SKIPPED_FOLDERS
             for part in path.relative_to(REPO).parts
