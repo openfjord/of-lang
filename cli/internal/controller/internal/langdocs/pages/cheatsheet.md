@@ -31,7 +31,7 @@ authors:                           # required; one author or more
   - Platform team <platform@acme.example>          # Name <email> (url); email and url are optional
   - { name: Ana Lima, email: ana@acme.example, url: https://acme.example/ana }
 rdfNamespace: platform             # required; used only in exported RDF
-purpose: lib                       # optional: lib (the default), knowledge for other packages; app, built as code
+purpose: knowledge                 # optional: knowledge (the default), for other packages; blueprint, built as code
 dependsOn:
   "@acme/org": ^1.2                # 1.2.3 exactly; ^1.2 below the next major (below the next minor in 0.x); ~1.2 below the next minor
 exports:

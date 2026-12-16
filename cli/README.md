@@ -147,7 +147,7 @@ made package.of.yaml, README.md, defs/, examples/ and tests/
 $ of-lang -C platform pkg info
 @acme/platform 0.1.0
 authors:              Platform team <platform@acme.example>
-purpose:              lib
+purpose:              knowledge
 defines:              9 kinds, 6 value types, 14 links, 4 constraint rules, 4 derivative rules, 2 docs
 exports kinds:        Service, PublicService, SharedService, Table, DataClass
 exports links:        ownedBy, dependsOn, readsTable, writesTable, holdsData, handlesData, declaresData, dependsOnTeam

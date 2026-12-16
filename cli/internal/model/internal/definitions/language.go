@@ -491,9 +491,9 @@ type Manifest struct {
 	Version      string
 	Authors      []Author
 	RDFNamespace string
-	// Purpose says whether the package is implemented as code
-	// (PurposeApp) or is knowledge for other packages to use
-	// (PurposeLib, the default).
+	// Purpose says whether the package is a blueprint that is built
+	// as code (PurposeBlueprint) or is knowledge for other packages
+	// to use (PurposeKnowledge, the default).
 	Purpose   string
 	DependsOn map[string]string
 	Exports   Exports
@@ -503,9 +503,19 @@ type Manifest struct {
 
 // The purposes of a package (PK18).
 const (
-	PurposeApp = "app"
-	PurposeLib = "lib"
+	PurposeBlueprint = "blueprint"
+	PurposeKnowledge = "knowledge"
 )
+
+// The old names of the purposes, which PK18 refuses with the new name.
+var oldPurposes = map[string]string{"app": PurposeBlueprint, "lib": PurposeKnowledge}
+
+// NewPurpose returns the name that replaces an old name of a purpose,
+// and whether p is an old name.
+func NewPurpose(p string) (string, bool) {
+	n, ok := oldPurposes[p]
+	return n, ok
+}
 
 // Definition records where a name is defined in a package.
 type Definition struct {

@@ -23,13 +23,13 @@ var _ = Describe("package", func() {
 			purpose: service  # breaks PK18
 		`
 
-		It("rejects a purpose that is neither app nor lib", func(ctx SpecContext) {
+		It("rejects a purpose that is neither blueprint nor knowledge", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, purposeThatIsNeitherManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("PK18",
-				`PK18: purpose is app or lib, not "service"`,
+				`PK18: purpose is blueprint or knowledge, not "service"`,
 			))
 		})
 
@@ -37,18 +37,41 @@ var _ = Describe("package", func() {
 		// ---
 		//
 
-		const implementationPackageManifest = `
+		const oldNameManifest = `
 			package: "@acme/library"
 			version: 0.1.0
 			authors:
 			  - Ana Lima <ana@acme.example>
 			rdfNamespace: library
-			purpose: app
+			purpose: app  # breaks PK18
 		`
 
-		It("accepts an implementation package", func(ctx SpecContext) {
+		It("rejects the old name app, and says to use blueprint", func(ctx SpecContext) {
 			library := rules.Pkg(
-				rules.File(rules.ManifestPath, implementationPackageManifest),
+				rules.File(rules.ManifestPath, oldNameManifest),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.BreakRule("PK18",
+				`PK18: purpose app is the old name of blueprint: rename it`,
+			))
+		})
+
+		//
+		// ---
+		//
+
+		const blueprintPackageManifest = `
+			package: "@acme/library"
+			version: 0.1.0
+			authors:
+			  - Ana Lima <ana@acme.example>
+			rdfNamespace: library
+			purpose: blueprint
+		`
+
+		It("accepts a blueprint package", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File(rules.ManifestPath, blueprintPackageManifest),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

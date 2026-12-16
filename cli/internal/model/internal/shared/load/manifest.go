@@ -40,15 +40,19 @@ func parseManifest(path string, data []byte) (definitions.Manifest, []definition
 	m.Version = readManifestText(mm, "version", &ds)
 	m.Authors = parseAuthors(path, mm, &ds)
 	m.RDFNamespace = readManifestText(mm, "rdfNamespace", &ds)
-	m.Purpose = definitions.PurposeLib
+	m.Purpose = definitions.PurposeKnowledge
 	if n, ok := source.Get(mm, "purpose"); ok {
 		p, ok := source.ReadScalar(path, n, &ds)
 		switch {
 		case !ok:
-		case p == definitions.PurposeApp || p == definitions.PurposeLib:
+		case p == definitions.PurposeBlueprint || p == definitions.PurposeKnowledge:
 			m.Purpose = p
 		default:
-			ds = append(ds, diag.Make(source.Locate(path, n), "PK18", "purpose is app or lib, not %q", p))
+			if np, old := definitions.NewPurpose(p); old {
+				ds = append(ds, diag.Make(source.Locate(path, n), "PK18", "purpose %s is the old name of %s: rename it", p, np))
+			} else {
+				ds = append(ds, diag.Make(source.Locate(path, n), "PK18", "purpose is blueprint or knowledge, not %q", p))
+			}
 		}
 	}
 	if m.Package != "" && !packageNamePattern.MatchString(m.Package) {
