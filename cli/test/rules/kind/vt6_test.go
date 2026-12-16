@@ -80,7 +80,7 @@ var _ = Describe("kind", func() {
 
 		const fieldThatAddsOptionalToAValueTypeWithOneofFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -93,7 +93,7 @@ var _ = Describe("kind", func() {
 		It("accepts a field that adds optional to a value type with oneOf", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, fieldThatAddsOptionalToAValueTypeWithOneofDefs),
-				rules.File("examples/busy-week.of.yaml", fieldThatAddsOptionalToAValueTypeWithOneofFacts),
+				rules.File("docs/examples/busy-week.of.yaml", fieldThatAddsOptionalToAValueTypeWithOneofFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

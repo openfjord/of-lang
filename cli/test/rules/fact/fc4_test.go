@@ -33,7 +33,7 @@ var _ = Describe("fact", func() {
 
 		const valueOfTheWrongTypeFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -46,7 +46,7 @@ var _ = Describe("fact", func() {
 		It("rejects a value of the wrong type", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, valueOfTheWrongTypeDefs),
-				rules.File("examples/busy-week.of.yaml", valueOfTheWrongTypeFacts),
+				rules.File("docs/examples/busy-week.of.yaml", valueOfTheWrongTypeFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FC4",
@@ -84,7 +84,7 @@ var _ = Describe("fact", func() {
 
 		const valueThatBreaksAValueTypeFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -102,7 +102,7 @@ var _ = Describe("fact", func() {
 		It("rejects a value that breaks a value type", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, valueThatBreaksAValueTypeDefs),
-				rules.File("examples/busy-week.of.yaml", valueThatBreaksAValueTypeFacts),
+				rules.File("docs/examples/busy-week.of.yaml", valueThatBreaksAValueTypeFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FC4",
@@ -141,7 +141,7 @@ var _ = Describe("fact", func() {
 
 		const valuesThatTheFieldsAllowFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -162,7 +162,7 @@ var _ = Describe("fact", func() {
 		It("accepts values that the fields allow", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, valuesThatTheFieldsAllowDefs),
-				rules.File("examples/busy-week.of.yaml", valuesThatTheFieldsAllowFacts),
+				rules.File("docs/examples/busy-week.of.yaml", valuesThatTheFieldsAllowFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

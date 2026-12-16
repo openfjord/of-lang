@@ -103,9 +103,9 @@ database.
 <td>
 
 ```yaml
-# examples/database.of.yaml
+# docs/examples/database.of.yaml
 import:
-  - from: file:../defs/service.of.yaml
+  - from: file:../../defs/service.of.yaml
     use: [Service, dependsOn]
 
 service/database:
@@ -126,7 +126,7 @@ service/checkout:
 `run` shows the kind that the derivative adds:
 
 ```console
-$ of-lang run derive-kind/examples/database.of.yaml
+$ of-lang run derive-kind/docs/examples/database.of.yaml
 derived:
   service/database is a SharedService  (derivative sharedServiceFromUse)
 rejected:

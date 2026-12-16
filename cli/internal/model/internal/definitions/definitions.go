@@ -13,23 +13,13 @@ package definitions
 import "fmt"
 
 // NotFoundError is the error returned when the facts have no such thing.
-// OnlyIn names a file in examples/ that has the thing but that the rules
-// reject.
 type NotFoundError struct {
-	ID     string
-	Path   string
-	OnlyIn string
+	ID   string
+	Path string
 }
 
 func (e NotFoundError) Error() string {
-	switch {
-	case e.Path != "":
-		return fmt.Sprintf("%s is not a fact in %s", e.ID, e.Path)
-	case e.OnlyIn != "":
-		return fmt.Sprintf("%s is only in %s, which the rules reject", e.ID, e.OnlyIn)
-	default:
-		return e.ID + " is not a fact in the files of facts in examples/"
-	}
+	return fmt.Sprintf("%s is not a fact in %s", e.ID, e.Path)
 }
 
 // KindSummary is one kind in the package, with its definition as written.

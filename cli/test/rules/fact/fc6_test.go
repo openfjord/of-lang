@@ -31,7 +31,7 @@ var _ = Describe("fact", func() {
 
 		const factThatDeclaresAFieldFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Member]
 
 			member/ana:
@@ -43,7 +43,7 @@ var _ = Describe("fact", func() {
 		It("rejects a fact that declares a field", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, factThatDeclaresAFieldDefs),
-				rules.File("examples/busy-week.of.yaml", factThatDeclaresAFieldFacts),
+				rules.File("docs/examples/busy-week.of.yaml", factThatDeclaresAFieldFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FC6",
@@ -87,7 +87,7 @@ var _ = Describe("fact", func() {
 
 		const factsWithKindsFieldsAndLinksFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -111,7 +111,7 @@ var _ = Describe("fact", func() {
 		It("accepts facts with kinds, fields and links", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, factsWithKindsFieldsAndLinksDefs),
-				rules.File("examples/busy-week.of.yaml", factsWithKindsFieldsAndLinksFacts),
+				rules.File("docs/examples/busy-week.of.yaml", factsWithKindsFieldsAndLinksFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

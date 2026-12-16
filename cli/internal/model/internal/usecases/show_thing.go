@@ -12,7 +12,7 @@ import (
 )
 
 // ShowThingArgs names a thing and the file of facts to look in. With no
-// file, ShowThing looks in the files in examples/ that the rules accept.
+// file, ShowThing has no facts to look in.
 type ShowThingArgs struct {
 	// Package is the package to work on.
 	Package definitions.Package
@@ -37,13 +37,13 @@ func ShowThing(deps definitions.Dependencies, ctx context.Context, args ShowThin
 	if err != nil || len(ds) > 0 {
 		return ShowThingResult{Diagnostics: ds}, err
 	}
-	g, rejected, ds, err := setup.LoadExampleFacts(pr, args.Facts)
+	g, ds, err := setup.LoadFacts(pr, args.Facts)
 	if err != nil || len(ds) > 0 {
 		return ShowThingResult{Diagnostics: ds}, err
 	}
 	id := args.Thing
 	if !engine.HasNode(g, id) {
-		return ShowThingResult{}, setup.ReportNotFound(pr, id, args.Facts, rejected)
+		return ShowThingResult{}, setup.ReportNotFound(id, args.Facts)
 	}
 	w := pr.Loaded.World
 	t := ShowThingResult{World: w, ID: id}

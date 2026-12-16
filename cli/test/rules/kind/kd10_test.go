@@ -92,7 +92,7 @@ var _ = Describe("kind", func() {
 
 		const factOfAUnionKindFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Reader, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -118,7 +118,7 @@ var _ = Describe("kind", func() {
 		It("rejects a fact of a union kind", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, factOfAUnionKindDefs),
-				rules.File("examples/busy-week.of.yaml", factOfAUnionKindFacts),
+				rules.File("docs/examples/busy-week.of.yaml", factOfAUnionKindFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("KD10",
@@ -158,7 +158,7 @@ var _ = Describe("kind", func() {
 
 		const factOfAListedKindLinkedAsTheUnionFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, reservesBook]
 
 			book/dune:
@@ -175,7 +175,7 @@ var _ = Describe("kind", func() {
 		It("accepts a fact of a listed kind linked as the union", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, factOfAListedKindLinkedAsTheUnionDefs),
-				rules.File("examples/busy-week.of.yaml", factOfAListedKindLinkedAsTheUnionFacts),
+				rules.File("docs/examples/busy-week.of.yaml", factOfAListedKindLinkedAsTheUnionFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

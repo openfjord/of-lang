@@ -161,7 +161,7 @@ var _ = Describe("link", func() {
 
 		const linkWithReadsAndADefinitionFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -185,7 +185,7 @@ var _ = Describe("link", func() {
 		It("accepts a link with reads and a definition", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, linkWithReadsAndADefinitionDefs),
-				rules.File("examples/busy-week.of.yaml", linkWithReadsAndADefinitionFacts),
+				rules.File("docs/examples/busy-week.of.yaml", linkWithReadsAndADefinitionFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

@@ -53,7 +53,7 @@ var _ = Describe("files", func() {
 
 		const importThatAFileOfFactsDoesNotUseFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy, hasBorrowed]  # breaks FL20
 
 			book/dune:
@@ -75,7 +75,7 @@ var _ = Describe("files", func() {
 		It("rejects an import that a file of facts does not use", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, importThatAFileOfFactsDoesNotUseDefs),
-				rules.File("examples/busy-week.of.yaml", importThatAFileOfFactsDoesNotUseFacts),
+				rules.File("docs/examples/busy-week.of.yaml", importThatAFileOfFactsDoesNotUseFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL20",

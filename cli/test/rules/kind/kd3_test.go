@@ -56,7 +56,7 @@ var _ = Describe("kind", func() {
 
 		const narrowerKindWithTheFieldsAndCountsOfTheBroaderKindFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [ReferenceBook, ShortLoan, Member, lentBook, borrowedBy]
 
 			book/atlas:
@@ -80,9 +80,9 @@ var _ = Describe("kind", func() {
 		It("accepts a narrower kind with the fields and counts of the broader kind", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, narrowerKindWithTheFieldsAndCountsOfTheBroaderKindDefs),
-				rules.File("examples/busy-week.of.yaml", narrowerKindWithTheFieldsAndCountsOfTheBroaderKindFacts),
+				rules.File("docs/examples/busy-week.of.yaml", narrowerKindWithTheFieldsAndCountsOfTheBroaderKindFacts),
 			)
-			result := rules.Run(ctx, library, "examples/busy-week.of.yaml")
+			result := rules.Run(ctx, library, "docs/examples/busy-week.of.yaml")
 			Expect(result).To(rules.Pass())
 		})
 	})

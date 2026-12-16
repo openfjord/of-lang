@@ -61,7 +61,7 @@ var _ = Describe("kind", func() {
 
 		const narrowerKindWithAnIdOfItsOwnFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -74,7 +74,7 @@ var _ = Describe("kind", func() {
 		It("accepts a narrower kind with an id of its own", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, narrowerKindWithAnIdOfItsOwnDefs),
-				rules.File("examples/busy-week.of.yaml", narrowerKindWithAnIdOfItsOwnFacts),
+				rules.File("docs/examples/busy-week.of.yaml", narrowerKindWithAnIdOfItsOwnFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

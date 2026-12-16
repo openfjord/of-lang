@@ -73,7 +73,7 @@ var _ = Describe("kind", func() {
 
 		const factWithAnIdOfTheWrongFormFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -97,9 +97,9 @@ var _ = Describe("kind", func() {
 		It("rejects a fact with an id of the wrong form", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, factWithAnIdOfTheWrongFormDefs),
-				rules.File("examples/busy-week.of.yaml", factWithAnIdOfTheWrongFormFacts),
+				rules.File("docs/examples/busy-week.of.yaml", factWithAnIdOfTheWrongFormFacts),
 			)
-			result := rules.Run(ctx, library, "examples/busy-week.of.yaml")
+			result := rules.Run(ctx, library, "docs/examples/busy-week.of.yaml")
 			Expect(result).To(rules.BreakRule("KD23",
 				"rejected by Book.id: the id of book/dune must be book/Dune, from the form \"book/{title}\" of Book",
 			))
@@ -142,7 +142,7 @@ var _ = Describe("kind", func() {
 
 		const factWithAnIdOfTheFormFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/Dune:
@@ -166,9 +166,9 @@ var _ = Describe("kind", func() {
 		It("accepts a fact with an id of the form", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, factWithAnIdOfTheFormDefs),
-				rules.File("examples/busy-week.of.yaml", factWithAnIdOfTheFormFacts),
+				rules.File("docs/examples/busy-week.of.yaml", factWithAnIdOfTheFormFacts),
 			)
-			result := rules.Run(ctx, library, "examples/busy-week.of.yaml")
+			result := rules.Run(ctx, library, "docs/examples/busy-week.of.yaml")
 			Expect(result).To(rules.Pass())
 		})
 	})

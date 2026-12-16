@@ -169,7 +169,7 @@ var _ = Describe("files", func() {
 
 		const kindThatIsNotImportedFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Member]
 
 			member/ben:
@@ -184,7 +184,7 @@ var _ = Describe("files", func() {
 		It("rejects a kind that is not imported", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, kindThatIsNotImportedDefs),
-				rules.File("examples/busy-week.of.yaml", kindThatIsNotImportedFacts),
+				rules.File("docs/examples/busy-week.of.yaml", kindThatIsNotImportedFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL9",
@@ -228,7 +228,7 @@ var _ = Describe("files", func() {
 
 		const namesThatAFileImportsFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -309,7 +309,7 @@ var _ = Describe("files", func() {
 		It("accepts names that a file imports", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, namesThatAFileImportsDefs),
-				rules.File("examples/busy-week.of.yaml", namesThatAFileImportsFacts),
+				rules.File("docs/examples/busy-week.of.yaml", namesThatAFileImportsFacts),
 				rules.File("tests/loans.of.yaml", namesThatAFileImportsTests),
 			)
 			result := rules.Check(ctx, library)

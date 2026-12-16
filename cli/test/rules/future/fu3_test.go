@@ -106,7 +106,7 @@ var _ = Describe("future", func() {
 
 		const futureRuleFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Shelf, holdsBook]
 
 			dune:
@@ -127,9 +127,9 @@ var _ = Describe("future", func() {
 		It("warns when a future rule rejects facts", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, futureRuleDefs),
-				rules.File("examples/busy-week.of.yaml", futureRuleFacts),
+				rules.File("docs/examples/busy-week.of.yaml", futureRuleFacts),
 			)
-			result := rules.Run(ctx, library, "examples/busy-week.of.yaml")
+			result := rules.Run(ctx, library, "docs/examples/busy-week.of.yaml")
 			Expect(result).To(rules.Warn(
 				"warning rejected by shelfHoldsOneBook: oak holds more than one book.",
 			))

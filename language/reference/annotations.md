@@ -56,7 +56,7 @@ Framework) leaves them out. A change to an annotation is a patch change
 
 ## Rules
 
-- **AN1.** Any statement in `defs/`, `examples/` or `tests/` MAY have
+- **AN1.** Any statement in `defs/`, `docs/examples/` or `tests/` MAY have
   `annotations`. Its value MUST be an object, and each value in it MUST be a
   string. A fact under the `facts` of a test has no `annotations` of its
   own.

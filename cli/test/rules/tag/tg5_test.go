@@ -457,7 +457,7 @@ var _ = Describe("tag", func() {
 
 		const taggedDefinitionsThatReferToTaggedDefinitionsFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -482,7 +482,7 @@ var _ = Describe("tag", func() {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, taggedDefinitionsThatReferToTaggedDefinitionsManifest),
 				rules.File(rules.DefsPath, taggedDefinitionsThatReferToTaggedDefinitionsDefs),
-				rules.File("examples/busy-week.of.yaml", taggedDefinitionsThatReferToTaggedDefinitionsFacts),
+				rules.File("docs/examples/busy-week.of.yaml", taggedDefinitionsThatReferToTaggedDefinitionsFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())
@@ -521,7 +521,7 @@ var _ = Describe("tag", func() {
 
 		const untaggedDefinitionThatRefersToATaggedOneFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -535,7 +535,7 @@ var _ = Describe("tag", func() {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, untaggedDefinitionThatRefersToATaggedOneManifest),
 				rules.File(rules.DefsPath, untaggedDefinitionThatRefersToATaggedOneDefs),
-				rules.File("examples/busy-week.of.yaml", untaggedDefinitionThatRefersToATaggedOneFacts),
+				rules.File("docs/examples/busy-week.of.yaml", untaggedDefinitionThatRefersToATaggedOneFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

@@ -212,7 +212,7 @@ var _ = Describe("kind", func() {
 
 		const countsOfALinkAndOfAnInverseNameFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -236,7 +236,7 @@ var _ = Describe("kind", func() {
 		It("accepts counts of a link and of an inverse name", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, countsOfALinkAndOfAnInverseNameDefs),
-				rules.File("examples/busy-week.of.yaml", countsOfALinkAndOfAnInverseNameFacts),
+				rules.File("docs/examples/busy-week.of.yaml", countsOfALinkAndOfAnInverseNameFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

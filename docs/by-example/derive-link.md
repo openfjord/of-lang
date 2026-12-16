@@ -152,9 +152,9 @@ table, and the customers table holds personal data.
 <td>
 
 ```yaml
-# examples/checkout.of.yaml
+# docs/examples/checkout.of.yaml
 import:
-  - from: file:../defs/data.of.yaml
+  - from: file:../../defs/data.of.yaml
     use: [Service, Table, DataClass, readsTable, holdsData]
 
 data/personal:
@@ -182,7 +182,7 @@ service/checkout:
 derivative that added it:
 
 ```console
-$ of-lang run derive-link/examples/checkout.of.yaml
+$ of-lang run derive-link/docs/examples/checkout.of.yaml
 derived:
   service/checkout handles data/personal  (derivative dataFromTable)
 rejected:

@@ -86,7 +86,7 @@ var _ = Describe("package", func() {
 
 		const dependsonWithoutTheNamespaceFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -193,7 +193,7 @@ var _ = Describe("package", func() {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, dependsonWithoutTheNamespaceManifest),
 				rules.File(rules.DefsPath, dependsonWithoutTheNamespaceDefs),
-				rules.File("examples/busy-week.of.yaml", dependsonWithoutTheNamespaceFacts),
+				rules.File("docs/examples/busy-week.of.yaml", dependsonWithoutTheNamespaceFacts),
 				rules.File("tests/loans.of.yaml", dependsonWithoutTheNamespaceTests),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", dependsonWithoutTheNamespaceOrgDefs),
 				rules.File(".of-lang/packages/@acme/org/package.of.yaml", dependsonWithoutTheNamespaceOrgManifest),

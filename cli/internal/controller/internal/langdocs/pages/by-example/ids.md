@@ -80,15 +80,15 @@ PublicService:
 <tr>
 <td>
 
-A file of facts in `examples/` gives the checkout service a short id.
+A file of facts in `docs/examples/` gives the checkout service a short id.
 
 </td>
 <td>
 
 ```yaml
-# examples/short-id.of.yaml
+# docs/examples/short-id.of.yaml
 import:
-  - from: file:../defs/service.of.yaml
+  - from: file:../../defs/service.of.yaml
     use: [Team, Service, ownedBy]
 
 team/web:
@@ -160,7 +160,7 @@ shortId:
 `run` tells the id that the form gives:
 
 ```console
-$ of-lang run ids/examples/short-id.of.yaml
+$ of-lang run ids/docs/examples/short-id.of.yaml
 derived:
   nothing
 rejected:

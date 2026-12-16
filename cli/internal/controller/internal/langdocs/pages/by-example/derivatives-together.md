@@ -149,9 +149,9 @@ database stores personal data.
 <td>
 
 ```yaml
-# examples/data-in-the-database.of.yaml
+# docs/examples/data-in-the-database.of.yaml
 import:
-  - from: file:../defs/data.of.yaml
+  - from: file:../../defs/data.of.yaml
     use: [Service, DataClass, storesData, dependsOn]
 
 data/personal:

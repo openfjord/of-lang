@@ -48,7 +48,7 @@ var _ = Describe("action", func() {
 
 		const actionAmongTheExamplesFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -78,9 +78,9 @@ var _ = Describe("action", func() {
 		It("rejects an action among the examples", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, actionAmongTheExamplesDefs),
-				rules.File("examples/busy-week.of.yaml", actionAmongTheExamplesFacts),
+				rules.File("docs/examples/busy-week.of.yaml", actionAmongTheExamplesFacts),
 			)
-			result := rules.Run(ctx, library, "examples/busy-week.of.yaml")
+			result := rules.Run(ctx, library, "docs/examples/busy-week.of.yaml")
 			Expect(result).To(rules.BreakRule("AC6",
 				"FL4: renewAll says is: Action; a file of facts holds only facts",
 			))

@@ -17,13 +17,13 @@ var _ = Describe("files", func() {
 		const jsonFileNextToYamlFilesDefs = ""
 
 		const jsonFileNextToYamlFilesExamplesMoreOfJson = `
-			{"import": [{"from": "file:../defs/library.of.yaml", "use": ["Member"]}], "member/ben": {"is": "Fact", "kind": "Member"}}
+			{"import": [{"from": "file:../../defs/library.of.yaml", "use": ["Member"]}], "member/ben": {"is": "Fact", "kind": "Member"}}
 		`
 
 		It("rejects a JSON file next to YAML files", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, jsonFileNextToYamlFilesDefs),
-				rules.File("examples/more.of.json", jsonFileNextToYamlFilesExamplesMoreOfJson),
+				rules.File("docs/examples/more.of.json", jsonFileNextToYamlFilesExamplesMoreOfJson),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL18",
@@ -50,7 +50,7 @@ var _ = Describe("files", func() {
 
 		const ymlFileNextToYamlFilesExamplesMoreOfYml = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Member]
 
 			member/ben:
@@ -61,7 +61,7 @@ var _ = Describe("files", func() {
 		It("accepts a .yml file next to .yaml files", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, ymlFileNextToYamlFilesDefs),
-				rules.File("examples/more.of.yml", ymlFileNextToYamlFilesExamplesMoreOfYml),
+				rules.File("docs/examples/more.of.yml", ymlFileNextToYamlFilesExamplesMoreOfYml),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

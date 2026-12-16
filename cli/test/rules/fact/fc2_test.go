@@ -33,7 +33,7 @@ var _ = Describe("fact", func() {
 
 		const fieldThatTheKindDoesNotHaveFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -47,7 +47,7 @@ var _ = Describe("fact", func() {
 		It("rejects a field that the kind does not have", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, fieldThatTheKindDoesNotHaveDefs),
-				rules.File("examples/busy-week.of.yaml", fieldThatTheKindDoesNotHaveFacts),
+				rules.File("docs/examples/busy-week.of.yaml", fieldThatTheKindDoesNotHaveFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FC2",
@@ -74,7 +74,7 @@ var _ = Describe("fact", func() {
 
 		const linkThatTheFileDoesNotImportFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Member]
 
 			member/ana:
@@ -87,7 +87,7 @@ var _ = Describe("fact", func() {
 		It("rejects a link that the file does not import", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, linkThatTheFileDoesNotImportDefs),
-				rules.File("examples/busy-week.of.yaml", linkThatTheFileDoesNotImportFacts),
+				rules.File("docs/examples/busy-week.of.yaml", linkThatTheFileDoesNotImportFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FC2",
@@ -129,7 +129,7 @@ var _ = Describe("fact", func() {
 
 		const linkThatTheKindCannotHaveFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -153,7 +153,7 @@ var _ = Describe("fact", func() {
 		It("rejects a link that the kind cannot have", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, linkThatTheKindCannotHaveDefs),
-				rules.File("examples/busy-week.of.yaml", linkThatTheKindCannotHaveFacts),
+				rules.File("docs/examples/busy-week.of.yaml", linkThatTheKindCannotHaveFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FC2",
@@ -207,7 +207,7 @@ var _ = Describe("fact", func() {
 
 		const fieldAndLinkOfABroaderKindFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [ReferenceBook, ShortLoan, Member, lentBook, borrowedBy]
 
 			book/dune:
@@ -231,7 +231,7 @@ var _ = Describe("fact", func() {
 		It("accepts a field and link of a broader kind", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, fieldAndLinkOfABroaderKindDefs),
-				rules.File("examples/busy-week.of.yaml", fieldAndLinkOfABroaderKindFacts),
+				rules.File("docs/examples/busy-week.of.yaml", fieldAndLinkOfABroaderKindFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

@@ -49,7 +49,7 @@ var _ = Describe("kind", func() {
 
 		const narrowerKindOfAKindWithNoFactsFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Member]
 
 			member/ana:
@@ -60,7 +60,7 @@ var _ = Describe("kind", func() {
 		It("accepts a fact of a kind that extends a kind with no facts of its own", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, narrowerKindOfAKindWithNoFactsDefs),
-				rules.File("examples/busy-week.of.yaml", narrowerKindOfAKindWithNoFactsFacts),
+				rules.File("docs/examples/busy-week.of.yaml", narrowerKindOfAKindWithNoFactsFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

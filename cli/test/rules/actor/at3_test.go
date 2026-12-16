@@ -235,7 +235,7 @@ var _ = Describe("actor", func() {
 
 		const factOfAnActorFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Librarian]
 
 			librarian/ana:  # breaks AT3
@@ -246,9 +246,9 @@ var _ = Describe("actor", func() {
 		It("rejects a fact of an actor", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, factOfAnActorDefs),
-				rules.File("examples/busy-week.of.yaml", factOfAnActorFacts),
+				rules.File("docs/examples/busy-week.of.yaml", factOfAnActorFacts),
 			)
-			result := rules.Run(ctx, library, "examples/busy-week.of.yaml")
+			result := rules.Run(ctx, library, "docs/examples/busy-week.of.yaml")
 			Expect(result).To(rules.BreakRule("AT3",
 				"AT3: Librarian is an actor, not a kind",
 			))

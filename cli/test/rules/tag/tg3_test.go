@@ -211,7 +211,7 @@ var _ = Describe("tag", func() {
 
 		const tagsOnEachSortOfDefinitionFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -236,7 +236,7 @@ var _ = Describe("tag", func() {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, tagsOnEachSortOfDefinitionManifest),
 				rules.File(rules.DefsPath, tagsOnEachSortOfDefinitionDefs),
-				rules.File("examples/busy-week.of.yaml", tagsOnEachSortOfDefinitionFacts),
+				rules.File("docs/examples/busy-week.of.yaml", tagsOnEachSortOfDefinitionFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

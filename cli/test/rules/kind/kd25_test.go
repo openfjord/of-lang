@@ -38,7 +38,7 @@ var _ = Describe("kind", func() {
 
 		const factOfAKindWithNoFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Reader, Member]
 
 			reader/zoe:  # breaks KD25
@@ -57,7 +57,7 @@ var _ = Describe("kind", func() {
 		It("rejects a fact of a kind with no facts of its own", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, readerDefs),
-				rules.File("examples/busy-week.of.yaml", factOfAKindWithNoFacts),
+				rules.File("docs/examples/busy-week.of.yaml", factOfAKindWithNoFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("KD25",
@@ -110,7 +110,7 @@ var _ = Describe("kind", func() {
 
 		const factOfANarrowerKindWithNoMark = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Member, PartnerLibrary]
 
 			member/ana:
@@ -129,7 +129,7 @@ var _ = Describe("kind", func() {
 		It("accepts facts of the kinds that extend it, since the mark is not passed on", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, readerDefs),
-				rules.File("examples/busy-week.of.yaml", factOfANarrowerKindWithNoMark),
+				rules.File("docs/examples/busy-week.of.yaml", factOfANarrowerKindWithNoMark),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

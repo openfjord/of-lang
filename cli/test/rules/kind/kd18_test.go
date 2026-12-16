@@ -128,7 +128,7 @@ var _ = Describe("kind", func() {
 
 		const narrowerKindWithAStricterCountFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Member]
 
 			member/ana:
@@ -139,7 +139,7 @@ var _ = Describe("kind", func() {
 		It("accepts a narrower kind with a stricter count", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, narrowerKindWithAStricterCountDefs),
-				rules.File("examples/busy-week.of.yaml", narrowerKindWithAStricterCountFacts),
+				rules.File("docs/examples/busy-week.of.yaml", narrowerKindWithAStricterCountFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

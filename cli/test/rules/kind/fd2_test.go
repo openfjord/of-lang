@@ -110,7 +110,7 @@ var _ = Describe("kind", func() {
 
 		const fieldWithOneofFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -123,7 +123,7 @@ var _ = Describe("kind", func() {
 		It("accepts a field with oneOf", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, fieldWithOneofDefs),
-				rules.File("examples/busy-week.of.yaml", fieldWithOneofFacts),
+				rules.File("docs/examples/busy-week.of.yaml", fieldWithOneofFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

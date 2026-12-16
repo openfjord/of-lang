@@ -9,7 +9,7 @@ title: Facts — The OpenFjord modeling language
 A fact tells what a thing is: its kind, its fields and its links. Facts that
 files contain are stated facts. A package states facts in two places:
 
-- A **file of facts** in `examples/` describes a particular case. Each fact
+- A **file of facts** in `docs/examples/` describes a particular case. Each fact
   in it is a statement with `is: Fact`. `of-lang check` with the path of
   a file runs the rules over it.
 - A **test** in `tests/` holds its own facts under `facts`
@@ -20,11 +20,11 @@ systems write are deferred
 (see [the design notes](../../docs/design.md#deferred-facts-at-runtime)).
 
 ```yaml
-# examples/personal-data-through-a-call.of.yaml
+# docs/examples/personal-data-through-a-call.of.yaml
 import:
-  - from: file:../defs/service.of.yaml
+  - from: file:../../defs/service.of.yaml
     use: [PublicService, ownedBy, dependsOn, writesTable]
-  - from: file:../defs/privacy.of.yaml
+  - from: file:../../defs/privacy.of.yaml
     use: [declaresData]
 
 service/checkout:
@@ -109,7 +109,7 @@ backupInWrongRegion:
     rejected: [backupInAllowedRegion]
 ```
 
-`of-lang check` checks each file of facts in `examples/` against the
+`of-lang check` checks each file of facts in `docs/examples/` against the
 definitions: its imports, the kind and the fields of each fact, and its
 links. It does not run the rules over the facts, because a file of facts can
 describe a case that breaks a rule on purpose. `of-lang check` with the

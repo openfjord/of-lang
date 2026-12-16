@@ -71,7 +71,7 @@ STEP_PREFIX = "step-"
 QUICKSTART = EXAMPLES / "quickstart"
 QUICKSTART_PAGES = (REPO / "README.md", REPO / "docs" / "home.md")
 QUICKSTART_HEADER = re.compile(
-    r"^# ([a-z0-9-]+/(?:(?:defs|examples|tests)/\S+\.of\.ya?ml|package\.of\.ya?ml))\s*$"
+    r"^# ([a-z0-9-]+/(?:(?:defs|docs/examples|tests)/\S+\.of\.ya?ml|package\.of\.ya?ml))\s*$"
 )
 CONSOLE_OPEN = "```console"
 PROMPT = "$ of-lang "
@@ -82,11 +82,11 @@ PACKAGE_FILES = (
     "package.of.y*ml",
     "defs/**/*.of.y*ml",
     "defs/**/*.of.json",
-    "examples/**/*.of.*",
+    "docs/examples/**/*.of.*",
     "tests/**/*.of.*",
 )
 MANIFESTS = frozenset({"package.of.yaml", "package.of.yml"})
-HEADER = re.compile(r"^# ((?:defs|examples|tests)/\S+\.of\.ya?ml|views/\S+\.yaml|package\.of\.ya?ml)\s*$")
+HEADER = re.compile(r"^# ((?:defs|docs/examples|tests)/\S+\.of\.ya?ml|views/\S+\.yaml|package\.of\.ya?ml)\s*$")
 FENCE_OPEN = "```yaml"
 MARK = re.compile(r"^<!-- snippet: (skip|part), \S.* -->$")
 FENCE_CLOSE = "```"

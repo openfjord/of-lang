@@ -74,7 +74,7 @@ var _ = Describe("kind", func() {
 
 		const countOfADerivedLinkFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -98,9 +98,9 @@ var _ = Describe("kind", func() {
 		It("rejects count of a derived link", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, countOfADerivedLinkDefs),
-				rules.File("examples/busy-week.of.yaml", countOfADerivedLinkFacts),
+				rules.File("docs/examples/busy-week.of.yaml", countOfADerivedLinkFacts),
 			)
-			result := rules.Run(ctx, library, "examples/busy-week.of.yaml")
+			result := rules.Run(ctx, library, "docs/examples/busy-week.of.yaml")
 			Expect(result).To(rules.BreakRule("KD17",
 				"rejected by Member.hasBorrowed: member/ana has borrowed a Book: a Member needs none, and member/ana has 1",
 			))
@@ -170,7 +170,7 @@ var _ = Describe("kind", func() {
 
 		const loanWithoutABookFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -200,9 +200,9 @@ var _ = Describe("kind", func() {
 		It("rejects a loan without a book", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, loanWithoutABookDefs),
-				rules.File("examples/busy-week.of.yaml", loanWithoutABookFacts),
+				rules.File("docs/examples/busy-week.of.yaml", loanWithoutABookFacts),
 			)
-			result := rules.Run(ctx, library, "examples/busy-week.of.yaml")
+			result := rules.Run(ctx, library, "docs/examples/busy-week.of.yaml")
 			Expect(result).To(rules.BreakRule("KD17",
 				"rejected by Loan.lentBook: loan/2 is for a Book: a Loan needs exactly 1, and loan/2 has 0",
 			))
@@ -244,7 +244,7 @@ var _ = Describe("kind", func() {
 
 		const loanWithOneBookFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -325,10 +325,10 @@ var _ = Describe("kind", func() {
 		It("accepts a loan with one book", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, loanWithOneBookDefs),
-				rules.File("examples/busy-week.of.yaml", loanWithOneBookFacts),
+				rules.File("docs/examples/busy-week.of.yaml", loanWithOneBookFacts),
 				rules.File("tests/loans.of.yaml", loanWithOneBookTests),
 			)
-			result := rules.Run(ctx, library, "examples/busy-week.of.yaml")
+			result := rules.Run(ctx, library, "docs/examples/busy-week.of.yaml")
 			Expect(result).To(rules.Pass())
 		})
 	})

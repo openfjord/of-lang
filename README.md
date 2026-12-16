@@ -54,9 +54,9 @@ dependsOn:
 The facts give three services:
 
 ```yaml
-# depends-on/examples/facts.of.yaml
+# depends-on/docs/examples/facts.of.yaml
 import:
-  - from: file:../defs/services.of.yaml
+  - from: file:../../defs/services.of.yaml
     use: [Service, dependsOn]
 
 service/database:
@@ -79,7 +79,7 @@ service/checkout:
 No fact says that checkout depends on the database. The tool concludes it:
 
 ```console
-$ of-lang run depends-on/examples/facts.of.yaml
+$ of-lang run depends-on/docs/examples/facts.of.yaml
 derived:
   service/checkout depends on service/database  (chains)
 rejected:

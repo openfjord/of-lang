@@ -19,7 +19,7 @@ type Package struct {
 
 // Content is one file the caller passes to the model whole, such as a file
 // of facts to run. Path names it the same way package files are named, so
-// that a document from a package's tests/ or examples/ folder is recognized
+// that a document from a package's tests/ or docs/examples/ folder is recognized
 // as one.
 type Content struct {
 	Path string

@@ -14,5 +14,5 @@ those tables hold. The platform team owns this package. It depends on
 - The backups topic keeps each backup in a region that allows it: read
   [Backups](defs/backups.of.md).
 
-The files in `examples/` describe particular cases, and the tests in
+The files in `docs/examples/` describe particular cases, and the tests in
 `tests/` check the rules.

@@ -86,7 +86,7 @@ var _ = Describe("kind", func() {
 
 		const valueThatMatchesTwoChoicesFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -104,7 +104,7 @@ var _ = Describe("kind", func() {
 		It("rejects a value that matches two choices", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, valueThatMatchesTwoChoicesDefs),
-				rules.File("examples/busy-week.of.yaml", valueThatMatchesTwoChoicesFacts),
+				rules.File("docs/examples/busy-week.of.yaml", valueThatMatchesTwoChoicesFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FD7",
@@ -138,7 +138,7 @@ var _ = Describe("kind", func() {
 
 		const valueThatMatchesOneChoiceFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -158,7 +158,7 @@ var _ = Describe("kind", func() {
 		It("accepts a value that matches one choice", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, valueThatMatchesOneChoiceDefs),
-				rules.File("examples/busy-week.of.yaml", valueThatMatchesOneChoiceFacts),
+				rules.File("docs/examples/busy-week.of.yaml", valueThatMatchesOneChoiceFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

@@ -271,7 +271,7 @@ the links between them.
   - a field that nothing in the domain uses or asks about
   - a kind that only copies the columns of a table, the fields of a form
     or the properties of a class, with no meaning of its own
-  - a list of particular things: those are facts, in `examples/` or
+  - a list of particular things: those are facts, in `docs/examples/` or
     `tests/`, and only as many as a case needs
   - a doc that repeats what the definitions already say
   - a value type with no form, range or values of its own

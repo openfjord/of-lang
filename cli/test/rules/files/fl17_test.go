@@ -68,7 +68,7 @@ var _ = Describe("files", func() {
 		It("rejects an import with an unknown scheme", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, importWithAnUnknownSchemeDefs),
-				rules.File("examples/busy-week.of.yaml", importWithAnUnknownSchemeFacts),
+				rules.File("docs/examples/busy-week.of.yaml", importWithAnUnknownSchemeFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL17",
@@ -112,7 +112,7 @@ var _ = Describe("files", func() {
 
 		const importsWithFileFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -193,7 +193,7 @@ var _ = Describe("files", func() {
 		It("accepts imports with file", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, importsWithFileDefs),
-				rules.File("examples/busy-week.of.yaml", importsWithFileFacts),
+				rules.File("docs/examples/busy-week.of.yaml", importsWithFileFacts),
 				rules.File("tests/loans.of.yaml", importsWithFileTests),
 			)
 			result := rules.Check(ctx, library)

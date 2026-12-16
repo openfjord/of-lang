@@ -66,7 +66,7 @@ var _ = Describe("files", func() {
 
 		const importRenamedToANameThatTheFileImportsFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, { name: Member, as: Book }]  # breaks FL12
 
 			book/dune:
@@ -77,7 +77,7 @@ var _ = Describe("files", func() {
 		It("rejects an import renamed to a name that the file imports", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, importRenamedToANameThatTheFileImportsDefs),
-				rules.File("examples/busy-week.of.yaml", importRenamedToANameThatTheFileImportsFacts),
+				rules.File("docs/examples/busy-week.of.yaml", importRenamedToANameThatTheFileImportsFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL12",
@@ -121,7 +121,7 @@ var _ = Describe("files", func() {
 
 		const importRenamedWithAsFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [{ name: Book, as: Title }, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -145,7 +145,7 @@ var _ = Describe("files", func() {
 		It("accepts an import renamed with as", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, importRenamedWithAsDefs),
-				rules.File("examples/busy-week.of.yaml", importRenamedWithAsFacts),
+				rules.File("docs/examples/busy-week.of.yaml", importRenamedWithAsFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

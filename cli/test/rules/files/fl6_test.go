@@ -196,7 +196,7 @@ var _ = Describe("files", func() {
 
 		const inverseNameOfItsOwnFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -218,7 +218,7 @@ var _ = Describe("files", func() {
 		It("accepts an inverse name of its own", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, inverseNameOfItsOwnDefs),
-				rules.File("examples/busy-week.of.yaml", inverseNameOfItsOwnFacts),
+				rules.File("docs/examples/busy-week.of.yaml", inverseNameOfItsOwnFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

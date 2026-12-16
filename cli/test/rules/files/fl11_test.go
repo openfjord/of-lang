@@ -56,7 +56,7 @@ var _ = Describe("files", func() {
 
 		const nameThatThePackageDoesNotExportFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 			  - from: pkg:@acme/org
 			    use: [Team]  # breaks FL11
@@ -106,7 +106,7 @@ var _ = Describe("files", func() {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, nameThatThePackageDoesNotExportManifest),
 				rules.File(rules.DefsPath, nameThatThePackageDoesNotExportDefs),
-				rules.File("examples/busy-week.of.yaml", nameThatThePackageDoesNotExportFacts),
+				rules.File("docs/examples/busy-week.of.yaml", nameThatThePackageDoesNotExportFacts),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", nameThatThePackageDoesNotExportOrgDefs),
 				rules.File(".of-lang/packages/@acme/org/package.of.yaml", nameThatThePackageDoesNotExportOrgManifest),
 			)
@@ -150,7 +150,7 @@ var _ = Describe("files", func() {
 
 		const packageThatIsNotInDependsonFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 			  - from: pkg:@acme/org  # breaks FL11
 			    use: [Team]
@@ -199,7 +199,7 @@ var _ = Describe("files", func() {
 		It("rejects a package that is not in dependsOn", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, packageThatIsNotInDependsonDefs),
-				rules.File("examples/busy-week.of.yaml", packageThatIsNotInDependsonFacts),
+				rules.File("docs/examples/busy-week.of.yaml", packageThatIsNotInDependsonFacts),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", packageThatIsNotInDependsonOrgDefs),
 				rules.File(".of-lang/packages/@acme/org/package.of.yaml", packageThatIsNotInDependsonOrgManifest),
 			)
@@ -259,7 +259,7 @@ var _ = Describe("files", func() {
 		It("accepts a name that the package exports", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, nameThatThePackageExportsManifest),
-				rules.File("examples/busy-week.of.yaml", nameThatThePackageExportsFacts),
+				rules.File("docs/examples/busy-week.of.yaml", nameThatThePackageExportsFacts),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", nameThatThePackageExportsOrgDefs),
 				rules.File(".of-lang/packages/@acme/org/package.of.yaml", nameThatThePackageExportsOrgManifest),
 			)

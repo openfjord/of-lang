@@ -78,9 +78,9 @@ dependsOn:
 come from.
 
 ```yaml
-# depends-on/examples/facts.of.yaml
+# depends-on/docs/examples/facts.of.yaml
 import:
-  - from: file:../defs/services.of.yaml
+  - from: file:../../defs/services.of.yaml
     use: [Service, dependsOn]
 
 service/database:
@@ -103,7 +103,7 @@ service/checkout:
 **3. The answer.** No fact says that checkout depends on the database.
 
 ```console
-$ of-lang run depends-on/examples/facts.of.yaml
+$ of-lang run depends-on/docs/examples/facts.of.yaml
 derived:
   service/checkout depends on service/database  (chains)
 rejected:
@@ -113,7 +113,7 @@ rejected:
 **4. The reason.**
 
 ```console
-$ of-lang -C depends-on why service/checkout dependsOn service/database
+$ of-lang -C depends-on why --facts docs/examples/facts.of.yaml service/checkout dependsOn service/database
 service/checkout depends on service/database
   by chains, because:
     service/checkout depends on service/orders

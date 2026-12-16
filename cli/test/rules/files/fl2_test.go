@@ -50,7 +50,7 @@ var _ = Describe("files", func() {
 
 		const unknownKeyOfAFactFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Member]
 
 			member/ana:
@@ -62,7 +62,7 @@ var _ = Describe("files", func() {
 		It("rejects an unknown key of a fact", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, unknownKeyOfAFactDefs),
-				rules.File("examples/busy-week.of.yaml", unknownKeyOfAFactFacts),
+				rules.File("docs/examples/busy-week.of.yaml", unknownKeyOfAFactFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL2",

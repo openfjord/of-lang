@@ -25,7 +25,7 @@ type CheckPackageResult struct {
 }
 
 // CheckPackage checks a package: its definitions, its docs, the files of
-// facts in its examples/ folder, and its views/, whose problems are
+// facts in its docs/examples/ folder, and its views/, whose problems are
 // warnings (VW5).
 func CheckPackage(deps definitions.Dependencies, ctx context.Context, args CheckPackageArgs) (CheckPackageResult, error) {
 	l, ds, err := setup.Check(deps, ctx, args.Package)

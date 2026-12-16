@@ -2,11 +2,12 @@
 
 // Package setup gets a package ready for the use cases: it loads and checks
 // the package, runs its rules or its tests, and gathers the facts in its
-// examples/ folder.
+// docs/examples/ folder.
 package setup
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -55,7 +56,7 @@ func Prepare(deps definitions.Dependencies, ctx context.Context, pkg definitions
 }
 
 // Check loads and checks the package: its definitions and each file of facts
-// in its examples/ folder. It does not run the rules over the facts; RunRules
+// in its docs/examples/ folder. It does not run the rules over the facts; RunRules
 // does that.
 func Check(deps definitions.Dependencies, ctx context.Context, pkg definitions.Package) (load.Loaded, []definitions.Diagnostic, error) {
 	l, ds, err := loadPackage(deps, ctx, pkg)
@@ -110,59 +111,27 @@ func RunTests(deps definitions.Dependencies, ctx context.Context, pkg definition
 	return pr.Loaded.World, outcomes, nil, nil
 }
 
-// LoadExampleFacts returns the facts that ShowThing and ExplainFact look in:
-// the file of facts the user names, if any, or else all the files in examples/
-// that the rules accept, merged. rejected lists the files the rules reject,
-// which are left out.
-func LoadExampleFacts(p Prepared, given definitions.Content) (g definitions.Graph, rejected []string, ds []definitions.Diagnostic, err error) {
-	if given.Path != "" {
-		f, ds := facts.Parse(p.Loaded, given)
-		if diag.HasErrors(ds) {
-			return g, nil, diag.Errors(ds), nil
-		}
-		return engine.Run(p.Loaded.World, p.Strata, f.Graph).Graph, nil, nil, nil
+// ErrNoFacts is the error for why and explain with no file of facts. The
+// files in docs/examples/ describe particular cases, not the package, so
+// they are not looked in.
+var ErrNoFacts = errors.New("name a file of facts with --facts: the package has no facts of its own")
+
+// LoadFacts returns the facts that ShowThing and ExplainFact look in: the
+// file of facts the user names, with what the rules derive from it.
+func LoadFacts(p Prepared, given definitions.Content) (g definitions.Graph, ds []definitions.Diagnostic, err error) {
+	if given.Path == "" {
+		return g, nil, ErrNoFacts
 	}
-	all := engine.MakeGraph()
-	for _, file := range p.Loaded.World.Packages[p.Loaded.World.Root].Examples {
-		f, fds, err := facts.Read(p.Loaded, file)
-		if err != nil {
-			return g, nil, nil, err
-		}
-		if diag.HasErrors(fds) {
-			ds = append(ds, diag.Errors(fds)...)
-			continue
-		}
-		res := f.Futures.MarkResult(engine.Run(p.Loaded.World, p.Strata, f.Graph))
-		if hasErrorViolations(res) || diag.HasErrors(res.Problems) {
-			rejected = append(rejected, file)
-			continue
-		}
-		for _, id := range f.Graph.Nodes {
-			engine.AddNode(&all, id, f.Graph.Pos[id])
-		}
-		for _, fact := range f.Graph.Order {
-			engine.Add(&all, fact, f.Graph.Reasons[fact.Identify()])
-		}
+	f, ds := facts.Parse(p.Loaded, given)
+	if diag.HasErrors(ds) {
+		return g, diag.Errors(ds), nil
 	}
-	if len(ds) > 0 {
-		return g, nil, diag.Sort(ds), nil
-	}
-	return engine.Run(p.Loaded.World, p.Strata, all).Graph, rejected, nil, nil
+	return engine.Run(p.Loaded.World, p.Strata, f.Graph).Graph, nil, nil
 }
 
-// ReportNotFound returns the error for a thing the facts do not have, naming a
-// rejected file in examples/ that has it, if there is one.
-func ReportNotFound(p Prepared, id string, given definitions.Content, rejected []string) error {
-	if given.Path != "" {
-		return definitions.NotFoundError{ID: id, Path: given.Path}
-	}
-	for _, file := range rejected {
-		f, _, err := facts.Read(p.Loaded, file)
-		if err == nil && engine.HasNode(f.Graph, id) {
-			return definitions.NotFoundError{ID: id, OnlyIn: file}
-		}
-	}
-	return definitions.NotFoundError{ID: id}
+// ReportNotFound returns the error for a thing that the facts do not have.
+func ReportNotFound(id string, given definitions.Content) error {
+	return definitions.NotFoundError{ID: id, Path: given.Path}
 }
 
 // ReportNotAPackage returns an error if the package already has a manifest,
@@ -179,12 +148,6 @@ func ReportNotAPackage(pkg definitions.Package) error {
 		}
 	}
 	return nil
-}
-
-// hasErrorViolations reports whether a run has a violation that is an error,
-// not a warning.
-func hasErrorViolations(res definitions.Result) bool {
-	return slices.ContainsFunc(res.Violations, func(v definitions.Violation) bool { return !v.Warning })
 }
 
 // examine checks the definitions of the package, and finds the definitions

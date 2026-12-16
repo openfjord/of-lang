@@ -179,7 +179,7 @@ var _ = Describe("test", func() {
 		It("accepts a test with only terms", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, testWithOnlyTermsDefs),
-				rules.File("examples/busy-week.of.yaml", testWithOnlyTermsFacts),
+				rules.File("docs/examples/busy-week.of.yaml", testWithOnlyTermsFacts),
 				rules.File("tests/terms.of.yaml", testWithOnlyTermsTestsTermsOfYaml),
 			)
 			result := rules.Test(ctx, library)

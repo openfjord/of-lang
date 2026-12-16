@@ -80,15 +80,15 @@ ownedBy:
 <tr>
 <td>
 
-A file of facts in `examples/` states two teams.
+A file of facts in `docs/examples/` states two teams.
 
 </td>
 <td>
 
 ```yaml
-# examples/service-without-team.of.yaml
+# docs/examples/service-without-team.of.yaml
 import:
-  - from: file:../defs/service.of.yaml
+  - from: file:../../defs/service.of.yaml
     use: [Service, Team, ownedBy]
 
 team/web:
@@ -198,7 +198,7 @@ kind that states it and the link.
 sentence of the link:
 
 ```console
-$ of-lang run link-counts/examples/service-without-team.of.yaml
+$ of-lang run link-counts/docs/examples/service-without-team.of.yaml
 derived:
   nothing
 rejected:

@@ -56,7 +56,7 @@ var _ = Describe("kind", func() {
 
 		const fieldWithTheValueNullFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -69,7 +69,7 @@ var _ = Describe("kind", func() {
 		It("rejects a field with the value null", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, fieldWithTheValueNullDefs),
-				rules.File("examples/busy-week.of.yaml", fieldWithTheValueNullFacts),
+				rules.File("docs/examples/busy-week.of.yaml", fieldWithTheValueNullFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FD6",
@@ -101,7 +101,7 @@ var _ = Describe("kind", func() {
 
 		const optionalFieldThatAFactLeavesOutFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -114,7 +114,7 @@ var _ = Describe("kind", func() {
 		It("accepts an optional field that a fact leaves out", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, optionalFieldThatAFactLeavesOutDefs),
-				rules.File("examples/busy-week.of.yaml", optionalFieldThatAFactLeavesOutFacts),
+				rules.File("docs/examples/busy-week.of.yaml", optionalFieldThatAFactLeavesOutFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

@@ -15,7 +15,7 @@ import (
 
 // ExplainFactArgs names a fact: a thing and a kind, or a thing, a link and the
 // thing at the link's other end. Facts is the file of facts to look in; with
-// none, ExplainFact looks in the files in examples/ that the rules accept.
+// none, ExplainFact has no facts to look in.
 type ExplainFactArgs struct {
 	// Package is the package to work on.
 	Package    definitions.Package
@@ -41,7 +41,7 @@ func ExplainFact(deps definitions.Dependencies, ctx context.Context, args Explai
 	if err != nil || len(ds) > 0 {
 		return ExplainFactResult{Diagnostics: ds}, err
 	}
-	g, rejected, ds, err := setup.LoadExampleFacts(pr, args.Facts)
+	g, ds, err := setup.LoadFacts(pr, args.Facts)
 	if err != nil || len(ds) > 0 {
 		return ExplainFactResult{Diagnostics: ds}, err
 	}
@@ -71,7 +71,7 @@ func ExplainFact(deps definitions.Dependencies, ctx context.Context, args Explai
 		return ExplainFactResult{}, fmt.Errorf("%s is a %s; why takes a link or a kind", name, ref.Sort)
 	}
 	if !engine.HasNode(g, args.Thing) {
-		return ExplainFactResult{}, setup.ReportNotFound(pr, args.Thing, args.Facts, rejected)
+		return ExplainFactResult{}, setup.ReportNotFound(args.Thing, args.Facts)
 	}
 	if !engine.Has(g, fact) {
 		return ExplainFactResult{World: w, Fact: fact}, nil

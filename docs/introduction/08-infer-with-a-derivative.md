@@ -39,7 +39,7 @@ writes it by hand: the derivative adds it for each loan.
 **What do we know about Ana now?**
 
 ```console
-$ of-lang why member/ana
+$ of-lang why --facts docs/examples/busy-week.of.yaml member/ana
 member/ana is a Member
   name: Ana
   member/ana has loan loan/1
@@ -49,7 +49,7 @@ member/ana is a Member
 **Why does the model think Ana borrowed Dune?**
 
 ```console
-$ of-lang why member/ana hasBorrowed book/dune
+$ of-lang why --facts docs/examples/busy-week.of.yaml member/ana hasBorrowed book/dune
 member/ana has borrowed book/dune
   by memberHasBorrowedBook, because:
     loan/1 is borrowed by member/ana

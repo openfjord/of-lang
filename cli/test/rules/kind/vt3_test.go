@@ -227,7 +227,7 @@ var _ = Describe("kind", func() {
 
 		const fieldThatNarrowsAValueTypeFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -247,7 +247,7 @@ var _ = Describe("kind", func() {
 		It("accepts a field that narrows a value type", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, fieldThatNarrowsAValueTypeDefs),
-				rules.File("examples/busy-week.of.yaml", fieldThatNarrowsAValueTypeFacts),
+				rules.File("docs/examples/busy-week.of.yaml", fieldThatNarrowsAValueTypeFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

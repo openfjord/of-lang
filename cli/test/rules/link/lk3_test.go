@@ -48,7 +48,7 @@ var _ = Describe("link", func() {
 
 		const factThatLinksAThingOfAnotherKindFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -72,9 +72,9 @@ var _ = Describe("link", func() {
 		It("rejects a fact that links a thing of another kind", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, factThatLinksAThingOfAnotherKindDefs),
-				rules.File("examples/busy-week.of.yaml", factThatLinksAThingOfAnotherKindFacts),
+				rules.File("docs/examples/busy-week.of.yaml", factThatLinksAThingOfAnotherKindFacts),
 			)
-			result := rules.Run(ctx, library, "examples/busy-week.of.yaml")
+			result := rules.Run(ctx, library, "docs/examples/busy-week.of.yaml")
 			Expect(result).To(rules.BreakRule("LK3",
 				"FC5: lentBook links loan/1 to member/ana, but member/ana is not a Book",
 			))

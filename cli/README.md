@@ -88,9 +88,9 @@ of-lang docs --find <text>
 
 | Command | Does |
 |---|---|
-| `pkg init` | asks for the package name, the version, the authors and the RDF namespace, writes `package.of.yaml` and `README.md`, and makes `defs/`, `examples/` and `tests/`; `-y` accepts each default |
+| `pkg init` | asks for the package name, the version, the authors and the RDF namespace, writes `package.of.yaml` and `README.md`, and makes `defs/`, `docs/examples/` and `tests/`; `-y` accepts each default |
 | `pkg info` | the name, the version, the authors and the purpose of the package, what it defines, what it exports, and each package that it depends on, with the names that its files use from it |
-| `check` | with packages, or none for the current one: checks the definitions, the docs and the files of facts in `examples/`, but does not run the rules over the facts; `run` does |
+| `check` | with packages, or none for the current one: checks the definitions, the docs and the files of facts in `docs/examples/`, but does not run the rules over the facts; `run` does |
 | `test` | runs every test in the package's `tests/`, including tests of derived terms and tests of what a pattern finds (`matches`); each test runs with only its own facts. It lists acceptance tests as not run. `--coverage` tells, for each rule, which tests cover it, and for each doc and action, which acceptance tests cover it |
 | `ui` | serves a web app that shows the package's definitions, at `http://127.0.0.1:7070` until Ctrl-C, and opens it in a window; `--port` takes a different port, and `0` a free one; `--no-window` only serves. See [the user interface](#the-user-interface) |
 | `explain` | with no name: each kind with its definition; `--tree` shows which kinds extend which, and the kinds of each union. `--rules`: each constraint rule with its `says`, and each link count. With one name: the kind, value type or action, with its definition, examples, fields, link counts and id, or the values that it allows, or what the action works on, takes and who can do it; `--value` tells whether a value is a value of the value type, and why not. With two kinds: whether the first is the second, and the shortest chains of links that connect them |
@@ -102,7 +102,7 @@ of-lang docs --find <text>
 |---|---|
 | `-C <dir>`, `--dir <dir>` | run as if in `<dir>` |
 | `-h`, `--help` | the commands; after a command, that command's arguments and flags |
-| `--facts <facts-file>` | for `why`: the file of facts to look at. By default, it looks at the files in `examples/` that the rules accept, together |
+| `--facts <facts-file>` | for `why`: the file of facts to look at; `why` needs it, since a package has no facts of its own |
 | `--packages <dir>` | one more folder to look for dependencies in, after the package's `packages/` and the `.of-lang/packages/` folders ([where the tool finds a dependency](../language/reference/package.md#where-the-tool-finds-a-dependency)); repeatable |
 | `--format text\|json` | the output format; `text` by default |
 | `--version` | prints the tool's version |
@@ -135,13 +135,13 @@ package name: (@acme/library)
 version: (0.1.0)
 authors: Ana Lima <ana@acme.example>
 rdf namespace: (library)
-made package.of.yaml, README.md, defs/, examples/ and tests/
+made package.of.yaml, README.md, defs/, docs/examples/ and tests/
 ```
 
 ### `pkg info`
 
 `defines` also counts the actions of the package. The names after `uses` come from the imports of the files in `defs/`,
-`examples/` and `tests/`.
+`docs/examples/` and `tests/`.
 
 ```
 $ of-lang -C platform pkg info
@@ -375,7 +375,7 @@ file of facts finds its package: the nearest folder above it with a
 `package.of.yaml`.
 
 ```
-$ of-lang run platform/examples/personal-data-through-a-call.of.yaml
+$ of-lang run platform/docs/examples/personal-data-through-a-call.of.yaml
 derived:
   service/checkout reads table/payments  (under)
   service/accounts handles data/personal  (derivative dataFromTable)
@@ -387,7 +387,7 @@ rejected:
 ```
 
 ```
-$ of-lang run platform/examples/service-without-declared-data.of.yaml
+$ of-lang run platform/docs/examples/service-without-declared-data.of.yaml
 derived:
   service/accounts handles data/personal  (derivative dataFromTable)
   service/checkout handles data/personal  (derivative dataFromService)
@@ -410,10 +410,10 @@ shows as one `-` and one `+`.
 
 In this example, a copy of the file of facts makes the search service depend on the
 accounts service and increases its availability. The copy is
-`platform/examples/search-with-accounts.of.yaml`.
+`platform/docs/examples/search-with-accounts.of.yaml`.
 
 ```
-$ of-lang run platform/examples/search-with-accounts.of.yaml --against platform/examples/personal-data-through-a-call.of.yaml
+$ of-lang run platform/docs/examples/search-with-accounts.of.yaml --against platform/docs/examples/personal-data-through-a-call.of.yaml
 stated:
   + service/search depends on service/accounts
   + service/search has availability 99.9
@@ -434,7 +434,7 @@ in both directions. A fact that the file does not state is marked
 `(derived)`, or `(default)` for the default of a field.
 
 ```
-$ of-lang -C library why member/ana
+$ of-lang -C library why --facts docs/examples/busy-week.of.yaml member/ana
 member/ana is a Member
   name: Ana
   member/ana has loan loan/1
@@ -447,7 +447,7 @@ A derived fact among them unfolds into its own reason, indented below it. A
 stated fact tells where it is written.
 
 ```
-$ of-lang -C platform why --facts examples/personal-data-through-a-call.of.yaml service/checkout handlesData data/personal
+$ of-lang -C platform why --facts docs/examples/personal-data-through-a-call.of.yaml service/checkout handlesData data/personal
 service/checkout handles data/personal
   by dataFromService, because:
     service/checkout depends on service/accounts
@@ -457,10 +457,10 @@ service/checkout handles data/personal
         table/customers holds data/personal
 ```
 
-`why` looks at the files of facts in `examples/` together, except for a file
-that the rules reject: such a file describes a case that breaks a rule on
-purpose. `--facts` names one file to look at. A fact that does not hold
-gives `does not hold:` and the fact, and exits with 1.
+`why` looks at the file of facts that `--facts` names, with what the rules
+derive from it. Without `--facts` it stops, and says to name a file: the
+files of `docs/examples/` describe particular cases, not the package. A fact
+that does not hold gives `does not hold:` and the fact, and exits with 1.
 
 ### `docs`
 

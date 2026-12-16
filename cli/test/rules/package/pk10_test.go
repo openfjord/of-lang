@@ -86,7 +86,7 @@ var _ = Describe("package", func() {
 
 		const packagesThatDependOnEachOtherFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -195,7 +195,7 @@ var _ = Describe("package", func() {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, packagesThatDependOnEachOtherManifest),
 				rules.File(rules.DefsPath, packagesThatDependOnEachOtherDefs),
-				rules.File("examples/busy-week.of.yaml", packagesThatDependOnEachOtherFacts),
+				rules.File("docs/examples/busy-week.of.yaml", packagesThatDependOnEachOtherFacts),
 				rules.File("tests/loans.of.yaml", packagesThatDependOnEachOtherTests),
 				rules.File(".of-lang/packages/@acme/org/defs/org.of.yaml", packagesThatDependOnEachOtherOrgDefs),
 				rules.File(".of-lang/packages/@acme/org/package.of.yaml", packagesThatDependOnEachOtherOrgManifest),

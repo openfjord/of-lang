@@ -122,7 +122,7 @@ var _ = Describe("kind", func() {
 
 		const idOfAFieldAndALinkFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -146,7 +146,7 @@ var _ = Describe("kind", func() {
 		It("accepts an id of a field and a link", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, idOfAFieldAndALinkDefs),
-				rules.File("examples/busy-week.of.yaml", idOfAFieldAndALinkFacts),
+				rules.File("docs/examples/busy-week.of.yaml", idOfAFieldAndALinkFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

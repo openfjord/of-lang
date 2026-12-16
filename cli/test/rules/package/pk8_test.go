@@ -67,7 +67,7 @@ var _ = Describe("package", func() {
 
 		const authorsInTheManifestOnlyFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -148,7 +148,7 @@ var _ = Describe("package", func() {
 		It("accepts authors in the manifest only", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, authorsInTheManifestOnlyDefs),
-				rules.File("examples/busy-week.of.yaml", authorsInTheManifestOnlyFacts),
+				rules.File("docs/examples/busy-week.of.yaml", authorsInTheManifestOnlyFacts),
 				rules.File("tests/loans.of.yaml", authorsInTheManifestOnlyTests),
 			)
 			result := rules.Check(ctx, library)

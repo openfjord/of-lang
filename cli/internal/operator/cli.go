@@ -25,7 +25,7 @@ type cli struct {
 
 	Pkg     pkgCmd     `cmd:"" group:"package" help:"Make a package, or tell about it."`
 	Package pkgCmd     `cmd:"" hidden:"" help:"The long form of pkg."`
-	Check   checkCmd   `cmd:"" group:"package" help:"Check definitions, docs and the facts in examples/."`
+	Check   checkCmd   `cmd:"" group:"package" help:"Check definitions, docs and the facts in docs/examples/."`
 	Test    testCmd    `cmd:"" group:"package" help:"Run the package's tests."`
 	Explain explainCmd `cmd:"" group:"terms" help:"Each kind; one kind, value type or action; or how two kinds relate."`
 	Run     runCmd     `cmd:"" group:"facts" help:"Derive facts and check the rules."`
@@ -71,7 +71,7 @@ type whyCmd struct {
 	Thing      string `arg:"" name:"thing" help:"The id of a thing."`
 	LinkOrKind string `arg:"" optional:"" name:"link-or-kind" help:"A link or a kind of the thing."`
 	Object     string `arg:"" optional:"" name:"object" help:"The thing at the other end of the link."`
-	Facts      string `placeholder:"<facts.yaml>" help:"The file of facts (default: the files in examples/ that the rules accept)."`
+	Facts      string `placeholder:"<facts.yaml>" help:"The file of facts to look in."`
 }
 
 type docsCmd struct {

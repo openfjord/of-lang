@@ -35,7 +35,7 @@ var _ = Describe("actor", func() {
 
 		const actorAmongTheExamplesFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Branch]
 
 			branch/main:
@@ -51,9 +51,9 @@ var _ = Describe("actor", func() {
 		It("rejects an actor among the examples", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, actorAmongTheExamplesDefs),
-				rules.File("examples/busy-week.of.yaml", actorAmongTheExamplesFacts),
+				rules.File("docs/examples/busy-week.of.yaml", actorAmongTheExamplesFacts),
 			)
-			result := rules.Run(ctx, library, "examples/busy-week.of.yaml")
+			result := rules.Run(ctx, library, "docs/examples/busy-week.of.yaml")
 			Expect(result).To(rules.BreakRule("AT1",
 				"FL4: Porter says is: Actor; a file of facts holds only facts",
 			))

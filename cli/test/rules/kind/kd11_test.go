@@ -109,7 +109,7 @@ var _ = Describe("kind", func() {
 
 		const memberThatDerivativesMakeTwoListedKindsFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -133,9 +133,9 @@ var _ = Describe("kind", func() {
 		It("rejects a member that derivatives make two listed kinds", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, memberThatDerivativesMakeTwoListedKindsDefs),
-				rules.File("examples/busy-week.of.yaml", memberThatDerivativesMakeTwoListedKindsFacts),
+				rules.File("docs/examples/busy-week.of.yaml", memberThatDerivativesMakeTwoListedKindsFacts),
 			)
-			result := rules.Run(ctx, library, "examples/busy-week.of.yaml")
+			result := rules.Run(ctx, library, "docs/examples/busy-week.of.yaml")
 			Expect(result).To(rules.BreakRule("KD11",
 				"KD11: member/ana is a Badge, so it must be exactly one of its kinds, but it is VipMember and HonoraryMember",
 			))
@@ -178,7 +178,7 @@ var _ = Describe("kind", func() {
 
 		const memberThatADerivativeMakesOneListedKindFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Member]
 
 			member/ana:
@@ -189,9 +189,9 @@ var _ = Describe("kind", func() {
 		It("accepts a member that a derivative makes one listed kind", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, memberThatADerivativeMakesOneListedKindDefs),
-				rules.File("examples/busy-week.of.yaml", memberThatADerivativeMakesOneListedKindFacts),
+				rules.File("docs/examples/busy-week.of.yaml", memberThatADerivativeMakesOneListedKindFacts),
 			)
-			result := rules.Run(ctx, library, "examples/busy-week.of.yaml")
+			result := rules.Run(ctx, library, "docs/examples/busy-week.of.yaml")
 			Expect(result).To(rules.Pass())
 		})
 	})

@@ -22,11 +22,11 @@ var _ = Describe("files", func() {
 
 		It("rejects a file that ends in .yaml without .of", func(ctx SpecContext) {
 			library := rules.Pkg(
-				rules.File("examples/more.yaml", fileThatEndsInYamlWithoutOfExamplesMoreYaml),
+				rules.File("docs/examples/more.yaml", fileThatEndsInYamlWithoutOfExamplesMoreYaml),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL15",
-				"FL15: files in defs/, examples/ and tests/ end in .of.yaml, .of.yml or .of.json, and docs in defs/ in .of.md",
+				"FL15: files in defs/, docs/examples/ and tests/ end in .of.yaml, .of.yml or .of.json, and docs in defs/ in .of.md",
 			))
 		})
 
@@ -40,11 +40,11 @@ var _ = Describe("files", func() {
 
 		It("rejects a file with another ending", func(ctx SpecContext) {
 			library := rules.Pkg(
-				rules.File("examples/notes.txt", fileWithAnotherEndingExamplesNotesTxt),
+				rules.File("docs/examples/notes.txt", fileWithAnotherEndingExamplesNotesTxt),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL15",
-				"FL15: files in defs/, examples/ and tests/ end in .of.yaml, .of.yml or .of.json, and docs in defs/ in .of.md",
+				"FL15: files in defs/, docs/examples/ and tests/ end in .of.yaml, .of.yml or .of.json, and docs in defs/ in .of.md",
 			))
 		})
 
@@ -67,7 +67,7 @@ var _ = Describe("files", func() {
 
 		const fileThatEndsInOfYmlExamplesMoreOfYml = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Member]
 
 			member/ben:
@@ -78,7 +78,7 @@ var _ = Describe("files", func() {
 		It("accepts a file that ends in .of.yml", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, fileThatEndsInOfYmlDefs),
-				rules.File("examples/more.of.yml", fileThatEndsInOfYmlExamplesMoreOfYml),
+				rules.File("docs/examples/more.of.yml", fileThatEndsInOfYmlExamplesMoreOfYml),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

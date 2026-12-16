@@ -422,7 +422,7 @@ var _ = Describe("constraint", func() {
 
 		const linkItemWithAnInverseNameFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -444,7 +444,7 @@ var _ = Describe("constraint", func() {
 		It("accepts a link item with an inverse name", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, linkItemWithAnInverseNameDefs),
-				rules.File("examples/busy-week.of.yaml", linkItemWithAnInverseNameFacts),
+				rules.File("docs/examples/busy-week.of.yaml", linkItemWithAnInverseNameFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

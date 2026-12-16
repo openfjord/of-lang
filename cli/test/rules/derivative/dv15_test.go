@@ -88,7 +88,7 @@ var _ = Describe("derivative", func() {
 
 		const derivativeThatGivesTwoValuesToAFieldOfOneThingFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -120,9 +120,9 @@ var _ = Describe("derivative", func() {
 		It("rejects a derivative that gives two values to a field of one thing", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, derivativeThatGivesTwoValuesToAFieldOfOneThingDefs),
-				rules.File("examples/busy-week.of.yaml", derivativeThatGivesTwoValuesToAFieldOfOneThingFacts),
+				rules.File("docs/examples/busy-week.of.yaml", derivativeThatGivesTwoValuesToAFieldOfOneThingFacts),
 			)
-			result := rules.Run(ctx, library, "examples/busy-week.of.yaml")
+			result := rules.Run(ctx, library, "docs/examples/busy-week.of.yaml")
 			Expect(result).To(rules.BreakRule("DV15",
 				"DV15: derivative memberHasBorrowedBook sets name of member/ana to Ben, but it is already Ana; a field has one value",
 			))

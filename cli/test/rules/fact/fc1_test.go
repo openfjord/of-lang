@@ -46,7 +46,7 @@ var _ = Describe("fact", func() {
 
 		const factOfAKindThatTheFileDoesNotImportFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, lentBook, borrowedBy]
 
 			book/dune:
@@ -68,7 +68,7 @@ var _ = Describe("fact", func() {
 		It("rejects a fact of a kind that the file does not import", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, factOfAKindThatTheFileDoesNotImportDefs),
-				rules.File("examples/busy-week.of.yaml", factOfAKindThatTheFileDoesNotImportFacts),
+				rules.File("docs/examples/busy-week.of.yaml", factOfAKindThatTheFileDoesNotImportFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FC1",
@@ -99,7 +99,7 @@ var _ = Describe("fact", func() {
 
 		const factOfALinkFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [lentBook]
 
 			loan/1:  # breaks FC1
@@ -110,7 +110,7 @@ var _ = Describe("fact", func() {
 		It("rejects a fact of a link", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, factOfALinkDefs),
-				rules.File("examples/busy-week.of.yaml", factOfALinkFacts),
+				rules.File("docs/examples/busy-week.of.yaml", factOfALinkFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FC1",
@@ -143,7 +143,7 @@ var _ = Describe("fact", func() {
 		It("rejects a fact without a kind", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, factWithoutAKindDefs),
-				rules.File("examples/busy-week.of.yaml", factWithoutAKindFacts),
+				rules.File("docs/examples/busy-week.of.yaml", factWithoutAKindFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FC1",
@@ -187,7 +187,7 @@ var _ = Describe("fact", func() {
 
 		const factsOfImportedKindsFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -211,7 +211,7 @@ var _ = Describe("fact", func() {
 		It("accepts facts of imported kinds", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, factsOfImportedKindsDefs),
-				rules.File("examples/busy-week.of.yaml", factsOfImportedKindsFacts),
+				rules.File("docs/examples/busy-week.of.yaml", factsOfImportedKindsFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

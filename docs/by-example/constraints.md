@@ -113,9 +113,9 @@ its budget.
 <td>
 
 ```yaml
-# examples/search-over-budget.of.yaml
+# docs/examples/search-over-budget.of.yaml
 import:
-  - from: file:../defs/service.of.yaml
+  - from: file:../../defs/service.of.yaml
     use: [Service]
 
 service/checkout:
@@ -141,7 +141,7 @@ service/search:
 message:
 
 ```console
-$ of-lang run constraints/examples/search-over-budget.of.yaml
+$ of-lang run constraints/docs/examples/search-over-budget.of.yaml
 derived:
   nothing
 rejected:

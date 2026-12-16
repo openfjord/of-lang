@@ -93,7 +93,7 @@ var _ = Describe("kind", func() {
 
 		const docsThatNamesADocFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Member]
 
 			member/ana:
@@ -106,7 +106,7 @@ var _ = Describe("kind", func() {
 				rules.File(rules.DefsPath, docsThatNamesADocDefs),
 				rules.File("defs/fines.of.md", docsThatNamesADocFines),
 				rules.File("defs/lending.of.md", docsThatNamesADocLending),
-				rules.File("examples/busy-week.of.yaml", docsThatNamesADocFacts),
+				rules.File("docs/examples/busy-week.of.yaml", docsThatNamesADocFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

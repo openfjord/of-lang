@@ -137,7 +137,7 @@ var _ = Describe("kind", func() {
 
 		const fieldWithEachKeywordFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -150,7 +150,7 @@ var _ = Describe("kind", func() {
 		It("accepts a field with each keyword", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, fieldWithEachKeywordDefs),
-				rules.File("examples/busy-week.of.yaml", fieldWithEachKeywordFacts),
+				rules.File("docs/examples/busy-week.of.yaml", fieldWithEachKeywordFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

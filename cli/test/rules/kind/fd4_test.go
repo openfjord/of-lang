@@ -99,7 +99,7 @@ var _ = Describe("kind", func() {
 
 		const patternAndEachFormatFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -112,7 +112,7 @@ var _ = Describe("kind", func() {
 		It("accepts a pattern and each format", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, patternAndEachFormatDefs),
-				rules.File("examples/busy-week.of.yaml", patternAndEachFormatFacts),
+				rules.File("docs/examples/busy-week.of.yaml", patternAndEachFormatFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

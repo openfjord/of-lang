@@ -69,9 +69,9 @@ func IsInTests(pkg definitions.LoadedPackage, path string) bool {
 	return source.IsWithin(pkg.Dir+"/tests", path)
 }
 
-// IsInExamples reports whether a path is in a package's examples/ folder.
+// IsInExamples reports whether a path is in a package's docs/examples/ folder.
 func IsInExamples(pkg definitions.LoadedPackage, path string) bool {
-	return source.IsWithin(pkg.Dir+"/examples", path)
+	return source.IsWithin(pkg.Dir+"/docs/examples", path)
 }
 
 // Read reads a file against a loaded world's root package. A file in tests/ holds tests; any other file holds facts. Read returns
@@ -108,7 +108,7 @@ func Parse(l load.Loaded, c definitions.Content) (File, []definitions.Diagnostic
 		sort := definitions.Sort(e.Is)
 		switch {
 		case sort == definitions.SortFact && inTests:
-			ds = append(ds, diag.Make(e.Pos, "FL4", "%s is a Fact; in tests/, a fact goes under facts: of the test that uses it, and a file of facts goes in examples/", e.Name))
+			ds = append(ds, diag.Make(e.Pos, "FL4", "%s is a Fact; in tests/, a fact goes under facts: of the test that uses it, and a file of facts goes in docs/examples/", e.Name))
 		case sort == definitions.SortFact:
 			m, ok := source.ReadMap(path, e.Node, &ds)
 			if !ok {

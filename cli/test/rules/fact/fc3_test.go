@@ -74,7 +74,7 @@ var _ = Describe("fact", func() {
 
 		const factWithoutARequiredFieldFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:  # breaks FC3
@@ -96,9 +96,9 @@ var _ = Describe("fact", func() {
 		It("rejects a fact without a required field", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, factWithoutARequiredFieldDefs),
-				rules.File("examples/busy-week.of.yaml", factWithoutARequiredFieldFacts),
+				rules.File("docs/examples/busy-week.of.yaml", factWithoutARequiredFieldFacts),
 			)
-			result := rules.Run(ctx, library, "examples/busy-week.of.yaml")
+			result := rules.Run(ctx, library, "docs/examples/busy-week.of.yaml")
 			Expect(result).To(rules.BreakRule("FC3",
 				"FC3: book/dune needs title, which every Book has",
 			))
@@ -135,7 +135,7 @@ var _ = Describe("fact", func() {
 
 		const requiredFieldThatADerivativeSetsAndAFieldWithADefaultFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -148,9 +148,9 @@ var _ = Describe("fact", func() {
 		It("accepts a required field that a derivative sets and a field with a default", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, requiredFieldThatADerivativeSetsAndAFieldWithADefaultDefs),
-				rules.File("examples/busy-week.of.yaml", requiredFieldThatADerivativeSetsAndAFieldWithADefaultFacts),
+				rules.File("docs/examples/busy-week.of.yaml", requiredFieldThatADerivativeSetsAndAFieldWithADefaultFacts),
 			)
-			result := rules.Run(ctx, library, "examples/busy-week.of.yaml")
+			result := rules.Run(ctx, library, "docs/examples/busy-week.of.yaml")
 			Expect(result).To(rules.Pass())
 		})
 	})

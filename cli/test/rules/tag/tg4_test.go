@@ -82,7 +82,7 @@ var _ = Describe("tag", func() {
 
 		const twoTagsFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -96,7 +96,7 @@ var _ = Describe("tag", func() {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, twoTagsManifest),
 				rules.File(rules.DefsPath, twoTagsDefs),
-				rules.File("examples/busy-week.of.yaml", twoTagsFacts),
+				rules.File("docs/examples/busy-week.of.yaml", twoTagsFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

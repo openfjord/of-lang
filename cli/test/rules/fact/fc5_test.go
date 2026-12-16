@@ -48,7 +48,7 @@ var _ = Describe("fact", func() {
 
 		const linkToAFactOfAnotherKindFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -72,9 +72,9 @@ var _ = Describe("fact", func() {
 		It("rejects a link to a fact of another kind", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, linkToAFactOfAnotherKindDefs),
-				rules.File("examples/busy-week.of.yaml", linkToAFactOfAnotherKindFacts),
+				rules.File("docs/examples/busy-week.of.yaml", linkToAFactOfAnotherKindFacts),
 			)
-			result := rules.Run(ctx, library, "examples/busy-week.of.yaml")
+			result := rules.Run(ctx, library, "docs/examples/busy-week.of.yaml")
 			Expect(result).To(rules.BreakRule("FC5",
 				"FC5: lentBook links loan/1 to member/ana, but member/ana is not a Book",
 			))
@@ -211,7 +211,7 @@ var _ = Describe("fact", func() {
 
 		const linkToAFactThatIsNotInTheFileFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -233,7 +233,7 @@ var _ = Describe("fact", func() {
 		It("rejects a link to a fact that is not in the file", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, linkToAFactThatIsNotInTheFileDefs),
-				rules.File("examples/busy-week.of.yaml", linkToAFactThatIsNotInTheFileFacts),
+				rules.File("docs/examples/busy-week.of.yaml", linkToAFactThatIsNotInTheFileFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FC5",
@@ -278,7 +278,7 @@ var _ = Describe("fact", func() {
 
 		const linksToFactsInTheFileAsAListAndByAnInverseNameFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentIn, borrowedBy]
 
 			book/dune:
@@ -303,9 +303,9 @@ var _ = Describe("fact", func() {
 		It("accepts links to facts in the file as a list and by an inverse name", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, linksToFactsInTheFileAsAListAndByAnInverseNameDefs),
-				rules.File("examples/busy-week.of.yaml", linksToFactsInTheFileAsAListAndByAnInverseNameFacts),
+				rules.File("docs/examples/busy-week.of.yaml", linksToFactsInTheFileAsAListAndByAnInverseNameFacts),
 			)
-			result := rules.Run(ctx, library, "examples/busy-week.of.yaml")
+			result := rules.Run(ctx, library, "docs/examples/busy-week.of.yaml")
 			Expect(result).To(rules.Pass())
 		})
 	})

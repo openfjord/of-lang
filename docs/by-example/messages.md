@@ -91,9 +91,9 @@ states the person on call.
 <td>
 
 ```yaml
-# examples/too-few-replicas.of.yaml
+# docs/examples/too-few-replicas.of.yaml
 import:
-  - from: file:../defs/service.of.yaml
+  - from: file:../../defs/service.of.yaml
     use: [Service]
 
 service/checkout:
@@ -133,7 +133,7 @@ the message with the values of that match. A field with no value gives the
 words "not set":
 
 ```console
-$ of-lang run messages/examples/too-few-replicas.of.yaml
+$ of-lang run messages/docs/examples/too-few-replicas.of.yaml
 derived:
   nothing
 rejected:

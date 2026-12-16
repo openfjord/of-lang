@@ -7,13 +7,13 @@ title: Write Facts — The of-lang tutorial
 > Step 6 of [the tutorial](README.md).
 
 A **Fact** is one particular thing. Each one names its Kind and fills in
-fields and links. Put these in `examples/busy-week.of.yaml`, and import the
+fields and links. Put these in `docs/examples/busy-week.of.yaml`, and import the
 names they use:
 
 ```yaml
-# examples/busy-week.of.yaml
+# docs/examples/busy-week.of.yaml
 import:
-  - from: file:../defs/library.of.yaml
+  - from: file:../../defs/library.of.yaml
     use: [Book, Member, Loan, lentBook, borrowedBy]
 
 book/dune:
@@ -49,7 +49,7 @@ link counts.
 **Are these facts valid?**
 
 ```console
-$ of-lang run examples/busy-week.of.yaml
+$ of-lang run docs/examples/busy-week.of.yaml
 derived:
   nothing
 rejected:
@@ -59,7 +59,7 @@ rejected:
 **What does this fact say?**
 
 ```console
-$ of-lang why loan/1
+$ of-lang why --facts docs/examples/busy-week.of.yaml loan/1
 loan/1 is a Loan
   due: 2026-12-15
   loan/1 is for book/dune
@@ -70,7 +70,7 @@ loan/1 is a Loan
 
 <!-- snippet: skip, the output for a copy of the file where loan/1 has no lentBook, and the file does not import it -->
 ```console
-$ of-lang run examples/busy-week.of.yaml
+$ of-lang run docs/examples/busy-week.of.yaml
 derived:
   nothing
 rejected:

@@ -101,9 +101,9 @@ A file of facts states two services. Neither fact states `available`.
 <td>
 
 ```yaml
-# examples/search-is-down.of.yaml
+# docs/examples/search-is-down.of.yaml
 import:
-  - from: file:../defs/service.of.yaml
+  - from: file:../../defs/service.of.yaml
     use: [Service]
 
 service/checkout:
@@ -126,7 +126,7 @@ service/search:
 `run` shows the field value that the derivative sets:
 
 ```console
-$ of-lang run derive-field/examples/search-is-down.of.yaml
+$ of-lang run derive-field/docs/examples/search-is-down.of.yaml
 derived:
   service/search has available false  (derivative notAvailableFromReplicas)
 rejected:

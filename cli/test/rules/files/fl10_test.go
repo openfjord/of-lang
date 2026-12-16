@@ -46,9 +46,9 @@ var _ = Describe("files", func() {
 
 		const fileOutsideThePackageFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
-			  - from: file:../../org/defs/org.of.yaml  # breaks FL10
+			  - from: file:../../../org/defs/org.of.yaml  # breaks FL10
 			    use: [Team]
 
 			book/dune:
@@ -76,12 +76,12 @@ var _ = Describe("files", func() {
 		It("rejects a file outside the package", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, fileOutsideThePackageDefs),
-				rules.File("examples/busy-week.of.yaml", fileOutsideThePackageFacts),
+				rules.File("docs/examples/busy-week.of.yaml", fileOutsideThePackageFacts),
 				rules.File("../org/defs/org.of.yaml", fileOutsideThePackageOrgDefs),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL10",
-				"FL10: file:../../org/defs/org.of.yaml is outside package @acme/library; import from another package with pkg:",
+				"FL10: file:../../../org/defs/org.of.yaml is outside package @acme/library; import from another package with pkg:",
 			))
 		})
 
@@ -119,7 +119,7 @@ var _ = Describe("files", func() {
 
 		const fileThatDoesNotExistFacts = `
 			import:
-			  - from: file:../defs/books.of.yaml  # breaks FL10
+			  - from: file:../../defs/books.of.yaml  # breaks FL10
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -141,11 +141,11 @@ var _ = Describe("files", func() {
 		It("rejects a file that does not exist", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, fileThatDoesNotExistDefs),
-				rules.File("examples/busy-week.of.yaml", fileThatDoesNotExistFacts),
+				rules.File("docs/examples/busy-week.of.yaml", fileThatDoesNotExistFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL10",
-				"FL10: file:../defs/books.of.yaml does not exist",
+				"FL10: file:../../defs/books.of.yaml does not exist",
 			))
 		})
 
@@ -183,7 +183,7 @@ var _ = Describe("files", func() {
 
 		const nameThatTheFileDoesNotDefineFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Shelf, Book, Member, Loan, lentBook, borrowedBy]  # breaks FL10
 
 			book/dune:
@@ -209,11 +209,11 @@ var _ = Describe("files", func() {
 		It("rejects a name that the file does not define", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, nameThatTheFileDoesNotDefineDefs),
-				rules.File("examples/busy-week.of.yaml", nameThatTheFileDoesNotDefineFacts),
+				rules.File("docs/examples/busy-week.of.yaml", nameThatTheFileDoesNotDefineFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL10",
-				"FL10: Shelf is not defined in file:../defs/library.of.yaml",
+				"FL10: Shelf is not defined in file:../../defs/library.of.yaml",
 			))
 		})
 
@@ -253,7 +253,7 @@ var _ = Describe("files", func() {
 
 		const fileInAFolderAboveFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -334,7 +334,7 @@ var _ = Describe("files", func() {
 		It("accepts a file in a folder above", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, fileInAFolderAboveDefs),
-				rules.File("examples/busy-week.of.yaml", fileInAFolderAboveFacts),
+				rules.File("docs/examples/busy-week.of.yaml", fileInAFolderAboveFacts),
 				rules.File("tests/loans.of.yaml", fileInAFolderAboveTests),
 			)
 			result := rules.Check(ctx, library)

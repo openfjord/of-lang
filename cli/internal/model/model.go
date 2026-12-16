@@ -23,7 +23,7 @@ import (
 // The use cases.
 
 // CheckPackage checks a package: its definitions, its docs, and the files of
-// facts in its examples/ folder.
+// facts in its docs/examples/ folder.
 func CheckPackage(deps Dependencies, ctx context.Context, args CheckPackageArgs) (CheckPackageResult, error) {
 	return usecases.CheckPackage(deps, ctx, args)
 }
@@ -55,7 +55,7 @@ func SuggestInitDefaults(deps Dependencies, ctx context.Context, args SuggestIni
 	return usecases.SuggestInitDefaults(deps, ctx, args)
 }
 
-// InitPackage writes package.of.yaml, creates the defs/, examples/ and tests/
+// InitPackage writes package.of.yaml, creates the defs/, docs/examples/ and tests/
 // folders, and checks the new package.
 func InitPackage(deps Dependencies, ctx context.Context, args InitPackageArgs) (InitPackageResult, error) {
 	return usecases.InitPackage(deps, ctx, args)

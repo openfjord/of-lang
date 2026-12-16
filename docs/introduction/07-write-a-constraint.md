@@ -149,14 +149,14 @@ Loan: borrowedBy              exactly 1
 **What's wrong with a file that lends the atlas?**
 
 ```console
-$ of-lang run examples/atlas-lent.of.yaml
+$ of-lang run docs/examples/atlas-lent.of.yaml
 derived:
   nothing
 rejected:
   referenceBookIsNotLent: book/atlas is a reference book, so loan/2 must not lend it.
 ```
 
-The file is [`examples/atlas-lent.of.yaml`](steps/step-07/examples/atlas-lent.of.yaml)
+The file is [`docs/examples/atlas-lent.of.yaml`](steps/step-07/docs/examples/atlas-lent.of.yaml)
 in the package of this step.
 
 **What does a rule of the language say?**

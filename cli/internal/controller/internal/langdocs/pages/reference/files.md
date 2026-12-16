@@ -6,7 +6,7 @@ title: Files and statements — The OpenFjord modeling language
 
 > Part of [the reference](../README.md#reference).
 
-Packages, the `defs/`, `examples/` and `tests/` folders, files and imports are the same
+Packages, the `defs/`, `docs/examples/` and `tests/` folders, files and imports are the same
 in every form of the language ([principle 7](../README.md#principles)). Only
 the syntax inside a file depends on its form. This page shows the YAML form,
 which is the default.
@@ -24,11 +24,11 @@ of the package, and its name is `package.of.yaml` or `package.of.yml`
 In the YAML form, a file is a mapping: an optional `import` block, and then
 statements. The key of each statement is its name.
 
-- **FL15.** The name of every file in `defs/`, `examples/` and `tests/` MUST end in
+- **FL15.** The name of every file in `defs/`, `docs/examples/` and `tests/` MUST end in
   `.of.`, then an ending of a form that the tool reads: `yaml` or `yml` for
   YAML, `json` for JSON. In `defs/`, the name of a doc ends in `.of.md`.
   Any other file there is an error. The tool does not ignore it.
-- **FL18.** All the files in `defs/`, `examples/` and `tests/` of a package MUST use the
+- **FL18.** All the files in `defs/`, `docs/examples/` and `tests/` of a package MUST use the
   same form. Docs are Markdown in every form.
 
 ```yaml
@@ -92,7 +92,7 @@ includes keys that a later version of the language adds.
 | `Rule` | `defs/` | [Constraint rules](constraint.md) and [derivative rules](derivative.md) |
 | `Action` | `defs/` | [Actions](action.md) |
 | `Actor` | `defs/` | [Actors](actor.md) |
-| `Fact` | `examples/` | [Facts](fact.md) |
+| `Fact` | `docs/examples/` | [Facts](fact.md) |
 | `Test` | `tests/` | [Tests](test.md) |
 | `AcceptanceTest` | `tests/` | [Acceptance tests](test.md#acceptance-tests) |
 
@@ -111,7 +111,7 @@ that adds facts.
   The tool does not ignore it.
 - **FL3.** A file MUST NOT repeat a key in the same mapping.
 - **FL4.** Statements in `defs/` MUST be `Kind`, `Link`, `ValueType`,
-  `Rule`, `Action` or `Actor`. Statements in `examples/` MUST be
+  `Rule`, `Action` or `Actor`. Statements in `docs/examples/` MUST be
   `Fact`. Statements in `tests/` MUST be `Test` or `AcceptanceTest`. A fact that a
   test uses goes under the `facts` of that test ([tests](test.md#examples)),
   and is not a statement.
@@ -135,7 +135,7 @@ that adds facts.
 - **FL7.** Kind, value type, actor and doc names MUST be UpperCamelCase; rule,
   action and test names MUST be lowerCamelCase.
   [LK1](link.md#rules) gives the rule for link names.
-- **FL8.** The name of a statement in `examples/` or `tests/`, and the
+- **FL8.** The name of a statement in `docs/examples/` or `tests/`, and the
   name of a fact of a test, MUST NOT be the name of a definition in the
   package, also when case is ignored. Statements in these files are local to
   their file.

@@ -34,9 +34,9 @@ platform/
     table.of.yaml                     # Table, DataClass, and the link between them
     privacy.of.yaml                   # the privacy topic: its links, derivatives and constraint
     personal-data.of.md               # a doc: why personal data needs care
-  docs/                            # documentation about the package; the tool does not read it
-  examples/                        # files of facts that describe particular cases
-    personal-data-through-a-call.of.yaml
+  docs/                            # documentation about the package
+    examples/                         # files of facts that describe particular cases
+      personal-data-through-a-call.of.yaml
   views/                           # views and stylesheets, which present the package
     privacy.yaml
     printed.yaml
@@ -49,24 +49,24 @@ platform/
 
 `of-lang pkg init` makes a new package: it asks for the name, the version,
 the authors and the RDF namespace, writes the manifest and a `README.md` that
-names the package, and makes the folders `defs/`, `examples/` and `tests/`.
+names the package, and makes the folders `defs/`, `docs/examples/` and `tests/`.
 `of-lang pkg init -y` accepts the default answers ([`pkg init`](../../cli/README.md#pkg-init)).
 
 - **PK1.** The top level of a package MUST hold the manifest and
   `README.md` ([PK19](#the-readme)). It MAY hold
-  the lock file, `defs/`, `docs/`, `examples/`, `packages/`
+  the lock file, `defs/`, `docs/`, `packages/`
   ([embedded packages](#embedded-packages)), `tests/` and `views/`
   ([views and stylesheets](view.md)), and MUST NOT hold anything else. A folder with no files is the same as no folder. The manifest
   is a YAML file named `package.of.yaml` or `package.of.yml`, in every form
   of the language. A package MUST NOT hold both. `package.yaml` and
   `package.yml` are the old names of the manifest: the tool MUST refuse a
   package that holds a file with an old name, and say to rename it.
-- **PK2.** In `defs/`, `examples/` and `tests/`, the author chooses the layout.
-  Files in `defs/`, `examples/` and `tests/` have names that end in `.of.`, then the
+- **PK2.** In `defs/`, `docs/examples/` and `tests/`, the author chooses the layout.
+  Files in `defs/`, `docs/examples/` and `tests/` have names that end in `.of.`, then the
   name of the form of the package, such as `.of.yaml`
   ([FL15](files.md#files-and-statements)). A file in `defs/` MAY hold
   definitions of any sort, in any combination. `defs/` also holds the
-  [docs](#docs), Markdown files whose names end in `.of.md`. A file in `examples/` holds
+  [docs](#docs), Markdown files whose names end in `.of.md`. A file in `docs/examples/` holds
   [facts](fact.md), and a file in `tests/` holds [tests](test.md).
 - **PK3.** In `defs/`, a definition SHOULD be in the file of its topic:
   - a link, constraint or derivative that concerns one kind, with that kind
@@ -74,9 +74,11 @@ names the package, and makes the folders `defs/`, `examples/` and `tests/`.
     privacy, together in one file for that topic
   - a doc next to the file of the definitions that list it in `docs`.
 - **PK22.** `docs/` holds documentation about the package, for its readers:
-  how to use it, how it is built, its history. It is not part of the
-  knowledge of the package. The tool does not read it, and nothing in
-  `defs/` refers to it.
+  how to use it, how it is built, its history, and examples. It is not part
+  of the knowledge of the package, and nothing in `defs/` refers to it. The
+  tool reads only `docs/examples/`, which holds [files of facts](fact.md)
+  that describe particular cases; it checks them, and does not read the
+  rest of `docs/`.
 
 ## The manifest
 
@@ -281,7 +283,7 @@ them.
   |---|---|---|
   | major | reject facts that passed, change what follows, or remove a name that other packages use | remove, rename or stop exporting a definition; add a constraint; change the `match`, `filter` or `unless` of a constraint; add or change a derivative; add a required field; add `noFactsOfItsOwn: true` to a kind; add a link count to a kind, or make one stricter; narrow a field, a value type, or the `from` or `to` of a link; add `under` or `chains` to a link |
   | minor | add names, and nothing more | add a kind, a link, a value type or an optional field; add a tag; remove a constraint; remove `noFactsOfItsOwn` from a kind; remove a link count, or make one less strict; export a definition |
-  | patch | change only text | `definition`, `reads`, `says`, `message`, `examples`, `notExamples`, `annotations`, docs, files of facts in `examples/`, tests, `authors` |
+  | patch | change only text | `definition`, `reads`, `says`, `message`, `examples`, `notExamples`, `annotations`, docs, files of facts in `docs/examples/`, tests, `authors` |
 
   A derivative is major because the facts that it adds can make the
   constraints of a different package reject. Removing a constraint is minor,

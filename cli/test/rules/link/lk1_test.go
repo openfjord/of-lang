@@ -133,7 +133,7 @@ var _ = Describe("link", func() {
 
 		const linkOfOneWordFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lends, borrowedBy]
 
 			book/dune:
@@ -199,7 +199,7 @@ var _ = Describe("link", func() {
 		It("rejects a link of one word", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, linkOfOneWordDefs),
-				rules.File("examples/busy-week.of.yaml", linkOfOneWordFacts),
+				rules.File("docs/examples/busy-week.of.yaml", linkOfOneWordFacts),
 				rules.File("tests/loans.of.yaml", linkOfOneWordTests),
 			)
 			result := rules.Check(ctx, library)
@@ -243,7 +243,7 @@ var _ = Describe("link", func() {
 
 		const linkAndInverseOfTwoWordsOrMoreFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -265,7 +265,7 @@ var _ = Describe("link", func() {
 		It("accepts a link and inverse of two words or more", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, linkAndInverseOfTwoWordsOrMoreDefs),
-				rules.File("examples/busy-week.of.yaml", linkAndInverseOfTwoWordsOrMoreFacts),
+				rules.File("docs/examples/busy-week.of.yaml", linkAndInverseOfTwoWordsOrMoreFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

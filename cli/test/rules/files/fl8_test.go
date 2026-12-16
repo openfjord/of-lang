@@ -31,7 +31,7 @@ var _ = Describe("files", func() {
 
 		const factNamedAsADefinitionFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Member]
 
 			member/ana:
@@ -46,7 +46,7 @@ var _ = Describe("files", func() {
 		It("rejects a fact named as a definition", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, factNamedAsADefinitionDefs),
-				rules.File("examples/busy-week.of.yaml", factNamedAsADefinitionFacts),
+				rules.File("docs/examples/busy-week.of.yaml", factNamedAsADefinitionFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL8",
@@ -372,7 +372,7 @@ var _ = Describe("files", func() {
 		It("accepts facts with ids", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, factsWithIdsDefs),
-				rules.File("examples/busy-week.of.yaml", factsWithIdsFacts),
+				rules.File("docs/examples/busy-week.of.yaml", factsWithIdsFacts),
 				rules.File("tests/loans.of.yaml", factsWithIdsTests),
 			)
 			result := rules.Test(ctx, library)

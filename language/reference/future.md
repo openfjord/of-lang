@@ -53,7 +53,7 @@ the future statement is an error.
 
 ## Rules
 
-- **FU1.** Any statement in `defs/`, `examples/` or `tests/` MAY have
+- **FU1.** Any statement in `defs/`, `docs/examples/` or `tests/` MAY have
   `future`. Its value MUST be `true`. A fact under the `facts` of a test has
   no `future` of its own: the test is future or not as a whole.
 - **FU2.** A future statement MAY leave out keys that its page requires,

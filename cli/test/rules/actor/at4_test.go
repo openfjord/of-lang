@@ -48,7 +48,7 @@ var _ = Describe("actor", func() {
 
 		const factWithALinkToAnActorFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Branch, employsLibrarian]
 
 			branch/main:
@@ -61,9 +61,9 @@ var _ = Describe("actor", func() {
 		It("rejects a fact with a link to an actor", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, factWithALinkToAnActorDefs),
-				rules.File("examples/busy-week.of.yaml", factWithALinkToAnActorFacts),
+				rules.File("docs/examples/busy-week.of.yaml", factWithALinkToAnActorFacts),
 			)
-			result := rules.Run(ctx, library, "examples/busy-week.of.yaml")
+			result := rules.Run(ctx, library, "docs/examples/busy-week.of.yaml")
 			Expect(result).To(rules.BreakRule("AT4",
 				"AT4: employsLibrarian starts or ends at an actor, and no fact links to an actor",
 			))

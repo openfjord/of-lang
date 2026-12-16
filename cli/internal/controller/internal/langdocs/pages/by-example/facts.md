@@ -8,7 +8,7 @@ title: Facts — The OpenFjord modeling language by example
 
 A fact tells what a thing is: its kind, its fields and its links. Facts
 are the data for tests and for the rules. A test holds its own facts
-under `facts:`. A file of facts in the `examples/` folder of the package
+under `facts:`. A file of facts in the `docs/examples/` folder of the package
 describes a particular case, and `of-lang check` runs the rules over it.
 
 <table>
@@ -52,7 +52,7 @@ readsTable:
 <tr>
 <td>
 
-A file of facts goes in `examples/`. It holds only facts and an import
+A file of facts goes in `docs/examples/`. It holds only facts and an import
 block. It imports each kind and each link that its facts use. It does not
 import field names.
 
@@ -60,9 +60,9 @@ import field names.
 <td>
 
 ```yaml
-# examples/one-service.of.yaml
+# docs/examples/one-service.of.yaml
 import:
-  - from: file:../defs/service.of.yaml
+  - from: file:../../defs/service.of.yaml
     use: [Service, Table, readsTable]
 ```
 
@@ -161,7 +161,7 @@ ends.
 `run` reads the file of facts. The facts break no rule:
 
 ```console
-$ of-lang run facts/examples/one-service.of.yaml
+$ of-lang run facts/docs/examples/one-service.of.yaml
 derived:
   nothing
 rejected:

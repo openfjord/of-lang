@@ -104,9 +104,9 @@ law requires the company to keep the rows of the invoices table.
 <td>
 
 ```yaml
-# examples/two-old-tables.of.yaml
+# docs/examples/two-old-tables.of.yaml
 import:
-  - from: file:../defs/table.of.yaml
+  - from: file:../../defs/table.of.yaml
     use: [Table]
 
 table/invoices:
@@ -144,7 +144,7 @@ table/customers:
 excuses it:
 
 ```console
-$ of-lang run unless/examples/two-old-tables.of.yaml
+$ of-lang run unless/docs/examples/two-old-tables.of.yaml
 derived:
   nothing
 rejected:

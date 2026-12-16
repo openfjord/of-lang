@@ -113,7 +113,7 @@ var _ = Describe("files", func() {
 			)
 			result := rules.Test(ctx, library)
 			Expect(result).To(rules.BreakRule("FL4",
-				"FL4: member/ben is a Fact; in tests/, a fact goes under facts: of the test that uses it, and a file of facts goes in examples/",
+				"FL4: member/ben is a Fact; in tests/, a fact goes under facts: of the test that uses it, and a file of facts goes in docs/examples/",
 			))
 		})
 
@@ -131,7 +131,7 @@ var _ = Describe("files", func() {
 			library := rules.Defs(factInDefs)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL4",
-				"FL4: member/ben is a Fact; those belong in examples/",
+				"FL4: member/ben is a Fact; those belong in docs/examples/",
 			))
 		})
 
@@ -147,7 +147,7 @@ var _ = Describe("files", func() {
 
 		It("rejects a kind in a file of facts", func(ctx SpecContext) {
 			library := rules.Pkg(
-				rules.File("examples/busy-week.of.yaml", kindInAFileOfFactsFacts),
+				rules.File("docs/examples/busy-week.of.yaml", kindInAFileOfFactsFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL4",
@@ -298,7 +298,7 @@ var _ = Describe("files", func() {
 		It("accepts each sort in its folder", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, eachSortInItsFolderDefs),
-				rules.File("examples/busy-week.of.yaml", eachSortInItsFolderFacts),
+				rules.File("docs/examples/busy-week.of.yaml", eachSortInItsFolderFacts),
 				rules.File("tests/loans.of.yaml", eachSortInItsFolderTests),
 			)
 			result := rules.Test(ctx, library)

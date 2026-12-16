@@ -48,7 +48,7 @@ var _ = Describe("files", func() {
 
 		const importOfAFieldFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [title, Book, Member, Loan, lentBook, borrowedBy]  # breaks FL14
 
 			book/dune:
@@ -72,11 +72,11 @@ var _ = Describe("files", func() {
 		It("rejects an import of a field", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, importOfAFieldDefs),
-				rules.File("examples/busy-week.of.yaml", importOfAFieldFacts),
+				rules.File("docs/examples/busy-week.of.yaml", importOfAFieldFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("FL14",
-				"FL10: title is not defined in file:../defs/library.of.yaml",
+				"FL10: title is not defined in file:../../defs/library.of.yaml",
 			))
 		})
 
@@ -116,7 +116,7 @@ var _ = Describe("files", func() {
 
 		const fieldsThatAFileUsesWithoutAnImportFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -197,7 +197,7 @@ var _ = Describe("files", func() {
 		It("accepts fields that a file uses without an import", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, fieldsThatAFileUsesWithoutAnImportDefs),
-				rules.File("examples/busy-week.of.yaml", fieldsThatAFileUsesWithoutAnImportFacts),
+				rules.File("docs/examples/busy-week.of.yaml", fieldsThatAFileUsesWithoutAnImportFacts),
 				rules.File("tests/loans.of.yaml", fieldsThatAFileUsesWithoutAnImportTests),
 			)
 			result := rules.Check(ctx, library)

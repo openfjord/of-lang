@@ -40,7 +40,7 @@ tool can check, its docs hold the rest, and its tests and acceptance tests
 tell how each part is checked ([packages](reference/package.md)).
 
 A package holds definitions. The only facts in a package are examples. A
-file of facts in `examples/` describes a particular case, and a test in
+file of facts in `docs/examples/` describes a particular case, and a test in
 `tests/` holds its own facts, which show what the definitions derive and
 reject. The facts of a real product are not in a package. They come from
 the systems that run the product.
@@ -104,7 +104,7 @@ Thus, an error from the tool can identify the rule that it enforces.
 7. **YAML is the default form, not the language.** The language is the
    statements, their keys and their values. YAML is the default way to write
    them, and this specification shows them in YAML. A different form, such as
-   JSON, can hold the same statements. Packages, the `defs/`, `examples/` and
+   JSON, can hold the same statements. Packages, the `defs/`, `docs/examples/` and
    `tests/` folders, files and imports are the same in every form. Only the syntax
    inside a file and the ending of its name change, and a package uses one
    form. The manifest is always YAML. The tool reads each form into the
@@ -132,7 +132,7 @@ Thus, an error from the tool can identify the rule that it enforces.
 | **doc** | a Markdown file in `defs/`, whose name ends in `.of.md`, that tells what definitions cannot; its front matter gives it a name, and a kind or an action lists the docs that tell more about it |
 | **tag** | a label for a purpose that any definition but a doc can carry; the package manifest lists each tag with a name and a description; by default the RDF export includes everything, and an optional list of tags limits it to the items that carry them |
 | **rule** | finds things by their links and conditions, and does one thing with the matches; with `type: constraint`, it rejects the matches that break it, and with `type: derivative`, it adds links, kinds or field values for every match; a constraint with no `match` looks at all the facts at once |
-| **fact** | a stated thing with its fields and links; a file of facts in `examples/` holds facts, and so does each test, under `facts` |
+| **fact** | a stated thing with its fields and links; a file of facts in `docs/examples/` holds facts, and so does each test, under `facts` |
 | **derived fact** | a fact that nobody stated: a derivative adds it, or the `under` or `chains` key of a link implies it; tests can expect one, but no file declares one |
 | **test** | its own facts with what they must derive, what they must reject and what a pattern must find in them, or what the definitions must derive about kinds and links |
 | **derived term** | what the definitions derive about kinds and links, with no facts: a public service is a service, and a write link implies a use link; tests can expect one |

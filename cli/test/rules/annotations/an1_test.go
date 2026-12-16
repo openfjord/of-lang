@@ -100,7 +100,7 @@ var _ = Describe("annotations", func() {
 
 		const annotationsOnAFact = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Shelf]
 
 			shelf/a:
@@ -109,10 +109,10 @@ var _ = Describe("annotations", func() {
 			  annotations: { inventory.example.com/row: "12" }
 		`
 
-		It("accepts annotations on a fact in examples/", func(ctx SpecContext) {
+		It("accepts annotations on a fact in docs/examples/", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, shelfDefs),
-				rules.File("examples/shelves.of.yaml", annotationsOnAFact),
+				rules.File("docs/examples/shelves.of.yaml", annotationsOnAFact),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

@@ -134,7 +134,7 @@ var _ = Describe("kind", func() {
 
 		const enumDefaultAndConstThatTheFieldAllowsFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -147,7 +147,7 @@ var _ = Describe("kind", func() {
 		It("accepts an enum, default and const that the field allows", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, enumDefaultAndConstThatTheFieldAllowsDefs),
-				rules.File("examples/busy-week.of.yaml", enumDefaultAndConstThatTheFieldAllowsFacts),
+				rules.File("docs/examples/busy-week.of.yaml", enumDefaultAndConstThatTheFieldAllowsFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

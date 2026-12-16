@@ -133,7 +133,7 @@ var _ = Describe("package", func() {
 
 		const dependencyThatIsNotThereFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -219,7 +219,7 @@ var _ = Describe("package", func() {
 			library := rules.Pkg(
 				rules.File(rules.ManifestPath, dependencyThatIsNotThereManifest),
 				rules.File(rules.DefsPath, dependencyThatIsNotThereDefs),
-				rules.File("examples/busy-week.of.yaml", dependencyThatIsNotThereFacts),
+				rules.File("docs/examples/busy-week.of.yaml", dependencyThatIsNotThereFacts),
 				rules.File("tests/loans.of.yaml", dependencyThatIsNotThereTests),
 			)
 			result := rules.Check(ctx, library)

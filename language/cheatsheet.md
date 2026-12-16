@@ -9,7 +9,7 @@ title: Cheat sheet — The OpenFjord modeling language
 
 ## A package
 
-The name of every file in `defs/`, `examples/` and `tests/` ends in `.of.yaml` or `.of.yml`
+The name of every file in `defs/`, `docs/examples/` and `tests/` ends in `.of.yaml` or `.of.yml`
 (in the JSON form, `.of.json`; a package uses one form). The manifest is always YAML:
 `package.of.yaml` or `package.of.yml`.
 
@@ -17,8 +17,8 @@ The name of every file in `defs/`, `examples/` and `tests/` ends in `.of.yaml` o
 my-package/
   package.of.yaml    # required: the manifest
   defs/              # optional: Kind, Link, ValueType, Rule, Action, Actor; docs, in .of.md files
-  docs/              # optional: documentation about the package; the tool does not read it
-  examples/          # optional: Fact; files of facts that describe particular cases
+  docs/              # optional: documentation about the package; the tool reads only docs/examples/
+    examples/        # optional: Fact; files of facts that describe particular cases
   tests/             # optional: Test, AcceptanceTest
   views/             # optional: View, Stylesheet; how tools present the package; no authority
 ```
@@ -56,7 +56,7 @@ import:
     use: [Team, { name: Region, as: SalesRegion }]
 
 SomeStatement:
-  is: Kind        # or Link, ValueType, Rule, Action, Actor; Fact in examples/; Test, AcceptanceTest in tests/
+  is: Kind        # or Link, ValueType, Rule, Action, Actor; Fact in docs/examples/; Test, AcceptanceTest in tests/
 ```
 
 The import schemes are `file:` and `pkg:`. A later version can add more.
@@ -301,7 +301,7 @@ A rule has `type: constraint` or `type: derivative`. A constraint has no
 ## Tests
 
 ```yaml
-# examples/personal-data-through-a-call.of.yaml — a file of facts: only facts, and imports
+# docs/examples/personal-data-through-a-call.of.yaml — a file of facts: only facts, and imports
 service/checkout:                        # a fact's id
   is: Fact
   kind: PublicService

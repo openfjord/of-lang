@@ -288,11 +288,11 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage) error {
 			oldLocks = append(oldLocks, name)
 		case name == ReadmeName && !e.IsDir():
 			pkg.Readme = path.Join(pkg.Dir, name)
-		case slices.Contains([]string{"defs", "examples", "tests"}, name) && e.IsDir():
+		case slices.Contains([]string{"defs", "tests"}, name) && e.IsDir():
 			// Read below.
 		case name == "docs" && e.IsDir():
-			// Documentation about the package, which the tool does not
-			// read (PK22).
+			// Documentation about the package. The tool reads only its
+			// examples/, below (PK22).
 		case name == "views" && e.IsDir():
 			// Views and stylesheets, which present the package and define
 			// nothing; the check reads them apart (VW5).
@@ -301,7 +301,7 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage) error {
 		case e.IsDir() && !hasFiles(st.view, path.Join(pkg.Dir, name)):
 			// A folder with no files is the same as no folder (PK1).
 		default:
-			st.diags = append(st.diags, diag.Make(definitions.Pos{File: path.Join(pkg.Dir, name)}, "PK1", "the top level of a package holds only the manifest, the lock file, README.md, defs/, docs/, examples/, packages/, tests/ and views/"))
+			st.diags = append(st.diags, diag.Make(definitions.Pos{File: path.Join(pkg.Dir, name)}, "PK1", "the top level of a package holds only the manifest, the lock file, README.md, defs/, docs/, packages/, tests/ and views/"))
 		}
 	}
 	if pkg.Readme == "" && len(manifests) > 0 {
@@ -324,7 +324,7 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage) error {
 	languageFile := func(file string) bool {
 		f, ok := source.DetectForm(file)
 		if !ok {
-			st.diags = append(st.diags, diag.Make(definitions.Pos{File: file}, "FL15", "files in defs/, examples/ and tests/ end in .of.yaml, .of.yml or .of.json, and docs in defs/ in .of.md"))
+			st.diags = append(st.diags, diag.Make(definitions.Pos{File: file}, "FL15", "files in defs/, docs/examples/ and tests/ end in .of.yaml, .of.yml or .of.json, and docs in defs/ in .of.md"))
 			return false
 		}
 		switch {
@@ -364,7 +364,7 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage) error {
 	for _, folder := range []struct {
 		name  string
 		paths *[]string
-	}{{"examples", &pkg.Examples}, {"tests", &pkg.Tests}} {
+	}{{ExamplesFolder, &pkg.Examples}, {"tests", &pkg.Tests}} {
 		err = walkFiles(st.view, path.Join(pkg.Dir, folder.name), func(file string) error {
 			if !languageFile(file) {
 				return nil
@@ -378,6 +378,10 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage) error {
 	}
 	return nil
 }
+
+// ExamplesFolder holds the files of facts that describe particular cases
+// (PK22).
+const ExamplesFolder = "docs/examples"
 
 // DocSuffix ends the name of each doc in defs/ (FL15).
 const DocSuffix = ".of.md"
@@ -477,7 +481,7 @@ func addDefinition(st *state, pkg *definitions.LoadedPackage, e source.Entry, fi
 		if slices.Contains(lang.TestSorts, sort) {
 			where := "tests/"
 			if sort == definitions.SortFact {
-				where = "examples/"
+				where = ExamplesFolder + "/"
 			}
 			st.diags = append(st.diags, diag.Make(e.Pos, "FL4", "%s is a %s; those belong in %s", e.Name, sort, where))
 			return

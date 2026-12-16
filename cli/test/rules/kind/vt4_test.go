@@ -43,7 +43,7 @@ var _ = Describe("kind", func() {
 
 		const valueThatTheNarrowerFieldDoesNotAllowFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -61,7 +61,7 @@ var _ = Describe("kind", func() {
 		It("rejects a value that the narrower field does not allow", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, valueThatTheNarrowerFieldDoesNotAllowDefs),
-				rules.File("examples/busy-week.of.yaml", valueThatTheNarrowerFieldDoesNotAllowFacts),
+				rules.File("docs/examples/busy-week.of.yaml", valueThatTheNarrowerFieldDoesNotAllowFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("VT4",
@@ -99,7 +99,7 @@ var _ = Describe("kind", func() {
 
 		const valueThatTheValueTypeDoesNotAllowFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -117,7 +117,7 @@ var _ = Describe("kind", func() {
 		It("rejects a value that the value type does not allow", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, valueThatTheValueTypeDoesNotAllowDefs),
-				rules.File("examples/busy-week.of.yaml", valueThatTheValueTypeDoesNotAllowFacts),
+				rules.File("docs/examples/busy-week.of.yaml", valueThatTheValueTypeDoesNotAllowFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("VT4",
@@ -156,7 +156,7 @@ var _ = Describe("kind", func() {
 
 		const valueThatTheValueTypeAndTheFieldAllowFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -176,7 +176,7 @@ var _ = Describe("kind", func() {
 		It("accepts a value that the value type and the field allow", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, valueThatTheValueTypeAndTheFieldAllowDefs),
-				rules.File("examples/busy-week.of.yaml", valueThatTheValueTypeAndTheFieldAllowFacts),
+				rules.File("docs/examples/busy-week.of.yaml", valueThatTheValueTypeAndTheFieldAllowFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

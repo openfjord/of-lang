@@ -120,7 +120,7 @@ var _ = Describe("kind", func() {
 
 		const countsOfEachFormFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book, Member, Loan, lentBook, borrowedBy]
 
 			book/dune:
@@ -142,7 +142,7 @@ var _ = Describe("kind", func() {
 		It("accepts counts of each form", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, countsOfEachFormDefs),
-				rules.File("examples/busy-week.of.yaml", countsOfEachFormFacts),
+				rules.File("docs/examples/busy-week.of.yaml", countsOfEachFormFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

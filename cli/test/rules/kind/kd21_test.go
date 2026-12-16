@@ -122,7 +122,7 @@ var _ = Describe("kind", func() {
 
 		const fieldPartWithADefaultFacts = `
 			import:
-			  - from: file:../defs/library.of.yaml
+			  - from: file:../../defs/library.of.yaml
 			    use: [Book]
 
 			book/dune:
@@ -135,7 +135,7 @@ var _ = Describe("kind", func() {
 		It("accepts a field part with a default", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File(rules.DefsPath, fieldPartWithADefaultDefs),
-				rules.File("examples/busy-week.of.yaml", fieldPartWithADefaultFacts),
+				rules.File("docs/examples/busy-week.of.yaml", fieldPartWithADefaultFacts),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

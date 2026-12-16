@@ -19,13 +19,9 @@ import (
 // describeFailure returns the exit code and the error of a use case that could
 // not run, in the words of the command line.
 func describeFailure(r reporter, err error) (int, error) {
-	var nf model.NotFoundError
 	switch {
 	case errors.Is(err, dal.ErrNoPackage):
 		return ExitBroken, fmt.Errorf("%w; of-lang pkg init makes one", err)
-	case errors.As(err, &nf) && nf.OnlyIn != "":
-		rel := r.shortenPath(nf.OnlyIn)
-		return ExitBroken, fmt.Errorf("%s is only in %s, which the rules reject; use --facts %s", nf.ID, rel, rel)
 	default:
 		return ExitBroken, err
 	}
