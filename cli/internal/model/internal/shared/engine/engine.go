@@ -88,8 +88,12 @@ func ListBlockVars(b definitions.Block) []string {
 }
 
 // MessageVar matches the variables a message quotes: {$var} or
-// {$var: field}.
-var MessageVar = regexp.MustCompile(`\{(\$[a-z][A-Za-z0-9]*)(?:\s*:\s*([^}\s]+)\s*)?\}`)
+// {$var.field}.
+var MessageVar = regexp.MustCompile(`\{(\$[a-z][A-Za-z0-9]*)(?:\.([A-Za-z][A-Za-z0-9]*))?\}`)
+
+// OldMessageField matches a field of a variable in the form that messages
+// used before {$var.field}: {$var: field}.
+var OldMessageField = regexp.MustCompile(`\{(\$[a-z][A-Za-z0-9]*)\s*:\s*([^}\s]+)\s*\}`)
 
 // Run adds the facts that links imply and that the derivatives derive,
 // stratum by stratum, until nothing new appears. Then it checks the
@@ -110,7 +114,7 @@ func FindRows(w definitions.World, g definitions.Graph, st definitions.Statement
 	return findRows(w, g, st)
 }
 
-// Render fills in a message's {$var} and {$var: field} from the row: the
+// Render fills in a message's {$var} and {$var.field} from the row: the
 // thing's id, the field's value, or "not set" if the field has no value.
 func Render(g definitions.Graph, msg string, env map[string]string) string {
 	return render(g, msg, env)

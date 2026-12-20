@@ -276,7 +276,7 @@ publicServiceDeclaresItsData:
   match: [ ... ]
   filter: [ ... ]
   unless: [ ... ]                        # optional; a match is a violation unless these hold
-  message: "The privacy notice must tell that {$service} handles {$data}."
+  message: "The privacy notice must tell that {$service} handles {$data}."   # {$service.status}: a field
 
 dataFromTable:
   is: Rule

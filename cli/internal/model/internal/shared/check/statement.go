@@ -54,6 +54,13 @@ func examineStatement(w definitions.World, st definitions.Statement, expect []st
 			c.add(st.MessagePos, "CN20", "the message names %s, but a constraint with no match has no variables; its message has no placeholders", m)
 		}
 	}
+	for _, m := range engine.OldMessageField.FindAllStringSubmatch(st.Message, -1) {
+		c.add(st.MessagePos, c.rules.Vars, "the message writes %s; write a field of a variable as {%s.%s}", m[0], m[1], m[2])
+		if !st.NoMatch {
+			// The variable is still used, so that only this is reported.
+			c.lookUp(st.MessagePos, m[1], env, c.rules.Vars)
+		}
+	}
 	for _, m := range engine.MessageVar.FindAllStringSubmatch(st.Message, -1) {
 		if st.NoMatch {
 			break

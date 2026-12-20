@@ -289,7 +289,7 @@ negative cases, and each condition stays easy to read alone.
 
 A message states the rule that the match breaks. It SHOULD use the words
 "must" or "must not". It quotes variables in braces, and the match gives
-their values. `{$service}` gives the id of the thing. `{$service: status}` gives
+their values. `{$service}` gives the id of the thing. `{$service.status}` gives
 the value of a field, or the words "not set" when the field has no value.
 
 ## Rules
@@ -308,7 +308,7 @@ the value of a field, or the words "not set" when the field has no value.
   link joins at that end, or a kind that extends it. For a variable, this is
   the kind in its kind item.
 - **CN5.** Conditions MUST write a variable alone (`$service`). A message
-  MUST write `{$variable}` or `{$variable: field}`. Every variable that they
+  MUST write `{$variable}` or `{$variable.field}`. Every variable that they
   use MUST have a kind item.
 - **CN6.** A variable belongs to the `match` that has its kind item: the
   constraint's own `match`, or the `match` of a nested block. A variable of a

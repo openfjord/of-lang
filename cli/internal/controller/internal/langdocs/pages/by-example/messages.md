@@ -67,7 +67,7 @@ serviceHasEnoughReplicas:
 <td>
 
 The message states the rule that the match breaks, with the word "must".
-`{$service}` gives the id of the thing. `{$service: replicas}` gives the
+`{$service}` gives the id of the thing. `{$service.replicas}` gives the
 value of a field.
 
 </td>
@@ -75,8 +75,8 @@ value of a field.
 
 ```yaml
   message: >-
-    {$service} must have {$service: minReplicas} replicas or more, but it
-    has {$service: replicas}. On call: {$service: onCall}.
+    {$service} must have {$service.minReplicas} replicas or more, but it
+    has {$service.replicas}. On call: {$service.onCall}.
 ```
 
 </td>

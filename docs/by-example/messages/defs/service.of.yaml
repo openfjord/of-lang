@@ -25,5 +25,5 @@ serviceHasEnoughReplicas:
           field: minReplicas
 
   message: >-
-    {$service} must have {$service: minReplicas} replicas or more, but it
-    has {$service: replicas}. On call: {$service: onCall}.
+    {$service} must have {$service.minReplicas} replicas or more, but it
+    has {$service.replicas}. On call: {$service.onCall}.

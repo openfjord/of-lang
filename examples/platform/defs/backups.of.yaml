@@ -90,7 +90,7 @@ backupInAllowedRegion:
         same as:
           node:  $backup
           field: sensitivity
-  message: "{$backup} must be in a region that allows sensitivity {$backup: sensitivity}, but {$region} allows at most sensitivity {$region: maxSensitivity}."
+  message: "{$backup} must be in a region that allows sensitivity {$backup.sensitivity}, but {$region} allows at most sensitivity {$region.maxSensitivity}."
 
 deleteOnAfterMadeOn:
   is: Rule

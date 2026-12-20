@@ -123,7 +123,7 @@ var _ = Describe("constraint", func() {
 			    - node: $book
 			      field: title
 			      is set: true
-			  message: "{$member} must not borrow {$book: color}."  # breaks CN9
+			  message: "{$member} must not borrow {$book.color}."  # breaks CN9
 		`
 
 		It("rejects a message with a field that the kind does not have", func(ctx SpecContext) {

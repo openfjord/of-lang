@@ -391,13 +391,80 @@ var _ = Describe("constraint", func() {
 			    - node: $book
 			      field: title
 			      is set: true
-			  message: "{$member: name} must not borrow {$book}."
+			  message: "{$member.name} must not borrow {$book}."
 		`
 
 		It("accepts a message with a variable and a field", func(ctx SpecContext) {
 			library := rules.Defs(messageWithAVariableAndAField)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())
+		})
+		//
+		// ---
+		//
+
+		const messageWithTheOldFormOfAField = `
+			Book:
+			  is: Kind
+			  definition: A title the library holds.
+			  fields:
+			    title: { type: string }
+
+			Member:
+			  is: Kind
+			  definition: A person with a library card.
+			  fields:
+			    name: { type: Name, optional: true }
+
+			Loan:
+			  is: Kind
+			  definition: One book lent to one member.
+
+			lentBook:
+			  is: Link
+			  from: Loan
+			  to: Book
+			  reads: "{from} is for {to}"
+			  definition: The book that the loan lends out.
+
+			borrowedBy:
+			  is: Link
+			  from: Loan
+			  to: Member
+			  reads: "{from} is borrowed by {to}"
+			  definition: The member who took the book home.
+
+			Name:
+			  is: ValueType
+			  definition: The name of a person.
+
+			memberBorrowsNoTitledBook:
+			  is: Rule
+			  type: constraint
+			  says: A member must not borrow a book that has a title.
+			  match:
+			    - kind: { name: Member, as: $member }
+			    - kind: { name: Book, as: $book }
+			    - kind: { name: Loan, as: $loan }
+			    - link: borrowedBy
+			      from: $loan
+			      to:   $member
+			    - link: lentBook
+			      from: $loan
+			      to:   $book
+			  filter:
+			    - node: $book
+			      field: title
+			      is set: true
+			  message: "{$member: name} must not borrow {$book}."  # breaks CN5
+		`
+
+		It("rejects a field of a variable in the form {$variable: field}", func(ctx SpecContext) {
+			library := rules.Defs(messageWithTheOldFormOfAField)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.BreakRule("CN5",
+				"CN5: the message writes {$member: name}; write a field of a variable as {$member.name}",
+			))
 		})
 	})
 })

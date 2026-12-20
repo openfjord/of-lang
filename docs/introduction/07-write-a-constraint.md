@@ -170,7 +170,7 @@ $ of-lang docs CN5
 CN5, in constraint: Rules
 
 - **CN5.** Conditions MUST write a variable alone (`$service`). A message
-  MUST write `{$variable}` or `{$variable: field}`. Every variable that they
+  MUST write `{$variable}` or `{$variable.field}`. Every variable that they
   use MUST have a kind item.
 ```
 

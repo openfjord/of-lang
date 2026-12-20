@@ -132,7 +132,8 @@ definition: they check knowledge, they add none.
   `notExamples` names what the kind is easily mistaken for, as a real
   thing ("the margherita, which the menu sells as vegetarian"), not as a
   negation.
-- A `message` names the things of the match (`{$service}`) and says what
+- A `message` names the things of the match (`{$service}`, or a field of
+  one: `{$service.status}`) and says what
   is wrong in the domain's words.
 
 ### Files and imports
