@@ -454,7 +454,7 @@ var _ = Describe("constraint", func() {
 		// ---
 		//
 
-		const linkItemDirectlyOrIndirectly = `
+		const linkItemIndirectly = `
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
@@ -494,7 +494,7 @@ var _ = Describe("constraint", func() {
 			    - link: borrowedBy
 			      from: $loan
 			      to:   $member
-			      directly or indirectly: true
+			      indirectly: true
 			    - link: lentBook
 			      from: $loan
 			      to:   $book
@@ -505,8 +505,8 @@ var _ = Describe("constraint", func() {
 			  message: "{$member} must not borrow {$book}."
 		`
 
-		It("accepts a link item with directly or indirectly", func(ctx SpecContext) {
-			library := rules.Defs(linkItemDirectlyOrIndirectly)
+		It("accepts a link item with indirectly", func(ctx SpecContext) {
+			library := rules.Defs(linkItemIndirectly)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())
 		})
@@ -540,11 +540,11 @@ var _ = Describe("constraint", func() {
 			  message: "{$team} must not depend on itself, directly or through other teams."
 		`
 
-		It("rejects repeated, and names directly or indirectly", func(ctx SpecContext) {
+		It("rejects repeated, and names indirectly", func(ctx SpecContext) {
 			library := rules.Defs(linkItemWithRepeated)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("CN2",
-				"CN2: repeated is the old name of this key: write directly or indirectly: true",
+				"CN2: repeated is the old name of this key: write indirectly: true",
 			))
 		})
 	})

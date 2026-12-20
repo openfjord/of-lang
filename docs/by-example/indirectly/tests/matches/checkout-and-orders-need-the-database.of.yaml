@@ -35,7 +35,7 @@ checkoutAndOrdersNeedTheDatabase:
           - link: dependsOn
             from: $service
             to:   $other
-            directly or indirectly: true
+            indirectly: true
 
         filter:
           - node: $other

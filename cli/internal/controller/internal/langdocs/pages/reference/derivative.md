@@ -95,13 +95,13 @@ The inverse name of a link reads the link in the opposite direction:
 `link: ownsService, from: $team, to: $service` matches exactly the same
 things as `link: ownedBy, from: $service, to: $team`.
 
-`directly or indirectly: true` matches the link one or more times in a sequence. The things
+`indirectly: true` matches the link one or more times in a sequence. The things
 between the two ends have no names. Thus a longer chain between the same two
 things is still one match. Explanations list the steps. The constraint
 `noTeamLoop` in [Constraints](constraint.md#match) matches
-`dependsOnTeam` with `directly or indirectly: true`.
+`dependsOnTeam` with `indirectly: true`.
 
-`directly or indirectly` is for a link that does not chain. A link with `chains: true`
+`indirectly` is for a link that does not chain. A link with `chains: true`
 already holds for each longer chain.
 
 A narrower kind limits the matches. For example, with
@@ -258,7 +258,7 @@ dataFromService:
 - **DV2.** Every item in `match` MUST be a kind item or a link item. A kind
   item MUST have `kind` with `name` and `as`. `name` MUST be a kind that the
   file defines or imports, and `as` MUST be a variable. A link item MUST have
-  `link`, `from` and `to`, and MAY have `directly or indirectly: true`. `link` MUST be a
+  `link`, `from` and `to`, and MAY have `indirectly: true`. `link` MUST be a
   link, or an inverse name, that the file defines or imports.
 - **DV3.** Each `from` and each `to` MUST be a variable or a kind. A
   variable there MUST have a kind item, in the same `match` or in a

@@ -1,12 +1,12 @@
 ---
-title: Directly or indirectly — The OpenFjord modeling language by example
+title: Indirectly — The OpenFjord modeling language by example
 ---
 
-# Directly or indirectly
+# Indirectly
 
 > Part of [the language by example](README.md).
 
-`directly or indirectly: true` on a link item follows the link for one or more steps. It
+`indirectly: true` on a link item follows the link for one or more steps. It
 is for a link that does not chain.
 
 <table>
@@ -129,7 +129,7 @@ services.
 <tr>
 <td>
 
-With `directly or indirectly: true`, the link item matches the link one or more times in a
+With `indirectly: true`, the link item matches the link one or more times in a
 sequence. The services between the two ends have no names.
 
 </td>
@@ -139,7 +139,7 @@ sequence. The services between the two ends have no names.
           - link: dependsOn
             from: $service
             to:   $other
-            directly or indirectly: true
+            indirectly: true
 ```
 
 </td>
@@ -166,7 +166,7 @@ A condition keeps the matches that end at the database.
 
 `are` lists the rows that the pattern must find. They have the orders
 service, and also the checkout service, which is two steps away. Without
-`directly or indirectly: true`, the pattern finds only the orders service.
+`indirectly: true`, the pattern finds only the orders service.
 
 </td>
 <td>
@@ -184,7 +184,7 @@ service, and also the checkout service, which is two steps away. Without
 `test` runs the test:
 
 ```console
-$ of-lang test directly-or-indirectly
+$ of-lang test indirectly
 ✓ checkoutAndOrdersNeedTheDatabase   matched as expected
 1 passed, 0 failed
 ```

@@ -574,7 +574,7 @@ var _ = Describe("test", func() {
 		// ---
 		//
 
-		const linkItemDirectlyOrIndirectlyDefs = `
+		const linkItemIndirectlyDefs = `
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
@@ -618,7 +618,7 @@ var _ = Describe("test", func() {
 			  definition: The name of a person.
 		`
 
-		const linkItemDirectlyOrIndirectlyTestsPatternOfYaml = `
+		const linkItemIndirectlyTestsPatternOfYaml = `
 			import:
 			  - from: file:../defs/library.of.yaml
 			    use: [Book, ReferenceBook, Member, Loan, lentBook, borrowedBy]
@@ -650,7 +650,7 @@ var _ = Describe("test", func() {
 			          - link: borrowedBy
 			            from: $loan
 			            to:   $member
-			            directly or indirectly: true
+			            indirectly: true
 			          - link: lentBook
 			            from: $loan
 			            to:   $book
@@ -660,10 +660,10 @@ var _ = Describe("test", func() {
 			            is set: true
 		`
 
-		It("accepts a link item with directly or indirectly", func(ctx SpecContext) {
+		It("accepts a link item with indirectly", func(ctx SpecContext) {
 			library := rules.Pkg(
-				rules.File(rules.DefsPath, linkItemDirectlyOrIndirectlyDefs),
-				rules.File("tests/pattern.of.yaml", linkItemDirectlyOrIndirectlyTestsPatternOfYaml),
+				rules.File(rules.DefsPath, linkItemIndirectlyDefs),
+				rules.File("tests/pattern.of.yaml", linkItemIndirectlyTestsPatternOfYaml),
 			)
 			result := rules.Test(ctx, library)
 			Expect(result).To(rules.Pass())
