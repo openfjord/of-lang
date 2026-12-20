@@ -450,7 +450,10 @@ list; write only that part.
   come from the specs, and from their glossary if they have one. Do not
   invent a term the specs do not use.
 - A **doc** is a Markdown file in `defs/` whose name ends in `.of.md`, next
-  to the definitions it tells about, with front matter that names it. It tells what rules cannot: processes, names, sequences. It
+  to the definitions it tells about, with no front matter. A `##` heading
+  in Title Case names its section: `## Loan Periods` gives `LoanPeriods`,
+  which a kind or an action lists in `docs`. The name is unique in its
+  doc. Write other headings in plain words, which give no name. It tells what rules cannot: processes, names, sequences. It
   states the design as it is, never as a change from an earlier one.
 
 ### 7. Write the tests

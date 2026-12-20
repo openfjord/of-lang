@@ -14,6 +14,10 @@ import (
 type QName struct {
 	Pkg  string `json:"package"`
 	Name string `json:"name"`
+	// Doc is the path of the doc of a section of a doc, whose name belongs
+	// to its doc and not to the whole package. It is empty for any other
+	// definition.
+	Doc string `json:"doc,omitempty"`
 }
 
 // Sort says what a statement is, as given by its is: key.
@@ -529,6 +533,9 @@ type LoadedPackage struct {
 	// Readme is the path of README.md at the top of the package, or "".
 	Readme string
 	Defs   map[string]Definition
+	// Sections holds the names of the sections of each doc, by the path of
+	// the doc. They are not names of the package: each belongs to its doc.
+	Sections map[string]map[string]Definition
 }
 
 // World is every loaded package with its definitions resolved.

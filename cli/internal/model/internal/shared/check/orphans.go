@@ -3,6 +3,8 @@
 package check
 
 import (
+	"slices"
+
 	"github.com/openfjord/of-lang/cli/internal/model/internal/definitions"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/diag"
 	"github.com/openfjord/of-lang/cli/internal/model/internal/shared/lang"
@@ -11,8 +13,9 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// FindOrphans reports each kind, value type, actor and doc of the root
-// package that nothing connects to the rest of the package (PK21). A
+// FindOrphans reports each kind, value type and actor of the root package
+// that nothing connects to the rest of the package (PK21), and each doc that
+// nothing connects (DC5). A
 // definition is connected when a different definition of the package refers
 // to it, when the manifest exports it or opens it in openFor, or, for a doc,
 // when an acceptance test covers it. Facts and tests connect nothing else. A
@@ -139,9 +142,37 @@ func FindOrphans(l load.Loaded) []definitions.Diagnostic {
 			report(a.Q, a.Pos, "actor", "no link or action")
 		}
 	}
-	for _, d := range sortByPos(w.Docs, func(d definitions.Doc) definitions.Pos { return d.Pos }) {
-		if d.Q.Pkg == root {
-			report(d.Q, d.Pos, "doc", "no kind, action or acceptance test")
+	ds = append(ds, findLoneDocs(l, used)...)
+	return ds
+}
+
+// findLoneDocs reports each doc of the root package that nothing connects
+// (DC5): no kind, action or acceptance test lists one of its names, and no
+// different doc of defs/, nor the README, refers to it.
+func findLoneDocs(l load.Loaded, used map[definitions.QName]bool) []definitions.Diagnostic {
+	w := l.World
+	pkg := w.Packages[w.Root]
+	connected := map[string]bool{}
+	for q, d := range w.Docs {
+		if q.Pkg == w.Root && used[q] {
+			connected[d.Path] = true
+		}
+	}
+	referrers := pkg.Docs
+	if pkg.Readme != "" {
+		referrers = append(slices.Clone(pkg.Docs), pkg.Readme)
+	}
+	for _, doc := range referrers {
+		for _, target := range listDocTargets(l.Source, doc) {
+			if target != doc {
+				connected[target] = true
+			}
+		}
+	}
+	var ds []definitions.Diagnostic
+	for _, doc := range pkg.Docs {
+		if !connected[doc] {
+			ds = append(ds, diag.Make(definitions.Pos{File: doc, Line: 1, Column: 1}, "DC5", "this doc connects to nothing: no kind, action or acceptance test lists one of its names, and no other doc refers to it"))
 		}
 	}
 	return ds

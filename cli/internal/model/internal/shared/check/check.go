@@ -87,42 +87,7 @@ func Examine(files source.Files, w definitions.World) []definitions.Diagnostic {
 	if pkg.Readme != "" {
 		ds = append(ds, checkDoc(files, pkg.Readme)...)
 	}
-	ds = append(ds, checkDocDefinitions(files, w, pkg)...)
 	return diag.Sort(ds)
-}
-
-// checkDocDefinitions reports a doc whose name is not UpperCamelCase, and a
-// doc with no name that no other doc refers to.
-func checkDocDefinitions(files source.Files, w definitions.World, pkg definitions.LoadedPackage) []definitions.Diagnostic {
-	var ds []definitions.Diagnostic
-	named := map[string]definitions.QName{}
-	for _, d := range sortByPos(w.Docs, func(d definitions.Doc) definitions.Pos { return d.Pos }) {
-		if d.Q.Pkg != pkg.Name {
-			continue
-		}
-		if !upperCamel.MatchString(d.Q.Name) {
-			ds = append(ds, diag.Make(d.Pos, "FL7", "doc %s must be UpperCamelCase", d.Q.Name))
-		}
-		named[d.Path] = d.Q
-	}
-	referred := map[string]bool{}
-	referrers := pkg.Docs
-	if pkg.Readme != "" {
-		referrers = append(slices.Clone(pkg.Docs), pkg.Readme)
-	}
-	for _, doc := range referrers {
-		for _, target := range listDocTargets(files, doc) {
-			if target != doc {
-				referred[target] = true
-			}
-		}
-	}
-	for _, doc := range pkg.Docs {
-		if _, ok := named[doc]; !ok && !referred[doc] {
-			ds = append(ds, diag.Make(definitions.Pos{File: doc, Line: 1, Column: 1}, "DC5", "this doc has no name, and no other doc refers to it"))
-		}
-	}
-	return ds
 }
 
 // listDocTargets lists the files that a doc's links and embeds point at.
@@ -370,6 +335,8 @@ func checkExports(w definitions.World, pkg definitions.LoadedPackage) []definiti
 		for _, n := range list.names {
 			d, ok := pkg.Defs[n]
 			switch {
+			case !ok && isSectionName(pkg, n):
+				ds = append(ds, diag.Make(pkg.Manifest.Pos, "DC6", "exports %s, a section of a doc; a doc is internal to its package", n))
 			case !ok:
 				ds = append(ds, diag.Make(pkg.Manifest.Pos, "PK11", "exports %s, which the package does not define", n))
 			case d.Sort == definitions.SortAction:
@@ -402,24 +369,48 @@ func checkExports(w definitions.World, pkg definitions.LoadedPackage) []definiti
 }
 
 // checkDoc reports links and embeds in a doc that point at a missing file,
-// or at a name the target file does not define.
+// at a name the target file does not define, or at a heading the target doc
+// does not have.
 func checkDoc(files source.Files, path string) []definitions.Diagnostic {
 	data, err := files.ReadFile(path)
 	if err != nil {
 		return []definitions.Diagnostic{diag.Make(definitions.Pos{File: path}, "", "cannot read: %v", err)}
 	}
 	var ds []definitions.Diagnostic
+	inFence := false
 	for i, line := range strings.Split(string(data), "\n") {
+		if source.IsFence(line) {
+			inFence = !inFence
+			continue
+		}
+		if inFence {
+			continue
+		}
 		for _, m := range docLink.FindAllStringSubmatchIndex(line, -1) {
 			target := line[m[2]:m[3]]
-			if strings.Contains(target, "://") || strings.HasPrefix(target, "#") || strings.HasPrefix(target, "mailto:") {
+			if strings.Contains(target, "://") || strings.HasPrefix(target, "mailto:") {
 				continue
 			}
 			pos := definitions.Pos{File: path, Line: i + 1, Column: m[2] + 1}
-			file, name, _ := strings.Cut(target, "#")
+			file, name, hasName := strings.Cut(target, "#")
+			if file == "" {
+				if hasName && !slices.Contains(source.HeadingIDs(string(data)), name) {
+					ds = append(ds, diag.Make(pos, "DC8", "this doc has no heading with the id %s", name))
+				}
+				continue
+			}
 			full := source.ResolveBeside(path, file)
 			if !files.Exists(full) {
 				ds = append(ds, diag.Make(pos, "DC2", "%s does not exist", file))
+				continue
+			}
+			if !hasName {
+				continue
+			}
+			if strings.HasSuffix(file, ".md") {
+				if !hasHeading(files, full, name) {
+					ds = append(ds, diag.Make(pos, "DC8", "%s has no heading with the id %s", file, name))
+				}
 				continue
 			}
 			if _, ok := source.DetectForm(file); !ok || name == "" {
@@ -431,6 +422,16 @@ func checkDoc(files source.Files, path string) []definitions.Diagnostic {
 		}
 	}
 	return ds
+}
+
+// hasHeading reports whether the Markdown file at path has a heading with
+// the id (DC7).
+func hasHeading(files source.Files, path, id string) bool {
+	data, err := files.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	return slices.Contains(source.HeadingIDs(string(data)), id)
 }
 
 func hasNameDefined(files source.Files, path, name string) bool {
@@ -455,4 +456,15 @@ func hasNameDefined(files source.Files, path, name string) bool {
 // variables that a pattern's rows supply; these count as uses.
 func ExamineStatement(w definitions.World, st definitions.Statement, expect []string) []definitions.Diagnostic {
 	return examineStatement(w, st, expect)
+}
+
+// isSectionName reports whether a section of a doc of the package has the
+// name (DC9).
+func isSectionName(pkg definitions.LoadedPackage, name string) bool {
+	for _, sections := range pkg.Sections {
+		if _, ok := sections[name]; ok {
+			return true
+		}
+	}
+	return false
 }

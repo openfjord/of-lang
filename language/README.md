@@ -129,7 +129,7 @@ Thus, an error from the tool can identify the rule that it enforces.
 | **link** | a named, directed relationship between two things |
 | **actor** | who can do actions: a person in a role, an agent, or a program with an account of its own; an actor is not a kind, has no facts, and has only links |
 | **action** | something that an actor can do to a thing of a kind, with the fields and links that it gives; an action only declares, and the tool does not run it |
-| **doc** | a Markdown file in `defs/`, whose name ends in `.of.md`, that tells what definitions cannot; its front matter gives it a name, and a kind or an action lists the docs that tell more about it |
+| **doc** | a Markdown file in `defs/`, whose name ends in `.of.md`, that tells what definitions cannot; a `##` heading in Title Case gives its section a name, and a kind or an action lists the sections that tell more about it |
 | **tag** | a label for a purpose that any definition but a doc can carry; the package manifest lists each tag with a name and a description; by default the RDF export includes everything, and an optional list of tags limits it to the items that carry them |
 | **rule** | finds things by their links and conditions, and does one thing with the matches; with `type: constraint`, it rejects the matches that break it, and with `type: derivative`, it adds links, kinds or field values for every match; a constraint with no `match` looks at all the facts at once |
 | **fact** | a stated thing with its fields and links; a file of facts in `docs/examples/` holds facts, and so does each test, under `facts` |

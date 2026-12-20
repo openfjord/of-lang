@@ -31,10 +31,7 @@ var _ = Describe("test", func() {
 		`
 
 		const acceptanceTestWithoutWhenLending = `
-			---
-			doc: Lending
-			---
-			# Lending
+			## Lending
 
 			A loan lends [a book](library.of.yaml#Book).
 		`
@@ -86,10 +83,7 @@ var _ = Describe("test", func() {
 		`
 
 		const acceptanceTestWithExpectLending = `
-			---
-			doc: Lending
-			---
-			# Lending
+			## Lending
 
 			A loan lends [a book](library.of.yaml#Book).
 		`
@@ -143,10 +137,7 @@ var _ = Describe("test", func() {
 		`
 
 		const wholeAcceptanceTestLending = `
-			---
-			doc: Lending
-			---
-			# Lending
+			## Lending
 
 			A loan lends [a book](library.of.yaml#Book).
 		`

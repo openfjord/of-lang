@@ -14,7 +14,7 @@ import (
 var _ = Describe("package", func() {
 
 	Describe(rules.Rule("DC5"), func() {
-		const docThatNothingNamesDefs = `
+		const libraryDefs = `
 			import:
 			  - from: file:lending.of.md
 			    use: [LendingRules]
@@ -32,35 +32,34 @@ var _ = Describe("package", func() {
 			  definition: The book that this book continues.
 		`
 
-		const docThatNothingNamesFines = `
+		const lendingDoc = `
+			## Lending Rules
+
+			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
+		`
+
+		const finesDoc = `
 			# Fines
 
 			A late book costs a fine.
 		`
 
-		const docThatNothingNamesHours = `
+		const docThatNothingConnectsHours = `
 			# Hours <!-- breaks DC5 -->
+
+			The library opens at nine.
 		`
 
-		const docThatNothingNamesLending = `
-			---
-			doc: LendingRules
-			---
-			# Lending
-
-			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
-		`
-
-		It("rejects a doc with no name that no other doc refers to", func(ctx SpecContext) {
+		It("rejects a doc that nothing connects", func(ctx SpecContext) {
 			library := rules.Pkg(
-				rules.File(rules.DefsPath, docThatNothingNamesDefs),
-				rules.File("defs/fines.of.md", docThatNothingNamesFines),
-				rules.File("defs/hours.of.md", docThatNothingNamesHours),
-				rules.File("defs/lending.of.md", docThatNothingNamesLending),
+				rules.File(rules.DefsPath, libraryDefs),
+				rules.File("defs/fines.of.md", finesDoc),
+				rules.File("defs/hours.of.md", docThatNothingConnectsHours),
+				rules.File("defs/lending.of.md", lendingDoc),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("DC5",
-				"DC5: this doc has no name, and no other doc refers to it",
+				"DC5: this doc connects to nothing: no kind, action or acceptance test lists one of its names, and no other doc refers to it",
 			))
 		})
 
@@ -68,15 +67,36 @@ var _ = Describe("package", func() {
 		// ---
 		//
 
-		const docThatOnlyADocRefersToDefs = `
+		const docWithNoHeadingHours = `
+			The library opens at nine. <!-- breaks DC5 -->
+		`
+
+		It("rejects a doc with no heading that nothing connects", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File(rules.DefsPath, libraryDefs),
+				rules.File("defs/fines.of.md", finesDoc),
+				rules.File("defs/hours.of.md", docWithNoHeadingHours),
+				rules.File("defs/lending.of.md", lendingDoc),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.BreakRule("DC5",
+				"DC5: this doc connects to nothing: no kind, action or acceptance test lists one of its names, and no other doc refers to it",
+			))
+		})
+
+		//
+		// ---
+		//
+
+		const docThatAKindListsBySectionDefs = `
 			import:
 			  - from: file:lending.of.md
-			    use: [LendingRules]
+			    use: [LateReturns]
 
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
-			  docs: [LendingRules]
+			  docs: [LateReturns]
 
 			sequelOf:
 			  is: Link
@@ -86,26 +106,81 @@ var _ = Describe("package", func() {
 			  definition: The book that this book continues.
 		`
 
-		const docThatOnlyADocRefersToFines = `
-			# Fines
+		const docThatAKindListsBySectionLending = `
+			## Lending Rules
 
-			A late book costs a fine.
+			## Late Returns
+
+			A member who returns a book late pays a fine.
 		`
 
-		const docThatOnlyADocRefersToLending = `
-			---
-			doc: LendingRules
-			---
-			# Lending
+		It("accepts a doc that a kind connects through the name of one of its sections", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File(rules.DefsPath, docThatAKindListsBySectionDefs),
+				rules.File("defs/lending.of.md", docThatAKindListsBySectionLending),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.Pass())
+		})
 
-			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
+		//
+		// ---
+		//
+
+		const docCoveredByAnAcceptanceTestDefs = `
+			Book:
+			  is: Kind
+			  definition: A title the library holds.
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
 		`
+
+		const docCoveredByAnAcceptanceTestLending = `
+			## Lending Rules
+
+			A member can borrow a book for three weeks.
+		`
+
+		const docCoveredByAnAcceptanceTestTests = `
+			import:
+			  - from: file:../../defs/lending.of.md
+			    use: [{ name: LendingRules, as: Rules }]
+
+			aLoanEndsOnTime:
+			  is: AcceptanceTest
+			  says: A member who returns a book on time pays nothing.
+			  covers: [Rules]
+			  given:
+			    - a member who borrowed a book
+			  when: the member returns the book on time
+			  then:
+			    - the member pays no fine
+		`
+
+		It("accepts a doc that only an acceptance test covers, through the name that its file imports", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File(rules.DefsPath, docCoveredByAnAcceptanceTestDefs),
+				rules.File("defs/lending.of.md", docCoveredByAnAcceptanceTestLending),
+				rules.File("tests/acceptance/lending.of.yaml", docCoveredByAnAcceptanceTestTests),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.Pass())
+		})
+
+		//
+		// ---
+		//
 
 		It("accepts a doc that only a doc refers to", func(ctx SpecContext) {
 			library := rules.Pkg(
-				rules.File(rules.DefsPath, docThatOnlyADocRefersToDefs),
-				rules.File("defs/fines.of.md", docThatOnlyADocRefersToFines),
-				rules.File("defs/lending.of.md", docThatOnlyADocRefersToLending),
+				rules.File(rules.DefsPath, libraryDefs),
+				rules.File("defs/fines.of.md", finesDoc),
+				rules.File("defs/lending.of.md", lendingDoc),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())
@@ -121,16 +196,10 @@ var _ = Describe("package", func() {
 			Read [the fines](defs/fines.of.md).
 		`
 
-		const docThatOnlyTheReadmeRefersToFines = `
-			# Fines
-
-			A late book costs a fine.
-		`
-
 		It("accepts a doc that only the README refers to", func(ctx SpecContext) {
 			library := rules.Pkg(
 				rules.File("README.md", docThatOnlyTheReadmeRefersToReadmeMd),
-				rules.File("defs/fines.of.md", docThatOnlyTheReadmeRefersToFines),
+				rules.File("defs/fines.of.md", finesDoc),
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())

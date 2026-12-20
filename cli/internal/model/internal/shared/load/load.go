@@ -78,10 +78,10 @@ func Read(root definitions.Package, opts Options) (Loaded, []definitions.Diagnos
 			}
 		}
 		st.diags = append(st.diags, findFileCircles(st.files, pkg)...)
-		for defName, d := range pkg.Defs {
-			if d.Sort == definitions.SortDoc {
-				q := definitions.QName{Pkg: name, Name: defName}
-				w.Docs[q] = definitions.Doc{Q: q, Pos: d.Pos, Path: d.File}
+		for file, sections := range pkg.Sections {
+			for section, d := range sections {
+				q := definitions.QName{Pkg: name, Name: section, Doc: file}
+				w.Docs[q] = definitions.Doc{Q: q, Pos: d.Pos, Path: file}
 			}
 		}
 		for _, file := range pkg.Files {
@@ -338,7 +338,7 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage) error {
 	err = walkFiles(st.view, path.Join(pkg.Dir, "defs"), func(file string) error {
 		if strings.HasSuffix(file, DocSuffix) {
 			pkg.Docs = append(pkg.Docs, file)
-			return addDoc(st, pkg, file)
+			return nil
 		}
 		if !languageFile(file) {
 			return nil
@@ -360,6 +360,13 @@ func collectFiles(st *state, pkg *definitions.LoadedPackage) error {
 	})
 	if err != nil {
 		return fmt.Errorf("read package %s: %w", pkg.Name, err)
+	}
+	// The headings of docs give names after the statements do, so that a
+	// heading that gives the name of a statement is the one reported (FL6).
+	for _, file := range pkg.Docs {
+		if err := addDoc(st, pkg, file); err != nil {
+			return err
+		}
 	}
 	for _, folder := range []struct {
 		name  string
@@ -386,66 +393,35 @@ const ExamplesFolder = "docs/examples"
 // DocSuffix ends the name of each doc in defs/ (FL15).
 const DocSuffix = ".of.md"
 
-// addDoc reads the front matter of a doc in defs/ and, when it names the
-// doc, defines the name in the package (DC3).
+// addDoc defines the name of each section of a doc in defs/ that has one
+// (DC9), as a name of the doc, and reports front matter, which a doc no
+// longer has (DC3).
 func addDoc(st *state, pkg *definitions.LoadedPackage, file string) error {
 	data, err := st.view.ReadFile(file)
 	if err != nil {
 		return fmt.Errorf("read %s: %w", file, err)
 	}
-	name, pos, ds := ReadDocName(file, data)
-	st.diags = append(st.diags, ds...)
-	if name != "" {
-		define(st, pkg, name, definitions.Definition{Sort: definitions.SortDoc, Pos: pos, File: file})
+	if source.HasFrontMatter(string(data)) {
+		st.diags = append(st.diags, diag.Make(definitions.Pos{File: file, Line: 1, Column: 1}, "DC3", "a doc has no front matter: its sections have names"))
+	}
+	for _, h := range source.Headings(string(data)) {
+		pos := definitions.Pos{File: file, Line: h.Line, Column: 1}
+		if h.Name == "" {
+			continue
+		}
+		if pkg.Sections == nil {
+			pkg.Sections = map[string]map[string]definitions.Definition{}
+		}
+		if pkg.Sections[file] == nil {
+			pkg.Sections[file] = map[string]definitions.Definition{}
+		}
+		if prev, ok := pkg.Sections[file][h.Name]; ok {
+			st.diags = append(st.diags, diag.Make(pos, "DC9", "%s is already the name of a section of this doc, at line %d", h.Name, prev.Pos.Line))
+			continue
+		}
+		pkg.Sections[file][h.Name] = definitions.Definition{Sort: definitions.SortDoc, Pos: pos, File: file}
 	}
 	return nil
-}
-
-// ReadDocName reads the name of a doc from its front matter: a block of YAML
-// between two lines of ---, at the top of the file, that holds doc and no
-// other key (DC3). It returns "" when the doc has no front matter.
-func ReadDocName(file string, data []byte) (string, definitions.Pos, []definitions.Diagnostic) {
-	lines := strings.Split(string(data), "\n")
-	if len(lines) == 0 || strings.TrimRight(lines[0], "\r ") != "---" {
-		return "", definitions.Pos{}, nil
-	}
-	end := -1
-	for i := 1; i < len(lines); i++ {
-		if strings.TrimRight(lines[i], "\r ") == "---" {
-			end = i
-			break
-		}
-	}
-	top := definitions.Pos{File: file, Line: 1, Column: 1}
-	if end < 0 {
-		return "", top, []definitions.Diagnostic{diag.Make(top, "DC3", "the front matter of a doc ends with a line of ---")}
-	}
-	var node yaml.Node
-	if err := yaml.Unmarshal([]byte(strings.Join(lines[1:end], "\n")), &node); err != nil {
-		return "", top, []definitions.Diagnostic{diag.Make(top, "DC3", "the front matter of a doc is YAML: %v", err)}
-	}
-	var ds []definitions.Diagnostic
-	if len(node.Content) == 0 || node.Content[0].Kind != yaml.MappingNode {
-		return "", top, []definitions.Diagnostic{diag.Make(top, "DC3", "the front matter of a doc needs doc:")}
-	}
-	m := node.Content[0]
-	name, namePos := "", top
-	for i := 0; i+1 < len(m.Content); i += 2 {
-		k, v := m.Content[i], m.Content[i+1]
-		pos := definitions.Pos{File: file, Line: k.Line + 1, Column: k.Column}
-		switch {
-		case k.Value != "doc":
-			ds = append(ds, diag.Make(pos, "DC3", "%s is not allowed in the front matter of a doc; allowed: [doc]", k.Value))
-		case v.Kind != yaml.ScalarNode || v.Value == "":
-			ds = append(ds, diag.Make(pos, "DC3", "doc is the name of the doc"))
-		default:
-			name, namePos = v.Value, definitions.Pos{File: file, Line: v.Line + 1, Column: v.Column}
-		}
-	}
-	if name == "" && len(ds) == 0 {
-		ds = append(ds, diag.Make(top, "DC3", "the front matter of a doc needs doc:"))
-	}
-	return name, namePos, ds
 }
 
 // walkFiles calls fn for every file under dir, in name order, descending into
@@ -546,6 +522,23 @@ func ResolveScope(files source.Files, pkgs map[string]definitions.LoadedPackage,
 		if !ok {
 			for _, u := range imp.Uses {
 				broken(u.As)
+			}
+			continue
+		}
+		if strings.HasSuffix(file, DocSuffix) {
+			for _, u := range imp.Uses {
+				d, ok := target.Sections[file][u.Name]
+				if !ok {
+					ds = append(ds, diag.Make(u.Pos, "FL10", "%s is not defined in %s", u.Name, imp.From))
+					broken(u.As)
+					continue
+				}
+				q := definitions.QName{Pkg: target.Name, Name: u.Name, Doc: file}
+				if prev, ok := scope[u.As]; ok && prev.Q != q {
+					ds = append(ds, diag.Make(u.Pos, "FL12", "%s is already a name in this file; rename one with as:", u.As))
+					continue
+				}
+				scope[u.As] = lang.Ref{Sort: d.Sort, Q: q}
 			}
 			continue
 		}

@@ -94,7 +94,7 @@ Service:                                 # UpperCamelCase
     timeoutSeconds: { type: Seconds, optional: true }
   links:                                 # optional: how many of a link each service has
     ownedBy: exactly 1                   # exactly N | at least N | at most N | none; a link or an inverse name
-  docs: [PlatformGuide]                  # optional; docs of this package, imported from their .of.md files
+  docs: [PlatformGuide]                  # optional; names of sections of docs: ## Platform Guide
 
 Account:
   is: Kind
@@ -170,14 +170,16 @@ retireService:                           # lowerCamelCase, two words or more
 ```
 
 A doc is a Markdown file in `defs/`, next to the definitions it tells about.
-Its name ends in `.of.md`. Front matter gives it a name, which other files
-import; a doc that only other docs link to needs none. `defs/platform.of.md`:
+Its name ends in `.of.md`, and it has no front matter. A `##` heading in
+Title Case names its section: `## Platform Guide` gives `PlatformGuide`,
+which other files import. A heading in plain words gives no name. The name
+belongs to its doc: two docs can have the same one, and `as` renames it in
+a file that has the name already. `defs/platform.of.md`:
 
 ```markdown
----
-doc: PlatformGuide                       # UpperCamelCase; the only key
----
 # How the platform runs services
+
+## Platform Guide
 ```
 
 ```yaml
@@ -193,6 +195,7 @@ A doc refers to definitions in standard Markdown:
 | `[text](privacy.of.yaml#Name)` | a link to the statement `Name` |
 | `![](privacy.of.yaml#Name)` | the statement `Name`, embedded there |
 | `![](privacy.of.yaml)` | the whole file, embedded |
+| `[text](platform.of.md#platform-guide)` | a link to a section, by the GitHub id of its heading |
 
 By default, the RDF export holds everything. An optional list of tags limits it. Tags do not pass through
 `extends` or `under`. The export does not include a reference to an untagged

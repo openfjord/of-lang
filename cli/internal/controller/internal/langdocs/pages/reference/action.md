@@ -57,7 +57,7 @@ retire a service, and gives nothing more.
 | `examples` | no | a list of times that somebody does the action, in words |
 | `notExamples` | no | a list of things that look like the action, but are not |
 | `tags` | no | the [tags](tag.md) that the action belongs to |
-| `docs` | no | the [docs](package.md#docs) that tell more about the action |
+| `docs` | no | the names of the sections of [docs](package.md#docs) that tell more about the action |
 
 The name of an action is a verb phrase in lowerCamelCase, of two words or
 more: `createService`, `retireService`, `restoreBackup`.
@@ -89,4 +89,5 @@ before.
 - **AC8.** An action is internal to its package. `exports` does not list
   it, and a different package cannot import it.
 - **AC9.** Each name in `docs` MUST be a [doc](package.md#docs) of the same
-  package.
+  package: the name of a section of a doc
+  ([the names of a doc](package.md#the-names-of-a-doc)).

@@ -1,7 +1,6 @@
----
-doc: Backups
----
-# Backups
+# Backups of tables
+
+## Backups
 
 A backup holds the same data as its table, so it needs the same care. The
 platform makes a backup of each table each day. Each backup has a day to

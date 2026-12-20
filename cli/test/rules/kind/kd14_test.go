@@ -83,10 +83,7 @@ var _ = Describe("kind", func() {
 		`
 
 		const docsThatNamesADocLending = `
-			---
-			doc: LendingRules
-			---
-			# Lending
+			## Lending Rules
 
 			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
 		`

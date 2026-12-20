@@ -39,10 +39,7 @@ var _ = Describe("package", func() {
 		`
 
 		const linkToAFileThatDoesNotExistLending = `
-			---
-			doc: LendingRules
-			---
-			# Lending
+			## Lending Rules
 
 			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
 		`
@@ -88,10 +85,7 @@ var _ = Describe("package", func() {
 		`
 
 		const linkToAStatementThatTheFileDoesNotHaveLending = `
-			---
-			doc: LendingRules
-			---
-			# Lending
+			## Lending Rules
 
 			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
 		`
@@ -145,10 +139,7 @@ var _ = Describe("package", func() {
 		`
 
 		const linksAndAnEmbedLending = `
-			---
-			doc: LendingRules
-			---
-			# Lending
+			## Lending Rules
 
 			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
 		`

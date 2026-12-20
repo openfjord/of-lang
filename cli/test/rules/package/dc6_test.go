@@ -51,10 +51,7 @@ var _ = Describe("package", func() {
 		`
 
 		const exportOfADocLending = `
-			---
-			doc: LendingRules
-			---
-			# Lending
+			## Lending Rules
 
 			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
 		`
@@ -68,7 +65,7 @@ var _ = Describe("package", func() {
 			)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.BreakRule("DC6",
-				"PK11: exports LendingRules as a Kind, but it is a Doc",
+				"DC6: exports LendingRules, a section of a doc; a doc is internal to its package",
 			))
 		})
 
@@ -105,10 +102,7 @@ var _ = Describe("package", func() {
 		`
 
 		const docThatThePackageDoesNotExportLending = `
-			---
-			doc: LendingRules
-			---
-			# Lending
+			## Lending Rules
 
 			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
 		`

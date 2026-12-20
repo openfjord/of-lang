@@ -61,7 +61,7 @@ PublicService:
 | `links` | no | for a link that has a count, how many of the link each thing of the kind has ([links of a thing](#links-of-a-thing)) |
 | `id` | no | the form of the id of each thing of the kind, made from its fields and links ([ids of things](#ids-of-things)) |
 | `tags` | no | the [tags](tag.md) that the kind belongs to |
-| `docs` | no | the [docs](package.md#docs) that tell more about the kind |
+| `docs` | no | the names of the sections of [docs](package.md#docs) that tell more about the kind |
 
 ## Kind rules
 
@@ -81,7 +81,8 @@ PublicService:
   stricter for the narrower kind goes in a [constraint](constraint.md), for
   example "each public service must have a timeout".
 - **KD14.** Each name in `docs` MUST be a [doc](package.md#docs) of the
-  same package, which the file imports.
+  same package, which the file imports: the name of a
+  section of a doc ([the names of a doc](package.md#the-names-of-a-doc)).
 
 ## Abstract kinds
 

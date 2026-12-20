@@ -35,19 +35,13 @@ var _ = Describe("package", func() {
 		`
 
 		const linkWithAPathFromTheTopOfThePackageFines = `
-			---
-			doc: Fines
-			---
-			# Fines
+			## Fines
 
 			A late book costs a fine.
 		`
 
 		const linkWithAPathFromTheTopOfThePackageLending = `
-			---
-			doc: LendingRules
-			---
-			# Lending
+			## Lending Rules
 
 			See [the fines](defs/fines.of.md). <!-- breaks DC1 -->
 		`
@@ -93,10 +87,7 @@ var _ = Describe("package", func() {
 		`
 
 		const linksWithPathsRelativeToTheDocLending = `
-			---
-			doc: LendingRules
-			---
-			# Lending
+			## Lending Rules
 
 			A loan lends [a book](library.of.yaml#Book). See [the fines](fines.of.md).
 		`

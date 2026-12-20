@@ -31,10 +31,7 @@ var _ = Describe("test", func() {
 		`
 
 		const coverOfANameThatIsNotImportedLending = `
-			---
-			doc: Lending
-			---
-			# Lending
+			## Lending
 
 			A loan lends [a book](library.of.yaml#Book).
 		`
@@ -92,10 +89,7 @@ var _ = Describe("test", func() {
 		`
 
 		const emptyCoversLending = `
-			---
-			doc: Lending
-			---
-			# Lending
+			## Lending
 
 			A loan lends [a book](library.of.yaml#Book).
 		`

@@ -1,7 +1,6 @@
----
-doc: PersonalDataCare
----
 # Personal data
+
+## Personal Data Care
 
 Some sorts of data need more care than others:
 

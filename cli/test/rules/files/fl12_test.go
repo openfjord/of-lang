@@ -150,5 +150,45 @@ var _ = Describe("files", func() {
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())
 		})
+		//
+		// ---
+		//
+
+		const importOfASectionWithTheNameOfAKindDefs = `
+			import:
+			  - from: file:lending.of.md
+			    use: [LendingRules, Book]  # breaks FL12
+
+			Book:
+			  is: Kind
+			  definition: A title the library holds.
+			  docs: [LendingRules]
+
+			sequelOf:
+			  is: Link
+			  from: Book
+			  to: Book
+			  reads: "{from} is a sequel of {to}"
+			  definition: The book that this book continues.
+		`
+
+		const importOfASectionWithTheNameOfAKindLending = `
+			## Lending Rules
+
+			## Book
+
+			A member borrows a book for three weeks.
+		`
+
+		It("rejects an import of a section with the name of a definition of the file", func(ctx SpecContext) {
+			library := rules.Pkg(
+				rules.File(rules.DefsPath, importOfASectionWithTheNameOfAKindDefs),
+				rules.File("defs/lending.of.md", importOfASectionWithTheNameOfAKindLending),
+			)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.BreakRule("FL12",
+				"FL12: Book is already a name in this file; rename one with as:",
+			))
+		})
 	})
 })

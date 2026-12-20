@@ -103,43 +103,6 @@ var _ = Describe("package", func() {
 		// ---
 		//
 
-		const orphanDocDefs = `
-			Book:
-			  is: Kind
-			  definition: A title the library holds.
-
-			sequelOf:
-			  is: Link
-			  from: Book
-			  to: Book
-			  reads: "{from} is a sequel of {to}"
-			  definition: The book that this book continues.
-		`
-
-		const orphanDocLending = `
-			---
-			doc: LendingRules  # breaks PK21
-			---
-			# Lending
-
-			A member can borrow a book for three weeks.
-		`
-
-		It("rejects a doc that no kind lists and no acceptance test covers", func(ctx SpecContext) {
-			library := rules.Pkg(
-				rules.File(rules.DefsPath, orphanDocDefs),
-				rules.File("defs/lending.of.md", orphanDocLending),
-			)
-			result := rules.Check(ctx, library)
-			Expect(result).To(rules.BreakRule("PK21",
-				"PK21: doc LendingRules connects to nothing in the package: no kind, action or acceptance test refers to it; connect it, or mark it future: true",
-			))
-		})
-
-		//
-		// ---
-		//
-
 		const kindConnectedByALink = `
 			Book:
 			  is: Kind
@@ -209,58 +172,6 @@ var _ = Describe("package", func() {
 
 		It("accepts a value type that only a field uses", func(ctx SpecContext) {
 			result := rules.Check(ctx, rules.Defs(valueTypeUsedByAField))
-			Expect(result).To(rules.Pass())
-		})
-
-		//
-		// ---
-		//
-
-		const docCoveredByAnAcceptanceTestDefs = `
-			Book:
-			  is: Kind
-			  definition: A title the library holds.
-
-			sequelOf:
-			  is: Link
-			  from: Book
-			  to: Book
-			  reads: "{from} is a sequel of {to}"
-			  definition: The book that this book continues.
-		`
-
-		const docCoveredByAnAcceptanceTestLending = `
-			---
-			doc: LendingRules
-			---
-			# Lending
-
-			A member can borrow a book for three weeks.
-		`
-
-		const docCoveredByAnAcceptanceTestTests = `
-			import:
-			  - from: file:../../defs/lending.of.md
-			    use: [{ name: LendingRules, as: Rules }]
-
-			aLoanEndsOnTime:
-			  is: AcceptanceTest
-			  says: A member who returns a book on time pays nothing.
-			  covers: [Rules]
-			  given:
-			    - a member who borrowed a book
-			  when: the member returns the book on time
-			  then:
-			    - the member pays no fine
-		`
-
-		It("accepts a doc that only an acceptance test covers, through the name that its file imports", func(ctx SpecContext) {
-			library := rules.Pkg(
-				rules.File(rules.DefsPath, docCoveredByAnAcceptanceTestDefs),
-				rules.File("defs/lending.of.md", docCoveredByAnAcceptanceTestLending),
-				rules.File("tests/acceptance/lending.of.yaml", docCoveredByAnAcceptanceTestTests),
-			)
-			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())
 		})
 

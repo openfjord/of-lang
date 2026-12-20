@@ -310,18 +310,18 @@ to it:
 - the `target` or the `actors` of an action
 - the `type` of a field, also in `items`, `properties` and `oneOf`, of a
   kind or of a value type
-- the `docs` of a kind or of an action
+- the `docs` of a kind or of an action, for a doc ([DC5](#rules-of-docs))
 
 An actor counts a link that starts or ends at it
-([AT2](actor.md#actor-rules)), so that link connects it. A doc is also
-connected when an acceptance test in `tests/` covers it. A name in `exports`
+([AT2](actor.md#actor-rules)), so that link connects it. A name in `exports`
 or in `openFor` is connected, because other packages use it. Facts and tests
 connect nothing else: a test checks knowledge, and adds none. Each name
 resolves through the imports of its file.
 
 - **PK21.** Each kind, value type and actor in `defs/` MUST be connected,
-  or MUST have `future: true`. Each doc with a name MUST be connected. Links, rules and actions always
-  refer to something, so this rule does not apply to them.
+  or MUST have `future: true`. Links, rules and actions always refer to
+  something, so this rule does not apply to them. A doc is connected in its
+  own way: [DC5](#rules-of-docs) says how.
 
 ```
 defs/library.of.yaml:2:3: kind Book connects to nothing in the package: no link, union, extends, rule or action refers to it; connect it, or mark it future: true (PK21)
@@ -336,10 +336,9 @@ it. Thus, a
 reader sees the text and the definitions together:
 
 ````markdown
----
-doc: PersonalDataCare
----
 # Personal data
+
+## Personal Data Care
 
 Personal data is data about a person, such as a name or an address. A service
 handles each data class of its tables, and each data class that the services
@@ -373,19 +372,31 @@ each definition lists the docs that have a Markdown link to it or embed it.
 `README.md`, at the top of a package, introduces the package: what it is
 for, what it holds, and where a reader starts. A viewer of a repository shows
 it when the reader opens the folder of the package. It is a doc: it can have
-Markdown links to definitions and to docs, and embed definitions. It has no
-name, because no kind lists it in `docs`.
+Markdown links to definitions and to docs, and embed definitions. Its
+sections have no names, because it is not in `defs/`: no kind lists it in
+`docs`.
 
 - **PK19.** Every package MUST have `README.md` at its top.
 
-### The name of a doc
+### The names of a doc
 
-A doc gets a name among the definitions of the package from its front
-matter: a block of YAML between two lines of `---`, at the top of the file,
-with the key `doc`. A kind or an action lists the docs that tell more about
-it in `docs`. Thus, the generated page of the kind can show its docs, and a
-reader of the kind can find them. A different file uses the name as any
-other name of the package: it imports it from the doc.
+A section of a doc can have a name among the definitions of the package.
+Its `##` heading is in Title Case: each word starts with a capital letter,
+and holds only letters and digits. The name is the words of the heading,
+with no spaces: `## Personal Data Care` gives `PersonalDataCare`. The name
+stands for the section that the heading starts, up to the next `##`
+heading. A heading in plain words, such as `## Why personal data needs
+care`, has no name, and its words are free to change. A heading of a
+different level never gives a name.
+
+```markdown
+## Personal Data Care
+```
+
+A kind or an action lists the sections that tell more about it in `docs`.
+Thus, the generated page of the kind can show them, and a reader of the kind
+can find them. A different file uses the name of a section as any other name
+of the package: it imports it from the doc.
 
 ```yaml
 # defs/table.of.yaml
@@ -408,19 +419,115 @@ DataClass:
   docs: [PersonalDataCare]
 ```
 
-| Key of the front matter | Required | Value |
-|---|---|---|
-| `doc` | yes, if the file has front matter | the name of the doc, in UpperCamelCase |
+One doc can tell about several definitions, each in a section of its own:
 
-A doc that only other docs refer to is internal: it needs no name, and no
-front matter. For example, a long doc can move one of its parts to a file of
-its own, and link to it.
+````markdown
+# Lending rules
+
+## Loan Periods
+
+A member keeps a book for three weeks.
+
+## Late Returns
+
+A member who returns a book late pays a fine.
+````
+
+<!-- snippet: skip, the platform example has no doc with two sections; the specs of DC9 check a package with one -->
+```yaml
+import:
+  - from: file:lending.of.md
+    use: [LoanPeriods, LateReturns]
+
+Loan:
+  is: Kind
+  definition: One book lent to one member.
+  docs: [LoanPeriods, LateReturns]
+```
+
+The name of a section belongs to its doc, not to the whole package. Thus,
+two docs can each have `## Overview`, and a doc can have `## Book` in a
+package that has the kind `Book`. A file that imports the name of a section
+names the doc in `from`, so it always gets that section. In that file, the
+name must not be the same as a different name that the file defines or
+imports ([FL12](files.md#imports)); `as` gives it a different name:
+
+<!-- snippet: skip, the platform example has no doc with an Overview section; the specs of DC9 check a package with two -->
+```yaml
+import:
+  - from: file:lending.of.md
+    use: [{ name: Overview, as: LendingOverview }]
+```
+
+In one doc, two sections with the same name are an error.
+
+A doc has no front matter, and no `doc` key: its sections have names.
+
+A doc with no named section is internal: only other docs link to it. For
+example, a long doc can move one of its parts to a file of its own, and link
+to it.
+
+### Links to a section
+
+A Markdown link can point at a section of a doc: the path of the doc, `#`,
+and the id of the heading that starts the section. The id of a heading is
+the one that GitHub makes for it. GitLab makes the same id for a heading
+with a name, since its words have no punctuation. Thus, a link to a named
+section works in any view of the repository on GitHub or GitLab, and the
+Markdown has no extra marks. A heading has no other id: of-lang has no
+`{#id}`.
+
+| Written | Means |
+|---|---|
+| `[text](lending.of.md#late-returns)` | a Markdown link to the section under `## Late Returns` |
+| `[text](#late-returns)` | a Markdown link to that section, from a different place in the same doc |
+
+- **DC7.** The id of a heading MUST be made from its text, as GitHub makes
+  it:
+  - The text is what a reader sees: with no `#` marks, no emphasis marks,
+    no backticks of code, and the text of a Markdown link, not its target.
+  - It is lowercase.
+  - Each character that is not a letter, a digit, a space, a hyphen (`-`)
+    or an underscore (`_`) is dropped.
+  - Each space becomes a hyphen.
+  - When a heading before it in the same doc has the same id, the id gets
+    `-1`, the next one `-2`, and so on.
+
+  For example, `## Late returns` gets `late-returns`, `## The member's
+  card` gets `the-members-card`, and the second `## Notes` of a doc gets
+  `notes-1`. `## Late Returns`, which gives the name `LateReturns`, gets
+  `late-returns`.
+- **DC8.** In a Markdown link to a Markdown file, or to a heading of the
+  same doc, the part after `#` MUST be the id of a heading of that doc.
+  Thus, a reworded heading has a new id, and `of-lang check` names each
+  link that still has the old one.
+
+  ```
+  defs/fines.of.md:3:17: lending.of.md has no heading with the id late-fees (DC8)
+  ```
+
+### Rules of docs
 
 - **DC1.** Paths MUST be relative to the doc.
 - **DC2.** A Markdown link or an embed MUST point to a file that exists. If
-  there is a part after `#`, it MUST be the name of a statement in that file.
-- **DC3.** The front matter of a doc MUST hold `doc`, a name, and no other
-  key.
-- **DC5.** A doc with no name MUST be the target of a Markdown link or an
-  embed in a different doc of `defs/`, or in `README.md`.
-- **DC6.** A doc is internal to its package. `exports` does not list it.
+  the file is a file of definitions and there is a part after `#`, it MUST
+  be the name of a statement in that file. When the file is a Markdown
+  file, DC8 says what the part after `#` is.
+- **DC3.** A doc MUST NOT have front matter. Its sections have names
+  ([DC9](#rules-of-docs)).
+- **DC5.** Each doc MUST be connected: a kind or an action lists the name of
+  one of its sections in `docs`, an acceptance test covers one, or a
+  different doc of `defs/`, or `README.md`, has a Markdown link to it or
+  embeds it.
+- **DC6.** A doc is internal to its package. `exports` does not list the
+  name of a section of a doc, and a different package cannot import it.
+- **DC9.** A `##` heading of a doc in `defs/` whose text is in Title Case
+  gives the section that it starts a name: the words of the heading, with
+  no spaces. The text is what a reader sees (DC7). Title Case is one word
+  or more, with one space between two words; each word starts with a
+  capital letter, `A` to `Z`, and holds only letters and digits, `a` to `z`,
+  `A` to `Z` and `0` to `9`. Any other heading gives no name. Two sections
+  of one doc MUST NOT have the same name. The names of a package
+  ([FL6](files.md#names)) do not include the names of sections: two docs
+  MAY have sections with the same name, and a section MAY have the name
+  of a definition.
