@@ -1,6 +1,6 @@
 {
   "name": "of-lang",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Skills that write models in the OpenFjord modeling language (of-lang): specs-to-model turns specs into a model, code-to-model turns an existing codebase into a model, and write-of-lang writes of-lang in the syntax that the installed tool serves.",
   "author": {
     "name": "OpenFjord"
