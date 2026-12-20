@@ -175,7 +175,7 @@ The inverse name of a link reads the link in the opposite direction:
 `link: ownsService, from: $team, to: $service` matches exactly the same
 things as `link: ownedBy, from: $service, to: $team`.
 
-`repeated: true` matches the link one or more times in a sequence. The things
+`directly or indirectly: true` matches the link one or more times in a sequence. The things
 between the two ends have no names. Thus a longer chain between the same two
 things is still one match. Explanations list the steps.
 
@@ -190,11 +190,11 @@ noTeamLoop:
     - link: dependsOnTeam
       from: $team
       to:   $team
-      repeated: true
+      directly or indirectly: true
   message: "{$team} must not depend on itself."
 ```
 
-`repeated` is for a link that does not chain. A link with `chains: true`
+`directly or indirectly` is for a link that does not chain. A link with `chains: true`
 already holds for each longer chain.
 
 A narrower kind limits the matches. In `sharedServiceWritesNoTable`, the kind
@@ -299,7 +299,7 @@ the value of a field, or the words "not set" when the field has no value.
 - **CN2.** Every item in `match` MUST be a kind item or a link item. A kind
   item MUST have `kind` with `name` and `as`. `name` MUST be a kind that the
   file defines or imports, and `as` MUST be a variable. A link item MUST have
-  `link`, `from` and `to`, and MAY have `repeated: true`. `link` MUST be a
+  `link`, `from` and `to`, and MAY have `directly or indirectly: true`. `link` MUST be a
   link, or an inverse name, that the file defines or imports.
 - **CN3.** Each `from` and each `to` MUST be a variable or a kind. A
   variable there MUST have a kind item, in the same `match` or in a

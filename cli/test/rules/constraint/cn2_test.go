@@ -454,7 +454,7 @@ var _ = Describe("constraint", func() {
 		// ---
 		//
 
-		const linkItemWithRepeated = `
+		const linkItemDirectlyOrIndirectly = `
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
@@ -494,7 +494,7 @@ var _ = Describe("constraint", func() {
 			    - link: borrowedBy
 			      from: $loan
 			      to:   $member
-			      repeated: true
+			      directly or indirectly: true
 			    - link: lentBook
 			      from: $loan
 			      to:   $book
@@ -505,10 +505,47 @@ var _ = Describe("constraint", func() {
 			  message: "{$member} must not borrow {$book}."
 		`
 
-		It("accepts a link item with repeated", func(ctx SpecContext) {
-			library := rules.Defs(linkItemWithRepeated)
+		It("accepts a link item with directly or indirectly", func(ctx SpecContext) {
+			library := rules.Defs(linkItemDirectlyOrIndirectly)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())
+		})
+
+		//
+		// ---
+		//
+
+		const linkItemWithRepeated = `
+			Team:
+			  is: Kind
+			  definition: A group of people who build and run services together.
+
+			dependsOnTeam:
+			  is: Link
+			  from: Team
+			  to: Team
+			  reads: "{from} depends on {to}"
+			  definition: The first team needs work from the second team.
+
+			noTeamLoop:
+			  is: Rule
+			  type: constraint
+			  says: A team must not depend on itself, directly or through other teams.
+			  match:
+			    - kind: { name: Team, as: $team }
+			    - link: dependsOnTeam
+			      from: $team
+			      to:   $team
+			      repeated: true  # breaks CN2
+			  message: "{$team} must not depend on itself, directly or through other teams."
+		`
+
+		It("rejects repeated, and names directly or indirectly", func(ctx SpecContext) {
+			library := rules.Defs(linkItemWithRepeated)
+			result := rules.Check(ctx, library)
+			Expect(result).To(rules.BreakRule("CN2",
+				"CN2: repeated is the old name of this key: write directly or indirectly: true",
+			))
 		})
 	})
 })

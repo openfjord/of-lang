@@ -234,7 +234,10 @@ func (d decoder) decodeKindItem(m source.Map) (definitions.KindItem, bool) {
 }
 
 func (d decoder) decodeLinkItem(m source.Map) (definitions.LinkItem, bool) {
-	reportUnknownKeys(m, []string{"link", "from", "to", "repeated"}, d.rules.Items, d.ds)
+	reportUnknownKeys(m, []string{"link", "from", "to", "directly or indirectly", "repeated"}, d.rules.Items, d.ds)
+	if rn, ok := source.Get(m, "repeated"); ok {
+		d.addDiagnostic(source.Locate(d.path, rn), d.rules.Items, "repeated is the old name of this key: write directly or indirectly: true")
+	}
 	li := definitions.LinkItem{Pos: m.Pos}
 	name, ok := source.GetScalar(m, "link", d.ds)
 	if !ok {
@@ -251,7 +254,7 @@ func (d decoder) decodeLinkItem(m source.Map) (definitions.LinkItem, bool) {
 		return li, false
 	}
 	li.From, li.To = from, to
-	if rn, ok := source.Get(m, "repeated"); ok {
+	if rn, ok := source.Get(m, "directly or indirectly"); ok {
 		li.Repeated, _ = source.ReadBool(d.path, rn, d.ds)
 	}
 	return li, true

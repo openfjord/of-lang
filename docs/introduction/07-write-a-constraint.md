@@ -99,7 +99,7 @@ Other conditions you can use in `filter` and `unless`:
 
 ## Rule 4: following a link through many steps
 
-Adding `repeated: true` to a link in a pattern follows it any number of
+Adding `directly or indirectly: true` to a link in a pattern follows it any number of
 steps, not just one. This is how you catch a loop. Say books in a series
 point to the book they follow:
 
@@ -126,11 +126,11 @@ sequelsDoNotLoop:
     - link: sequelOf
       from: $book
       to:   $book
-      repeated: true
+      directly or indirectly: true
   message: "{$book} is, through its sequels, a sequel of itself."
 ```
 
-Without `repeated: true`, the pattern only finds a book that names itself
+Without `directly or indirectly: true`, the pattern only finds a book that names itself
 directly. With it, the pattern also finds A → B → C → A.
 
 ## What you can ask now

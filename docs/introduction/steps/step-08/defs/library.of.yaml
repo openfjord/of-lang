@@ -121,7 +121,7 @@ sequelsDoNotLoop:
     - link: sequelOf
       from: $book
       to:   $book
-      repeated: true
+      directly or indirectly: true
   message: "{$book} is, through its sequels, a sequel of itself."
 
 memberHasBorrowedBook:

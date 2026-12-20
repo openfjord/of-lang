@@ -318,7 +318,7 @@ the variable represents each thing of that kind in turn. Each variable has
 exactly one kind item. A link item is one link that must exist, with
 `link`, `from` and `to`. `from` and `to` are each a variable, a kind
 alone for a thing that nothing else refers to, or the id of one of the
-facts of the test, such as `from: service/checkout`. `repeated: true` on a
+facts of the test, such as `from: service/checkout`. `directly or indirectly: true` on a
 link item follows the link for one or more steps.
 
 `filter` keeps the matches for which each condition holds, and `unless`
@@ -346,7 +346,7 @@ that a case does not occur.
   link item. A kind
   item MUST have `kind` with `name` and `as`. `name` MUST be a kind that the
   file imports, and `as` MUST be a variable. A link item MUST have `link`,
-  `from` and `to`, and MAY have `repeated: true`. `link` MUST be a link, or
+  `from` and `to`, and MAY have `directly or indirectly: true`. `link` MUST be a link, or
   an inverse name, that the file imports.
 - **TS6.** Each `from` and each `to` MUST be a variable, a kind, or the id
   of one of the facts of the test. A name that the file defines or imports

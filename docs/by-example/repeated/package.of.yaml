@@ -1,5 +1,0 @@
-package: "@by-example/repeated"
-version: 0.1.0
-authors:
-  - Platform team <platform@acme.example>
-rdfNamespace: repeated

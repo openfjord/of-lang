@@ -531,7 +531,7 @@ var _ = Describe("derivative", func() {
 		// ---
 		//
 
-		const linkItemWithRepeated = `
+		const linkItemDirectlyOrIndirectly = `
 			Book:
 			  is: Kind
 			  definition: A title the library holds.
@@ -578,7 +578,7 @@ var _ = Describe("derivative", func() {
 			    - link: borrowedBy
 			      from: $loan
 			      to:   $member
-			      repeated: true
+			      directly or indirectly: true
 			    - link: lentBook
 			      from: $loan
 			      to:   $book
@@ -592,8 +592,8 @@ var _ = Describe("derivative", func() {
 			      to:   $book
 		`
 
-		It("accepts a link item with repeated", func(ctx SpecContext) {
-			library := rules.Defs(linkItemWithRepeated)
+		It("accepts a link item with directly or indirectly", func(ctx SpecContext) {
+			library := rules.Defs(linkItemDirectlyOrIndirectly)
 			result := rules.Check(ctx, library)
 			Expect(result).To(rules.Pass())
 		})

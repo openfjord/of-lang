@@ -64,7 +64,7 @@ $ of-lang test docs/by-example/defaults
 - [None](none.md)
 - [Count](count.md)
 - [Any of](any-of.md)
-- [Repeated](repeated.md)
+- [Directly or indirectly](directly-or-indirectly.md)
 
 ## Derivatives
 

@@ -234,7 +234,7 @@ filter:                                            # conditions; all must hold
     equals: { value: active }
 ```
 
-`repeated: true` on a link item follows a link that does not chain for one or
+`directly or indirectly: true` on a link item follows a link that does not chain for one or
 more steps.
 
 A match can hold only a kind item. The variable then represents each thing
