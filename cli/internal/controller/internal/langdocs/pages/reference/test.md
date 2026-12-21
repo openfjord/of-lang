@@ -435,8 +435,10 @@ eachTableIsBackedUpEachDay:
 | `when` | yes | the one event |
 | `then` | yes | a list of what must be true after the event |
 
-The tool does not run an acceptance test. `of-lang test` lists each one as
-not run, and does not count it as passed or failed. `of-lang test
+The tool checks that an acceptance test is written correctly, and reports
+each mistake as an error. It cannot check that the system does what the test
+says, so `of-lang test` does not count the test as passed or failed: its
+total tells how many acceptance tests it checked. `of-lang test
 --coverage` tells, for each rule, how many acceptance tests cover it, and
 lists each doc and each action of the package with the acceptance tests
 that cover it. Rules cannot test a doc or an action, so a doc or an action

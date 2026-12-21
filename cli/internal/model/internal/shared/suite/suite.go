@@ -54,8 +54,7 @@ func Run(l load.Loaded, strata [][]definitions.QName) ([]definitions.Outcome, []
 			outcomes = append(outcomes, o)
 		}
 		for _, e := range f.Acceptance {
-			// An acceptance test does not run: the tool checks how it is
-			// written.
+			// The tool checks only how an acceptance test is written.
 			o := readAcceptance(f, e, &fileDs)
 			o.Future = f.Futures.Involves(e)
 			outcomes = append(outcomes, o)

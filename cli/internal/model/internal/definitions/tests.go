@@ -36,8 +36,8 @@ type Outcome struct {
 	Future bool `json:"future,omitzero"`
 }
 
-// IsAcceptance reports whether the outcome is of an acceptance test, which
-// the tool does not run.
+// IsAcceptance reports whether the outcome is of an acceptance test, of
+// which the tool only checks how it is written.
 func (o Outcome) IsAcceptance() bool {
 	return o.Sort == string(SortAcceptanceTest)
 }

@@ -360,7 +360,7 @@ checkoutNeedsOrdersAndTheDatabase:
           - $needed: service/database
           - $needed: service/orders      # two variables: - { $service: service/checkout, $team: team/web }
 
-# tests/acceptance/daily-backups.of.yaml — what rules cannot check; the tool lists it as not run
+# tests/acceptance/daily-backups.of.yaml — what rules cannot check; the tool checks only how it is written
 eachTableIsBackedUpEachDay:
   is: AcceptanceTest
   says: The platform makes a backup of each table each day, in a region that allows its data.

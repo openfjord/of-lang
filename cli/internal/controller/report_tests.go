@@ -39,12 +39,12 @@ func (r reporter) printTests(outcomes []model.Outcome) error {
 	}
 	var rows [][]string
 	var more [][]string
-	failed, notRun, warned := 0, 0, 0
+	failed, acceptance, warned := 0, 0, 0
 	for _, o := range outcomes {
 		if o.IsAcceptance() {
-			notRun++
-			rows = append(rows, []string{"○ " + o.Name, "not run: an acceptance test of " + joinAnd(o.Covers)})
-			more = append(more, nil)
+			// The tool only checks how an acceptance test is written. It
+			// neither passes nor fails, so only the total tells of it.
+			acceptance++
 			continue
 		}
 		if o.HasPassed() {
@@ -79,12 +79,12 @@ func (r reporter) printTests(outcomes []model.Outcome) error {
 			all = append(all, strings.Repeat(" ", width+3)+f)
 		}
 	}
-	summary := fmt.Sprintf("%d passed, %d failed", len(outcomes)-failed-notRun-warned, failed)
+	summary := fmt.Sprintf("%d passed, %d failed", len(outcomes)-failed-acceptance-warned, failed)
 	if warned > 0 {
 		summary += fmt.Sprintf(", %d failed with a warning", warned)
 	}
-	if notRun > 0 {
-		summary += fmt.Sprintf(", %d not run", notRun)
+	if acceptance > 0 {
+		summary += ", " + pluralize(acceptance, "acceptance test", "") + " checked"
 	}
 	all = append(all, summary)
 	return writeLines(r.out, all)
