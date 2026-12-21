@@ -298,9 +298,31 @@ func decodeValueType(q definitions.QName, path string, m source.Map, scope map[s
 	}
 	vt := definitions.ValueType{Q: q, Pos: m.Pos}
 	vt.Definition = readRequiredText(path, m, "definition", q.Name, "VT1", ds)
-	vt.Schema = decodeSchema(path, m, scope, []string{"is", "definition", "tags"}, ds)
+	vt.Schema = decodeSchema(path, m, scope, []string{"is", "definition", "tags", "examples", "notExamples"}, ds)
+	vt.Examples = decodeExampleValues(path, m, "examples", "VT7", ds)
+	vt.NotExamples = decodeExampleValues(path, m, "notExamples", "VT8", ds)
 	vt.Tags = decodeTags(path, m, ds)
 	return vt
+}
+
+// decodeExampleValues reads the examples or the notExamples of a value type,
+// which are values and not text. rule is the rule for the form of the list.
+func decodeExampleValues(path string, m source.Map, key, rule string, ds *[]definitions.Diagnostic) []definitions.ExampleValue {
+	n, ok := source.Get(m, key)
+	if !ok {
+		return nil
+	}
+	if n.Kind != yaml.SequenceNode || len(n.Content) == 0 {
+		*ds = append(*ds, diag.Make(source.Locate(path, n), rule, "%s is a list of one or more values", key))
+		return nil
+	}
+	var out []definitions.ExampleValue
+	for _, item := range n.Content {
+		if v, ok := ReadValue(path, item, ds); ok {
+			out = append(out, definitions.ExampleValue{Pos: source.Locate(path, item), Value: v})
+		}
+	}
+	return out
 }
 
 // countPattern matches a link count: exactly N, at least N, at most N, or

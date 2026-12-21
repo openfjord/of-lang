@@ -48,6 +48,23 @@ number of minutes is a whole number from 1 to 1440.
 <tr>
 <td>
 
+`examples` lists values that the value type allows, and `notExamples` values
+that it does not. Both are optional. `check` tests each value against the
+schema.
+
+</td>
+<td>
+
+```yaml
+  examples: [15, 1440]
+  notExamples: [0, 1441]
+```
+
+</td>
+</tr>
+<tr>
+<td>
+
 A file imports each name that it uses but does not define. The file of the
 job imports `Minutes`.
 

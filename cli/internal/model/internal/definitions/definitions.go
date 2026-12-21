@@ -98,9 +98,11 @@ type Limit struct {
 
 // ValueTypeInfo describes one value type, as explain shows it.
 type ValueTypeInfo struct {
-	Name       string
-	Definition string
-	Limits     []Limit
+	Name        string
+	Definition  string
+	Limits      []Limit
+	Examples    []Value
+	NotExamples []Value
 }
 
 // ActionInfo describes one action, as explain shows it.

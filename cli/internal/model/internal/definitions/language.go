@@ -302,7 +302,17 @@ type ValueType struct {
 	Pos        Pos
 	Definition string
 	Schema     Schema
-	Tags       []Tag
+	// Examples are values that the value type must allow (VT7), and
+	// NotExamples values that it must not (VT8).
+	Examples    []ExampleValue
+	NotExamples []ExampleValue
+	Tags        []Tag
+}
+
+// ExampleValue is one value under a value type's examples or notExamples.
+type ExampleValue struct {
+	Pos   Pos
+	Value Value
 }
 
 // Tag is one tag a definition carries, with the place it is written.

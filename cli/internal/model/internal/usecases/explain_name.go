@@ -108,7 +108,18 @@ func describeCount(w definitions.World, near definitions.QName, c definitions.Li
 }
 
 func describeValueType(w definitions.World, vt definitions.ValueType) definitions.ValueTypeInfo {
-	return definitions.ValueTypeInfo{Name: vt.Q.Name, Definition: vt.Definition, Limits: listLimits(world.ResolveSchema(w, vt.Schema))}
+	return definitions.ValueTypeInfo{
+		Name: vt.Q.Name, Definition: vt.Definition, Limits: listLimits(world.ResolveSchema(w, vt.Schema)),
+		Examples: listValues(vt.Examples), NotExamples: listValues(vt.NotExamples),
+	}
+}
+
+func listValues(es []definitions.ExampleValue) []definitions.Value {
+	out := make([]definitions.Value, 0, len(es))
+	for _, e := range es {
+		out = append(out, e.Value)
+	}
+	return out
 }
 
 // listLimits returns what a schema allows, one row for each keyword that limits

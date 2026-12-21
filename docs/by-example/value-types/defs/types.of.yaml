@@ -4,3 +4,5 @@ Minutes:
   type: integer
   minimum: 1
   maximum: 1440
+  examples: [15, 1440]
+  notExamples: [0, 1441]

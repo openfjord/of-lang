@@ -252,10 +252,17 @@ func (r reporter) printValueType(vt model.ValueTypeInfo) error {
 		for _, l := range vt.Limits {
 			allows[l.Key] = l.Text
 		}
-		return writeJSON(r.out, map[string]any{
+		out := map[string]any{
 			"name": vt.Name, "sort": string(model.SortValueType),
 			"definition": strings.TrimSpace(vt.Definition), "allows": allows,
-		})
+		}
+		if len(vt.Examples) > 0 {
+			out["examples"] = convertToPlain(vt.Examples)
+		}
+		if len(vt.NotExamples) > 0 {
+			out["notExamples"] = convertToPlain(vt.NotExamples)
+		}
+		return writeJSON(r.out, out)
 	}
 	lines := []string{vt.Name + " (ValueType)"}
 	if d := strings.TrimSpace(vt.Definition); d != "" {
@@ -265,10 +272,32 @@ func (r reporter) printValueType(vt model.ValueTypeInfo) error {
 	for _, l := range vt.Limits {
 		rows = append(rows, []string{l.Key + ":", l.Text})
 	}
+	if len(vt.Examples) > 0 {
+		rows = append(rows, []string{"examples:", joinValues(vt.Examples)})
+	}
+	if len(vt.NotExamples) > 0 {
+		rows = append(rows, []string{"not examples:", joinValues(vt.NotExamples)})
+	}
 	for _, l := range alignRows(rows, 2) {
 		lines = append(lines, "  "+l)
 	}
 	return writeLines(r.out, lines)
+}
+
+func convertToPlain(vs []model.Value) []any {
+	out := make([]any, 0, len(vs))
+	for _, v := range vs {
+		out = append(out, v.ConvertToPlain())
+	}
+	return out
+}
+
+func joinValues(vs []model.Value) string {
+	texts := make([]string, 0, len(vs))
+	for _, v := range vs {
+		texts = append(texts, v.String())
+	}
+	return strings.Join(texts, ", ")
 }
 
 func (r reporter) printAction(a model.ActionInfo) error {

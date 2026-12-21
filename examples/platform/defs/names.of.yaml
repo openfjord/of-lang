@@ -5,6 +5,8 @@ Name:
   type: string
   pattern: "^[a-z][a-z0-9_]*$"
   maxLength: 63
+  examples: [payments, eu_west]
+  notExamples: [Payments, 2fa, eu-west]
 
 Seconds:
   is: ValueType

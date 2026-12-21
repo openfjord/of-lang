@@ -290,9 +290,11 @@ Service (Kind)
 $ of-lang -C platform explain Name
 Name (ValueType)
   A lowercase identifier for services, tables, data classes and regions.
-  type:     string
-  pattern:  ^[a-z][a-z0-9_]*$
-  length:   at most 63 characters
+  type:          string
+  pattern:       ^[a-z][a-z0-9_]*$
+  length:        at most 63 characters
+  examples:      payments, eu_west
+  not examples:  Payments, 2fa, eu-west
 ```
 
 A kind also shows the kind it extends, the kinds of a union, and its link

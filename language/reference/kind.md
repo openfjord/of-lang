@@ -479,6 +479,8 @@ Name:
   type: string
   pattern: "^[a-z][a-z0-9_]*$"
   maxLength: 63
+  examples: [payments, eu_west]
+  notExamples: [Payments, 2fa, eu-west]
 
 Seconds:
   is: ValueType
@@ -515,7 +517,14 @@ import:
 | `is` | yes | `ValueType` |
 | `definition` | yes | one sentence that tells what the value holds; product's pages show it |
 | `tags` | no | the [tags](tag.md) that the value type belongs to |
+| `examples` | no | a list of values that the value type allows |
+| `notExamples` | no | a list of values that the value type does not allow |
 | any keyword above, but not `optional` | — | the schema |
+
+The `examples` and `notExamples` of a value type are values, not text as on a
+kind. The tool checks each one against the schema, so they show what the
+schema means and test it too. `Name` above allows `eu_west`, but not
+`eu-west`.
 
 - **VT1.** A value type MUST have a `definition`.
 - **VT2.** A value type MUST NOT use the name of a built-in type (`string`,
@@ -537,3 +546,9 @@ import:
   narrows a value type ([VT3](#value-types)) keeps that value type.
 - **VT6.** A field that names a value type with `oneOf` MUST NOT add
   keywords to it, other than `optional` and `default`.
+- **VT7.** `examples` of a value type MUST be a list of one or more values,
+  and the value type MUST allow each of them.
+- **VT8.** `notExamples` of a value type MUST be a list of one or more
+  values, and the value type MUST NOT allow any of them. When the type of the
+  value type is `string`, each of them MUST be text: YAML reads `1.0` as a
+  number, so write `"1.0"`.

@@ -60,6 +60,7 @@ func Examine(files source.Files, w definitions.World) []definitions.Diagnostic {
 			ds = append(ds, diag.Make(vt.Pos, "FL7", "value type %s must be UpperCamelCase", vt.Q.Name))
 		}
 		ds = append(ds, checkSchema(w, vt.Schema, vt.Q.Name)...)
+		ds = append(ds, checkExampleValues(w, vt)...)
 	}
 	for _, q := range w.Order {
 		if q.Pkg == root {
@@ -292,6 +293,29 @@ func checkSchema(w definitions.World, s definitions.Schema, owner string) []defi
 	}
 	for _, c := range s.OneOf {
 		ds = append(ds, checkSchema(w, c, owner+" choice")...)
+	}
+	return ds
+}
+
+// checkExampleValues reports an example that the value type does not allow,
+// and a notExample that it allows.
+func checkExampleValues(w definitions.World, vt definitions.ValueType) []definitions.Diagnostic {
+	var ds []definitions.Diagnostic
+	for _, e := range vt.Examples {
+		for _, msg := range value.Validate(w, vt.Schema, e.Value) {
+			ds = append(ds, diag.Make(e.Pos, "VT7", "%s does not allow its example: %s", vt.Q.Name, msg))
+		}
+	}
+	isText := world.ResolveSchema(w, vt.Schema).Type == "string"
+	for _, e := range vt.NotExamples {
+		switch {
+		case isText && e.Value.Kind != definitions.ValueString:
+			// The value type refuses it only because it is not text, which
+			// tells nothing about the rest of the schema.
+			ds = append(ds, diag.Make(e.Pos, "VT8", "%s is text, but its notExample %s is not; write the notExample in quotes", vt.Q.Name, e.Value.String()))
+		case len(value.Validate(w, vt.Schema, e.Value)) == 0:
+			ds = append(ds, diag.Make(e.Pos, "VT8", "%s allows its notExample %s", vt.Q.Name, e.Value.String()))
+		}
 	}
 	return ds
 }

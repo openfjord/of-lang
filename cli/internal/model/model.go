@@ -281,11 +281,13 @@ type (
 	KindInfo      = definitions.KindInfo
 	Limit         = definitions.Limit
 	ValueTypeInfo = definitions.ValueTypeInfo
-	ActionInfo    = definitions.ActionInfo
-	ActorInfo     = definitions.ActorInfo
-	Dependency    = definitions.Dependency
-	TagDecl       = definitions.TagDecl
-	Change        = definitions.Change
+	// Value is a literal value, such as an example of a value type.
+	Value      = definitions.Value
+	ActionInfo = definitions.ActionInfo
+	ActorInfo  = definitions.ActorInfo
+	Dependency = definitions.Dependency
+	TagDecl    = definitions.TagDecl
+	Change     = definitions.Change
 )
 
 // The kinds of row in the list of rules.

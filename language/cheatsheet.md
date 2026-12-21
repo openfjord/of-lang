@@ -142,6 +142,8 @@ Name:
   definition: A lowercase identifier for services, tables, data classes and regions.
   type: string
   pattern: "^[a-z][a-z0-9_]*$"
+  examples: [payments, eu_west]          # optional; values it allows, and the tool checks each one
+  notExamples: [Payments, eu-west]       # optional; values it must not allow
 
 Seconds:
   is: ValueType
