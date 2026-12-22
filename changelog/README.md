@@ -13,6 +13,7 @@ minor version may break what came before.
 A modeling language for software people: kinds, links, derivatives,
 constraints and tests, written in YAML and checked by a command-line tool.
 
+- **[0.7.0](v0.md#070---2026-12-22)** — value types can have `examples` and `notExamples`, which `check` tests against the schema
 - **[0.6.1](v0.md#061---2026-12-21)** — `of-lang test` checks how acceptance tests are written, and no longer lists them as not run
 - **[0.6.0](v0.md#060---2026-12-20)** — doc sections named by `##` headings in Title Case, `.of.md` docs in `defs/`, `{$variable.field}` in messages, `indirectly: true` in place of `repeated: true`, `abstract` kinds, `package.of.yaml` as the manifest, and the purposes `blueprint` and `knowledge`
 - **[0.5.0](v0.md#050---2026-12-15)** — views and stylesheets, `of-lang ui` with undo and redo, kinds with no facts of their own, a plugin for Claude Code, and no more pending changes

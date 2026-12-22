@@ -518,7 +518,7 @@ An error that stops a command is a JSON object on the error output, with
 }
 ```
 
-`--format json --version` gives `{"version": "0.6.1"}`. `--help` is always
+`--format json --version` gives `{"version": "0.7.0"}`. `--help` is always
 text.
 
 ### Derived facts
